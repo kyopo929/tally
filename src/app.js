@@ -6198,20 +6198,21 @@
   function hideSuggest() { sug = null; const b = $('#jsug'); if (b) b.hidden = true; }
   // [[links]] in journal lines, meeting names, task and note titles and notes show in the link color while you write, and clicking one opens its page.
   // The box's own text turns see-through and a copy behind it, with the links colored, shows through (same font, so they line up).
-  const HL_FIELDS = '.ol-in, .jmeet-in, #dTitle, #nTitle, #dNotes';
+  const HL_FIELDS = '.ol-in, .jmeet-in, #dTitle, #nTitle, #dNotes, #nBody';
   function hlSync(el) {
     const has = /\[\[[^\[\]\n]{1,60}\]\]/.test(el.value), host = el.parentElement; let bk = el._hl;
     if (!has) { if (bk) { bk.remove(); el._hl = null; el.classList.remove('hl-on'); } return; }
     if (!bk || !bk.isConnected) {
-      if (!el._hlInk) { const cs = getComputedStyle(el); el._hlInk = { color: cs.color, deco: cs.textDecorationLine }; }
+      if (!el._hlInk) { const cs = getComputedStyle(el); el._hlInk = { color: cs.color, deco: cs.textDecorationLine, bg: cs.backgroundColor }; }
       bk = el._hl = document.createElement('div'); bk.className = 'hl-back'; bk.setAttribute('aria-hidden', 'true'); host.insertBefore(bk, el);
       const cs = getComputedStyle(el);
       ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight', 'paddingTop', 'paddingLeft', 'paddingRight', 'paddingBottom', 'borderTopWidth', 'borderLeftWidth', 'borderRightWidth', 'borderBottomWidth', 'boxSizing', 'wordSpacing', 'textTransform'].forEach(k => bk.style[k] = cs[k]);
-      Object.assign(bk.style, { color: el._hlInk.color, textDecorationLine: el._hlInk.deco, whiteSpace: el.tagName === 'TEXTAREA' ? 'pre-wrap' : 'pre', overflowWrap: el.tagName === 'TEXTAREA' ? 'anywhere' : 'normal' });
+      Object.assign(bk.style, { background: el._hlInk.bg, borderRadius: cs.borderRadius, color: el._hlInk.color, textDecorationLine: el._hlInk.deco, whiteSpace: el.tagName === 'TEXTAREA' ? 'pre-wrap' : 'pre', overflowWrap: el.tagName === 'TEXTAREA' ? 'anywhere' : 'normal' });
       el.classList.add('hl-on');
     }
     bk.innerHTML = esc(el.value).replace(/\[\[([^\[\]\n]{1,60})\]\]/g, (m, x) => '<span class="hl-br">[[</span><span class="hl-link" data-hl="' + x.trim() + '">' + x + '</span><span class="hl-br">]]</span>') + '​';
-    Object.assign(bk.style, { left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px' });
+    const cs2 = getComputedStyle(el), sb = el.offsetWidth - el.clientWidth - (parseFloat(cs2.borderLeftWidth) || 0) - (parseFloat(cs2.borderRightWidth) || 0); // room a scrollbar takes
+    Object.assign(bk.style, { left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px', paddingRight: ((parseFloat(cs2.paddingRight) || 0) + Math.max(0, sb)) + 'px' });
     bk.scrollLeft = el.scrollLeft; bk.scrollTop = el.scrollTop;
   }
   let hlPending = false;
