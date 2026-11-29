@@ -16,7 +16,7 @@
   // Supabase keeps the sign-in in localStorage (sb-…-auth-token), so this is known right at start-up, before sync connects.
   function koSignedIn() { if (sync.user) return true; try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; }
   const koOn = () => KO_ON && koSignedIn();
-  const isMsg = t => !!t && t.type === 'msg'; // a text or WhatsApp message waiting in My Day (Settings → Texts & WhatsApp)
+  const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   const COLORS = ['#2856c7', '#2a9d8f', '#d99100', '#c4372c', '#7b4fc9', '#3d8b37', '#d0559a', '#607089'];
 
   const I = {
@@ -887,6 +887,60 @@
   }
 
   /* ---------- sidebar ---------- */
+  /* ---------- Weekly review: one repeating task (id 'weekly-review', Thursday 9am to start) that opens a page
+     going through overdue, undated, waiting and next week's tasks. Day and time are changed on that page. ---------- */
+  const REVIEW_ID = 'weekly-review';
+  const reviewTask = () => S.tasks.find(t => t.id === REVIEW_ID);
+  function ensureReview() {
+    const c = appCfgItem(); if ((c && c.cfg && c.cfg.review) || reviewTask() || S.trash.tasks.some(t => t.id === REVIEW_ID)) return;
+    const recur = { freq: 'week', interval: 1, byDay: [4] }, due = reviewNext(4, '09:00');
+    newTask({ id: REVIEW_ID, title: 'Weekly review', due, time: '09:00', recur, reminder: due + 'T09:00' });
+    const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { review: true }); // made once: delete it and it stays deleted
+    save(); render();
+  }
+  // The next such weekday from today (today counts if the time hasn't passed)
+  function reviewNext(day, time) {
+    const now = new Date(), d = new Date(now.getFullYear(), now.getMonth(), now.getDate()), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+    let n = (day - d.getDay() + 7) % 7; if (n === 0 && hm >= time) n = 7;
+    return D.toISO(D.addDays(d, n));
+  }
+  function setReviewWhen(day, time) {
+    const t = reviewTask(); if (!t) return;
+    snapshot(); clearReminder(t);
+    t.recur = { freq: 'week', interval: 1, byDay: [day] }; t.time = time; t.due = reviewNext(day, time); t.reminder = t.due + 'T' + time; t.remindedFor = null; t.done = false;
+    save(); render(); toast('Weekly review: every ' + D.WD_LONG[day] + ' at ' + D.fmtTime(time) + '. Next: ' + D.dueLabel(t.due), true);
+  }
+  function renderReview(o, T) {
+    const t = reviewTask(), rest = o.filter(x => x.id !== REVIEW_ID), T7 = D.toISO(D.addDays(new Date(), 7)), weekAgo = Date.now() - 7 * 86400000;
+    const day = t && t.recur && t.recur.byDay ? t.recur.byDay[0] : 4, time = (t && t.time) || '09:00';
+    const times = []; for (let h = 5; h <= 22; h++) ['00', '30'].forEach(m => times.push(String(h).padStart(2, '0') + ':' + m));
+    let html = '<div class="rv-when">' + (t ? '<span>Every</span><select class="ctl" id="rvDay" aria-label="Review day">' + D.WD_LONG.map((n, i) => '<option value="' + i + '"' + (i === day ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><span>at</span><select class="ctl" id="rvTime" aria-label="Review time">' + times.map(x => '<option value="' + x + '"' + (x === time ? ' selected' : '') + '>' + D.fmtTime(x) + '</option>').join('') + '</select><span class="hint">Next: ' + esc(D.dueLabel(t.due)) + '</span>' : '<span class="hint">No weekly reminder. </span><button type="button" class="linkbtn" data-rvmake="1">Remind me every week</button>') + '</div>';
+    html += '<p class="hint rv-how">Go down the list. For each task: tick it if it’s done, give it a date, or delete it if it no longer matters.</p>';
+    const steps = [
+      ['1. Overdue', sortTasks(rest.filter(x => x.due && x.due < T)), { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }],
+      ['2. No date yet', rest.filter(x => !x.due && !isWaiting(x)).sort((a, b) => a.createdAt - b.createdAt), { showList: true }],
+      ['3. Waiting on others', rest.filter(isWaiting), { showList: true }],
+      ['4. Coming up in the next 7 days', sortTasks(rest.filter(x => x.due && x.due >= T && x.due <= T7)), { showList: true }]
+    ];
+    steps.forEach(([n, xs, op]) => { html += xs.length ? section(n, xs, op) : '<div class="section"><div class="section-head">' + esc(n) + '</div><p class="hint rv-clear">' + I.check + 'Nothing here</p></div>'; });
+    html += section('Done in the last 7 days', S.tasks.filter(x => x.done && taskInScope(x) && x.doneAt > weekAgo).sort((a, b) => b.doneAt - a.doneAt), { key: 'rvdone', showList: true });
+    html += '<div class="rv-finish"><button type="button" class="chipbtn solid big" data-rvdone="1">' + I.check + 'Finish review</button></div>';
+    return { title: 'Weekly review', sub: '', html, actions: '' };
+  }
+  function bindReview() {
+    $('#content').addEventListener('click', e => {
+      if (e.target.closest('[data-reviewgo]')) { e.stopPropagation(); setView('review'); return; }
+      if (ui.view !== 'review') return;
+      if (e.target.closest('[data-rvmake]')) { S.trash.tasks = S.trash.tasks.filter(x => x.id !== REVIEW_ID); const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { review: false }); ensureReview(); return; }
+      if (e.target.closest('[data-rvdone]')) {
+        const t = reviewTask(); snapshot();
+        if (t && !t.done) { finishTask(t); if (t.due < todayISO()) { const day = (t.recur.byDay || [4])[0]; t.due = reviewNext(day, t.time || '09:00'); t.reminder = t.due + 'T' + (t.time || '09:00'); } } // missed a few weeks: the next one from today
+        save(); setView('myday'); toast(t ? 'Review done. Next one: ' + D.dueLabel(t.due) : 'Review done', true);
+      }
+    }, true);
+    $('#content').addEventListener('change', e => { if (ui.view === 'review' && (e.target.id === 'rvDay' || e.target.id === 'rvTime')) setReviewWhen(Number($('#rvDay').value), $('#rvTime').value); });
+    setTimeout(ensureReview, 15000);
+  }
   const MORE_KEY = 'tally-more-open';
   // The order of the pages under More: yours (drag them), kept in a synced item 'appcfg'; pages added later go at the end
   const appCfgItem = create => { let it = S.tasks.find(t => t.type === 'appcfg'); if (!it && create) it = newTask({ id: 'appcfg', type: 'appcfg', title: 'App settings', cfg: {} }); return it || null; };
@@ -921,7 +975,7 @@
     side.addEventListener('click', e => { if (eat && e.target.closest('.nav-sub')) { e.stopPropagation(); e.preventDefault(); eat = false; } }, true);
     side.addEventListener('contextmenu', e => { if (e.target.closest('.nav-sub')) e.preventDefault(); });
   }
-  const moreOpen = () => { try { return localStorage.getItem(MORE_KEY) === '1'; } catch (e) { return false; } };
+  const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
   function renderSide() {
     let h = '<nav class="nav">';
     const overdue = open().filter(t => t.due && t.due < todayISO()).length;
@@ -995,6 +1049,7 @@
       meta.push('<span class="' + cls + '">' + I.cal + esc(D.dueLabel(t.due)) + (t.time ? ' ' + D.fmtTime(t.time) : '') + '</span>');
     }
     if (t.recur) meta.push('<span>' + I.repeat + esc(D.recurText(t.recur)) + '</span>');
+    if (t.id === REVIEW_ID && !t.done) meta.push('<button type="button" class="chipbtn revgo" data-reviewgo="1">Start review</button>');
     if (notStarted(t) && !t.done) meta.push('<span class="later-lbl">' + I.up + 'Starts ' + esc(D.dueLabel(t.start)) + '</span>');
     if (isWaiting(t)) meta.push(waitChip(t));
     if (t.reminder && !t.done && !t.expFor && !(isWaiting(t) && nudgeRem(t))) meta.push('<span>' + I.bell + esc(D.reminderLabel(t.reminder)) + '</span>');
@@ -1103,9 +1158,11 @@
         section('Later', sortTasks(o.filter(t => t.due > T7)), opt);
       if (!html) html = empty('All clear', 'Nothing to do. Type a task in the box above to add one.');
       const nTrash = viewCount('trash');
-      actions = '<button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>';
+      actions = '<button type="button" class="chipbtn" data-view="review">' + I.check + 'Weekly review</button><button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>';
       const weekAgo = Date.now() - 7 * 86400000;
       html += section('Completed in the last 7 days', S.tasks.filter(t => t.done && taskInScope(t) && t.doneAt > weekAgo).sort((a, b) => b.doneAt - a.doneAt), { key: 'log', showList: multi });
+    } else if (v === 'review') {
+      ({ title, sub, html, actions } = renderReview(o, T));
     } else if (v === 'calendar') {
       title = 'Calendar'; html = renderCalendar();
     } else if (v === 'done') {
@@ -1683,10 +1740,11 @@
         '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>' +
-        (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this device, once per browser session)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
+        (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this computer)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
         '<button type="button" data-mact="donesound">' + I.check + (S.settings.doneSound === false ? 'Sound when a task is done: off' : 'Sound when a task is done: on') + '</button>' +
         '<div class="mlabel">Your data</div>' + (syncAvailable() ? (sync.user ? '<button type="button" data-mact="signout">' + I.x + 'Sign out of sync (' + esc(sync.user.email || '') + ')</button>' : '<button type="button" data-mact="signin">' + I.repeat + 'Turn on sync\u2026</button>') : '') +
-        (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts, WhatsApp & KakaoTalk in My Day\u2026</button>' : '') +
+        (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts in My Day\u2026</button>' : '') +
+        '<button type="button" data-mact="review">' + I.check + 'Weekly review\u2026</button>' +
         '<button type="button" data-mact="emailtasks">' + I.inbox + 'Turn emails into tasks\u2026</button>' +
         '<button type="button" data-mact="feed">' + I.cal + 'Show tasks in Outlook or Google\u2026</button>' +
         '<button type="button" data-mact="outlook">' + I.cal + (olOn() ? 'Outlook meetings: shown\u2026' : 'Show my Outlook meetings\u2026') + '</button>' +
@@ -1987,7 +2045,7 @@
       const sc = e.target.closest('[data-scope]'); if (sc) { S.settings.scope = sc.dataset.scope; save(); if (ui.view.startsWith('list:') && !listInScope(listById(ui.view.slice(5)))) ui.view = 'myday'; render(); return; }
       const mb = e.target.closest('[data-menu]'); if (mb) { e.stopPropagation(); ui.menu = ui.menu && ui.menu.key === mb.dataset.menu ? null : { key: mb.dataset.menu, rect: mb.getBoundingClientRect() }; renderMenu(); return; }
       const gt = e.target.closest('[data-gtoggle]'); if (gt) { ui.collapsed[gt.dataset.gtoggle] = !ui.collapsed[gt.dataset.gtoggle]; renderSide(); return; }
-      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); try { localStorage.setItem(MORE_KEY, wasOpen ? '0' : '1'); } catch (x) { } if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
+      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
       const nl = e.target.closest('[data-newlist]'); if (nl) { ui.editing = { type: 'newlist', groupId: nl.dataset.newlist || null }; if (nl.dataset.newlist) ui.collapsed[nl.dataset.newlist] = false; renderSide(); return; }
       if (e.target.closest('#newGroup')) { ui.editing = { type: 'newgroup' }; renderSide(); return; }
       if (e.target.closest('#syncSignIn')) { openSignIn(); return; }
@@ -2028,6 +2086,7 @@
       const hc = e.target.closest('[data-holc]'); if (hc) { const h = holSettings(); h[hc.dataset.holc] = !h[hc.dataset.holc]; S.settings.hol = h; delete S.settings.holidays; save(); renderMenu(); renderMain(); if (h[hc.dataset.holc]) refreshHolidays(true); return; }
       const tcb = e.target.closest('[data-tcolor]'); if (tcb) { const [k, cn] = tcb.dataset.tcolor.split(':'); S.settings.typeColors = Object.assign({}, S.settings.typeColors, { [k]: cn }); save(); applyTypeColors(); renderMenu(); renderMain(); return; }
       if (ma && ma.dataset.mact === 'bdayrem') { S.settings.bdayRemind = S.settings.bdayRemind === false ? true : false; save(); renderMenu(); pushRefresh(false); return; }
+      if (ma && ma.dataset.mact === 'review') { ui.menu = null; setView('review'); return; }
       if (ma && ma.dataset.mact === 'emailtasks') { ui.menu = null; renderMenu(); openEmailTasks(); return; }
       if (ma && ma.dataset.mact === 'applock') { const on = !appLockWanted(); if (!on && !vault.key) { ui.menu = null; renderMenu(); toast('Unlock first, then turn the lock off.'); return; } try { localStorage.setItem(APPLOCK_KEY, on ? '1' : '0'); } catch (x) { } renderMenu(); toast(on ? 'Tally will ask for your passphrase when it opens' : 'Tally opens without a passphrase on this device'); return; }
       if (ma && ma.dataset.mact === 'donesound') { S.settings.doneSound = S.settings.doneSound === false; save(); renderMenu(); if (S.settings.doneSound) playDone(); return; }
@@ -2896,8 +2955,9 @@
   const appLockWanted = () => { try { const v = localStorage.getItem(APPLOCK_KEY); return v === null ? !onPhone() : v === '1'; } catch (e) { return !onPhone(); } };
   const appLockOn = () => appLockWanted() && !!vaultItem();
   const SESS = 'tally_unl';
-  const sessMark = on => { try { document.cookie = SESS + '=' + (on ? '1' : '; max-age=0') + '; path=/; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { } };
-  const sessHas = () => { try { return document.cookie.split(';').some(c => c.trim() === SESS + '=1'); } catch (e) { return false; } };
+  // Marked for this Tally window only: a refresh doesn't ask again, closing Tally and opening it again does
+  const sessMark = on => { try { if (on) sessionStorage.setItem(SESS, '1'); else sessionStorage.removeItem(SESS); } catch (e) { } };
+  const sessHas = () => { try { return sessionStorage.getItem(SESS) === '1'; } catch (e) { return false; } };
   function keyDb() { return new Promise((res, rej) => { const r = indexedDB.open('tally-key', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
   async function keyStore(v) { try { const db = await keyDb(); await new Promise((res, rej) => { const tx = db.transaction('k', 'readwrite'); if (v) tx.objectStore('k').put(v, 'vault'); else tx.objectStore('k').delete('vault'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { } }
   async function keyLoad() { try { const db = await keyDb(); return await new Promise(res => { const r = db.transaction('k').objectStore('k').get('vault'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
@@ -2916,7 +2976,7 @@
     let el = $('#applock'); if (!el) { el = document.createElement('div'); el.id = 'applock'; el.className = 'applock'; document.body.appendChild(el); }
     if (!el.hidden && el.innerHTML) return;
     el.innerHTML = '<form class="applock-box" id="alForm" autocomplete="on"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4" fill="none" stroke="#13923f" stroke-width="2.4" stroke-linecap="round"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6" fill="none" stroke="#13923f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h2>Tally is locked</h2>' +
-      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg">Asked once each time you open your browser.</p></form>';
+      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg">Asked each time you open Tally on a computer.</p></form>';
     el.hidden = false; document.body.classList.add('applocked');
     $('#alForm').onsubmit = e => { e.preventDefault(); appUnlock(); };
     setTimeout(() => { const i = $('#alPass'); if (i) i.focus(); }, 50);
@@ -2941,7 +3001,7 @@
     ui.vaultDone = done || null;
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="vTitle"><div class="sheet-head"><h2 id="vTitle">' + (setup ? 'Choose a passphrase for locked items' : 'Unlock locked items') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
       (setup ? '<p>Locked notes and documents are scrambled on this computer before they sync, so nobody can read them without this passphrase, not even the database. Locked items stay locked on every computer and open with the same passphrase.</p><p><b>Write it down somewhere safe.</b> If you forget it, locked items can’t be recovered.</p>'
-        : '<p>Enter your passphrase. ' + (onPhone() ? 'This phone remembers it after that.' : 'Tally remembers it until you close the browser.') + '</p>') +
+        : '<p>Enter your passphrase. ' + (onPhone() ? 'This phone remembers it after that.' : 'Tally remembers it until you close it.') + '</p>') +
       '<input type="password" class="ctl" id="vPass" autocomplete="' + (setup ? 'new-password' : 'current-password') + '" placeholder="Passphrase" aria-label="Passphrase">' +
       (setup ? '<input type="password" class="ctl" id="vPass2" autocomplete="new-password" placeholder="Type it again" aria-label="Type the passphrase again" style="margin-top:8px">' : '') +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><button type="button" class="chipbtn solid" id="vGo">' + (setup ? 'Set passphrase' : 'Unlock') + '</button><span class="hint" id="vMsg"></span></div></div></div>';
@@ -6445,7 +6505,7 @@
       '<div class="hint">' + (nudgeDue(t) ? 'Time to follow up.' : 'Next nudge ' + esc(D.dueLabel(w.nudge)) + '.') + (w.count ? ' Followed up ' + w.count + ' time' + (w.count === 1 ? '' : 's') + (w.last ? ', last ' + esc(shortDate(w.last)) : '') + '.' : '') + '</div>' +
       '<div class="row-btns"><button type="button" class="chipbtn' + (nudgeDue(t) ? ' solid' : '') + '" data-wait="nudged">Followed up</button><select class="ctl" id="wEvery" aria-label="Nudge every">' + WAIT_DAYS.map(([d, n]) => '<option value="' + d + '"' + (w.every === d ? ' selected' : '') + '>Nudge every ' + n + '</option>').join('') + '</select><button type="button" class="chipbtn" data-wait="stop">Stop waiting</button></div></div>';
   }
-  /* ---------- Texts & WhatsApp in My Day ----------
+  /* ---------- Texts in My Day ----------
      The phone (MacroDroid) sends each new message to /api/msg; the server files one item per sender
      (type:'msg': src 'sms'|'wa', from, name, person, msgs [{at, text}], last, reminder = a nudge an hour later).
      People: "Reply to Ravi" at the top of My Day until Replied. Businesses: a folded "Other texts" list, gone after 7 days. */
@@ -6508,12 +6568,12 @@
   }
   // Business texts go after a week; unanswered ones from people after 30 days
   function tidyMsgs() {
-    const now = Date.now(), old = S.tasks.filter(t => isMsg(t) && (t.last || 0) < now - (t.person ? 30 : 7) * 86400000);
+    const now = Date.now(), old = S.tasks.filter(t => isMsg(t) && (t.src === 'wa' || t.src === 'kt' || (t.last || 0) < now - (t.person ? 30 : 7) * 86400000)); // WhatsApp and KakaoTalk were dropped (Nov 2026): texts only
     if (!old.length) return;
     S.tasks = S.tasks.filter(t => !old.includes(t)); save(); if (ui.view === 'myday') renderMain();
   }
 
-  // Settings → Texts & WhatsApp in My Day: the private link for the phone, and how to set up MacroDroid
+  // Settings → Texts in My Day: the private link for the phone, and how to set up MacroDroid
   async function getMsgToken(reset) {
     const tbl = () => sync.client.from('msg_tokens');
     const { data, error } = await tbl().select('token,tz').maybeSingle();
@@ -6527,11 +6587,9 @@
   }
   function copyText(v, what) { try { navigator.clipboard.writeText(v).then(() => toast(what + ' copied'), () => toast('Couldn’t copy. Press and hold to copy instead.')); } catch (e) { toast('Couldn’t copy. Press and hold to copy instead.'); } }
   const MSG_BODY_SMS = '{"src":"sms","from":"{sms_number}","name":"{sms_name}","text":"{sms_message}"}';
-  const MSG_BODY_WA = '{"src":"wa","from":"{not_title}","name":"","text":"{not_text}"}';
-  const MSG_BODY_KT = '{"src":"kt","from":"{not_title}","name":"","text":"{not_text}"}';
   async function openMsgSetup() {
     const el = $('#sheet');
-    const shell = inner => '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="msTitle"><div class="sheet-head"><h2 id="msTitle">Texts, WhatsApp & KakaoTalk in My Day</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' + inner + '</div></div>';
+    const shell = inner => '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="msTitle"><div class="sheet-head"><h2 id="msTitle">Texts in My Day</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' + inner + '</div></div>';
     if (!syncReady()) { el.innerHTML = shell('<p>Messages arrive through your synced account, so turn on sync first (bottom left). Then come back here.</p>'); el.hidden = false; return; }
     el.innerHTML = shell('<p>Getting your private link…</p>'); el.hidden = false;
     let token;
@@ -6548,7 +6606,7 @@
     const link = location.origin + '/api/msg?t=' + token;
     const copyRow = (id, label, v) => '<div class="field"><label for="' + id + '">' + label + '</label><div style="display:flex;gap:8px"><input class="ctl" id="' + id + '" readonly value="' + esc(v) + '"><button type="button" class="chipbtn solid" data-mscopy="' + id + '">Copy</button></div></div>';
     el.innerHTML = shell(
-      '<p>New texts, WhatsApp and KakaoTalk messages show up at the top of <b>My Day</b>. From a person: <b>Reply to …</b> until you tap Replied, with a reminder an hour later (overnight ones at 6am). From businesses (banks, deliveries, du): a folded <b>Other texts</b> list that clears itself after a week. One-time codes are thrown away by Tally’s server, never saved.</p>' +
+      '<p>New texts show up at the top of <b>My Day</b>. From a person: <b>Reply to …</b> until you tap Replied, with a reminder an hour later (overnight ones at 6am). From businesses (banks, deliveries, du): a folded <b>Other texts</b> list that clears itself after a week. One-time codes are thrown away by Tally’s server, never saved.</p>' +
       copyRow('msLink', 'Your private link for MacroDroid', link) +
       '<span class="hint">Anyone with this link could put messages into your Tally. Don’t share it.</span>' +
       '<p style="margin-top:10px"><button type="button" class="chipbtn" id="msTest">Send a test message</button> <span class="hint" id="msMsg"></span></p>' +
@@ -6559,21 +6617,8 @@
         '<li>In the request’s <b>Body</b>, set the content type to <b>text/plain</b> and paste this:</li></ol>' +
       copyRow('msBodySms', 'Body for texts', MSG_BODY_SMS) +
       '<ol class="howto" start="5"><li>Save the macro (the tick).</li></ol>' +
-      '<h3>On your phone: WhatsApp</h3><ol class="howto">' +
-        '<li>Add another macro, <b>WhatsApp to Tally</b>.</li>' +
-        '<li><b>Triggers +</b> → <b>Device Events</b> → <b>Notification</b> → <b>Notification Received</b> → pick <b>WhatsApp</b> → <b>Any Content</b>. Allow notification access.</li>' +
-        '<li><b>Actions +</b> → <b>HTTP Request</b>, the same as above (POST, your link, <b>text/plain</b>), with this body:</li></ol>' +
-      copyRow('msBodyWa', 'Body for WhatsApp', MSG_BODY_WA) +
-      '<p class="hint">WhatsApp only shows what its notification shows: muted chats don’t come through and very long messages are cut short. <b>If WhatsApp is open on your computer</b> (WhatsApp Web or the desktop app), the phone stays quiet, so nothing reaches Tally. The same if you’re in WhatsApp on the phone when it arrives.</p>' +
-      '<h3>On your phone: KakaoTalk</h3><ol class="howto">' +
-        '<li>Add a third macro, <b>KakaoTalk to Tally</b>.</li>' +
-        '<li><b>Triggers +</b> → <b>Device Events</b> → <b>Notification</b> → <b>Notification Received</b> → pick <b>KakaoTalk</b> → <b>Any Content</b>.</li>' +
-        '<li><b>Actions +</b> → <b>HTTP Request</b>, the same as above (POST, your link, <b>text/plain</b>), with this body:</li></ol>' +
-      copyRow('msBodyKt', 'Body for KakaoTalk', MSG_BODY_KT) +
-      '<p class="hint">KakaoTalk needs one update in Supabase if you set texts up before November 29, 2026: <button type="button" class="linkbtn" id="msSql2">copy the setup SQL</button>, then Supabase → SQL Editor → New query → paste → Run. Your link stays the same. In KakaoTalk, notifications must be on and show the message (KakaoTalk → Settings → Notifications → Message preview).</p>' +
-      '<h3>Keep it running</h3><p style="margin-top:0">Tally doesn’t need to be open on any device: the phone sends each message straight to Tally’s server, and it’s waiting in My Day when you open Tally. Only MacroDroid has to keep running. Android may put it to sleep: phone <b>Settings → Apps → MacroDroid → Battery</b> → <b>Unrestricted</b>. If messages stop, open MacroDroid and check the macros are switched on.</p>' +
-      '<h3>Stop</h3><p style="margin-top:0"><button type="button" class="linkbtn" id="msReset">Make a new link</button>. The old one stops working right away (then paste the new one into every macro).</p>');
-    $('#msSql2').onclick = async () => { try { const r = await fetch('/supabase/messages.sql', { cache: 'no-store' }); if (!r.ok) throw 0; copyText(await r.text(), 'Setup SQL'); } catch (e) { toast('Couldn’t load the SQL. Reload Tally and try again.'); } };
+      '<h3>Keep it running</h3><p style="margin-top:0">Tally doesn’t need to be open on any device: the phone sends each text straight to Tally’s server, and it’s waiting in My Day when you open Tally. Only MacroDroid has to keep running. Android may put it to sleep: phone <b>Settings → Apps → MacroDroid → Battery</b> → <b>Unrestricted</b>. If texts stop, open MacroDroid and check the macro is switched on.</p>' +
+      '<h3>Stop</h3><p style="margin-top:0"><button type="button" class="linkbtn" id="msReset">Make a new link</button>. The old one stops working right away (then paste the new one into the macro).</p>');
     el.querySelectorAll('[data-mscopy]').forEach(b => b.onclick = () => copyText($('#' + b.dataset.mscopy).value, b.closest('.field').querySelector('label').textContent));
     $('#msTest').onclick = async () => {
       const m = $('#msMsg'); m.textContent = 'Sending…';
@@ -6586,7 +6631,7 @@
     };
     $('#msReset').onclick = async () => {
       if (!$('#msReset').dataset.sure) { $('#msReset').dataset.sure = '1'; $('#msReset').textContent = 'Click again to confirm: make a new link'; return; }
-      try { await getMsgToken(true); openMsgSetup(); toast('New link made. Paste it into every macro.'); } catch (err) { toast(err.message || String(err)); }
+      try { await getMsgToken(true); openMsgSetup(); toast('New link made. Paste it into the macro.'); } catch (err) { toast(err.message || String(err)); }
     };
   }
   function bindMsgs() {
@@ -6608,7 +6653,7 @@
      Each expense is an item type:'spend': title (shop or what), amt, cur, cat, day (ISO), kind 'out'|'in', via, note;
      from a bank text also acct (how the bank names the card/account) and key (the text it came from).
      One item type:'spendcfg' holds cfg: accts {acct: 'personal'|'work'}, labels {acct: 'Debit card …8938'}, cats {shop name: category}.
-     Bank texts arrive as "Other texts" (Texts & WhatsApp); spendScan turns them into expenses. Work cards and accounts are skipped;
+     Bank texts arrive as "Other texts" (Texts in My Day); spendScan turns them into expenses. Work cards and accounts are skipped;
      a card or account seen for the first time waits for you to say which it is. Ids come from the text, so two devices never double up. */
   const SP = window.TallySpend;
   function spCfg(create) {
@@ -6660,7 +6705,10 @@
   const SP_USD = 3.67;
   const spAed = t => { const c = t.cur || 'AED', a = Number(t.amt || 0); return c === 'AED' ? a : c === 'USD' ? Math.round(a * SP_USD * 100) / 100 : null; };
   // Your categories (Spending → Edit categories). Bank texts are sorted into the built-in kinds, then mapped to yours.
-  const spCats = () => { const l = spCfg().catList; return Array.isArray(l) && l.length ? l : SP.CATS.slice(); };
+  const abc = a => a.slice().sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
+  const spCats = () => { const l = spCfg().catList; return abc(Array.isArray(l) && l.length ? l : SP.CATS); }; // always A to Z
+  // Paid with: A to Z (Cash, BofA Visa, Bank transfer, and your personal bank cards)
+  const spVias = cfg => abc([...new Set(['Bank transfer', 'BofA Visa', 'Cash'].concat(Object.entries(cfg.labels).filter(([a]) => cfg.accts[a] === 'personal').map(([, l]) => l)))]);
   function spCatFor(c) {
     const cfg = spCfg(), list = spCats(); let x = c;
     for (let i = 0; i < 5 && cfg.catMap && cfg.catMap[x]; i++) x = cfg.catMap[x]; // renamed or merged
@@ -6720,7 +6768,7 @@
     try { if (d.amt || d.what) localStorage.setItem(SP_DRAFT, JSON.stringify(d)); else localStorage.removeItem(SP_DRAFT); } catch (e) { }
   }
   function spAddHtml() {
-    const cfg = spCfg(), vias = [...new Set(['Cash', 'Card', 'Bank transfer'].concat(Object.entries(cfg.labels).filter(([a]) => cfg.accts[a] === 'personal').map(([, l]) => l)))];
+    const cfg = spCfg(), vias = spVias(cfg);
     let dr = spDraft(); if (dr.at && Date.now() - dr.at > 3 * 86400000) dr = {}; // a draft from days ago: start fresh
     if (dr.picked) ui.spCatPicked = true;
     const last = dr.via || ui.spVia || 'Cash', day = dr.day || (spMonth() === todayISO().slice(0, 7) ? todayISO() : spMonth() + '-01'), cur = dr.cur || ui.spCur || 'AED';
@@ -6826,7 +6874,7 @@
   }
   function openSpendEdit(id) {
     const t = id === 'new' ? null : taskById(id), x = t || { title: '', amt: '', cur: 'AED', cat: spCats()[0], day: todayISO(), kind: 'out', via: 'Cash', note: '' };
-    const cfg = spCfg(), vias = [...new Set(['Cash', 'Card', 'Bank transfer'].concat(Object.entries(cfg.labels).filter(([a]) => cfg.accts[a] === 'personal').map(([, l]) => l)))];
+    const cfg = spCfg(), vias = spVias(cfg);
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">' + (t ? 'Edit' : 'Add spending') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       '<div class="field"><label for="spAmt">Amount</label><div style="display:flex;gap:8px"><select class="ctl" id="spCur" style="width:auto">' + ['AED', 'USD'].concat(['AED', 'USD'].includes(x.cur) ? [] : [x.cur]).map(c => '<option' + (c === x.cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="spAmt" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(x.amt) + '"></div></div>' +
@@ -6886,6 +6934,11 @@
       const [t, ...ls] = hit.dataset.tip.split('|'); tip.innerHTML = '<b>' + t + '</b>' + ls.map(l => '<span>' + l + '</span>').join('');
       tip.hidden = false; const box = $('.fcdash').getBoundingClientRect(); tip.style.left = Math.min(box.width - 180, e.clientX - box.left + 14) + 'px'; tip.style.top = (e.clientY - box.top + 14) + 'px';
     });
+    setTimeout(() => { // "Card" became "BofA Visa" (Nov 2026): expenses you added by hand follow
+      const xs = spItems().filter(t => t.via === 'Card' && !t.acct); if (xs.length) { xs.forEach(t => { t.via = 'BofA Visa'; }); save(); if (ui.view === 'spend') renderMain(); }
+      if (ui.spVia === 'Card') ui.spVia = 'BofA Visa';
+      try { const d = JSON.parse(localStorage.getItem(SP_DRAFT) || 'null'); if (d && d.via === 'Card') { d.via = 'BofA Visa'; localStorage.setItem(SP_DRAFT, JSON.stringify(d)); } } catch (e) { }
+    }, 6000);
     setTimeout(spendScan, 3000); setInterval(spendScan, 60000);
   }
 
@@ -7109,7 +7162,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); bindReview(); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }

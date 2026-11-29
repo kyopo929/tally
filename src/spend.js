@@ -72,7 +72,7 @@
     const amount = num(am[1]); if (!(amount > 0)) return null;
     s = (s.slice(0, am.index) + ' ' + s.slice(am.index + am[0].length)).replace(/\s+/g, ' ').trim();
     let via = 'Cash';
-    const vm = /\b(cash|card|transfer)\b/i.exec(s); if (vm) { via = vm[1].toLowerCase() === 'cash' ? 'Cash' : vm[1].toLowerCase() === 'card' ? 'Card' : 'Bank transfer'; s = (s.slice(0, vm.index) + s.slice(vm.index + vm[0].length)).replace(/\s+/g, ' ').trim(); }
+    const vm = /\b(cash|card|visa|bofa|transfer)\b/i.exec(s); if (vm) { via = vm[1].toLowerCase() === 'cash' ? 'Cash' : vm[1].toLowerCase() === 'transfer' ? 'Bank transfer' : 'BofA Visa'; s = (s.slice(0, vm.index) + s.slice(vm.index + vm[0].length)).replace(/\s+/g, ' ').trim(); }
     const name = s ? s.charAt(0).toUpperCase() + s.slice(1) : (kind === 'in' ? 'Money in' : 'Expense');
     return { kind, amount, cur, name, via, cat: kind === 'in' ? 'Other' : categorize(name) };
   }

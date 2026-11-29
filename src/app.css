@@ -1601,3 +1601,12 @@ body.applocked .app { visibility: hidden; }
 .ko-opts select[data-kocfg="rev"] { width: auto; max-width: 100%; }
 .nav-sub > .nav-item { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .nav-sub > .nav-item.nav-dragging { background: var(--accent-soft); box-shadow: var(--shadow); cursor: grabbing; opacity: .9; }
+
+/* Weekly review */
+.rv-when { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 4px 0 6px; }
+.rv-when .ctl { width: auto; }
+.rv-how { margin: 0 0 8px; }
+.rv-clear { display: flex; align-items: center; gap: 6px; margin: 4px 0 10px; }
+.rv-clear svg { width: 14px; height: 14px; color: var(--accent); }
+.rv-finish { margin: 18px 0 30px; }
+.chipbtn.revgo { padding: 1px 8px; font-size: 12px; min-height: 0; }

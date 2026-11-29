@@ -29,6 +29,11 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Emails to tasks: share text to Tally from the phone (it asks: task for today, task, or note), or the "+ Task" bookmark (Settings → Turn emails into tasks) on Outlook on the web or any page (`/?task=…&notes=…&url=…`).
 - Korean: no card count in My Day; "+ Heard it" removed; meanings filled in automatically (your cards and the word packs, matched to the dictionary form by `stems()` in `src/korean.js`, else `/api/translate`), example sentences translated and saved on the card (`ko.exEn`); Directions setting (both ways) and an "English → Korean" session button.
 
+- Weekly review: one repeating task (id `weekly-review`, Thursday 9am to start, made once per account; the flag is in `appcfg`). Its "Start review" button (also All tasks and Settings) opens a page of overdue, undated, waiting and next-7-days tasks; day and time are changed there. "Finish review" moves it to the next week.
+- The computer passphrase is asked each time Tally opens (sessionStorage mark, so a refresh doesn't ask). More starts folded each time.
+- Texts only: WhatsApp and KakaoTalk were turned off (`api/_msg.js` skips them; old ones are cleared from My Day).
+- Spending categories and "Paid with" are A to Z; "Card" is now "BofA Visa" (also `visa`/`bofa`/`card` in the add box).
+
 Live app: https://tally-ntqo.vercel.app (Vercel redeploys on every push to `main`).
 
 ## Your own copy
