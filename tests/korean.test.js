@@ -60,5 +60,16 @@ eq('timestamp on the same line', K.parseTranscript('0:12 밥 먹었어?\n0:15 (�
 eq('srt', K.parseTranscript('1\n00:00:01,000 --> 00:00:03,000\n<i>어차피 늦었어</i>\n\n2\n00:00:04,000 --> 00:00:06,000\n- 천천히 가자\nHello'), ['어차피 늦었어', '천천히 가자']);
 eq('vtt', K.parseTranscript('WEBVTT\nKind: captions\nLanguage: ko\n\n00:00.000 --> 00:02.000\n♪ 괜찮아 ♪'), ['괜찮아']);
 
+// a word from a sentence → its dictionary form (the first candidate a dictionary has wins)
+const first = (w, dict) => K.stems(w).find(x => dict.includes(x));
+eq('particle', first('의혹이', ['의혹']), '의혹');
+eq('object particle', first('대책을', ['대책', '대다']), '대책');
+eq('되다 past', first('제기됐다', ['제기되다', '제기']), '제기되다');
+eq('하다 past', first('발표했다', ['발표하다', '발표']), '발표하다');
+eq('ㅂ irregular', first('새로운', ['새롭다', '새로']), '새롭다');
+eq('contracted 가다', first('갔어', ['가다']), '가다');
+eq('보다', first('봤어', ['보다']), '보다');
+eq('no cutting below half', K.stems('새로운').includes('사다'), false);
+
 console.log(fail ? fail + ' failed' : 'All Korean tests passed');
 process.exit(fail ? 1 : 0);

@@ -1,4 +1,4 @@
--- Texts & WhatsApp → Tally. Paste into Supabase → SQL Editor → New query → Run (once).
+-- Texts, WhatsApp & KakaoTalk → Tally. Paste into Supabase → SQL Editor → New query → Run (once).
 -- Your phone (MacroDroid) sends each new text to /api/msg with your private link; this files it in Tally
 -- as one "Reply to <name>" item per sender, which syncs to all your devices like a task.
 
@@ -31,7 +31,7 @@ declare
 begin
   select user_id, tz into u, z from public.msg_tokens where token = p_token and length(p_token) >= 24;
   if u is null then raise exception 'not allowed'; end if;
-  src := case when p_src = 'wa' then 'wa' else 'sms' end;
+  src := case when p_src in ('wa', 'kt') then p_src else 'sms' end;
   who := left(coalesce(nullif(btrim(p_name), ''), nullif(btrim(p_from), ''), 'Unknown'), 80);
   body := left(coalesce(p_text, ''), 1500);
   if btrim(body) = '' then return 'dup'; end if;
@@ -41,7 +41,7 @@ begin
   if cur is null and (select count(*) from public.items where user_id = u and kind = 'task' and not deleted and data->>'type' = 'msg') >= 300 then return 'full'; end if;
   msgs := coalesce(cur->'msgs', '[]'::jsonb);
   lastm := msgs->(jsonb_array_length(msgs) - 1);
-  -- WhatsApp updates the same notification as more messages arrive: don't file a message twice
+  -- WhatsApp and KakaoTalk update the same notification as more messages arrive: don't file a message twice
   if lastm is not null and lastm->>'text' = body and now_ms - (lastm->>'at')::bigint < 15 * 60000 then return 'dup'; end if;
   msgs := msgs || jsonb_build_array(jsonb_build_object('at', now_ms, 'text', body));
   -- keep the last 12 from a person, 40 from a business (bank texts wait there until Tally turns them into expenses)

@@ -1575,3 +1575,27 @@ body.onspend .qamode, body.onspend .qa-wrap { display: none; }
 .sc-del .sc-to { width: auto; }
 .sc-add { display: flex; gap: 8px; }
 .sc-add .chipbtn { display: inline-flex; align-items: center; gap: 4px; }
+
+/* Sidebar: Payments, Spending and Korean folded under More */
+.nav-more .more-chev { display: inline-flex; color: var(--muted); }
+.nav-more .more-chev svg { width: 14px; height: 14px; transition: transform .15s; }
+.nav-more[aria-expanded="false"] .more-chev svg { transform: rotate(-90deg); }
+.nav-sub { padding-left: 14px; }
+.view-actions .chipbtn { white-space: nowrap; }
+
+/* App lock: covers everything until the passphrase is in */
+.applock { position: fixed; inset: 0; z-index: 9999; background: var(--bg); display: grid; place-items: center; padding: 24px; }
+.applock[hidden] { display: none; }
+.applock-box { display: flex; flex-direction: column; align-items: center; gap: 12px; width: min(320px, 100%); }
+.applock-box .brand-mark svg { width: 44px; height: 44px; }
+.applock-box h2 { margin: 0 0 4px; font-size: 20px; }
+.applock-box .ctl, .applock-box .chipbtn { width: 100%; justify-content: center; }
+.applock-box .hint { min-height: 1.2em; margin: 0; }
+body.applocked .app { visibility: hidden; }
+.ko-exen { color: var(--ink); opacity: .78; font-size: 15px; font-style: italic; margin-top: 4px; }
+.ko-go .chipbtn + .chipbtn { margin-left: 8px; }
+.sp-charthead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+.sp-charthead h4 { margin: 0; }
+.sp-by button { padding: 4px 10px; font-size: 12.5px; }
+.sp-avg { margin: 4px 0 0; }
+.ko-opts select[data-kocfg="rev"] { width: auto; max-width: 100%; }

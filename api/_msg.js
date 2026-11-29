@@ -39,12 +39,21 @@ function isCode(text) {
 // WhatsApp notifications that aren't a message from someone
 const WA_SKIP = /^(\d+ new messages?|\d+ messages? from \d+ chats?|checking for new messages|whatsapp web is (currently )?active|incoming (voice|video) call|ongoing (voice|video) call|calling…?|ringing…?|backup in progress.*|you have new messages|waiting for this message.*)$/i;
 
+// KakaoTalk notifications that aren't a message from someone (summaries, calls, the app itself)
+const KT_SKIP = /^(\d+\s*개의 (새로운 )?메시지.*|새로운 메시지가 (있습니다|도착했습니다).*|\d+ new messages?.*|카카오톡 (실행 중|사용 중).*|보이스톡.*|페이스톡.*|(incoming|missed) (voice|face) ?talk.*)$/i;
+
 // What to file: { skip: reason } or { src, from, name, text, person }
 function classify(m) {
-  const src = /wa|whatsapp/i.test(m.src) ? 'wa' : 'sms';
+  const src = /kakao|^kt$/i.test(m.src) ? 'kt' : /wa|whatsapp/i.test(m.src) ? 'wa' : 'sms';
   let from = m.from, name = m.name, text = m.text;
   if (!text) return { skip: 'empty' };
   if (isCode(text)) return { skip: 'code' };
+  if (src === 'kt') {
+    from = (from || name).replace(/\s*\(\d+\)\s*$/, '').trim(); // KakaoTalk only gives the notification title (a name, or a group chat's name)
+    if (!from || /^(kakaotalk|카카오톡)$/i.test(from) || KT_SKIP.test(text.trim())) return { skip: 'summary' };
+    if (/^(사진|photo)(을)? ?(보냈습니다)?\.?$/i.test(text.trim()) || /^사진(을)? 보냈습니다/.test(text.trim())) text = 'Sent a photo';
+    return { src, from, name: from, text, person: true };
+  }
   if (src === 'wa') {
     from = from || name; // WhatsApp only gives the notification title (a name, or a group with the sender)
     from = from.replace(/\s*\(\d+ (new )?messages?\)\s*$/i, '').trim();

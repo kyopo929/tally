@@ -614,8 +614,9 @@
   const SIDE_NAME = Object.fromEntries(SIDE_DEFS);
   const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+  // Kept in the synced settings (so a browser clearing its storage can't wipe them), with this computer's copy as a fallback
   function sideCfg() {
-    const c = lsGet(SIDE_KEY, {}), def = SIDE_DEFS.map(d => d[0]);
+    const it = sideItem(), c = (it && it.cfg) || lsGet(SIDE_KEY, {}), def = SIDE_DEFS.map(d => d[0]);
     const order = (c.order || []).filter(v => def.includes(v)); def.forEach(v => { if (!order.includes(v)) order.push(v); });
     let syms = c.syms; if (!syms) { try { syms = (localStorage.getItem('tally-stock-symbols') || '').split(',').filter(Boolean); } catch (e) { syms = []; } } // from the first version
     const existing = c.off || (localStorage.getItem(NEWS_KEY) || localStorage.getItem('tally-stock-symbols') ? ['prayer'] : def); // new: all off
@@ -624,7 +625,11 @@
       clocks: c.clocks || [{ name: 'Los Angeles', tz: 'America/Los_Angeles' }, { name: 'Dubai', tz: 'Asia/Dubai' }, { name: 'Seoul', tz: 'Asia/Seoul' }],
       nTop: c.nTop || 5, nDubai: c.nDubai || 3, prayers: c.prayers || ['asr', 'maghrib', 'isha'] };
   }
-  function setSide(c) { lsSet(SIDE_KEY, { order: c.order, off: [...c.off], syms: c.syms, unit: c.unit, wx: c.wx, clocks: c.clocks, nTop: c.nTop, nDubai: c.nDubai, prayers: c.prayers }); }
+  // One synced item type:'sidecfg' holds them, like Korean's and Spending's settings
+  function sideItem(create) { let it = S.tasks.find(t => t.type === 'sidecfg'); if (!it && create) it = newTask({ id: 'sidecfg', type: 'sidecfg', title: 'Sidebar boxes', cfg: {} }); return it || null; }
+  function setSide(c) { const v = { order: c.order, off: [...c.off], syms: c.syms, unit: c.unit, wx: c.wx, clocks: c.clocks, nTop: c.nTop, nDubai: c.nDubai, prayers: c.prayers }; lsSet(SIDE_KEY, v); sideItem(true).cfg = v; save(); }
+  // First run of this version: copy this computer's boxes into the synced item
+  function sideMigrate() { if (!sideItem() && lsGet(SIDE_KEY, null)) { sideItem(true).cfg = lsGet(SIDE_KEY, {}); save(); } }
   let news = lsGet(NEWS_KEY, null);
   let newsBusy = false;
   const newsHost = () => location.protocol === 'https:' && !/claude/.test(location.hostname);
@@ -808,7 +813,7 @@
     const num = (id, val, max) => '<select class="ctl sbnum" id="' + id + '">' + Array.from({ length: max }, (_, k) => '<option' + (k + 1 === val ? ' selected' : '') + '>' + (k + 1) + '</option>').join('') + '</select>';
     const clocks = c.clocks.slice().sort((a, b) => tzOffset(a.tz) - tzOffset(b.tz));
     return '<div class="sheet narrow sbsheet" role="dialog" aria-modal="true" aria-labelledby="sbTitle"><div class="sheet-head"><h2 id="sbTitle">Sidebar boxes</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
-      '<div class="field"><span class="field-label">Show and order</span><p class="hint" style="margin:0 0 6px">Shown under Recently deleted on this computer. Tick a box to show it.</p><div class="pglist">' +
+      '<div class="field"><span class="field-label">Show and order</span><p class="hint" style="margin:0 0 6px">Shown at the bottom of the sidebar on computers. Tick a box to show it.</p><div class="pglist">' +
       c.order.map((v, k) => '<div class="pgrow' + (c.off.has(v) ? ' off' : '') + '"><label class="chk"><input type="checkbox" data-sbon="' + v + '"' + (c.off.has(v) ? '' : ' checked') + '> ' + esc(SIDE_NAME[v]) + '</label><span class="spacer"></span>' + arrows('sbmove', k, c.order.length, SIDE_NAME[v]) + '</div>').join('') + '</div></div>' +
       '<div class="field"><span class="field-label">Weather city</span><div class="pglist"><div class="pgrow"><b>' + esc(c.wx.label) + '</b></div></div>' + cityBox('wx', 'Change city: start typing, e.g. London') +
       '<div class="seg" role="group" aria-label="Temperature" style="margin-top:8px">' + [['C', '°C'], ['F', '°F']].map(([k, n]) => '<button type="button" data-sbunit="' + k + '" aria-pressed="' + (c.unit === k) + '">' + n + '</button>').join('') + '</div></div>' +
@@ -819,7 +824,7 @@
       '<div class="field"><span class="field-label">Prayer times to show</span><div class="praychk">' + PRAYERS.map(([k, n]) => '<label class="chk"><input type="checkbox" data-sbpray="' + k + '"' + (c.prayers.includes(k) ? ' checked' : '') + '> ' + n + '</label>').join('') + '</div></div>' +
       '<div class="field"><span class="field-label">How many stories</span><div class="sbnums"><label>Top stories ' + num('sbTop', c.nTop, 15) + '</label><label>Dubai ' + num('sbDubai', c.nDubai, 10) + '</label></div></div>' +
       (lsGet(HIDE_KEY, []).length ? '<button type="button" class="linkbtn" data-sbunhide="1">Show the ' + lsGet(HIDE_KEY, []).length + ' hidden news stories again</button>' : '') +
-      '<p class="hint">These settings are just for this computer.</p></div></div>';
+      '<p class="hint">These settings sync to your other computers.</p></div></div>';
   }
   function openSideSheet() { const el = $('#sheet'); el.innerHTML = sideSheetHtml(); el.hidden = false; }
   function bindSide() {
@@ -882,13 +887,23 @@
   }
 
   /* ---------- sidebar ---------- */
+  const MORE_KEY = 'tally-more-open';
+  const moreOpen = () => { try { return localStorage.getItem(MORE_KEY) === '1'; } catch (e) { return false; } };
   function renderSide() {
     let h = '<nav class="nav">';
     const overdue = open().filter(t => t.due && t.due < todayISO()).length;
-    for (const v of ['myday', 'calendar', 'all', 'notes', 'journal'].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], koOn() ? ['korean'] : [])) {
+    const navBtn = v => {
       const c = viewCount(v);
-      h += '<button type="button" class="nav-item" data-view="' + v + '" aria-current="' + (!ui.search && (ui.view === v || (v === 'notes' && paperView(ui.view)) || (v === 'journal' && ui.view === 'jlink'))) + '"><span class="' + VIEWS[v].cls + '">' + VIEWS[v].icon + '</span><span class="label">' + VIEWS[v].title + '</span>' +
+      return '<button type="button" class="nav-item" data-view="' + v + '" aria-current="' + (!ui.search && (ui.view === v || (v === 'notes' && paperView(ui.view)) || (v === 'journal' && ui.view === 'jlink'))) + '"><span class="' + VIEWS[v].cls + '">' + VIEWS[v].icon + '</span><span class="label">' + VIEWS[v].title + '</span>' +
         (c !== '' && c ? '<span class="count' + ((v === 'myday' || v === 'all') && overdue ? ' hot' : '') + '">' + c + '</span>' : '') + '</button>';
+    };
+    ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
+    // Payments, Spending and Korean sit folded under More, out of sight until you open it
+    const more = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], koOn() ? ['korean'] : []);
+    if (more.length) {
+      const openMore = moreOpen() || (!ui.search && more.includes(ui.view));
+      h += '<button type="button" class="nav-item quiet nav-more" data-moretoggle="1" aria-expanded="' + openMore + '"><span class="ico-all">' + I.dots + '</span><span class="label">More</span><span class="more-chev">' + I.chev + '</span></button>';
+      if (openMore) h += '<div class="nav-sub">' + more.map(navBtn).join('') + '</div>';
     }
     const listRow = (l) => {
       if (ui.editing && ui.editing.type === 'list' && ui.editing.id === l.id) return '<input class="nav-input" id="navEdit" value="' + esc(l.name) + '" aria-label="List name">';
@@ -905,9 +920,7 @@
       S.lists.forEach(l => h += listRow(l));
       if (addingList) h += '<input class="nav-input" id="navEdit" placeholder="List name" aria-label="New list name">';
     }
-    h += '<div class="nav-sep"></div>' + (addingList ? '' : '<button type="button" class="nav-add" data-newlist="">' + I.plus + 'New list</button>') +
-      '<button type="button" class="nav-item quiet" data-view="done" aria-current="' + (!ui.search && ui.view === 'done') + '"><span class="ico-all">' + I.done + '</span><span class="label">Completed</span></button>' +
-      '<button type="button" class="nav-item quiet" data-view="trash" aria-current="' + (!ui.search && ui.view === 'trash') + '"><span class="ico-all">' + I.trash + '</span><span class="label">Recently deleted</span>' + (viewCount('trash') ? '<span class="count">' + viewCount('trash') + '</span>' : '') + '</button></nav>';
+    h += '</nav>'; // New list, Completed and Recently deleted are at the top of All tasks
     if (newsShown()) h = h.replace('<nav class="nav">', '<nav class="nav has-news">') + '<section class="news" id="newsBox" aria-label="Sidebar boxes">' + newsHtml() + '</section>';
     h += '<div class="side-foot"><div id="syncLine" class="syncline">' + syncLineHtml() + '</div><div class="row"><button type="button" class="chipbtn" id="settingsBtn" data-menu="settings:">Settings</button><button type="button" class="chipbtn" id="copyBackup" title="Save a backup file now">Back up</button></div></div>';
     $('#sideBody').innerHTML = h;
@@ -1002,7 +1015,7 @@
     if (ui.search) {
       const q = ui.search.toLowerCase();
       const tq = q.replace(/^@/, '');
-      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
+      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'sidecfg' && t.type !== 'appcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
       const found = sortTasks(S.tasks.filter(t => !t.done && hit(t)));
       const doneFound = S.tasks.filter(t => t.done && hit(t)).sort((a, b) => b.doneAt - a.doneAt);
       title = 'Search'; sub = '\u201c' + ui.search + '\u201d';
@@ -1026,7 +1039,6 @@
       html += msgSections('biz');
       html += section('Completed today', doneToday, { key: 'myday', showList: true });
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', 'Tap the sun on any task to add it here, or type "today" in the box above.') + html;
-      html = koMyDay() + html;
     } else if (v === 'upcoming') {
       title = 'Upcoming'; sub = 'Next two weeks';
       const over = sortTasks(o.filter(t => t.due && t.due < T));
@@ -1057,6 +1069,8 @@
         section('Next 7 days', sortTasks(o.filter(t => t.due > T1 && t.due <= T7)), opt) +
         section('Later', sortTasks(o.filter(t => t.due > T7)), opt);
       if (!html) html = empty('All clear', 'Nothing to do. Type a task in the box above to add one.');
+      const nTrash = viewCount('trash');
+      actions = '<button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>';
       const weekAgo = Date.now() - 7 * 86400000;
       html += section('Completed in the last 7 days', S.tasks.filter(t => t.done && taskInScope(t) && t.doneAt > weekAgo).sort((a, b) => b.doneAt - a.doneAt), { key: 'log', showList: multi });
     } else if (v === 'calendar') {
@@ -1151,7 +1165,10 @@
     $('#viewActions').innerHTML = actions;
     const he = $('#hEdit'); if (he) { he.focus(); he.select(); }
     document.title = title + ' · Tally';
+    const ae = document.activeElement, keepId = ae && ae.id && ae.matches && ae.matches('#content input, #content textarea, #content select') ? ae.id : null;
+    let caret = null; try { caret = keepId && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { }
     $('#content').innerHTML = html;
+    if (keepId) { const n = document.getElementById(keepId); if (n) { n.focus({ preventScroll: true }); if (caret) try { n.setSelectionRange(caret[0], caret[1]); } catch (e) { } } }
     $('#content').classList.toggle('calview', v === 'calendar' && !ui.search);
     const onNotes = (paperView(v) || v === 'journal' || v === 'jlink') && !ui.search; if (v !== 'docs') ui.docSel = null;
     document.body.classList.toggle('onpay', v === 'payments' && !ui.search);
@@ -1558,7 +1575,7 @@
   function fireNotification(t) {
     try {
       if (notifSupported() && Notification.permission === 'granted') {
-        const body = isMsg(t) ? (t.src === 'wa' ? 'WhatsApp: ' : 'Text: ') + msgLast(t).slice(0, 160) : isWaiting(t) && nudgeRem(t) ? 'Waiting on ' + t.waiting.who + ' since ' + shortDate(t.waiting.since) + '. Time to follow up.' : t.expFor && t.due ? (t.due === todayISO() ? 'Expires today' : 'Expires ' + D.dueLabel(t.due) + ' (' + D.diffDays(D.fromISO(t.due), D.fromISO(todayISO())) + ' days)') : (t.due ? (isEvent(t) ? '' : 'Due ') + D.dueLabel(t.due) + (t.time ? ' ' + D.fmtTime(t.time) : '') : 'Reminder') + (S.lists.length > 1 ? ' · ' + ((listById(t.listId) || {}).name || '') : '');
+        const body = isMsg(t) ? (t.src === 'wa' ? 'WhatsApp: ' : t.src === 'kt' ? 'KakaoTalk: ' : 'Text: ') + msgLast(t).slice(0, 160) : isWaiting(t) && nudgeRem(t) ? 'Waiting on ' + t.waiting.who + ' since ' + shortDate(t.waiting.since) + '. Time to follow up.' : t.expFor && t.due ? (t.due === todayISO() ? 'Expires today' : 'Expires ' + D.dueLabel(t.due) + ' (' + D.diffDays(D.fromISO(t.due), D.fromISO(todayISO())) + ' days)') : (t.due ? (isEvent(t) ? '' : 'Due ') + D.dueLabel(t.due) + (t.time ? ' ' + D.fmtTime(t.time) : '') : 'Reminder') + (S.lists.length > 1 ? ' · ' + ((listById(t.listId) || {}).name || '') : '');
         const plain = () => { const n = new Notification(plainLinks(t.title), { body, tag: t.id }); n.onclick = () => { window.focus(); if (isMsg(t)) showMsg(t); else { ui.selected = t.id; render(); } }; };
         // Phones only allow notifications through the service worker; the same tag means a push for this reminder is replaced, not doubled
         if (pushSupported() && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(reg => reg.showNotification(plainLinks(t.title), { body, tag: t.id, icon: 'icons/icon-192.png?v=2', badge: 'icons/badge-96.png', data: { id: t.id, at: t.remindedFor || null }, actions: (isMsg(t) ? [{ action: 'done', title: 'Replied' }] : isEvent(t) || t.type ? [] : [{ action: 'done', title: 'Done' }]).concat([{ action: 'snooze', title: 'Snooze 1 hour' }]) })).catch(() => { try { plain(); } catch (e) { } });
@@ -1633,9 +1650,11 @@
         '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>' +
+        (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Lock Tally when it opens: on (this device)' : 'Lock Tally when it opens: off (this device)') + '</button>' : '') +
         '<button type="button" data-mact="donesound">' + I.check + (S.settings.doneSound === false ? 'Sound when a task is done: off' : 'Sound when a task is done: on') + '</button>' +
         '<div class="mlabel">Your data</div>' + (syncAvailable() ? (sync.user ? '<button type="button" data-mact="signout">' + I.x + 'Sign out of sync (' + esc(sync.user.email || '') + ')</button>' : '<button type="button" data-mact="signin">' + I.repeat + 'Turn on sync\u2026</button>') : '') +
-        (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts & WhatsApp in My Day\u2026</button>' : '') +
+        (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts, WhatsApp & KakaoTalk in My Day\u2026</button>' : '') +
+        '<button type="button" data-mact="emailtasks">' + I.inbox + 'Turn emails into tasks\u2026</button>' +
         '<button type="button" data-mact="feed">' + I.cal + 'Show tasks in Outlook or Google\u2026</button>' +
         '<button type="button" data-mact="outlook">' + I.cal + (olOn() ? 'Outlook meetings: shown\u2026' : 'Show my Outlook meetings\u2026') + '</button>' +
         '<button type="button" data-mact="icsimport">' + I.cal + 'Import a calendar file (.ics)\u2026</button>' +
@@ -1935,6 +1954,7 @@
       const sc = e.target.closest('[data-scope]'); if (sc) { S.settings.scope = sc.dataset.scope; save(); if (ui.view.startsWith('list:') && !listInScope(listById(ui.view.slice(5)))) ui.view = 'myday'; render(); return; }
       const mb = e.target.closest('[data-menu]'); if (mb) { e.stopPropagation(); ui.menu = ui.menu && ui.menu.key === mb.dataset.menu ? null : { key: mb.dataset.menu, rect: mb.getBoundingClientRect() }; renderMenu(); return; }
       const gt = e.target.closest('[data-gtoggle]'); if (gt) { ui.collapsed[gt.dataset.gtoggle] = !ui.collapsed[gt.dataset.gtoggle]; renderSide(); return; }
+      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); try { localStorage.setItem(MORE_KEY, wasOpen ? '0' : '1'); } catch (x) { } if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
       const nl = e.target.closest('[data-newlist]'); if (nl) { ui.editing = { type: 'newlist', groupId: nl.dataset.newlist || null }; if (nl.dataset.newlist) ui.collapsed[nl.dataset.newlist] = false; renderSide(); return; }
       if (e.target.closest('#newGroup')) { ui.editing = { type: 'newgroup' }; renderSide(); return; }
       if (e.target.closest('#syncSignIn')) { openSignIn(); return; }
@@ -1975,6 +1995,8 @@
       const hc = e.target.closest('[data-holc]'); if (hc) { const h = holSettings(); h[hc.dataset.holc] = !h[hc.dataset.holc]; S.settings.hol = h; delete S.settings.holidays; save(); renderMenu(); renderMain(); if (h[hc.dataset.holc]) refreshHolidays(true); return; }
       const tcb = e.target.closest('[data-tcolor]'); if (tcb) { const [k, cn] = tcb.dataset.tcolor.split(':'); S.settings.typeColors = Object.assign({}, S.settings.typeColors, { [k]: cn }); save(); applyTypeColors(); renderMenu(); renderMain(); return; }
       if (ma && ma.dataset.mact === 'bdayrem') { S.settings.bdayRemind = S.settings.bdayRemind === false ? true : false; save(); renderMenu(); pushRefresh(false); return; }
+      if (ma && ma.dataset.mact === 'emailtasks') { ui.menu = null; renderMenu(); openEmailTasks(); return; }
+      if (ma && ma.dataset.mact === 'applock') { const on = !appLockWanted(); if (!on && !vault.key) { ui.menu = null; renderMenu(); toast('Unlock first, then turn the lock off.'); return; } try { localStorage.setItem(APPLOCK_KEY, on ? '1' : '0'); } catch (x) { } renderMenu(); toast(on ? 'Tally will ask for your passphrase when it opens' : 'Tally opens without a passphrase on this device. Payments still ask for it.'); if (on) armAutoLock(); return; }
       if (ma && ma.dataset.mact === 'donesound') { S.settings.doneSound = S.settings.doneSound === false; save(); renderMenu(); if (S.settings.doneSound) playDone(); return; }
       if (ma && ma.dataset.mact === 'autorem') { S.settings.autoRemind = !S.settings.autoRemind; save(); renderMenu(); pushRefresh(false); return; }
       if (ma && ma.dataset.mact === 'notif') { askNotif(); return; }
@@ -2070,6 +2092,8 @@
     content.addEventListener('focusout', e => { if (e.target.id === 'hEdit') setTimeout(() => { if (ui.hEdit) commitHeading(e.target); }, 0); });
     $('#viewActions').addEventListener('click', e => {
       if (e.target.closest('[data-hadd]')) { ui.hEdit = 'new'; renderMain(); return; }
+      const av = e.target.closest('[data-view]'); if (av) { setView(av.dataset.view); return; }
+      if (e.target.closest('[data-newlistmain]')) { openNewList(); return; }
       const et = e.target.closest('[data-empty-trash]');
       if (et) {
         if (!et.dataset.sure) { et.dataset.sure = '1'; et.textContent = 'Click again to empty'; et.classList.add('danger-btn'); return; }
@@ -2324,6 +2348,18 @@
   }
 
   function doUndo() { S = JSON.parse(ui.undo); ui.undo = null; if (ui.selected && !taskById(ui.selected)) ui.selected = null; save(); applyTheme(); render(); toast('Undone'); }
+  // New list from All tasks: a small box, then the new list opens
+  function openNewList() {
+    const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="nlTitle"><div class="sheet-head"><h2 id="nlTitle">New list</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+      '<input class="ctl" id="nlName" placeholder="List name" autocomplete="off" aria-label="List name">' +
+      (S.groups.length ? '<label class="field" style="margin-top:10px"><span class="field-label">Group</span><select class="ctl" id="nlGroup"><option value="">No group</option>' + S.groups.map(g => '<option value="' + esc(g.id) + '">' + esc(g.name) + '</option>').join('') + '</select></label>' : '') +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="nlGo">Create list</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
+    el.hidden = false;
+    const go = () => { const name = $('#nlName').value.trim(); if (!name) { $('#nlName').focus(); return; } const g = $('#nlGroup') ? $('#nlGroup').value || null : null; closeSheet(); ui.editing = { type: 'newlist', groupId: g }; commitNavEdit(name); toast('List made: ' + name, true); };
+    $('#nlGo').onclick = go; $('#nlName').onkeydown = e => { if (e.key === 'Enter') go(); };
+    setTimeout(() => $('#nlName').focus(), 30);
+  }
   function commitNavEdit(val) {
     const ed = ui.editing; ui.editing = null;
     const name = (val || '').trim();
@@ -2815,16 +2851,40 @@
     vault.key = null; vault.plain = {}; vault.json = {}; vault.sealedAs = {};
     Object.keys(urlCache).forEach(k => { if (encUrls.has(k)) { URL.revokeObjectURL(urlCache[k]); delete urlCache[k]; } }); encUrls.clear();
     if (!$('#lightbox').hidden) { const n = taskById($('#lightbox').dataset.note); if (n && n.locked) $('#lightbox').hidden = true; }
-    render(); if (!quiet) toast('Locked items are locked again');
+    render(); if (appLockOn()) showAppLock(); else if (!quiet) toast('Locked items are locked again');
   }
-  function armAutoLock() { clearTimeout(vault.timer); if (vault.key) vault.timer = setTimeout(() => lockVault(), 10 * 60000); }
+  function armAutoLock() { clearTimeout(vault.timer); if (vault.key && !appLockOn()) vault.timer = setTimeout(() => lockVault(), 10 * 60000); }
+  /* ---- App lock: Tally asks for the passphrase each time it opens (and after 15 minutes in the background).
+     The same passphrase opens Payments and locked notes, so there's no second lock inside. Per device: Settings → Lock Tally. ---- */
+  const APPLOCK_KEY = 'tally-applock', APPLOCK_AFTER = 15 * 60000;
+  const appLockWanted = () => { try { return localStorage.getItem(APPLOCK_KEY) !== '0'; } catch (e) { return true; } };
+  const appLockOn = () => appLockWanted() && !!vaultItem();
+  function showAppLock() {
+    if (!appLockOn() || vault.key) return;
+    let el = $('#applock'); if (!el) { el = document.createElement('div'); el.id = 'applock'; el.className = 'applock'; document.body.appendChild(el); }
+    if (!el.hidden && el.innerHTML) return;
+    el.innerHTML = '<form class="applock-box" id="alForm" autocomplete="on"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4" fill="none" stroke="#13923f" stroke-width="2.4" stroke-linecap="round"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6" fill="none" stroke="#13923f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h2>Tally is locked</h2>' +
+      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg"></p></form>';
+    el.hidden = false; document.body.classList.add('applocked');
+    $('#alForm').onsubmit = e => { e.preventDefault(); appUnlock(); };
+    setTimeout(() => { const i = $('#alPass'); if (i) i.focus(); }, 50);
+  }
+  async function appUnlock() {
+    const v = vaultItem(), msg = $('#alMsg'), p1 = $('#alPass').value; if (!v || !p1) return;
+    msg.textContent = 'Checking…';
+    const key = await deriveKey(p1, unb64(v.salt));
+    try { if (await decStr(v.check, key) !== 'tally-vault-ok') throw 0; } catch (e) { msg.textContent = 'That passphrase isn’t right.'; $('#alPass').select(); return; }
+    vault.key = key; await openPlain();
+    const el = $('#applock'); el.hidden = true; el.innerHTML = ''; document.body.classList.remove('applocked');
+    render();
+  }
   function needVault() { return vault.key ? Promise.resolve(true) : new Promise(res => openVaultSheet(res)); }
   function openVaultSheet(done) {
     const setup = !vaultItem(), el = $('#sheet');
     ui.vaultDone = done || null;
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="vTitle"><div class="sheet-head"><h2 id="vTitle">' + (setup ? 'Choose a passphrase for locked items' : 'Unlock locked items') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
       (setup ? '<p>Locked notes and documents are scrambled on this computer before they sync, so nobody can read them without this passphrase, not even the database. Locked items stay locked on every computer and open with the same passphrase.</p><p><b>Write it down somewhere safe.</b> If you forget it, locked items can’t be recovered.</p>'
-        : '<p>Enter your passphrase. Items lock again after 10 minutes without use.</p>') +
+        : (appLockOn() ? '<p>Enter your passphrase.</p>' : '<p>Enter your passphrase. Items lock again after 10 minutes without use.</p>')) +
       '<input type="password" class="ctl" id="vPass" autocomplete="' + (setup ? 'new-password' : 'current-password') + '" placeholder="Passphrase" aria-label="Passphrase">' +
       (setup ? '<input type="password" class="ctl" id="vPass2" autocomplete="new-password" placeholder="Type it again" aria-label="Type the passphrase again" style="margin-top:8px">' : '') +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><button type="button" class="chipbtn solid" id="vGo">' + (setup ? 'Set passphrase' : 'Unlock') + '</button><span class="hint" id="vMsg"></span></div></div></div>';
@@ -2909,7 +2969,7 @@
     for (const c of cs) {
       const k = c.ko || {};
       if (K.isDue(k.s, T)) due.push({ id: c.id, dir: 1 }); else if (K.isNewCard(k.s)) fresh.push({ id: c.id, dir: 1 });
-      if (k.rev && k.s && k.s.reps) { if (K.isDue(k.s2, T)) due.push({ id: c.id, dir: 2 }); else if (K.isNewCard(k.s2)) fresh.push({ id: c.id, dir: 2 }); }
+      if ((k.rev || cfg.rev) && k.s && k.s.reps) { if (K.isDue(k.s2, T)) due.push({ id: c.id, dir: 2 }); else if (K.isNewCard(k.s2)) fresh.push({ id: c.id, dir: 2 }); }
     }
     const left = Math.max(0, cfg.newPerDay - ((cfg.log[T] || {}).n || 0));
     return { due, fresh: fresh.slice(0, left), freshAll: fresh.length };
@@ -2920,6 +2980,16 @@
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     ui.ko.sort = null; ui.ko.q = shuffle(t.due).concat(t.fresh); ui.ko.done = 0; ui.ko.total = ui.ko.q.length; ui.ko.shown = false;
     ui.ko.tab = 'home';
+    renderMain();
+  }
+  // English → Korean right now: every card you've already learned the other way, due ones first (up to 20)
+  function koStartRev() {
+    const T = todayISO(), cs = koCards().filter(c => { const k = c.ko || {}; return !k.known && k.back && k.s && k.s.reps; });
+    const due = cs.filter(c => K.isDue((c.ko || {}).s2, T)), fresh = cs.filter(c => K.isNewCard((c.ko || {}).s2));
+    const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const q = shuffle(due).concat(shuffle(fresh)).slice(0, 20).map(c => ({ id: c.id, dir: 2 }));
+    if (!q.length) { toast('Learn a few cards Korean → English first. They come back the other way once you know them.'); return; }
+    ui.ko.sort = null; ui.ko.q = q; ui.ko.done = 0; ui.ko.total = q.length; ui.ko.shown = false; ui.ko.tab = 'home';
     renderMain();
   }
   function koStop() { ui.ko.q = null; ui.ko.sort = null; try { speechSynthesis.cancel(); } catch (e) { } renderSide(); renderMain(); }
@@ -3009,7 +3079,8 @@
   function koAddHtml() {
     const pre = ui.ko.pre;
     const f = (id, ph, cls, lang, val) => '<input class="ctl ' + cls + '" id="' + id + '" placeholder="' + ph + '" autocomplete="off"' + (lang ? ' lang="ko"' : '') + ' value="' + esc(val || '') + '" aria-label="' + ph + '">';
-    return '<div class="ko-addrow' + (pre ? ' pre' : '') + '">' + f('kaFront', 'Korean', 'ka-front', true, pre && pre.w) + f('kaBack', 'English', 'ka-back') + f('kaEx', 'The full line (optional)', 'ka-ex', true, pre && pre.ex) + f('kaSrc', 'Show (optional)', 'ka-src', false, pre ? pre.src : ui.ko.lastSrc) +
+    const dr = (!pre && ui.ko.draft) || {};
+    return '<div class="ko-addrow' + (pre ? ' pre' : '') + '">' + f('kaFront', 'Korean', 'ka-front', true, pre ? pre.w : dr.kaFront) + f('kaBack', 'English', 'ka-back', false, dr.kaBack) + f('kaEx', 'The full line (optional)', 'ka-ex', true, pre ? pre.ex : dr.kaEx) + f('kaSrc', 'Show (optional)', 'ka-src', false, pre ? pre.src : (dr.kaSrc !== undefined ? dr.kaSrc : ui.ko.lastSrc)) +
       '<button type="button" class="chipbtn solid" data-kaadd="1">' + I.plus + 'Add</button>' +
       (pre ? '<p class="ka-hint">From ' + esc(pre.from) + '. Type the word you didn’t catch and its meaning, or just press Enter to save the whole line. <button type="button" class="linkbtn" data-kapre="1">Cancel</button></p>' : '') + '</div>';
   }
@@ -3019,9 +3090,9 @@
     if (!front) { $('#kaFront').focus(); return; }
     if (ex === front) ex = '';
     const p = { front, back: v('kaBack'), ex, src: v('kaSrc') };
-    ui.ko.lastSrc = p.src; ui.ko.pre = null;
-    snapshot(); const r = koAdd(p); save(); render();
-    toast(r.dup ? 'Already a card: ' + r.card.title + ' · heard ' + r.card.ko.hits + '×' : 'Card added: ' + r.card.title, true);
+    ui.ko.lastSrc = p.src; ui.ko.pre = null; ui.ko.draft = null;
+    snapshot(); const r = koAdd(p); save(); render(); if (!r.dup) koFillCard(r.card);
+    toast(r.dup ? 'Already a card: ' + r.card.title + ' · heard ' + r.card.ko.hits + '×' : 'Card added: ' + r.card.title + (p.back ? '' : '. Looking up the meaning…'), true);
     const f = $('#kaFront'); if (f) f.focus();
   }
   function renderKorean() {
@@ -3037,15 +3108,17 @@
     let h = tabs + koAddHtml() + '<div class="ko-home">';
     h += '<div class="ko-stats"><div class="pcard"><small>To review</small><b>' + td.due.length + '</b><em>' + td.fresh.length + ' new</em></div><div class="pcard"><small>Streak</small><b>' + st + '</b><em>day' + (st === 1 ? '' : 's') + (doneToday ? ' · ' + doneToday + ' today' : '') + '</em></div><div class="pcard"><small>Cards</small><b>' + cs.length + '</b><em>' + (known ? known + ' known · ' : '') + heard + ' tally mark' + (heard === 1 ? '' : 's') + '</em></div></div>';
     if (!cs.length) h += '<div class="ko-go"><p><b>No cards yet.</b> Start with a word pack below, paste a YouTube transcript, or add a word you didn’t catch in the boxes above.</p></div>';
-    else if (n) h += '<div class="ko-go"><button type="button" class="chipbtn solid big" data-kostart="1">Review ' + n + ' card' + (n === 1 ? '' : 's') + '</button><span class="hint">About ' + Math.max(1, Math.round(n * 8 / 60)) + ' min' + (isPhone() ? '' : ' · Space shows the answer, 1–4 rate it, K if you already know a new word') + '</span></div>';
-    else h += '<div class="ko-go"><p><b>All caught up for today.</b> ' + (td.freshAll ? td.freshAll + ' new card' + (td.freshAll === 1 ? '' : 's') + ' waiting, ' + cfg.newPerDay + ' a day. ' : '') + 'Add the words you didn’t catch tonight and they’ll show up tomorrow.</p>' + (td.freshAll ? '<button type="button" class="chipbtn" data-komore="1">Learn 10 more now</button>' : '') + '</div>';
+    const nRev = cs.filter(c => { const k = c.ko || {}; return !k.known && k.back && k.s && k.s.reps; }).length;
+    const revBtn = nRev ? '<button type="button" class="chipbtn big" data-kostartrev="1" title="Shows the English, you say the Korean">English → Korean</button>' : '';
+    if (cs.length && n) h += '<div class="ko-go"><button type="button" class="chipbtn solid big" data-kostart="1">Review ' + n + ' card' + (n === 1 ? '' : 's') + '</button>' + revBtn + '<span class="hint">About ' + Math.max(1, Math.round(n * 8 / 60)) + ' min' + (isPhone() ? '' : ' · Space shows the answer, 1–4 rate it, K if you already know a new word') + '</span></div>';
+    else if (cs.length) h += '<div class="ko-go"><p><b>All caught up for today.</b> ' + (td.freshAll ? td.freshAll + ' new card' + (td.freshAll === 1 ? '' : 's') + ' waiting, ' + cfg.newPerDay + ' a day. ' : '') + 'Add the words you didn’t catch tonight and they’ll show up tomorrow.</p>' + (td.freshAll ? '<button type="button" class="chipbtn" data-komore="1">Learn 10 more now</button>' : '') + revBtn + '</div>';
     const toSort = koSortList().length, blank = cs.filter(c => !(c.ko || {}).back && !(c.ko || {}).known).length;
     const stale = KO_PACKS.filter(p => p.big && (cfg.packs || {})[p.id] && cfg.packs[p.id] !== p.v);
     if (stale.length) h += '<div class="ko-tools"><div class="ko-tool ko-stale"><div><b>Word packs trimmed to everyday Korean</b><span>Technical, formal and old-fashioned words were taken out of ' + esc(stale.map(p => p.name).join(', ')) + '. Remove them from your cards too? Words you tallied or edited stay.</span></div><button type="button" class="chipbtn solid" data-kotrim="1">Remove them</button></div></div>';
     if (toSort || blank) h += '<div class="ko-tools">' +
       (toSort ? '<div class="ko-tool"><div><b>Quick sort</b><span>' + toSort.toLocaleString() + ' new word' + (toSort === 1 ? '' : 's') + ' you haven’t seen yet. Mark the ones you already know so reviews only hold real gaps. About 2 seconds a word.</span></div><button type="button" class="chipbtn solid" data-kosort="1">Sort words</button></div>' : '') +
       (blank ? '<div class="ko-tool"><div><b>' + blank + ' card' + (blank === 1 ? '' : 's') + ' without a meaning</b><span>Copy them, paste into a chat with Claude, then paste the answer back.</span></div><button type="button" class="chipbtn" data-komeancopy="1">Copy for Claude</button><button type="button" class="chipbtn" data-komeanpaste="1">Paste meanings</button></div>' : '') + '</div>';
-    h += '<div class="ko-opts">' + koVoiceHtml() + '<label class="ko-chk">New cards a day <select class="ctl" data-kocfg="newPerDay">' + [5, 10, 15, 20, 30, 50].map(x => '<option' + (cfg.newPerDay === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><button type="button" class="linkbtn ko-reset" data-koreset-all="1">Reset progress…</button></div>';
+    h += '<div class="ko-opts">' + koVoiceHtml() + '<label class="ko-chk">New cards a day <select class="ctl" data-kocfg="newPerDay">' + [5, 10, 15, 20, 30, 50].map(x => '<option' + (cfg.newPerDay === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><label class="ko-chk">Directions <select class="ctl" data-kocfg="rev"><option value=""' + (cfg.rev ? '' : ' selected') + '>Korean → English</option><option value="1"' + (cfg.rev ? ' selected' : '') + '>Both ways (English → Korean once a card is learned)</option></select></label><button type="button" class="linkbtn ko-reset" data-koreset-all="1">Reset progress…</button></div>';
     if (koPacksLeft(have).length) h += '<div class="section-head">Word packs</div>' + koPackHtml(have);
     h += '<div class="section-head">Your own words</div><div class="ko-tip"><p><b>From YouTube, for free:</b> under a video click <b>…more</b> → <b>Show transcript</b>, select it all and copy, then <button type="button" class="linkbtn" data-kotr="1">paste the transcript</button>. Tap the lines you didn’t understand and they become cards. Subtitle files (.srt, .vtt) work too.</p>' +
       (isPhone() ? '' : '<div class="ko-bm"><p><b>From Netflix, one click:</b> drag this button to your bookmarks bar (Ctrl+Shift+B shows the bar): <a class="ko-bmbtn" href="' + esc(koBookmarklet()) + '" data-kobm="1" title="Drag me to your bookmarks bar">+ Tally</a> <button type="button" class="linkbtn" data-kobmcopy="1">or copy it</button></p>' +
@@ -3073,11 +3146,13 @@
     if (shown) {
       h += '<div class="ko-ans">';
       if (rev) h += '<div class="ko-front" lang="ko">' + esc(c.title) + say(c.title, 'Say it') + '</div>' + (k.ex ? '<div class="ko-ex" lang="ko">' + koMark(k.ex, c.title) + '</div>' : '');
-      else h += '<div class="ko-mean">' + (k.back ? esc(k.back) : '<span class="hint">No meaning yet. Click Edit to add one.</span>') + '</div>';
+      else h += '<div class="ko-mean">' + (k.back ? esc(k.back) : '<span class="hint">Looking up the meaning…</span>') + '</div>';
+      if (k.ex) h += '<div class="ko-exen">' + (k.exEn ? esc(k.exEn) : '<span class="hint">Translating the sentence…</span>') + '</div>';
       if (k.note) h += '<div class="ko-note">' + esc(k.note) + '</div>';
       h += koChips(c) + '</div>';
     }
-    h += '<div class="ko-meta">' + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + (k.hits ? '<span>Heard ' + k.hits + '×</span>' : '') + '<span class="spacer"></span><button type="button" class="linkbtn" data-kohit="' + c.id + '" title="You heard it again somewhere">+ Heard it</button><button type="button" class="linkbtn" data-koedit="' + c.id + '">Edit</button></div></div>';
+    h += '<div class="ko-meta">' + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span class="spacer"></span><button type="button" class="linkbtn" data-koedit="' + c.id + '">Edit</button></div></div>';
+    if (shown) koFillCard(c);
     if (!shown) h += '<div class="ko-acts">' + (isNew && !rev ? '<button type="button" class="chipbtn big" data-koknow="1">I know this <kbd>K</kbd></button>' : '') + '<button type="button" class="chipbtn solid big" data-koshow="1">Show answer <kbd>Space</kbd></button></div>';
     else {
       const t = todayISO(), lbl = g => K.ivlLabel(K.grade(sched, g, t).ivl);
@@ -3100,7 +3175,7 @@
     h += '<div class="tasks ko-list">' + xs.slice(0, compact ? xs.length : ui.doneLimit).map(c => {
       const k = c.ko || {};
       return '<div class="task ko-item' + (k.known ? ' known' : '') + '"><div class="tbody" data-koedit="' + c.id + '" role="button" tabindex="0"><div class="ttitle"><span lang="ko">' + esc(c.title) + '</span>' + (k.back ? ' <span class="ko-dim">· ' + esc(k.back) + '</span>' : '') + '</div><div class="tmeta">' + (k.ex ? '<span lang="ko">' + esc(trunc(k.ex, 60)) + '</span>' : '') + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span>' + next(k) + '</span>' + (k.rev ? '<span>Both ways</span>' : '') + (k.hits ? '<span>Heard ' + k.hits + '×</span>' : '') + '</div></div>' +
-        '<button type="button" class="iconbtn" data-kosay="' + esc(c.title) + '" aria-label="Say it" title="Say it">' + I.ko + '</button><button type="button" class="chipbtn" data-kohit="' + c.id + '" title="You heard it again somewhere">+1</button></div>';
+        '<button type="button" class="iconbtn" data-kosay="' + esc(c.title) + '" aria-label="Say it" title="Say it">' + I.ko + '</button></div>';
     }).join('') + '</div>' + (more ? '<p class="hint">' + more + ' more. Type in the filter to find one.</p>' : '');
     return h;
   }
@@ -3117,7 +3192,7 @@
   }
   function koQuick(v) {
     const p = K.parseLine(v); if (!p) return false;
-    snapshot(); const r = koAdd(p); save(); $('#qa').value = ''; updatePreview(); render();
+    snapshot(); const r = koAdd(p); save(); $('#qa').value = ''; updatePreview(); render(); if (!r.dup) koFillCard(r.card);
     toast(r.dup ? 'Already a card: ' + r.card.title + ' · heard ' + r.card.ko.hits + '×' : 'Card added: ' + r.card.title + (r.card.ko.back ? '' : ' (add the meaning any time)'), true);
     return true;
   }
@@ -3131,7 +3206,7 @@
     const c = id && taskById(id), k = (c && c.ko) || pre || {};
     const f = (lbl, key, val, ph, lang) => '<label class="field"><span class="field-label">' + lbl + '</span><input class="ctl" id="ko_' + key + '" value="' + esc(val || '') + '" placeholder="' + esc(ph) + '"' + (lang ? ' lang="ko"' : '') + '></label>';
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="koTitle"><div class="sheet-head"><h2 id="koTitle">' + (c ? 'Edit card' : 'New Korean card') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body ko-form">' +
-      f('Korean', 'front', c ? c.title : pre && pre.front, 'e.g. 어차피', true) + f('Meaning', 'back', k.back, 'e.g. anyway, in any case') + f('The line you heard (optional)', 'ex', k.ex, 'e.g. 어차피 늦었으니까 천천히 가자', true) + f('Where (optional)', 'src', k.src, 'e.g. Squid Game ep 2, a YouTube vlog') +
+      f('Korean', 'front', c ? c.title : pre && pre.front, 'e.g. 어차피', true) + f('Meaning', 'back', k.back, 'e.g. anyway, in any case') + '<p class="hint" id="ko_look" style="margin:-6px 0 6px"></p>' + f('The line you heard (optional)', 'ex', k.ex, 'e.g. 어차피 늦었으니까 천천히 가자', true) + (k.exEn ? '<p class="hint" style="margin:-6px 0 6px">' + esc(k.exEn) + '</p>' : '') + f('Where (optional)', 'src', k.src, 'e.g. Squid Game ep 2, a YouTube vlog') +
       '<label class="field"><span class="field-label">Note (optional)</span><textarea class="ctl" id="ko_note" rows="2" placeholder="How it’s used, a nuance, a related word">' + esc(k.note || '') + '</textarea></label>' +
       '<label class="ko-chk"><input type="checkbox" id="ko_rev"' + (k.rev ? ' checked' : '') + '> Also practice English → Korean <span class="hint">for words you want to start using</span></label>' +
       '<label class="ko-chk"><input type="checkbox" id="ko_known"' + (k.known ? ' checked' : '') + '> I know this <span class="hint">never comes up in reviews</span></label>' +
@@ -3143,7 +3218,7 @@
     const front = $('#ko_front').value.trim(); if (!front) { $('#ko_front').focus(); return; }
     const vals = { back: $('#ko_back').value.trim(), ex: $('#ko_ex').value.trim(), src: $('#ko_src').value.trim(), note: $('#ko_note').value.trim(), rev: $('#ko_rev').checked, known: $('#ko_known').checked };
     snapshot();
-    if (id) { const c = taskById(id); if (!c) return; c.title = front; c.ko = Object.assign({}, c.ko, vals); if (vals.known && ui.ko.q) ui.ko.q = ui.ko.q.filter(x => x.id !== id); toast('Card saved', true); }
+    if (id) { const c = taskById(id); if (!c) return; if (vals.ex !== ((c.ko || {}).ex || '')) vals.exEn = ''; c.title = front; c.ko = Object.assign({}, c.ko, vals); if (vals.known && ui.ko.q) ui.ko.q = ui.ko.q.filter(x => x.id !== id); toast('Card saved', true); }
     else { const dup = koByFront(front); if (dup) { toast('You already have ' + dup.title + '. Opened it instead.'); koForm(dup.id); return; } koAdd(Object.assign({ front }, vals)); toast('Card added: ' + front, true); }
     save(); closeSheet(); render();
   }
@@ -3205,11 +3280,67 @@
     if (words.length < 2) return '';
     return '<div class="ko-chips"><span class="hint">' + (inForm ? 'Make a card from one word:' : 'Didn’t know a word? Tap it:') + '</span>' + words.map(w => '<button type="button" class="ko-chip" lang="ko" data-koword="' + esc(w) + '" data-koline="' + esc(line) + '" data-kosrc="' + esc(k.src || '') + '">' + esc(w) + '</button>').join('') + '</div>';
   }
-  function koWordCard(b) { // the form, filled in: edit the word to its dictionary form if you like (갔어 → 가다), add the meaning
+  /* ---- meanings filled in for you: your own cards and the word packs first (the dictionary form: 제기됐다 → 제기되다),
+     then a machine translation (/api/translate). Whole lines are translated. Results are saved on the card. ---- */
+  let koDictP = null;
+  function koDictLoad() {
+    if (koDictP) return koDictP;
+    const m = new Map(), put = (front, back) => { const k = koKey(front); if (front && back && !m.has(k)) m.set(k, { front, back }); };
+    KO_PACKS.filter(p => !p.big).forEach(p => p.cards.forEach(c => put(c.front, c.back)));
+    koDictP = Promise.all(KO_PACKS.filter(p => p.big).map(p => fetch(p.url).then(r => r.ok ? r.json() : []).catch(() => []))).then(packs => { packs.forEach(rows => (rows || []).forEach(r => put(r[0], r[1]))); return m; });
+    return koDictP;
+  }
+  const koTrCache = {};
+  async function koTranslate(text) {
+    text = String(text || '').trim().slice(0, 500); if (!text) return '';
+    if (koTrCache[text]) return koTrCache[text];
+    try { const r = await fetch('/api/translate?q=' + encodeURIComponent(text)); if (!r.ok) return ''; const j = await r.json(); return (koTrCache[text] = j.text || ''); } catch (e) { return ''; }
+  }
+  const koIsLine = s => /\s/.test(String(s || '').trim());
+  async function koLookup(word) {
+    word = String(word || '').trim(); if (!word) return null;
+    if (!koIsLine(word)) {
+      const own = new Map(koCards().filter(c => (c.ko || {}).back).map(c => [koKey(c.title), { front: c.title, back: c.ko.back }]));
+      const d = await koDictLoad();
+      for (const st of K.stems(word)) { const k = koKey(st), hit = own.get(k) || d.get(k); if (hit) return hit; }
+    }
+    const t = await koTranslate(word); return t ? { front: word, back: t, mt: true } : null;
+  }
+  // A card on screen without its meaning or its sentence's translation: fetch them once, save them on the card
+  const koFilling = new Set();
+  function koFillCard(c) {
+    const k = c.ko || {}, needBack = !k.back, needEx = k.ex && !k.exEn;
+    if ((!needBack && !needEx) || koFilling.has(c.id)) return;
+    koFilling.add(c.id);
+    Promise.all([needBack ? koLookup(c.title) : null, needEx ? koTranslate(k.ex) : null]).then(([hit, exEn]) => {
+      const card = taskById(c.id); if (!card) return;
+      const kk = Object.assign({}, card.ko), was = JSON.stringify(kk);
+      if (hit && !kk.back) kk.back = hit.back;
+      if (exEn && !kk.exEn) kk.exEn = exEn;
+      if (JSON.stringify(kk) !== was) { card.ko = kk; save(); if (ui.view === 'korean') renderMain(); }
+    }).finally(() => setTimeout(() => koFilling.delete(c.id), 30000));
+  }
+  function koWordCard(b) { // the form, filled in with the dictionary form and its meaning when Tally can find them (갔어 → 가다)
     closeSheet();
-    const have = koByFront(b.dataset.koword);
+    const w = b.dataset.koword, have = koByFront(w);
     if (have) { koForm(have.id); toast('You already have ' + have.title + '.'); return; }
-    koForm(null, { front: b.dataset.koword, ex: b.dataset.koline, src: b.dataset.kosrc });
+    koForm(null, { front: w, ex: b.dataset.koline, src: b.dataset.kosrc });
+    koFormLookup(w);
+  }
+  // In the card form: look the Korean up and fill in the meaning, unless you've typed one
+  function koFormLookup(w) {
+    const back = $('#ko_back'), front = $('#ko_front'); if (!back || !front) return;
+    const ph = back.placeholder; back.placeholder = 'Looking it up…';
+    koLookup(w).then(hit => {
+      if (!$('#ko_back') || $('#ko_front').value.trim() !== w) return;
+      back.placeholder = ph;
+      if (!hit || back.value.trim()) return;
+      const dup = hit.front !== w && koByFront(hit.front);
+      if (dup) { koForm(dup.id); toast('You already have ' + dup.title + ' (the dictionary form of ' + w + ').'); return; }
+      if (!hit.mt && hit.front !== w) front.value = hit.front;
+      back.value = hit.back;
+      const lh = $('#ko_look'); if (lh) lh.textContent = hit.mt ? 'Meaning from Google Translate. Check it, then Save.' : (hit.front !== w ? 'Dictionary form of ' + w + '. ' : '') + 'Meaning from the word packs. Change it if you like.';
+    });
   }
 
   /* ---- quick sort: new words one at a time, "I know it" or "Learn it" ---- */
@@ -3336,7 +3467,7 @@
       const bm = e.target.closest('[data-kobm]'); if (bm) { e.preventDefault(); toast('Drag this button up to your bookmarks bar. Clicking it here does nothing.'); return; }
       if (e.target.closest('[data-kobmcopy]')) { try { navigator.clipboard.writeText(koBookmarklet()).then(() => toast('Copied. Make a new bookmark and paste this as its address.'), () => toast('Your browser blocked the clipboard here')); } catch (x) { toast('Your browser blocked the clipboard here'); } return; }
       if (ui.view !== 'korean') return;
-      const b = e.target.closest('[data-kotab],[data-kostart],[data-kostop],[data-koshow],[data-koknow],[data-kog],[data-kosay],[data-kohit],[data-koedit],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
+      const b = e.target.closest('[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kog],[data-kosay],[data-koedit],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
       const d = b.dataset;
       if (d.kosort) return koSortStart();
       if (d.kosortgo) return koSortMark(d.kosortgo);
@@ -3351,12 +3482,12 @@
       if (d.koword) return koWordCard(b);
       if (d.kotab) { ui.ko.tab = d.kotab; renderMain(); return; }
       if (d.kostart) return koStart();
+      if (d.kostartrev) return koStartRev();
       if (d.kostop) return koStop();
       if (d.koshow) { ui.ko.shown = true; renderMain(); return; }
       if (d.koknow) return koKnow();
       if (d.kog) return koGrade(Number(d.kog));
       if (d.kosay !== undefined) { e.stopPropagation(); koSpeak(d.kosay); return; }
-      if (d.kohit) { const c = taskById(d.kohit); if (!c) return; snapshot(); c.ko = Object.assign({}, c.ko, { hits: ((c.ko || {}).hits || 0) + 1 }); save(); renderMain(); toast('Tallied: ' + c.title + ' · heard ' + c.ko.hits + '×', true); return; }
       if (d.koedit) return koForm(d.koedit);
       if (d.kobulk) return koBulkForm();
       if (d.kotr) { ui.ko.tr = null; return koTrForm(); }
@@ -3369,7 +3500,8 @@
       if (e.target.id === 'koSortSrc') { ui.ko.sortSrc = e.target.value; save(); koSortStart(); return; }
       if (e.target.id === 'koVoice') { try { localStorage.setItem(KO_VOICE_KEY, e.target.value); } catch (x) { } koSpeak('안녕하세요, 반가워요.'); return; }
       const k = e.target.dataset && e.target.dataset.kocfg; if (!k) return;
-      koSetCfg({ [k]: Number(e.target.value) }); save(); renderSide(); renderMain();
+      koSetCfg({ [k]: k === 'rev' ? !!e.target.value : Number(e.target.value) }); save(); renderSide(); renderMain();
+      if (k === 'rev' && e.target.value) toast('Cards you’ve learned now also come up English → Korean');
     });
     $('#sheet').addEventListener('click', e => {
       const s = e.target.closest('[data-kosave]'); if (s) return koSave(s.dataset.kosave);
@@ -3399,6 +3531,8 @@
       const f = e.target.files[0]; if (ui.ko.tr && !$('#ktSrc').value.trim()) $('#ktSrc').value = f.name.replace(/\.(srt|vtt|txt)$/i, '').replace(/[._]+/g, ' ');
       f.text().then(t => { $('#ktText').value = t; $('#ktMsg').textContent = f.name; }, () => { $('#ktMsg').textContent = 'I couldn’t read that file.'; });
     });
+    $('#content').addEventListener('input', e => { if (ui.view === 'korean' && e.target.closest && e.target.closest('.ko-addrow') && !ui.ko.pre) { const d = {}; ['kaFront', 'kaBack', 'kaEx', 'kaSrc'].forEach(id => { const n = $('#' + id); if (n) d[id] = n.value; }); ui.ko.draft = d; } });
+    $('#sheet').addEventListener('change', e => { if (e.target.id === 'ko_front' && $('#ko_back') && !$('#ko_back').value.trim() && e.target.value.trim()) koFormLookup(e.target.value.trim()); });
     $('#sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.ko-form input.ctl')) { e.preventDefault(); const s = $('[data-kosave]'); if (s) koSave(s.dataset.kosave); } });
     // Review keys: Space or Enter shows the answer (then Space = Good), 1–4 rate it, K = I know this (new cards), R plays it again
     document.addEventListener('keydown', e => {
@@ -5121,11 +5255,64 @@
       for (let i = 0; i < meta.n; i++) { const r = await c.match('/__share/' + i); if (r) files.push(new File([await r.blob()], decodeURIComponent(r.headers.get('X-Name') || 'file'), { type: r.headers.get('Content-Type') || '' })); }
       await caches.delete('tally-share');
       const body = [meta.title, meta.text, meta.url].filter(Boolean).filter((x, i, a) => a.indexOf(x) === i).join('\n');
+      if (!files.length) { askTaskOrNote({ title: meta.title, text: meta.text, url: meta.url, from: 'shared' }); return; } // text only (an email, a message, a link): a task or a note, you choose
       snapshot(); const n = newNote({ body }); save();
       ui.view = 'notes'; ui.selected = n.id; render();
       if (files.length) await addFiles(n, files, true);
       render(); toast('Saved to Notes. Tap “Move to Important Documents” if it’s an ID or license.', true);
     } catch (e) { }
+  }
+
+  /* ---- Emails (or anything) into tasks: shared from the phone's Outlook app (Share → Tally), or the "+ Task" bookmark on a computer
+     (Outlook on the web: takes the open email's subject and a link back to it; on any page, the text you've selected or the page's title) ---- */
+  function askTaskOrNote(x) {
+    const clean = v => String(v || '').replace(/\r/g, '').trim();
+    let title = clean(x.title), text = clean(x.text), url = clean(x.url);
+    if (!title) { const first = text.split('\n').find(l => l.trim()) || ''; title = first.length <= 120 ? first : first.slice(0, 100) + '…'; }
+    title = title.replace(/^(re|fw|fwd)\s*:\s*/i, '').slice(0, 200);
+    const notes = [text && text !== title ? text : '', url].filter(Boolean).join('\n').slice(0, 4000);
+    ui.share = { title, notes, body: [x.title, x.text, x.url].map(clean).filter(Boolean).filter((v, i, a) => a.indexOf(v) === i).join('\n') };
+    const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="sheet-head"><h2 id="shTitle">Add to Tally</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+      '<label class="field"><span class="field-label">Task</span><input class="ctl" id="shName" value="' + esc(title) + '" placeholder="What to do" autocomplete="off"></label>' +
+      (notes ? '<label class="field"><span class="field-label">Notes</span><textarea class="ctl" id="shNotes" rows="4">' + esc(notes) + '</textarea></label>' : '') +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" data-shgo="today">' + I.sun + 'Add for today</button><button type="button" class="chipbtn" data-shgo="task">' + I.plus + 'Add task</button><span class="spacer"></span><button type="button" class="linkbtn" data-shgo="note">Save as a note</button></div></div></div>';
+    el.hidden = false; setTimeout(() => { const n = $('#shName'); if (n) { n.focus(); n.select(); } }, 40);
+    el.querySelectorAll('[data-shgo]').forEach(b => b.onclick = () => {
+      const how = b.dataset.shgo, sh = ui.share; ui.share = null;
+      const name = ($('#shName').value || '').trim(), nts = $('#shNotes') ? $('#shNotes').value.trim() : '';
+      snapshot();
+      if (how === 'note') { const n = newNote({ body: sh.body }); save(); closeSheet(); ui.view = 'notes'; ui.selected = n.id; render(); toast('Saved to Notes', true); return; }
+      if (!name) { $('#shName').focus(); return; }
+      const t = newTask({ title: name, notes: nts, due: how === 'today' ? todayISO() : null, myDay: how === 'today' ? todayISO() : null });
+      save(); closeSheet(); ui.view = how === 'today' ? 'myday' : 'all'; ui.selected = t.id; render(); toast('Task added: ' + name, true);
+    });
+    $('#shName').onkeydown = e => { if (e.key === 'Enter') el.querySelector('[data-shgo="today"]').click(); };
+  }
+  function taskFromLink() {
+    let qs; try { qs = new URLSearchParams(location.search); } catch (e) { return; }
+    const title = qs.get('task'); if (title === null) return;
+    history.replaceState(null, '', location.pathname);
+    askTaskOrNote({ title, text: qs.get('notes') || '', url: qs.get('url') || '' });
+  }
+  function taskBookmarklet() {
+    return 'javascript:(()=>{const q=s=>document.querySelector(s),j=e=>e?e.innerText.replace(/\\s+/g,\' \').trim():\'\';' +
+      'let t=String(getSelection()).trim(),n=\'\';if(!t&&/outlook|office|live\\.com/.test(location.host)){t=j(q(\'[role=main] [role=heading][aria-level="2"]\'))||j(q(\'[role=main] [role=heading]\'))||j(q(\'[role=heading][aria-level="2"]\'));}' +
+      'if(t.length>200){n=t;t=t.slice(0,120)}if(!t)t=document.title.replace(/\\s*[-|]\\s*(Outlook|Mail).*$/i,\'\');' +
+      'window.open(' + JSON.stringify(location.origin + location.pathname).replace(/"/g, "'") + '+\'?task=\'+encodeURIComponent(t)+\'&notes=\'+encodeURIComponent(n.slice(0,1500))+\'&url=\'+encodeURIComponent(location.href),\'tally\')})()';
+  }
+  function openEmailTasks() {
+    const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="etTitle"><div class="sheet-head"><h2 id="etTitle">Turn emails into tasks</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+      '<p>Tally isn’t connected to your inbox. You pick the emails, one at a time.</p>' +
+      '<h3>On your phone</h3><ol class="howto"><li>In the Outlook app, open the email.</li><li>Press and hold the subject (or any lines you want to keep) to select it, then tap <b>Share</b> → <b>Tally</b>.</li><li>Tally opens with it as the task. Tap <b>Add for today</b> or <b>Add task</b>.</li></ol>' +
+      '<p class="hint">Tally needs to be installed on the phone (it is if it’s on your home screen). Gmail and other apps work the same way.</p>' +
+      (isPhone() ? '' : '<h3>On this computer</h3><p>Drag this button to your bookmarks bar (Ctrl+Shift+B shows the bar): <a class="ko-bmbtn" href="' + esc(taskBookmarklet()) + '" data-tbm="1" title="Drag me to your bookmarks bar">+ Task</a> <button type="button" class="linkbtn" data-tbmcopy="1">or copy it</button></p>' +
+        '<p>In Outlook on the web (outlook.office.com or outlook.com), open an email and click <b>+ Task</b>. Tally opens with the subject and a link back to the email. If it doesn’t pick up the subject, select it (or any text) first. It works on any web page the same way.</p>' +
+        '<p class="hint">The Outlook desktop app has no bookmarks: open the email in Outlook on the web instead, or copy the subject into the add box.</p>') + '</div></div>';
+    el.hidden = false;
+    const bm = el.querySelector('[data-tbm]'); if (bm) bm.onclick = e => { e.preventDefault(); toast('Drag this button up to your bookmarks bar. Clicking it here does nothing.'); };
+    const cp = el.querySelector('[data-tbmcopy]'); if (cp) cp.onclick = () => copyText(taskBookmarklet(), 'Bookmark');
   }
 
   // ---- reading the text in photos and PDFs, so search finds it (runs quietly on computers, one file at a time)
@@ -5457,11 +5644,12 @@
     });
     $('#sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && (e.target.id === 'vPass' || e.target.id === 'vPass2')) vaultSubmit(); });
     $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="backups"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openBackups(); } }, true);
-    // auto-lock after 10 minutes without use, or 5 minutes in the background
+    // auto-lock after 10 minutes without use, or 5 minutes in the background (with the app lock on: only after 15 minutes in the background)
+    document.addEventListener('keydown', e => { if (document.body.classList.contains('applocked') && !(e.target.closest && e.target.closest('#applock'))) { e.stopPropagation(); e.preventDefault(); } }, true);
     ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (vault.key) armAutoLock(); }, true));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) vault.hiddenAt = Date.now();
-      else { if (vault.key && vault.hiddenAt && Date.now() - vault.hiddenAt > 5 * 60000) lockVault(true); setTimeout(runOcr, 2000); }
+      else { if (vault.key && vault.hiddenAt && Date.now() - vault.hiddenAt > (appLockOn() ? APPLOCK_AFTER : 5 * 60000)) lockVault(true); setTimeout(runOcr, 2000); }
     });
   }
 
@@ -6198,7 +6386,7 @@
     const d = new Date(ms), T = todayISO(), iso = D.toISO(d), hm = D.fmtTime(String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'));
     return iso === T ? hm : iso === D.toISO(D.addDays(new Date(), -1)) ? 'Yesterday ' + hm : D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + hm;
   }
-  const msgSrc = t => t.src === 'wa' ? 'WhatsApp' : 'Text';
+  const msgSrc = t => t.src === 'wa' ? 'WhatsApp' : t.src === 'kt' ? 'KakaoTalk' : 'Text';
   function msgRow(t) {
     const ms = t.msgs || [], open = ui.msgOpen === t.id, shown = open ? ms : ms.slice(-1);
     const num = t.src === 'sms' && t.person && /^[\d\s+()-]{8,}$/.test(t.from || '') ? t.from.replace(/[^\d+]/g, '') : '';
@@ -6209,7 +6397,7 @@
       (ms.length > 1 ? '<button type="button" class="linkbtn msg-more" data-msgact="more">' + (open ? 'Show only the latest' : 'Show all ' + ms.length) + '</button>' : '') +
       (t.person ? '<div class="msg-btns"><button type="button" class="chipbtn solid" data-msgact="replied">' + I.check + 'Replied</button>' +
         (num && IS_ANDROID ? '<a class="chipbtn" href="sms:' + esc(num) + '">Text back</a>' : '') +
-        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button></div>' : '') +
+        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button></div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button></div>') +
       '</div>';
   }
   // Message text with web links clickable, nothing else interpreted
@@ -6237,9 +6425,10 @@
   function msgToTask(t) {
     const lines = (t.msgs || []).map(m => msgWhen(m.at) + ': ' + m.text).join('\n');
     snapshot(); clearReminder(t);
-    newTask({ title: t.person ? t.title : 'Deal with text from ' + t.name, due: todayISO(), notes: msgSrc(t) + ' from ' + t.name + (t.from && t.from !== t.name ? ' (' + t.from + ')' : '') + '\n' + lines });
+    const nt = newTask({ title: t.person ? t.title : 'Deal with text from ' + t.name, due: todayISO(), notes: msgSrc(t) + ' from ' + t.name + (t.from && t.from !== t.name ? ' (' + t.from + ')' : '') + '\n' + lines });
     S.tasks = S.tasks.filter(x => x !== t);
-    save(); render(); toast('Added to today: ' + (t.person ? t.title : 'Deal with text from ' + t.name), true);
+    ui.selected = nt.id; // opens it, so you can rename it or change the date
+    save(); render(); toast('Added to today: ' + nt.title, true);
   }
   // Opened from a notification or the reminder pop-up: My Day, with that message unfolded
   function showMsg(t) {
@@ -6271,9 +6460,10 @@
   function copyText(v, what) { try { navigator.clipboard.writeText(v).then(() => toast(what + ' copied'), () => toast('Couldn’t copy. Press and hold to copy instead.')); } catch (e) { toast('Couldn’t copy. Press and hold to copy instead.'); } }
   const MSG_BODY_SMS = '{"src":"sms","from":"{sms_number}","name":"{sms_name}","text":"{sms_message}"}';
   const MSG_BODY_WA = '{"src":"wa","from":"{not_title}","name":"","text":"{not_text}"}';
+  const MSG_BODY_KT = '{"src":"kt","from":"{not_title}","name":"","text":"{not_text}"}';
   async function openMsgSetup() {
     const el = $('#sheet');
-    const shell = inner => '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="msTitle"><div class="sheet-head"><h2 id="msTitle">Texts & WhatsApp in My Day</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' + inner + '</div></div>';
+    const shell = inner => '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="msTitle"><div class="sheet-head"><h2 id="msTitle">Texts, WhatsApp & KakaoTalk in My Day</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' + inner + '</div></div>';
     if (!syncReady()) { el.innerHTML = shell('<p>Messages arrive through your synced account, so turn on sync first (bottom left). Then come back here.</p>'); el.hidden = false; return; }
     el.innerHTML = shell('<p>Getting your private link…</p>'); el.hidden = false;
     let token;
@@ -6290,7 +6480,7 @@
     const link = location.origin + '/api/msg?t=' + token;
     const copyRow = (id, label, v) => '<div class="field"><label for="' + id + '">' + label + '</label><div style="display:flex;gap:8px"><input class="ctl" id="' + id + '" readonly value="' + esc(v) + '"><button type="button" class="chipbtn solid" data-mscopy="' + id + '">Copy</button></div></div>';
     el.innerHTML = shell(
-      '<p>New texts and WhatsApp messages show up at the top of <b>My Day</b>. From a person: <b>Reply to …</b> until you tap Replied, with a reminder an hour later (overnight ones at 6am). From businesses (banks, deliveries, du): a folded <b>Other texts</b> list that clears itself after a week. One-time codes are thrown away by Tally’s server, never saved.</p>' +
+      '<p>New texts, WhatsApp and KakaoTalk messages show up at the top of <b>My Day</b>. From a person: <b>Reply to …</b> until you tap Replied, with a reminder an hour later (overnight ones at 6am). From businesses (banks, deliveries, du): a folded <b>Other texts</b> list that clears itself after a week. One-time codes are thrown away by Tally’s server, never saved.</p>' +
       copyRow('msLink', 'Your private link for MacroDroid', link) +
       '<span class="hint">Anyone with this link could put messages into your Tally. Don’t share it.</span>' +
       '<p style="margin-top:10px"><button type="button" class="chipbtn" id="msTest">Send a test message</button> <span class="hint" id="msMsg"></span></p>' +
@@ -6306,9 +6496,16 @@
         '<li><b>Triggers +</b> → <b>Device Events</b> → <b>Notification</b> → <b>Notification Received</b> → pick <b>WhatsApp</b> → <b>Any Content</b>. Allow notification access.</li>' +
         '<li><b>Actions +</b> → <b>HTTP Request</b>, the same as above (POST, your link, <b>text/plain</b>), with this body:</li></ol>' +
       copyRow('msBodyWa', 'Body for WhatsApp', MSG_BODY_WA) +
-      '<p class="hint">WhatsApp only shows what its notification shows: muted chats don’t come through and very long messages are cut short.</p>' +
-      '<h3>Keep it running</h3><p style="margin-top:0">Android may put MacroDroid to sleep. Phone <b>Settings → Apps → MacroDroid → Battery</b> → <b>Unrestricted</b>.</p>' +
-      '<h3>Stop</h3><p style="margin-top:0"><button type="button" class="linkbtn" id="msReset">Make a new link</button>. The old one stops working right away (then paste the new one into both macros).</p>');
+      '<p class="hint">WhatsApp only shows what its notification shows: muted chats don’t come through and very long messages are cut short. <b>If WhatsApp is open on your computer</b> (WhatsApp Web or the desktop app), the phone stays quiet, so nothing reaches Tally. The same if you’re in WhatsApp on the phone when it arrives.</p>' +
+      '<h3>On your phone: KakaoTalk</h3><ol class="howto">' +
+        '<li>Add a third macro, <b>KakaoTalk to Tally</b>.</li>' +
+        '<li><b>Triggers +</b> → <b>Device Events</b> → <b>Notification</b> → <b>Notification Received</b> → pick <b>KakaoTalk</b> → <b>Any Content</b>.</li>' +
+        '<li><b>Actions +</b> → <b>HTTP Request</b>, the same as above (POST, your link, <b>text/plain</b>), with this body:</li></ol>' +
+      copyRow('msBodyKt', 'Body for KakaoTalk', MSG_BODY_KT) +
+      '<p class="hint">KakaoTalk needs one update in Supabase if you set texts up before November 29, 2026: <button type="button" class="linkbtn" id="msSql2">copy the setup SQL</button>, then Supabase → SQL Editor → New query → paste → Run. Your link stays the same. In KakaoTalk, notifications must be on and show the message (KakaoTalk → Settings → Notifications → Message preview).</p>' +
+      '<h3>Keep it running</h3><p style="margin-top:0">Tally doesn’t need to be open on any device: the phone sends each message straight to Tally’s server, and it’s waiting in My Day when you open Tally. Only MacroDroid has to keep running. Android may put it to sleep: phone <b>Settings → Apps → MacroDroid → Battery</b> → <b>Unrestricted</b>. If messages stop, open MacroDroid and check the macros are switched on.</p>' +
+      '<h3>Stop</h3><p style="margin-top:0"><button type="button" class="linkbtn" id="msReset">Make a new link</button>. The old one stops working right away (then paste the new one into every macro).</p>');
+    $('#msSql2').onclick = async () => { try { const r = await fetch('/supabase/messages.sql', { cache: 'no-store' }); if (!r.ok) throw 0; copyText(await r.text(), 'Setup SQL'); } catch (e) { toast('Couldn’t load the SQL. Reload Tally and try again.'); } };
     el.querySelectorAll('[data-mscopy]').forEach(b => b.onclick = () => copyText($('#' + b.dataset.mscopy).value, b.closest('.field').querySelector('label').textContent));
     $('#msTest').onclick = async () => {
       const m = $('#msMsg'); m.textContent = 'Sending…';
@@ -6321,7 +6518,7 @@
     };
     $('#msReset').onclick = async () => {
       if (!$('#msReset').dataset.sure) { $('#msReset').dataset.sure = '1'; $('#msReset').textContent = 'Click again to confirm: make a new link'; return; }
-      try { await getMsgToken(true); openMsgSetup(); toast('New link made. Paste it into both macros.'); } catch (err) { toast(err.message || String(err)); }
+      try { await getMsgToken(true); openMsgSetup(); toast('New link made. Paste it into every macro.'); } catch (err) { toast(err.message || String(err)); }
     };
   }
   function bindMsgs() {
@@ -6446,15 +6643,25 @@
     return { keys, grp, slot: k => 's' + (keys.indexOf(k) + 1) };
   }
   // The add row: amount, what, category (guessed from what you type until you pick one), paid with, date
+  // What you've typed in the add row is kept (on this device) until you add it, so switching apps or a refresh doesn't lose it
+  const SP_DRAFT = 'tally-sp-draft';
+  const spDraft = () => { try { return JSON.parse(localStorage.getItem(SP_DRAFT) || 'null') || {}; } catch (e) { return {}; } };
+  function spDraftSave() {
+    const v = id => ($('#' + id) ? $('#' + id).value : '');
+    const d = { amt: v('saAmt'), what: v('saWhat'), cat: v('saCat'), via: v('saVia'), day: v('saDay'), cur: v('saCur'), picked: !!ui.spCatPicked, at: Date.now() };
+    try { if (d.amt || d.what) localStorage.setItem(SP_DRAFT, JSON.stringify(d)); else localStorage.removeItem(SP_DRAFT); } catch (e) { }
+  }
   function spAddHtml() {
     const cfg = spCfg(), vias = [...new Set(['Cash', 'Card', 'Bank transfer'].concat(Object.entries(cfg.labels).filter(([a]) => cfg.accts[a] === 'personal').map(([, l]) => l)))];
-    const last = ui.spVia || 'Cash', day = spMonth() === todayISO().slice(0, 7) ? todayISO() : spMonth() + '-01';
+    let dr = spDraft(); if (dr.at && Date.now() - dr.at > 3 * 86400000) dr = {}; // a draft from days ago: start fresh
+    if (dr.picked) ui.spCatPicked = true;
+    const last = dr.via || ui.spVia || 'Cash', day = dr.day || (spMonth() === todayISO().slice(0, 7) ? todayISO() : spMonth() + '-01'), cur = dr.cur || ui.spCur || 'AED';
     return '<div class="sp-addrow">' +
-      '<div class="sa-amt"><select class="ctl" id="saCur" aria-label="Currency">' + ['AED', 'USD'].map(c => '<option' + (c === (ui.spCur || 'AED') ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="saAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Amount" aria-label="Amount"></div>' +
-      '<input class="ctl" id="saWhat" placeholder="What or where" autocomplete="off" aria-label="What or where">' +
-      '<select class="ctl" id="saCat" aria-label="Category"><option value="">Category\u2026</option>' + spCats().map(c => '<option>' + esc(c) + '</option>').join('') + '</select>' +
+      '<div class="sa-amt"><select class="ctl" id="saCur" aria-label="Currency">' + ['AED', 'USD'].map(c => '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="saAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Amount" aria-label="Amount" value="' + esc(dr.amt || '') + '"></div>' +
+      '<input class="ctl" id="saWhat" placeholder="What or where" autocomplete="off" aria-label="What or where" value="' + esc(dr.what || '') + '">' +
+      '<select class="ctl" id="saCat" aria-label="Category"><option value="">Category\u2026</option>' + spCats().map(c => '<option' + (c === dr.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
       '<select class="ctl" id="saVia" aria-label="Paid with">' + vias.map(v => '<option' + (v === last ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select>' +
-      '<input class="ctl" id="saDay" type="date" value="' + day + '" aria-label="Date">' +
+      '<input class="ctl" id="saDay" type="date" value="' + esc(day) + '" aria-label="Date">' +
       '<button type="button" class="chipbtn solid" data-saadd="1">' + I.plus + 'Add</button></div>';
   }
   function spAddFromRow() {
@@ -6465,7 +6672,7 @@
     snapshot(); ui.spVia = $('#saVia').value; ui.spCur = $('#saCur').value;
     newTask({ type: 'spend', title: what.charAt(0).toUpperCase() + what.slice(1), amt, cur: ui.spCur, cat, day: $('#saDay').value || todayISO(), kind: 'out', via: ui.spVia });
     if (ui.spCatPicked) spSetCfg({ cats: Object.assign({}, spCfg().cats, { [what.toLowerCase()]: cat }) }); // you chose it: next time it's guessed
-    ui.spCatPicked = false; save(); render(); toast('Added ' + what.charAt(0).toUpperCase() + what.slice(1) + ', ' + spMoney(amt, ui.spCur), true);
+    ui.spCatPicked = false; try { localStorage.removeItem(SP_DRAFT); } catch (e) { } save(); render(); toast('Added ' + what.charAt(0).toUpperCase() + what.slice(1) + ', ' + spMoney(amt, ui.spCur), true);
     setTimeout(() => { const a = $('#saAmt'); if (a) a.focus(); }, 30);
   }
   function renderSpend() {
@@ -6493,27 +6700,43 @@
     html += '<div class="pcards sp-pcards"><div class="pcard"><small>Spent in ' + esc(spMonthName(ym)) + '</small><b>' + esc(spMoney(total)) + '</b><em>' + xs.length + ' item' + (xs.length === 1 ? '' : 's') + (curs.length ? ' · plus ' + curs.map(c => esc(spMoney(xs.filter(t => t.cur === c).reduce((a, t) => a + Number(t.amt || 0), 0), c))).join(', ') : '') + '</em></div>' +
       '<div class="pcard"><small>Monthly average</small><b>' + esc(spMoney(avg)) + '</b><em>' + (used.length ? 'over ' + used.length + ' month' + (used.length === 1 ? '' : 's') : 'not enough yet') + '</em></div>' +
       '<div class="pcard"><small>Biggest category</small><b>' + esc(cats.length ? cats[0][0] : '—') + '</b><em>' + (cats.length && total ? esc(spMoney(cats[0][1])) + ' · ' + Math.round(cats[0][1] / total * 100) + '% of the month' : 'nothing yet') + '</em></div></div>';
-    if (range.length) {
-      // Chart: spending per month, stacked by category (same look as Payments)
-      const ph = isPhone(), W = ph ? 420 : 900, H = ph ? 230 : 220, L = ph ? 40 : 56, R = 8, T = 12, B = 28, cw = (W - L - R) / months.length, bw = Math.min(46, cw * 0.55);
+    // Chart: spending per day, week or month, stacked by category (same look as Payments)
+    const by = ui.spBy || 'month', T0 = todayISO();
+    let buckets;
+    if (by === 'day') { // the days of the month you're looking at
+      const [yy, mm] = ym.split('-').map(Number), n = new Date(yy, mm, 0).getDate(), last = ym === T0.slice(0, 7) ? Number(T0.slice(8)) : n;
+      buckets = []; for (let d = 1; d <= last; d++) { const iso = ym + '-' + String(d).padStart(2, '0'), dt = D.fromISO(iso); buckets.push({ test: x => x === iso, axis: d === 1 || d % (isPhone() ? 7 : 3) === 1 ? String(d) : '', name: D.WD_LONG[dt.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[mm - 1] + ' ' + d, cur: iso === T0 }); }
+    } else if (by === 'week') { // 12 weeks (Monday to Sunday) up to the end of the month you're looking at, or this week
+      const endIso = ym === T0.slice(0, 7) ? T0 : (() => { const [yy, mm] = ym.split('-').map(Number); return D.toISO(new Date(yy, mm, 0)); })();
+      const end = D.fromISO(endIso), mon = D.addDays(end, -((end.getDay() + 6) % 7));
+      buckets = []; for (let i = 11; i >= 0; i--) { const s0 = D.addDays(mon, -7 * i), a = D.toISO(s0), z = D.toISO(D.addDays(s0, 6)); buckets.push({ test: x => x >= a && x <= z, axis: D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), name: 'Week of ' + D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), cur: T0 >= a && T0 <= z }); }
+      if (isPhone()) buckets.forEach((bk, i) => { if (i % 2) bk.axis = ''; });
+    } else buckets = months.map((m, i) => { const [yy, mm] = m.split('-').map(Number); return { test: x => x.slice(0, 7) === m, axis: D.MON_SHORT[mm - 1] + (mm === 1 || i === 0 ? ' ’' + String(yy).slice(2) : ''), name: spMonthName(m), cur: m === ym, go: m }; });
+    const inB = mine.filter(t => aed(t) && t.day && buckets.some(bk => bk.test(t.day)));
+    if (mine.some(aed)) {
+      const SB = by === 'month' ? S6 : spSlots(inB), bTot = bk => inB.filter(t => bk.test(t.day)).reduce((a, t) => a + spAed(t), 0);
+      const ph = isPhone(), W = ph ? 420 : 900, H = ph ? 230 : 220, L = ph ? 40 : 56, R = 8, T = 12, B = 28, cw = (W - L - R) / buckets.length, bw = Math.min(46, cw * (by === 'day' ? 0.7 : 0.55));
       const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v || 1))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
       const kf = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(Math.round(v));
       const m0 = n => Math.round(n).toLocaleString('en-US');
-      const top = nice(Math.max(1, ...months.map(mTot))), y = v => T + (H - T - B) * (1 - v / top);
-      let g = '<svg class="fcsvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Spending by month">';
+      const tots = buckets.map(bTot), top = nice(Math.max(1, ...tots)), y = v => T + (H - T - B) * (1 - v / top);
+      let g = '<svg class="fcsvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Spending by ' + by + '">';
       const steps = /^5/.test(String(top)) ? 5 : 4; // round numbers on the side: 1k, 2k… for a 5k top
       for (let i = 0; i <= steps; i++) { const v = top * i / steps; g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + kf(v) + '</text>'; }
-      months.forEach((m, i) => {
-        const x = L + cw * i + (cw - bw) / 2, [yy, mm] = m.split('-').map(Number), cell = {};
-        range.filter(t => t.day.slice(0, 7) === m).forEach(t => { const k = S6.grp(t.cat); cell[k] = (cell[k] || 0) + spAed(t); });
-        const present = S6.keys.filter(k => cell[k] > 0); let base = 0;
-        present.forEach((k, j) => { const v = cell[k], hh = y(base) - y(base + v); g += '<path class="' + S6.slot(k) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1) + '"/>'; base += v; });
-        g += '<text class="ax' + (m === ym ? ' cur' : '') + '" x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + D.MON_SHORT[mm - 1] + (mm === 1 || i === 0 ? ' ’' + String(yy).slice(2) : '') + '</text>';
-        g += '<rect class="fchit" data-spgo="' + m + '" x="' + (L + cw * i) + '" y="' + T + '" width="' + cw + '" height="' + (H - T - B) + '" data-tip="' + esc(spMonthName(m)) + '|' + present.slice().sort((a, b) => cell[b] - cell[a]).map(k => esc(k) + ' ' + m0(cell[k])).join('|') + '|Total ' + m0(base) + '"/>';
+      buckets.forEach((bk, i) => {
+        const x = L + cw * i + (cw - bw) / 2, cell = {};
+        inB.filter(t => bk.test(t.day)).forEach(t => { const k = SB.grp(t.cat); cell[k] = (cell[k] || 0) + spAed(t); });
+        const present = SB.keys.filter(k => cell[k] > 0); let base = 0;
+        present.forEach((k, j) => { const v = cell[k], hh = y(base) - y(base + v); g += '<path class="' + SB.slot(k) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1) + '"/>'; base += v; });
+        if (bk.axis) g += '<text class="ax' + (bk.cur ? ' cur' : '') + '" x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(bk.axis) + '</text>';
+        g += '<rect class="fchit"' + (bk.go ? ' data-spgo="' + bk.go + '"' : '') + ' x="' + (L + cw * i) + '" y="' + T + '" width="' + cw + '" height="' + (H - T - B) + '" data-tip="' + esc(bk.name) + '|' + present.slice().sort((a, b) => cell[b] - cell[a]).map(k => esc(k) + ' ' + m0(cell[k])).join('|') + (present.length ? '|Total ' + m0(base) : '|Nothing spent') + '"/>';
       });
       g += '<line class="base" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '"/></svg>';
-      const legend = '<div class="fclegend">' + S6.keys.map(k => '<span><i class="' + S6.slot(k) + '"></i>' + esc(k) + '</span>').join('') + '</div>';
-      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><h4>Where the money goes, by month (AED)</h4>' + legend + g + '</div><div class="fctip" hidden></div></div>';
+      const used = tots.filter(v => v > 0), avgB = used.length ? used.reduce((a, v) => a + v, 0) / (by === 'month' ? used.length : buckets.length) : 0;
+      const legend = '<div class="fclegend">' + SB.keys.map(k => '<span><i class="' + SB.slot(k) + '"></i>' + esc(k) + '</span>').join('') + '</div>';
+      const seg = '<div class="seg sp-by" role="group" aria-label="Show by">' + [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']].map(([k, n]) => '<button type="button" data-spby="' + k + '" aria-pressed="' + (by === k) + '">' + n + '</button>').join('') + '</div>';
+      const ttl = by === 'day' ? 'Each day of ' + spMonthName(ym) : by === 'week' ? 'Each week, the last 12' : 'Where the money goes, by month';
+      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
     }
     if (!xs.length) {
       html += '<div class="empty"><strong>Nothing for ' + esc(spMonthName(ym)) + ' yet</strong>Bank texts for your personal cards land here by themselves. For cash, fill in the boxes above.</div>';
@@ -6575,10 +6798,12 @@
       const ed = e.target.closest('[data-spedit]'); if (ed) { openSpendEdit(ed.dataset.spedit); return; }
       if (e.target.closest('[data-saadd]')) { spAddFromRow(); return; }
       if (e.target.closest('[data-spcats]')) { openSpendCats(); return; }
+      const sb = e.target.closest('[data-spby]'); if (sb) { ui.spBy = sb.dataset.spby; renderMain(); return; }
       const go = e.target.closest('[data-spgo]'); if (go) { ui.spMonth = go.dataset.spgo; ui.spCat = null; renderMain(); return; }
     });
     $('#content').addEventListener('keydown', e => { if (ui.view === 'spend' && e.key === 'Enter' && e.target.closest && e.target.closest('.sp-addrow')) { e.preventDefault(); spAddFromRow(); } });
-    $('#content').addEventListener('change', e => { if (ui.view === 'spend' && e.target.id === 'saCat') ui.spCatPicked = true; });
+    $('#content').addEventListener('change', e => { if (ui.view === 'spend' && e.target.id === 'saCat') ui.spCatPicked = true; if (ui.view === 'spend' && e.target.closest && e.target.closest('.sp-addrow')) spDraftSave(); });
+    $('#content').addEventListener('input', e => { if (ui.view === 'spend' && e.target.closest && e.target.closest('.sp-addrow')) setTimeout(spDraftSave, 0); });
     // What you type guesses the category, until you pick one yourself
     $('#content').addEventListener('input', e => {
       if (ui.view !== 'spend' || e.target.id !== 'saWhat' || ui.spCatPicked) return;
@@ -6834,6 +7059,9 @@
     autoExpiryScan(); expiredNotice(); }, 4000); setTimeout(weeklyBackup, 90000); setInterval(weeklyBackup, 3600000); setTimeout(weeklyLocal, 20000); setInterval(weeklyLocal, 3600000);
   if (/[?&]share=1/.test(location.search)) { history.replaceState(null, '', location.pathname); takeShared(); }
   if (KO_ON && /[?&]ko=/.test(location.search)) koFromLink();
+  if (/[?&]task=/.test(location.search)) taskFromLink();
+  showAppLock();
+  setTimeout(sideMigrate, 8000);
   startSync();
   })(); // end of start-up (waits for the saved data)
 })();
