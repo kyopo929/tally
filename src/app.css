@@ -1599,3 +1599,5 @@ body.applocked .app { visibility: hidden; }
 .sp-by button { padding: 4px 10px; font-size: 12.5px; }
 .sp-avg { margin: 4px 0 0; }
 .ko-opts select[data-kocfg="rev"] { width: auto; max-width: 100%; }
+.nav-sub > .nav-item { touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.nav-sub > .nav-item.nav-dragging { background: var(--accent-soft); box-shadow: var(--shadow); cursor: grabbing; opacity: .9; }
