@@ -1278,7 +1278,7 @@
       }
       h += '</div>';
     }
-    h += '</div></div><div class="cal-note">' + I.cal + '<span>Click a day to write a note for it or add an event. Multi-day events show as one bar. Your tasks and events (not day notes) also go to Outlook through Settings → Show tasks in Outlook or Google.</span></div>';
+    h += '</div></div><div class="cal-note">' + I.cal + '<span>Click a day to write a note for it or add an event. Drag across days to add a multi-day event, like a vacation. Your tasks and events (not day notes) also go to Outlook through Settings → Show tasks in Outlook or Google.</span></div>';
     return h;
   }
 
@@ -1353,7 +1353,7 @@
     return '<div class="d-scroll">' +
       '<div class="d-title"><span class="evicon big" style="color:' + tc('note') + '">' + I.note + '</span><div class="daytitle">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '') + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
       '<div class="field"><span class="field-label">Journal</span>' + jEntry(iso, true) + '<span class="hint">Saved as you type. A line that starts with a time (1pm Lunch) or says \u201cevery week\u201d also goes on the calendar.</span></div>' +
-      '<button type="button" class="toggle-row" data-dayadd="1">' + I.star + 'Add an event on this day</button>' +
+      '<label class="toggle-row dayadd">' + I.star + '<input id="dayEv" class="dayev-in" autocomplete="off" placeholder="Add an event on this day, e.g. Dinner 7pm" aria-label="Add an event on this day"></label>' +
       ((di.singles.length || di.spans.length) ? '<div class="field"><span class="field-label">Events</span><div class="tasks">' + di.spans.map(sp => eventRow(sp.t, { occ: sp.s })).join('') + di.singles.map(t => eventRow(t, { occ: iso })).join('') + '</div></div>' : '') +
       (tasks.length ? '<div class="field"><span class="field-label">Tasks due' + (iso < T ? '' : '') + '</span><div class="tasks">' + tasks.map(t => taskRow(t)).join('') + '</div></div>' : '') +
       '</div>';
@@ -2094,6 +2094,7 @@
       const dop = e.target.closest('[data-dayopen]');
       if (dop) { const iso = dop.dataset.dayopen; ui.selected = null; ui.dayPanel = iso; if (ui.view !== 'calendar' || ui.search) { if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.view = 'calendar'; ui.calMonth = new Date(D.fromISO(iso).getFullYear(), D.fromISO(iso).getMonth(), 1); } render(); return; }
       const dayCell = e.target.closest('.cal-day[data-day]');
+      if (dayCell && ui.calDragAt && Date.now() - ui.calDragAt < 400) return; // the click that ends a drag across days
       if (dayCell && !e.target.closest('.cchip, .cbar')) { ui.selected = null; ui.awayPanel = false; ui.dayPanel = dayCell.dataset.day; renderMain(); renderDetail(); const ta = document.querySelector('#detail .ol-in'); if (ta) ta.focus(); return; }
       const oc = e.target.closest('[data-open]'); if (oc) { ui.evOcc = oc.dataset.from || null; ui.dayPanel = null; ui.awayPanel = false; ui.selected = oc.dataset.open; ui.confirmDelete = false; renderDetail(); return; }
       const tv = e.target.closest('[data-tagview]'); if (tv) { e.stopPropagation(); setView('tag:' + tv.dataset.tagview); return; }
@@ -2230,6 +2231,28 @@
       if (t && t.listId !== lid) { snapshot(); t.listId = lid; save(); render(); toast('Moved to ' + listById(lid).name, true); }
       ui.drag = null;
     });
+    // Calendar: press on a day and drag across others to add an event that spans them (a vacation, a trip)
+    let calSel = null;
+    const calPaint = () => content.querySelectorAll('.cal-day[data-day]').forEach(c => c.classList.toggle('rangesel', !!calSel && calSel.moved && c.dataset.day >= calSel.lo && c.dataset.day <= calSel.hi));
+    content.addEventListener('mousedown', e => {
+      if (e.button !== 0 || ui.view !== 'calendar' || isPhone()) return;
+      const c = e.target.closest('.cal-day[data-day]'); if (!c || e.target.closest('.cchip, .cbar, button, a, input, textarea, select')) return;
+      calSel = { a: c.dataset.day, lo: c.dataset.day, hi: c.dataset.day, moved: false }; e.preventDefault(); // no text selection while dragging
+    });
+    document.addEventListener('mousemove', e => {
+      if (!calSel) return; if (!(e.buttons & 1)) { calSel = null; calPaint(); return; }
+      const el = document.elementFromPoint(e.clientX, e.clientY), c = el && el.closest && el.closest('.cal-day[data-day]'); if (!c) return;
+      const d = c.dataset.day, lo = d < calSel.a ? d : calSel.a, hi = d < calSel.a ? calSel.a : d;
+      if (lo !== calSel.lo || hi !== calSel.hi) { calSel.lo = lo; calSel.hi = hi; calSel.moved = lo !== hi; calPaint(); }
+    });
+    document.addEventListener('mouseup', () => {
+      if (!calSel) return; const s = calSel; calSel = null; calPaint(); if (!s.moved) return;
+      ui.calDragAt = Date.now(); snapshot();
+      const t = newTask({ title: 'New event', listId: 'inbox', due: s.lo, end: s.hi, type: 'event', time: null });
+      save(); ui.dayPanel = null; ui.awayPanel = false; ui.selected = t.id; ui.confirmDelete = false; render();
+      const ti = $('#dTitle'); if (ti) { ti.focus(); ti.select(); }
+      toast('Event added · ' + D.dueLabel(s.lo) + ' to ' + D.dueLabel(s.hi) + '. Type its name.', true);
+    });
     content.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-act="open"]')) { e.preventDefault(); e.target.click(); } });
 
     // detail
@@ -2239,7 +2262,6 @@
       const dopen = e.target.closest('[data-open]'); if (dopen && !t) { ui.selected = dopen.dataset.open; render(); return; }
       if (!t) {
         if (e.target.closest('[data-dact="close"]')) { ui.dayPanel = null; ui.awayPanel = false; render(); return; }
-        if (e.target.closest('[data-dayadd]')) { setQaEvent(true, ui.dayPanel); return; }
         const row = e.target.closest('.task[data-id]');
         if (row && e.target.closest('[data-act="toggle"]')) { completeTask(taskById(row.dataset.id)); return; }
         if (row) { ui.evOcc = row.dataset.occ || null; ui.selected = row.dataset.id; render(); }
@@ -2287,6 +2309,13 @@
       }
     });
     // Leaving the title: read any date, time or repeat typed into it (only if the title was changed)
+    // The day panel's own add box: type an event and press Enter; it goes on that day (a time or end date typed in still counts)
+    det.addEventListener('keydown', e => {
+      if (e.target.id !== 'dayEv' || e.key !== 'Enter') return; e.preventDefault();
+      const v = e.target.value.trim(), day = ui.dayPanel; if (!v || !day) return;
+      const qa = $('#qa'), was = qa.value; setQaEvent(true, day); qa.value = v; addFromQuick(); qa.value = was; if (ui.qaEvent) setQaEvent(false); qa.blur();
+      ui.dayPanel = day; renderDetail(); const n = $('#dayEv'); if (n) n.focus();
+    });
     det.addEventListener('focusin', e => { if (e.target.id === 'dTitle') e.target.dataset.was = e.target.value; });
     det.addEventListener('focusout', e => {
       if (e.target.id !== 'dTitle' || e.target.dataset.was === e.target.value) return;
