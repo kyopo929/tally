@@ -888,6 +888,39 @@
 
   /* ---------- sidebar ---------- */
   const MORE_KEY = 'tally-more-open';
+  // The order of the pages under More: yours (drag them), kept in a synced item 'appcfg'; pages added later go at the end
+  const appCfgItem = create => { let it = S.tasks.find(t => t.type === 'appcfg'); if (!it && create) it = newTask({ id: 'appcfg', type: 'appcfg', title: 'App settings', cfg: {} }); return it || null; };
+  function moreSorted(vs) { const o = ((appCfgItem() || {}).cfg || {}).moreOrder || []; return vs.slice().sort((a, b) => (o.includes(a) ? o.indexOf(a) : 99 + vs.indexOf(a)) - (o.includes(b) ? o.indexOf(b) : 99 + vs.indexOf(b))); }
+  // Drag (mouse) or press and hold, then drag (touch) a page under More to move it
+  function bindMoreDrag() {
+    const side = $('#sideBody'); let d = null, eat = false;
+    const begin = () => { if (!d) return; d.on = true; d.it.classList.add('nav-dragging'); try { d.it.setPointerCapture(d.pid); } catch (e) { } if (navigator.vibrate && d.touch) navigator.vibrate(15); };
+    side.addEventListener('pointerdown', e => {
+      const it = e.target.closest('.nav-sub > .nav-item'); if (!it || e.button > 0) return;
+      d = { it, pid: e.pointerId, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+      if (d.touch) d.t = setTimeout(begin, 300);
+    });
+    side.addEventListener('pointermove', e => {
+      if (!d || e.pointerId !== d.pid) return;
+      if (!d.on) { if (Math.abs(e.clientY - d.y) > 6) { if (d.touch) { clearTimeout(d.t); d = null; return; } begin(); } else return; }
+      e.preventDefault();
+      const box = d.it.parentElement, sibs = [...box.children].filter(x => x !== d.it);
+      const after = sibs.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
+      if (after) box.insertBefore(d.it, after); else box.appendChild(d.it);
+    });
+    const end = e => {
+      if (!d) return; clearTimeout(d.t);
+      if (d.on) {
+        const order = [...d.it.parentElement.children].map(x => x.dataset.view).filter(Boolean);
+        const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { moreOrder: order }); save();
+        d.it.classList.remove('nav-dragging'); eat = true; setTimeout(() => { eat = false; }, 300); renderSide();
+      }
+      d = null;
+    };
+    side.addEventListener('pointerup', end); side.addEventListener('pointercancel', end);
+    side.addEventListener('click', e => { if (eat && e.target.closest('.nav-sub')) { e.stopPropagation(); e.preventDefault(); eat = false; } }, true);
+    side.addEventListener('contextmenu', e => { if (e.target.closest('.nav-sub')) e.preventDefault(); });
+  }
   const moreOpen = () => { try { return localStorage.getItem(MORE_KEY) === '1'; } catch (e) { return false; } };
   function renderSide() {
     let h = '<nav class="nav">';
@@ -899,11 +932,11 @@
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Payments, Spending and Korean sit folded under More, out of sight until you open it
-    const more = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], koOn() ? ['korean'] : []);
+    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], koOn() ? ['korean'] : []));
     if (more.length) {
       const openMore = moreOpen() || (!ui.search && more.includes(ui.view));
       h += '<button type="button" class="nav-item quiet nav-more" data-moretoggle="1" aria-expanded="' + openMore + '"><span class="ico-all">' + I.dots + '</span><span class="label">More</span><span class="more-chev">' + I.chev + '</span></button>';
-      if (openMore) h += '<div class="nav-sub">' + more.map(navBtn).join('') + '</div>';
+      if (openMore) h += '<div class="nav-sub" title="Drag to reorder">' + more.map(navBtn).join('') + '</div>';
     }
     const listRow = (l) => {
       if (ui.editing && ui.editing.type === 'list' && ui.editing.id === l.id) return '<input class="nav-input" id="navEdit" value="' + esc(l.name) + '" aria-label="List name">';
@@ -1650,7 +1683,7 @@
         '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>' +
-        (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Lock Tally when it opens: on (this device)' : 'Lock Tally when it opens: off (this device)') + '</button>' : '') +
+        (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this device, once per browser session)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
         '<button type="button" data-mact="donesound">' + I.check + (S.settings.doneSound === false ? 'Sound when a task is done: off' : 'Sound when a task is done: on') + '</button>' +
         '<div class="mlabel">Your data</div>' + (syncAvailable() ? (sync.user ? '<button type="button" data-mact="signout">' + I.x + 'Sign out of sync (' + esc(sync.user.email || '') + ')</button>' : '<button type="button" data-mact="signin">' + I.repeat + 'Turn on sync\u2026</button>') : '') +
         (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts, WhatsApp & KakaoTalk in My Day\u2026</button>' : '') +
@@ -1996,7 +2029,7 @@
       const tcb = e.target.closest('[data-tcolor]'); if (tcb) { const [k, cn] = tcb.dataset.tcolor.split(':'); S.settings.typeColors = Object.assign({}, S.settings.typeColors, { [k]: cn }); save(); applyTypeColors(); renderMenu(); renderMain(); return; }
       if (ma && ma.dataset.mact === 'bdayrem') { S.settings.bdayRemind = S.settings.bdayRemind === false ? true : false; save(); renderMenu(); pushRefresh(false); return; }
       if (ma && ma.dataset.mact === 'emailtasks') { ui.menu = null; renderMenu(); openEmailTasks(); return; }
-      if (ma && ma.dataset.mact === 'applock') { const on = !appLockWanted(); if (!on && !vault.key) { ui.menu = null; renderMenu(); toast('Unlock first, then turn the lock off.'); return; } try { localStorage.setItem(APPLOCK_KEY, on ? '1' : '0'); } catch (x) { } renderMenu(); toast(on ? 'Tally will ask for your passphrase when it opens' : 'Tally opens without a passphrase on this device. Payments still ask for it.'); if (on) armAutoLock(); return; }
+      if (ma && ma.dataset.mact === 'applock') { const on = !appLockWanted(); if (!on && !vault.key) { ui.menu = null; renderMenu(); toast('Unlock first, then turn the lock off.'); return; } try { localStorage.setItem(APPLOCK_KEY, on ? '1' : '0'); } catch (x) { } renderMenu(); toast(on ? 'Tally will ask for your passphrase when it opens' : 'Tally opens without a passphrase on this device'); return; }
       if (ma && ma.dataset.mact === 'donesound') { S.settings.doneSound = S.settings.doneSound === false; save(); renderMenu(); if (S.settings.doneSound) playDone(); return; }
       if (ma && ma.dataset.mact === 'autorem') { S.settings.autoRemind = !S.settings.autoRemind; save(); renderMenu(); pushRefresh(false); return; }
       if (ma && ma.dataset.mact === 'notif') { askNotif(); return; }
@@ -2848,35 +2881,59 @@
   }
   function lockVault(quiet) {
     if (!vault.key) return;
-    vault.key = null; vault.plain = {}; vault.json = {}; vault.sealedAs = {};
+    vault.key = null; vault.plain = {}; vault.json = {}; vault.sealedAs = {}; keyForget();
     Object.keys(urlCache).forEach(k => { if (encUrls.has(k)) { URL.revokeObjectURL(urlCache[k]); delete urlCache[k]; } }); encUrls.clear();
     if (!$('#lightbox').hidden) { const n = taskById($('#lightbox').dataset.note); if (n && n.locked) $('#lightbox').hidden = true; }
-    render(); if (appLockOn()) showAppLock(); else if (!quiet) toast('Locked items are locked again');
+    render(); if (appLockOn()) showAppLock(); else if (!quiet) toast('Locked. Payments and locked notes ask for the passphrase again.');
   }
-  function armAutoLock() { clearTimeout(vault.timer); if (vault.key && !appLockOn()) vault.timer = setTimeout(() => lockVault(), 10 * 60000); }
-  /* ---- App lock: Tally asks for the passphrase each time it opens (and after 15 minutes in the background).
-     The same passphrase opens Payments and locked notes, so there's no second lock inside. Per device: Settings → Lock Tally. ---- */
-  const APPLOCK_KEY = 'tally-applock', APPLOCK_AFTER = 15 * 60000;
-  const appLockWanted = () => { try { return localStorage.getItem(APPLOCK_KEY) !== '0'; } catch (e) { return true; } };
+  function armAutoLock() { } // no timed lock any more: unlock once and it stays open (computers: until the browser closes; phones: for good)
+  /* ---- App lock and remembering the passphrase ----
+     Computers: Tally asks for the passphrase when it opens, once per browser session (a session cookie marks it), never while the browser stays open.
+     Phones: no lock on opening (the phone has its own); Payments ask once, then the device remembers.
+     The key itself is kept in this device's own database as a key the browser can use but never reveal. "Lock now" forgets it. */
+  const APPLOCK_KEY = 'tally-applock';
+  const onPhone = () => IS_ANDROID || /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || isPhone();
+  const appLockWanted = () => { try { const v = localStorage.getItem(APPLOCK_KEY); return v === null ? !onPhone() : v === '1'; } catch (e) { return !onPhone(); } };
   const appLockOn = () => appLockWanted() && !!vaultItem();
+  const SESS = 'tally_unl';
+  const sessMark = on => { try { document.cookie = SESS + '=' + (on ? '1' : '; max-age=0') + '; path=/; SameSite=Strict' + (location.protocol === 'https:' ? '; Secure' : ''); } catch (e) { } };
+  const sessHas = () => { try { return document.cookie.split(';').some(c => c.trim() === SESS + '=1'); } catch (e) { return false; } };
+  function keyDb() { return new Promise((res, rej) => { const r = indexedDB.open('tally-key', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+  async function keyStore(v) { try { const db = await keyDb(); await new Promise((res, rej) => { const tx = db.transaction('k', 'readwrite'); if (v) tx.objectStore('k').put(v, 'vault'); else tx.objectStore('k').delete('vault'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { } }
+  async function keyLoad() { try { const db = await keyDb(); return await new Promise(res => { const r = db.transaction('k').objectStore('k').get('vault'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
+  function keyRemember() { if (!vault.key) return; keyStore(vault.key); sessMark(true); }
+  function keyForget() { keyStore(null); sessMark(false); }
+  // At start-up: use the remembered key if this device may (phone: always; computer: same browser session)
+  async function vaultRestore() {
+    const v = vaultItem(); if (!v || vault.key) return !!vault.key;
+    if (!onPhone() && appLockWanted() && !sessHas()) { keyForget(); return false; }
+    const key = await keyLoad(); if (!key) return false;
+    try { if (await decStr(v.check, key) !== 'tally-vault-ok') throw 0; } catch (e) { keyForget(); return false; }
+    vault.key = key; await openPlain(); return true;
+  }
   function showAppLock() {
     if (!appLockOn() || vault.key) return;
     let el = $('#applock'); if (!el) { el = document.createElement('div'); el.id = 'applock'; el.className = 'applock'; document.body.appendChild(el); }
     if (!el.hidden && el.innerHTML) return;
     el.innerHTML = '<form class="applock-box" id="alForm" autocomplete="on"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4" fill="none" stroke="#13923f" stroke-width="2.4" stroke-linecap="round"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6" fill="none" stroke="#13923f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h2>Tally is locked</h2>' +
-      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg"></p></form>';
+      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg">Asked once each time you open your browser.</p></form>';
     el.hidden = false; document.body.classList.add('applocked');
     $('#alForm').onsubmit = e => { e.preventDefault(); appUnlock(); };
     setTimeout(() => { const i = $('#alPass'); if (i) i.focus(); }, 50);
+  }
+  function hideAppLock() { const el = $('#applock'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.classList.remove('applocked'); }
+  // Start-up: on a computer without this session's mark, cover the app straight away; otherwise try the remembered key
+  function startLock() {
+    if (appLockOn() && !onPhone() && !sessHas()) showAppLock();
+    vaultRestore().then(ok => { if (ok) { hideAppLock(); render(); } else showAppLock(); });
   }
   async function appUnlock() {
     const v = vaultItem(), msg = $('#alMsg'), p1 = $('#alPass').value; if (!v || !p1) return;
     msg.textContent = 'Checking…';
     const key = await deriveKey(p1, unb64(v.salt));
     try { if (await decStr(v.check, key) !== 'tally-vault-ok') throw 0; } catch (e) { msg.textContent = 'That passphrase isn’t right.'; $('#alPass').select(); return; }
-    vault.key = key; await openPlain();
-    const el = $('#applock'); el.hidden = true; el.innerHTML = ''; document.body.classList.remove('applocked');
-    render();
+    vault.key = key; await openPlain(); keyRemember();
+    hideAppLock(); render();
   }
   function needVault() { return vault.key ? Promise.resolve(true) : new Promise(res => openVaultSheet(res)); }
   function openVaultSheet(done) {
@@ -2884,7 +2941,7 @@
     ui.vaultDone = done || null;
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="vTitle"><div class="sheet-head"><h2 id="vTitle">' + (setup ? 'Choose a passphrase for locked items' : 'Unlock locked items') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
       (setup ? '<p>Locked notes and documents are scrambled on this computer before they sync, so nobody can read them without this passphrase, not even the database. Locked items stay locked on every computer and open with the same passphrase.</p><p><b>Write it down somewhere safe.</b> If you forget it, locked items can’t be recovered.</p>'
-        : (appLockOn() ? '<p>Enter your passphrase.</p>' : '<p>Enter your passphrase. Items lock again after 10 minutes without use.</p>')) +
+        : '<p>Enter your passphrase. ' + (onPhone() ? 'This phone remembers it after that.' : 'Tally remembers it until you close the browser.') + '</p>') +
       '<input type="password" class="ctl" id="vPass" autocomplete="' + (setup ? 'new-password' : 'current-password') + '" placeholder="Passphrase" aria-label="Passphrase">' +
       (setup ? '<input type="password" class="ctl" id="vPass2" autocomplete="new-password" placeholder="Type it again" aria-label="Type the passphrase again" style="margin-top:8px">' : '') +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:12px"><button type="button" class="chipbtn solid" id="vGo">' + (setup ? 'Set passphrase' : 'Unlock') + '</button><span class="hint" id="vMsg"></span></div></div></div>';
@@ -2904,7 +2961,7 @@
       try { if (await decStr(v.check, key) !== 'tally-vault-ok') throw 0; } catch (e) { msg.textContent = 'That passphrase isn’t right.'; $('#vPass').select(); return; }
       vault.key = key;
     }
-    await openPlain(); armAutoLock(); closeSheet();
+    await openPlain(); keyRemember(); closeSheet();
     const d = ui.vaultDone; ui.vaultDone = null; render(); if (d) d(true);
   }
   async function encryptStored(key) { const b = await fget(key); if (!b) return false; await fput(key, new Blob([await encBytes(new Uint8Array(await b.arrayBuffer()))])); return true; }
@@ -3146,8 +3203,9 @@
     if (shown) {
       h += '<div class="ko-ans">';
       if (rev) h += '<div class="ko-front" lang="ko">' + esc(c.title) + say(c.title, 'Say it') + '</div>' + (k.ex ? '<div class="ko-ex" lang="ko">' + koMark(k.ex, c.title) + '</div>' : '');
-      else h += '<div class="ko-mean">' + (k.back ? esc(k.back) : '<span class="hint">Looking up the meaning…</span>') + '</div>';
-      if (k.ex) h += '<div class="ko-exen">' + (k.exEn ? esc(k.exEn) : '<span class="hint">Translating the sentence…</span>') + '</div>';
+      const failed = koFailed.has(c.id), retry = ' <button type="button" class="linkbtn" data-kotrretry="' + c.id + '">Try again</button>';
+      if (!rev) h += '<div class="ko-mean">' + (k.back ? esc(k.back) : '<span class="hint">' + (failed ? 'Couldn’t find the meaning.' + retry : 'Looking up the meaning…') + '</span>') + '</div>';
+      if (k.ex) h += '<div class="ko-exen">' + (k.exEn ? esc(k.exEn) : '<span class="hint">' + (failed ? 'Couldn’t translate the sentence.' + retry : 'Translating the sentence…') + '</span>') + '</div>';
       if (k.note) h += '<div class="ko-note">' + esc(k.note) + '</div>';
       h += koChips(c) + '</div>';
     }
@@ -3294,7 +3352,14 @@
   async function koTranslate(text) {
     text = String(text || '').trim().slice(0, 500); if (!text) return '';
     if (koTrCache[text]) return koTrCache[text];
-    try { const r = await fetch('/api/translate?q=' + encodeURIComponent(text)); if (!r.ok) return ''; const j = await r.json(); return (koTrCache[text] = j.text || ''); } catch (e) { return ''; }
+    // Tally's server first; if it can't, the same free sources straight from this browser
+    const tries = [
+      async () => (await (await fetch('/api/translate?q=' + encodeURIComponent(text))).json()).text,
+      async () => { const j = await (await fetch('https://api.mymemory.translated.net/get?q=' + encodeURIComponent(text) + '&langpair=ko|en')).json(); const t = j && j.responseData && j.responseData.translatedText; return t && !j.quotaFinished && !/MYMEMORY WARNING|INVALID/i.test(t) ? t : ''; },
+      async () => { const j = await (await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=ko&tl=en&dt=t&q=' + encodeURIComponent(text))).json(); return ((j && j[0]) || []).map(x => (x && x[0]) || '').join(''); }
+    ];
+    for (const t of tries) { try { const out = String((await t()) || '').trim(); if (out) return (koTrCache[text] = out); } catch (e) { } }
+    return '';
   }
   const koIsLine = s => /\s/.test(String(s || '').trim());
   async function koLookup(word) {
@@ -3307,18 +3372,20 @@
     const t = await koTranslate(word); return t ? { front: word, back: t, mt: true } : null;
   }
   // A card on screen without its meaning or its sentence's translation: fetch them once, save them on the card
-  const koFilling = new Set();
-  function koFillCard(c) {
+  const koFilling = new Set(), koFailed = new Set(); // cards whose lookup didn't work this time (offline…): "Try again"
+  function koFillCard(c, again) {
     const k = c.ko || {}, needBack = !k.back, needEx = k.ex && !k.exEn;
-    if ((!needBack && !needEx) || koFilling.has(c.id)) return;
+    if ((!needBack && !needEx) || koFilling.has(c.id) || (koFailed.has(c.id) && !again)) return;
+    koFailed.delete(c.id);
     koFilling.add(c.id);
     Promise.all([needBack ? koLookup(c.title) : null, needEx ? koTranslate(k.ex) : null]).then(([hit, exEn]) => {
       const card = taskById(c.id); if (!card) return;
       const kk = Object.assign({}, card.ko), was = JSON.stringify(kk);
       if (hit && !kk.back) kk.back = hit.back;
       if (exEn && !kk.exEn) kk.exEn = exEn;
-      if (JSON.stringify(kk) !== was) { card.ko = kk; save(); if (ui.view === 'korean') renderMain(); }
-    }).finally(() => setTimeout(() => koFilling.delete(c.id), 30000));
+      if ((needBack && !kk.back) || (needEx && !kk.exEn)) koFailed.add(c.id);
+      if (JSON.stringify(kk) !== was) { card.ko = kk; save(); }
+    }).finally(() => { koFilling.delete(c.id); if (ui.view === 'korean') renderMain(); });
   }
   function koWordCard(b) { // the form, filled in with the dictionary form and its meaning when Tally can find them (갔어 → 가다)
     closeSheet();
@@ -3467,7 +3534,7 @@
       const bm = e.target.closest('[data-kobm]'); if (bm) { e.preventDefault(); toast('Drag this button up to your bookmarks bar. Clicking it here does nothing.'); return; }
       if (e.target.closest('[data-kobmcopy]')) { try { navigator.clipboard.writeText(koBookmarklet()).then(() => toast('Copied. Make a new bookmark and paste this as its address.'), () => toast('Your browser blocked the clipboard here')); } catch (x) { toast('Your browser blocked the clipboard here'); } return; }
       if (ui.view !== 'korean') return;
-      const b = e.target.closest('[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kog],[data-kosay],[data-koedit],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
+      const b = e.target.closest('[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kog],[data-kosay],[data-koedit],[data-kotrretry],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
       const d = b.dataset;
       if (d.kosort) return koSortStart();
       if (d.kosortgo) return koSortMark(d.kosortgo);
@@ -3488,6 +3555,7 @@
       if (d.koknow) return koKnow();
       if (d.kog) return koGrade(Number(d.kog));
       if (d.kosay !== undefined) { e.stopPropagation(); koSpeak(d.kosay); return; }
+      if (d.kotrretry) { const c = taskById(d.kotrretry); if (c) { koFailed.delete(c.id); koFillCard(c, true); renderMain(); } return; }
       if (d.koedit) return koForm(d.koedit);
       if (d.kobulk) return koBulkForm();
       if (d.kotr) { ui.ko.tr = null; return koTrForm(); }
@@ -5649,7 +5717,7 @@
     ['pointerdown', 'keydown'].forEach(ev => document.addEventListener(ev, () => { if (vault.key) armAutoLock(); }, true));
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) vault.hiddenAt = Date.now();
-      else { if (vault.key && vault.hiddenAt && Date.now() - vault.hiddenAt > (appLockOn() ? APPLOCK_AFTER : 5 * 60000)) lockVault(true); setTimeout(runOcr, 2000); }
+      else setTimeout(runOcr, 2000);
     });
   }
 
@@ -7041,7 +7109,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }
@@ -7060,7 +7128,7 @@
   if (/[?&]share=1/.test(location.search)) { history.replaceState(null, '', location.pathname); takeShared(); }
   if (KO_ON && /[?&]ko=/.test(location.search)) koFromLink();
   if (/[?&]task=/.test(location.search)) taskFromLink();
-  showAppLock();
+  startLock();
   setTimeout(sideMigrate, 8000);
   startSync();
   })(); // end of start-up (waits for the saved data)
