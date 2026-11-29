@@ -2926,13 +2926,17 @@
      Phones: no lock on opening (the phone has its own); Payments ask once, then the device remembers.
      The key itself is kept in this device's own database as a key the browser can use but never reveal. "Lock now" forgets it. */
   const APPLOCK_KEY = 'tally-applock';
-  const onPhone = () => IS_ANDROID || /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || isPhone();
+  const onPhone = () => IS_ANDROID || /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches); // the device, not the window size: a narrow window on a computer still locks
   const appLockWanted = () => { try { const v = localStorage.getItem(APPLOCK_KEY); return v === null ? !onPhone() : v === '1'; } catch (e) { return !onPhone(); } };
   const appLockOn = () => appLockWanted() && !!vaultItem();
   const SESS = 'tally_unl';
   // Marked for this Tally window only: a refresh doesn't ask again, closing Tally and opening it again does
-  const sessMark = on => { try { if (on) sessionStorage.setItem(SESS, '1'); else sessionStorage.removeItem(SESS); } catch (e) { } };
-  const sessHas = () => { try { return sessionStorage.getItem(SESS) === '1'; } catch (e) { return false; } };
+  const sessMark = on => { try { if (on) sessionStorage.setItem(SESS, '1'); else sessionStorage.removeItem(SESS); sessionStorage.removeItem(SESS + '_left'); } catch (e) { } };
+  // Browsers can bring a closed window back with its session ("continue where you left off"), so the mark only counts if
+  // Tally was gone for less than half a minute (a refresh), not when it was closed and opened again later
+  const sessHas = () => { try { const left = Number(sessionStorage.getItem(SESS + '_left') || 0); return sessionStorage.getItem(SESS) === '1' && (!left || Date.now() - left < 30000); } catch (e) { return false; } };
+  window.addEventListener('pagehide', () => { try { sessionStorage.setItem(SESS + '_left', String(Date.now())); } catch (e) { } });
+  window.addEventListener('pageshow', e => { if (e.persisted && appLockOn() && !onPhone() && !sessHas()) lockVault(true); });
   function keyDb() { return new Promise((res, rej) => { const r = indexedDB.open('tally-key', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
   async function keyStore(v) { try { const db = await keyDb(); await new Promise((res, rej) => { const tx = db.transaction('k', 'readwrite'); if (v) tx.objectStore('k').put(v, 'vault'); else tx.objectStore('k').delete('vault'); tx.oncomplete = res; tx.onerror = () => rej(tx.error); }); } catch (e) { } }
   async function keyLoad() { try { const db = await keyDb(); return await new Promise(res => { const r = db.transaction('k').objectStore('k').get('vault'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch (e) { return null; } }
@@ -6192,9 +6196,9 @@
   let sug = null;
   const SUG_FIELDS = '.ol-in, #nBody, #dNotes, .jmeet-in, #qa, #dTitle, #nTitle';
   function hideSuggest() { sug = null; const b = $('#jsug'); if (b) b.hidden = true; }
-  // [[links]] in journal lines and meeting names show in the link color while you write, and clicking one opens its page.
+  // [[links]] in journal lines, meeting names, task and note titles and notes show in the link color while you write, and clicking one opens its page.
   // The box's own text turns see-through and a copy behind it, with the links colored, shows through (same font, so they line up).
-  const HL_FIELDS = '.ol-in, .jmeet-in';
+  const HL_FIELDS = '.ol-in, .jmeet-in, #dTitle, #nTitle, #dNotes';
   function hlSync(el) {
     const has = /\[\[[^\[\]\n]{1,60}\]\]/.test(el.value), host = el.parentElement; let bk = el._hl;
     if (!has) { if (bk) { bk.remove(); el._hl = null; el.classList.remove('hl-on'); } return; }
@@ -6208,13 +6212,13 @@
     }
     bk.innerHTML = esc(el.value).replace(/\[\[([^\[\]\n]{1,60})\]\]/g, (m, x) => '<span class="hl-br">[[</span><span class="hl-link" data-hl="' + x.trim() + '">' + x + '</span><span class="hl-br">]]</span>') + '​';
     Object.assign(bk.style, { left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px' });
-    bk.scrollLeft = el.scrollLeft;
+    bk.scrollLeft = el.scrollLeft; bk.scrollTop = el.scrollTop;
   }
   let hlPending = false;
   const hlAll = () => { if (hlPending) return; hlPending = true; requestAnimationFrame(() => { hlPending = false; document.querySelectorAll(HL_FIELDS).forEach(hlSync); }); };
   new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches(HL_FIELDS) || n.querySelector(HL_FIELDS))))) hlAll(); }).observe(document.body, { childList: true, subtree: true });
   document.addEventListener('input', e => { if (e.target.matches && e.target.matches(HL_FIELDS)) hlAll(); }, true);
-  document.addEventListener('scroll', e => { const el = e.target; if (el.matches && el.matches(HL_FIELDS) && el._hl) el._hl.scrollLeft = el.scrollLeft; }, true);
+  document.addEventListener('scroll', e => { const el = e.target; if (el.matches && el.matches(HL_FIELDS) && el._hl) { el._hl.scrollLeft = el.scrollLeft; el._hl.scrollTop = el.scrollTop; } }, true);
   window.addEventListener('resize', hlAll);
   const hlAt = (el, x, y) => el._hl && el._hl.isConnected ? [...el._hl.querySelectorAll('.hl-link')].find(sp => [...sp.getClientRects()].some(r => x >= r.left - 1 && x <= r.right + 1 && y >= r.top && y <= r.bottom)) : null;
   // Click a link to open its page. While you're already typing on that line, a plain click just places the cursor; Ctrl+click still opens.
