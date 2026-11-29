@@ -66,4 +66,13 @@ ok('empty messages are skipped', () => {
   assert.strictEqual(classify({ src: 'sms', from: '+97150', name: '', text: '' }).skip, 'empty');
 });
 
+ok('KakaoTalk message from a person', () => {
+  const m = classify({ src: 'kt', from: '엄마', name: '', text: '밥 먹었어?' });
+  assert.strictEqual(m.src, 'kt'); assert.strictEqual(m.name, '엄마'); assert.strictEqual(m.person, true);
+});
+ok('KakaoTalk summaries are skipped', () => {
+  assert.strictEqual(classify({ src: 'kt', from: 'KakaoTalk', name: '', text: 'hi' }).skip, 'summary');
+  assert.strictEqual(classify({ src: 'kt', from: '민수', name: '', text: '3개의 새로운 메시지' }).skip, 'summary');
+});
+
 console.log('msg tests passed: ' + n);

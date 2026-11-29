@@ -93,6 +93,41 @@
     return out;
   }
 
-  const api = { parseLine, parseBulk, parseTranscript, sameFront, fresh, grade, ivlLabel, isDue, isNewCard, streak, addDaysISO, diffDays };
+  /* A word as it appears in a sentence → the forms a dictionary would list it under, best guess first.
+     의혹이 → 의혹, 제기됐다 → 제기되다, 발표했다 → 발표하다, 새로운 → 새롭다, 갔어 → 가다. Heuristic: the caller keeps the first that's in its dictionary. */
+  const SB = 0xAC00, J = 28, V = 21;
+  const split = ch => { const c = ch.charCodeAt(0) - SB; return c < 0 || c > 11171 ? null : { l: Math.floor(c / (J * V)), v: Math.floor(c / J) % V, t: c % J }; };
+  const join = (l, v, t) => String.fromCharCode(SB + (l * V + v) * J + t);
+  const PARTICLES = ['에서는', '에게서', '한테서', '으로는', '이라고', '라고', '에서', '에게', '한테', '께서', '으로', '까지', '부터', '처럼', '보다', '이나', '이랑', '만큼', '마다', '밖에', '조차', '이', '가', '을', '를', '은', '는', '의', '에', '로', '와', '과', '도', '만', '랑', '나', '요'];
+  const ENDINGS = ['었습니다', '았습니다', '였습니다', '했습니다', '습니다', 'ㅂ니다', '었어요', '았어요', '였어요', '했어요', '어요', '아요', '해요', '었다', '았다', '였다', '했다', '었어', '았어', '였어', '했어', '어서', '아서', '해서', '으면', '면서', '지만', '는데', '은데', '니까', '으니까', '려고', '으려고', '고', '게', '지', '다', '어', '아', '해', '며', '면', '는', '은', '을', '기', '음'];
+  // a contracted last syllable back to its plain stem: 했→하, 됐→되, 봤→보, 왔→오, 줬→주, 졌→지, 갔→가
+  function unContract(ch) {
+    const j = split(ch); if (!j) return [];
+    const base = j.t === 20 ? 0 : j.t, out = []; // ㅆ (past) dropped
+    if (j.t !== 20 && j.t !== 0) return out;
+    const V2 = { 1: [0], 10: [11], 9: [8], 14: [13], 6: [20], 4: [4], 0: [0] }; // ㅐ→ㅏ(하), ㅙ→ㅚ(되), ㅘ→ㅗ, ㅝ→ㅜ, ㅕ→ㅣ, ㅓ, ㅏ
+    for (const v of (V2[j.v] || [])) out.push(join(j.l, v, base));
+    return out;
+  }
+  function stems(word) {
+    const w = String(word || '').replace(/[^가-힣]/g, ''); if (!w) return [];
+    const out = [], add = x => { if (x && !out.includes(x)) out.push(x); };
+    add(w);
+    for (const p of PARTICLES) if (w.length > p.length && w.endsWith(p)) add(w.slice(0, -p.length));
+    for (let i = w.length; i >= Math.max(1, Math.ceil(w.length / 2)); i--) { // never cut a word down to less than half
+      const pre = w.slice(0, i), last = pre[pre.length - 1], head = pre.slice(0, -1);
+      if (i < w.length) add(pre + '다');
+      for (const u of unContract(last)) { add(head + u + '다'); }
+      const j = split(last);
+      if (j && (j.t === 4 || j.t === 8)) add(head + join(j.l, j.v, 0) + '다'); // 간 → 가다, 할 → 하다
+      if (j && j.l === 11 && j.v === 13 && head) { const h = split(head[head.length - 1]); if (h && !h.t) add(head.slice(0, -1) + join(h.l, h.v, 17) + '다'); } // 새로운 → 새롭다 (ㅂ)
+      if (j && j.l === 11 && j.v === 14 && head) { const h = split(head[head.length - 1]); if (h && !h.t) add(head.slice(0, -1) + join(h.l, h.v, 17) + '다'); } // 어려워 → 어렵다
+      if (i < w.length && i >= 2) add(pre);
+    }
+    for (const e of ENDINGS) if (w.length > e.length && w.endsWith(e)) add(w.slice(0, -e.length) + '다');
+    return out;
+  }
+
+  const api = { stems, parseLine, parseBulk, parseTranscript, sameFront, fresh, grade, ivlLabel, isDue, isNewCard, streak, addDaysISO, diffDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyKo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

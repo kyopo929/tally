@@ -18,6 +18,15 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Spending (original site only, `features: ['spending']` in `api/_cfg.js`): personal expenses, separate from Payments. Bank texts that arrive as "Other texts" are read by `src/spend.js` (`parseBank`; Emirates NBD card purchases, account debits and credits, fees) and become `type:'spend'` items with ids from the text (no doubles across devices). Each card or account is marked once as Personal or Work (work texts are skipped). Cash: the add row on the Spending page (amount, what, category guessed from what you type, paid with, date). Only spending is tracked (money-in texts are skipped). Chart: the last 6 months stacked by category, same style as Payments. Settings live in one `spendcfg` item (accounts, learned shop → category).
 - Calendar link: Settings → Show tasks in Outlook or Google. `/feed/<token>.ics` (also `-work`/`-personal`) served by `api/feed.js`; needs `supabase/feed.sql` run once.
 
+## November 29, 2026 changes
+- Sidebar: My Day, Calendar, All tasks, Notes, Journal; Payments, Spending and Korean folded under **More** (open/closed remembered per device). New list, Completed and Recently deleted are buttons at the top of All tasks.
+- App lock: where a passphrase exists (the locked-items one, which Payments uses), Tally asks for it when it opens and after 15 minutes in the background; that also unlocks Payments and locked notes, so Payments has no lock of its own. Per device: Settings → Lock Tally when it opens. Payments stay encrypted with the passphrase as before.
+- Sidebar boxes (weather, stocks, clocks…) are saved in a synced item `sidecfg`, so a browser clearing its storage no longer wipes them.
+- Spending: the add row keeps what you typed (localStorage `tally-sp-draft`) until you add it; the chart has Daily / Weekly / Monthly.
+- Texts: "Make a task" on business texts too; the new task opens so you can rename it. KakaoTalk (`src:"kt"`) through a third MacroDroid macro; `supabase/messages.sql` updated to accept it (run it again once).
+- Emails to tasks: share text to Tally from the phone (it asks: task for today, task, or note), or the "+ Task" bookmark (Settings → Turn emails into tasks) on Outlook on the web or any page (`/?task=…&notes=…&url=…`).
+- Korean: no card count in My Day; "+ Heard it" removed; meanings filled in automatically (your cards and the word packs, matched to the dictionary form by `stems()` in `src/korean.js`, else `/api/translate`), example sentences translated and saved on the card (`ko.exEn`); Directions setting (both ways) and an "English → Korean" session button.
+
 Live app: https://tally-ntqo.vercel.app (Vercel redeploys on every push to `main`).
 
 ## Your own copy
