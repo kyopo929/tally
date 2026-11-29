@@ -45,7 +45,7 @@ ok('categories', () => {
 });
 ok('add box', () => {
   assert.deepStrictEqual(parseQuick('45 lunch'), { kind: 'out', amount: 45, cur: 'AED', name: 'Lunch', via: 'Cash', cat: 'Other' });
-  const c = parseQuick('carrefour 120.50 card'); assert.strictEqual(c.amount, 120.5); assert.strictEqual(c.via, 'Card'); assert.strictEqual(c.cat, 'Groceries');
+  const c = parseQuick('carrefour 120.50 card'); assert.strictEqual(c.amount, 120.5); assert.strictEqual(c.via, 'BofA Visa'); assert.strictEqual(c.cat, 'Groceries');
   assert.strictEqual(parseQuick('+500 cash gift').kind, 'in');
   assert.strictEqual(parseQuick('usd 20 taxi').cur, 'USD');
   assert.strictEqual(parseQuick('lunch'), null);
