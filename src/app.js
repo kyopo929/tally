@@ -243,6 +243,7 @@
   function listInScope(l) { const sc = S.settings.scope; return sc === 'all' || areaOfList(l) === null || areaOfList(l) === sc; }
   function taskInScope(t) { return listInScope(listById(t.listId) || listById('inbox')); }
   const isEvent = t => t.type === 'event';
+  const doneDay = t => t.doneAt ? D.toISO(new Date(t.doneAt)) : t.due; // the day a task was ticked off
   const isNote = t => t.type === 'daynote';
   const isMeet = t => isNote(t) && typeof t.meet === 'string'; // meeting notes: a journal entry with a meeting name
   const unbr = s => (s || '').replace(/\[\[([^\[\]\n]*)\]\]/g, '$1'); // shows [[Ahmed]] as Ahmed in lists
@@ -1233,8 +1234,9 @@
       if (t.due >= startISO && t.due <= endISO) add(t.due, { t, kind: 'task' });
     }
     for (const t of S.tasks) {
-      if (t.type || !t.done || !t.due || t.recur || !taskInScope(t) || t.due < startISO || t.due > endISO) continue;
-      add(t.due, { t, kind: 'task' });
+      if (t.type || !t.done || !t.due || t.recur || !taskInScope(t)) continue;
+      const dd = doneDay(t); if (dd < startISO || dd > endISO) continue; // a finished task shows on the day you finished it
+      add(dd, { t, kind: 'task' });
       if (t.recur) { let d = t.due, n = 0; while (n++ < 80) { d = D.nextOccurrence(d, t.recur); if (d > endISO) break; if (d >= startISO) add(d, { t, kind: 'task', ghost: true }); } }
     }
     S.tasks.forEach(t => { if (t.expires && isPaper(t) && !expTask(t) && t.expires >= startISO && t.expires <= endISO) add(t.expires, { t, kind: 'expiry' }); });
@@ -1348,7 +1350,7 @@
   }
   function dayPanelHtml(iso) {
     const di = dayItems(iso), T = todayISO();
-    const tasks = S.tasks.filter(t => !t.type && t.due === iso && taskInScope(t)).sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
+    const tasks = S.tasks.filter(t => !t.type && t.due && (t.done && !t.recur ? doneDay(t) : t.due) === iso && taskInScope(t)).sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
     const d = D.fromISO(iso);
     return '<div class="d-scroll">' +
       '<div class="d-title"><span class="evicon big" style="color:' + tc('note') + '">' + I.note + '</span><div class="daytitle">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '') + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
@@ -6190,6 +6192,38 @@
   let sug = null;
   const SUG_FIELDS = '.ol-in, #nBody, #dNotes, .jmeet-in, #qa, #dTitle, #nTitle';
   function hideSuggest() { sug = null; const b = $('#jsug'); if (b) b.hidden = true; }
+  // [[links]] in journal lines and meeting names show in the link color while you write, and clicking one opens its page.
+  // The box's own text turns see-through and a copy behind it, with the links colored, shows through (same font, so they line up).
+  const HL_FIELDS = '.ol-in, .jmeet-in';
+  function hlSync(el) {
+    const has = /\[\[[^\[\]\n]{1,60}\]\]/.test(el.value), host = el.parentElement; let bk = el._hl;
+    if (!has) { if (bk) { bk.remove(); el._hl = null; el.classList.remove('hl-on'); } return; }
+    if (!bk || !bk.isConnected) {
+      if (!el._hlInk) { const cs = getComputedStyle(el); el._hlInk = { color: cs.color, deco: cs.textDecorationLine }; }
+      bk = el._hl = document.createElement('div'); bk.className = 'hl-back'; bk.setAttribute('aria-hidden', 'true'); host.insertBefore(bk, el);
+      const cs = getComputedStyle(el);
+      ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight', 'paddingTop', 'paddingLeft', 'paddingRight', 'paddingBottom', 'borderTopWidth', 'borderLeftWidth', 'borderRightWidth', 'borderBottomWidth', 'boxSizing', 'wordSpacing', 'textTransform'].forEach(k => bk.style[k] = cs[k]);
+      Object.assign(bk.style, { color: el._hlInk.color, textDecorationLine: el._hlInk.deco, whiteSpace: el.tagName === 'TEXTAREA' ? 'pre-wrap' : 'pre', overflowWrap: el.tagName === 'TEXTAREA' ? 'anywhere' : 'normal' });
+      el.classList.add('hl-on');
+    }
+    bk.innerHTML = esc(el.value).replace(/\[\[([^\[\]\n]{1,60})\]\]/g, (m, x) => '<span class="hl-br">[[</span><span class="hl-link" data-hl="' + x.trim() + '">' + x + '</span><span class="hl-br">]]</span>') + '​';
+    Object.assign(bk.style, { left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px' });
+    bk.scrollLeft = el.scrollLeft;
+  }
+  let hlPending = false;
+  const hlAll = () => { if (hlPending) return; hlPending = true; requestAnimationFrame(() => { hlPending = false; document.querySelectorAll(HL_FIELDS).forEach(hlSync); }); };
+  new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches(HL_FIELDS) || n.querySelector(HL_FIELDS))))) hlAll(); }).observe(document.body, { childList: true, subtree: true });
+  document.addEventListener('input', e => { if (e.target.matches && e.target.matches(HL_FIELDS)) hlAll(); }, true);
+  document.addEventListener('scroll', e => { const el = e.target; if (el.matches && el.matches(HL_FIELDS) && el._hl) el._hl.scrollLeft = el.scrollLeft; }, true);
+  window.addEventListener('resize', hlAll);
+  const hlAt = (el, x, y) => el._hl && el._hl.isConnected ? [...el._hl.querySelectorAll('.hl-link')].find(sp => [...sp.getClientRects()].some(r => x >= r.left - 1 && x <= r.right + 1 && y >= r.top && y <= r.bottom)) : null;
+  // Click a link to open its page. While you're already typing on that line, a plain click just places the cursor; Ctrl+click still opens.
+  document.addEventListener('mousedown', e => {
+    const el = e.target; if (e.button !== 0 || !el.matches || !el.matches(HL_FIELDS)) return;
+    const sp = hlAt(el, e.clientX, e.clientY); if (!sp || (document.activeElement === el && !e.ctrlKey && !e.metaKey)) return;
+    e.preventDefault(); e.stopPropagation(); hideSuggest(); openLink(sp.dataset.hl);
+  }, true);
+  document.addEventListener('mousemove', e => { const el = e.target; if (!el.matches || !el.matches(HL_FIELDS) || !el._hl) return; el.style.cursor = hlAt(el, e.clientX, e.clientY) && (document.activeElement !== el || e.ctrlKey || e.metaKey) ? 'pointer' : ''; });
   // Select some words and type "[": they become a [[link]] (no list pops up)
   document.addEventListener('keydown', e => {
     const el = e.target;

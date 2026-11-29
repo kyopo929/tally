@@ -1612,3 +1612,11 @@ body.applocked .app { visibility: hidden; }
 .ko-addrow .ka-dup svg { width: 13px; height: 13px; color: var(--accent); vertical-align: -2px; margin-right: 4px; }
 .ko-addrow .ka-dup[hidden] { display: none; }
 :root[data-theme="dark"] .ko-addrow .ka-dup { color: #f2c46b; }
+
+/* [[links]] colored while writing: the field's text is see-through over a colored copy */
+.ol-line, .jmeet { position: relative; }
+.hl-back { position: absolute; margin: 0; overflow: hidden; pointer-events: none; border-color: transparent; border-style: solid; z-index: 0; }
+.hl-on { position: relative; z-index: 1; color: transparent !important; -webkit-text-fill-color: transparent; caret-color: var(--ink); text-decoration-color: transparent !important; }
+.hl-on::selection { color: transparent; background: color-mix(in srgb, var(--accent) 25%, transparent); }
+.hl-link { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 2px; }
+.hl-br { color: var(--muted); opacity: .55; }
