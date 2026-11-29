@@ -1605,3 +1605,7 @@ body.applocked .app { visibility: hidden; }
 /* Weekly review */
 .tbtns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .tbtns .skipbtn { align-self: auto; padding: 4px 10px; }
+.ko-addrow .ka-dup { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: #8a5a00; }
+.ko-addrow .ka-dup svg { width: 13px; height: 13px; color: var(--accent); vertical-align: -2px; margin-right: 4px; }
+.ko-addrow .ka-dup[hidden] { display: none; }
+:root[data-theme="dark"] .ko-addrow .ka-dup { color: #f2c46b; }

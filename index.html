@@ -1618,6 +1618,10 @@ body.applocked .app { visibility: hidden; }
 /* Weekly review */
 .tbtns { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .tbtns .skipbtn { align-self: auto; padding: 4px 10px; }
+.ko-addrow .ka-dup { grid-column: 1 / -1; margin: 0; font-size: 12.5px; color: #8a5a00; }
+.ko-addrow .ka-dup svg { width: 13px; height: 13px; color: var(--accent); vertical-align: -2px; margin-right: 4px; }
+.ko-addrow .ka-dup[hidden] { display: none; }
+:root[data-theme="dark"] .ko-addrow .ka-dup { color: #f2c46b; }
 
 </style>
 </head>
@@ -5855,7 +5859,39 @@ body.applocked .app { visibility: hidden; }
     const dr = (!pre && ui.ko.draft) || {};
     return '<div class="ko-addrow' + (pre ? ' pre' : '') + '">' + f('kaFront', 'Korean', 'ka-front', true, pre ? pre.w : dr.kaFront) + f('kaBack', 'English', 'ka-back', false, dr.kaBack) + f('kaEx', 'The full line (optional)', 'ka-ex', true, pre ? pre.ex : dr.kaEx) + f('kaSrc', 'Show (optional)', 'ka-src', false, pre ? pre.src : (dr.kaSrc !== undefined ? dr.kaSrc : ui.ko.lastSrc)) +
       '<button type="button" class="chipbtn solid" data-kaadd="1">' + I.plus + 'Add</button>' +
+      '<p class="ka-dup" id="kaDup"' + (koDupHtml(pre ? pre.w : dr.kaFront) ? '' : ' hidden') + '>' + koDupHtml(pre ? pre.w : dr.kaFront) + '</p>' +
       (pre ? '<p class="ka-hint">From ' + esc(pre.from) + '. Type the word you didn’t catch and its meaning, or just press Enter to save the whole line. <button type="button" class="linkbtn" data-kapre="1">Cancel</button></p>' : '') + '</div>';
+  }
+  /* Is it already a card? The same words (spaces and punctuation don't count), or another form of the same word
+     (먹었어 → you have 먹다, 어차피요 → you have 어차피), worked out the way "tap a word" finds dictionary forms. */
+  let koStemCache = { n: -1, map: null };
+  function koStemsOf(c) {
+    if (koStemCache.n !== S.tasks.length) koStemCache = { n: S.tasks.length, map: new Map() };
+    const k = c.id + '|' + c.title; if (!koStemCache.map.has(k)) koStemCache.map.set(k, /\s/.test(c.title.trim()) ? [] : K.stems(c.title));
+    return koStemCache.map.get(k);
+  }
+  function koNear(front) {
+    const w = String(front || '').trim(); if (!w) return null;
+    const same = koByFront(w); if (same) return { card: same, same: true };
+    if (/\s/.test(w)) return null; // phrases: only the exact phrase counts
+    const mine = new Set(K.stems(w)); if (!mine.size) return null;
+    const cs = koCards();
+    const t0 = c => c.title.replace(/\s/g, ''), close = c => /다$/.test(t0(c)) || (t0(c).length >= 2 && t0(c).length >= w.length - 2); // not a stray syllable
+    const hit = cs.find(c => t0(c) !== w && mine.has(t0(c)) && close(c)) || cs.find(c => koStemsOf(c).some(x => /다$/.test(x) && mine.has(x)));
+    return hit ? { card: hit, same: false } : null;
+  }
+  function koDupHtml(front) {
+    const n = koNear(front); if (!n) return '';
+    const c = n.card, k = c.ko || {}, what = '<b lang="ko">' + esc(c.title) + '</b>' + (k.back ? ' = ' + esc(trunc(k.back, 40)) : '') + (k.hits ? ' · heard ' + k.hits + '\u00d7' : '');
+    return n.same ? I.check + 'Already a card: ' + what + '. Add just gives it a tally mark.'
+      : 'You have ' + what + '. <button type="button" class="linkbtn" data-kanear="' + esc(c.id) + '">Add a tally mark to it instead</button> or Add to make a new card.';
+  }
+  function koTallyNear(id) {
+    const c = taskById(id); if (!c) return;
+    snapshot(); c.ko = Object.assign({}, c.ko, { hits: ((c.ko || {}).hits || 0) + 1 });
+    ['kaFront', 'kaBack', 'kaEx'].forEach(x => { const el = $('#' + x); if (el) el.value = ''; }); ui.ko.draft = null; ui.ko.pre = null;
+    save(); render(); toast('Tally mark added to ' + c.title + ' · heard ' + c.ko.hits + '\u00d7', true);
+    const f = $('#kaFront'); if (f) f.focus();
   }
   function koAddFromRow() {
     const v = id => ($('#' + id) ? $('#' + id).value.trim() : '');
@@ -5961,7 +5997,8 @@ body.applocked .app { visibility: hidden; }
       if (!k.back && p.back) k.back = p.back; if (!k.ex && p.ex) k.ex = p.ex; if (!k.src && p.src) k.src = p.src;
       have.ko = k; return { card: have, dup: true };
     }
-    const card = newTask({ type: 'kocard', title: p.front, ko: { back: p.back || '', ex: p.ex || '', src: p.src || '', note: p.note || '', hits: 0, rev: !!p.rev, known: !!p.known, s: null, s2: null } });
+    const phrase = /[가-힣]\s+[가-힣]/.test(p.front); // a phrase you add yourself is one you want to say: practiced both ways from the start
+    const card = newTask({ type: 'kocard', title: p.front, ko: { back: p.back || '', ex: p.ex || '', src: p.src || '', note: p.note || '', hits: 0, rev: p.rev === undefined ? phrase : !!p.rev, known: !!p.known, s: null, s2: null } });
     return { card, dup: false };
   }
   function koQuick(v) {
@@ -6315,6 +6352,8 @@ body.applocked .app { visibility: hidden; }
       const f = e.target.files[0]; if (ui.ko.tr && !$('#ktSrc').value.trim()) $('#ktSrc').value = f.name.replace(/\.(srt|vtt|txt)$/i, '').replace(/[._]+/g, ' ');
       f.text().then(t => { $('#ktText').value = t; $('#ktMsg').textContent = f.name; }, () => { $('#ktMsg').textContent = 'I couldn’t read that file.'; });
     });
+    $('#content').addEventListener('input', e => { if (ui.view === 'korean' && (e.target.id === 'kaFront' || (e.target.id === 'kaEx' && !$('#kaFront').value.trim()))) { const d = $('#kaDup'), h = koDupHtml(e.target.value); if (d) { d.innerHTML = h; d.hidden = !h; } } });
+    $('#content').addEventListener('click', e => { const b = e.target.closest('[data-kanear]'); if (b && ui.view === 'korean') { e.stopPropagation(); koTallyNear(b.dataset.kanear); } }, true);
     $('#content').addEventListener('input', e => { if (ui.view === 'korean' && e.target.closest && e.target.closest('.ko-addrow') && !ui.ko.pre) { const d = {}; ['kaFront', 'kaBack', 'kaEx', 'kaSrc'].forEach(id => { const n = $('#' + id); if (n) d[id] = n.value; }); ui.ko.draft = d; } });
     $('#sheet').addEventListener('change', e => { if (e.target.id === 'ko_front' && $('#ko_back') && !$('#ko_back').value.trim() && e.target.value.trim()) koFormLookup(e.target.value.trim()); });
     $('#sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.ko-form input.ctl')) { e.preventDefault(); const s = $('[data-kosave]'); if (s) koSave(s.dataset.kosave); } });
