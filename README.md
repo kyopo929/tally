@@ -8,7 +8,7 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - `manifest.webmanifest`, `sw.js`, `icons/` — make it installable and usable offline.
 
 ## Status
-- Done: lists, groups, headings inside lists, per-list sort, start dates, events (incl. multi-day, color-coded), day notes, quick add, repeats, reminders, calendar view, search, right-click task menu, multi-select (Ctrl/Shift-click), drag to move/reorder, keyboard shortcuts, My Day suggestions, Completed history, Recently deleted (30 days), taskbar badge, clickable links in notes, 15 color themes, backup/restore.
+- Done: lists, groups, headings inside lists, per-list sort, start dates, events (incl. multi-day, color-coded), day notes, quick add, repeats, reminders, calendar view (drag across days to add a multi-day event; the day panel has its own add-an-event box), search, right-click task menu, multi-select (Ctrl/Shift-click), drag to move/reorder, keyboard shortcuts, My Day suggestions, Completed history, Recently deleted (30 days), taskbar badge, clickable links in notes, 15 color themes, backup/restore.
 - Sync between computers via Supabase (sign in with an email link). Live updates, works offline and catches up.
 - Phone layout (≤600px wide): add box docked at the bottom, compact month calendar with dots and the picked day's agenda (swipe to change months), full-screen task panel, menus as bottom sheets, Back button closes panels.
 - Reminders when the app is closed: web push. `api/push.js` sends them; Supabase's pg_cron calls it every minute. One-time setup at `/setup-push.html` (makes the keys in your browser, gives the Vercel values and the Supabase SQL). Without that setup, reminders still work while the app is open.
