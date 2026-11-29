@@ -887,60 +887,8 @@
   }
 
   /* ---------- sidebar ---------- */
-  /* ---------- Weekly review: one repeating task (id 'weekly-review', Thursday 9am to start) that opens a page
-     going through overdue, undated, waiting and next week's tasks. Day and time are changed on that page. ---------- */
-  const REVIEW_ID = 'weekly-review';
-  const reviewTask = () => S.tasks.find(t => t.id === REVIEW_ID);
-  function ensureReview() {
-    const c = appCfgItem(); if ((c && c.cfg && c.cfg.review) || reviewTask() || S.trash.tasks.some(t => t.id === REVIEW_ID)) return;
-    const recur = { freq: 'week', interval: 1, byDay: [4] }, due = reviewNext(4, '09:00');
-    newTask({ id: REVIEW_ID, title: 'Weekly review', due, time: '09:00', recur, reminder: due + 'T09:00' });
-    const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { review: true }); // made once: delete it and it stays deleted
-    save(); render();
-  }
-  // The next such weekday from today (today counts if the time hasn't passed)
-  function reviewNext(day, time) {
-    const now = new Date(), d = new Date(now.getFullYear(), now.getMonth(), now.getDate()), hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
-    let n = (day - d.getDay() + 7) % 7; if (n === 0 && hm >= time) n = 7;
-    return D.toISO(D.addDays(d, n));
-  }
-  function setReviewWhen(day, time) {
-    const t = reviewTask(); if (!t) return;
-    snapshot(); clearReminder(t);
-    t.recur = { freq: 'week', interval: 1, byDay: [day] }; t.time = time; t.due = reviewNext(day, time); t.reminder = t.due + 'T' + time; t.remindedFor = null; t.done = false;
-    save(); render(); toast('Weekly review: every ' + D.WD_LONG[day] + ' at ' + D.fmtTime(time) + '. Next: ' + D.dueLabel(t.due), true);
-  }
-  function renderReview(o, T) {
-    const t = reviewTask(), rest = o.filter(x => x.id !== REVIEW_ID), T7 = D.toISO(D.addDays(new Date(), 7)), weekAgo = Date.now() - 7 * 86400000;
-    const day = t && t.recur && t.recur.byDay ? t.recur.byDay[0] : 4, time = (t && t.time) || '09:00';
-    const times = []; for (let h = 5; h <= 22; h++) ['00', '30'].forEach(m => times.push(String(h).padStart(2, '0') + ':' + m));
-    let html = '<div class="rv-when">' + (t ? '<span>Every</span><select class="ctl" id="rvDay" aria-label="Review day">' + D.WD_LONG.map((n, i) => '<option value="' + i + '"' + (i === day ? ' selected' : '') + '>' + n + '</option>').join('') + '</select><span>at</span><select class="ctl" id="rvTime" aria-label="Review time">' + times.map(x => '<option value="' + x + '"' + (x === time ? ' selected' : '') + '>' + D.fmtTime(x) + '</option>').join('') + '</select><span class="hint">Next: ' + esc(D.dueLabel(t.due)) + '</span>' : '<span class="hint">No weekly reminder. </span><button type="button" class="linkbtn" data-rvmake="1">Remind me every week</button>') + '</div>';
-    html += '<p class="hint rv-how">Go down the list. For each task: tick it if it’s done, give it a date, or delete it if it no longer matters.</p>';
-    const steps = [
-      ['1. Overdue', sortTasks(rest.filter(x => x.due && x.due < T)), { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }],
-      ['2. No date yet', rest.filter(x => !x.due && !isWaiting(x)).sort((a, b) => a.createdAt - b.createdAt), { showList: true }],
-      ['3. Waiting on others', rest.filter(isWaiting), { showList: true }],
-      ['4. Coming up in the next 7 days', sortTasks(rest.filter(x => x.due && x.due >= T && x.due <= T7)), { showList: true }]
-    ];
-    steps.forEach(([n, xs, op]) => { html += xs.length ? section(n, xs, op) : '<div class="section"><div class="section-head">' + esc(n) + '</div><p class="hint rv-clear">' + I.check + 'Nothing here</p></div>'; });
-    html += section('Done in the last 7 days', S.tasks.filter(x => x.done && taskInScope(x) && x.doneAt > weekAgo).sort((a, b) => b.doneAt - a.doneAt), { key: 'rvdone', showList: true });
-    html += '<div class="rv-finish"><button type="button" class="chipbtn solid big" data-rvdone="1">' + I.check + 'Finish review</button></div>';
-    return { title: 'Weekly review', sub: '', html, actions: '' };
-  }
-  function bindReview() {
-    $('#content').addEventListener('click', e => {
-      if (e.target.closest('[data-reviewgo]')) { e.stopPropagation(); setView('review'); return; }
-      if (ui.view !== 'review') return;
-      if (e.target.closest('[data-rvmake]')) { S.trash.tasks = S.trash.tasks.filter(x => x.id !== REVIEW_ID); const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { review: false }); ensureReview(); return; }
-      if (e.target.closest('[data-rvdone]')) {
-        const t = reviewTask(); snapshot();
-        if (t && !t.done) { finishTask(t); if (t.due < todayISO()) { const day = (t.recur.byDay || [4])[0]; t.due = reviewNext(day, t.time || '09:00'); t.reminder = t.due + 'T' + (t.time || '09:00'); } } // missed a few weeks: the next one from today
-        save(); setView('myday'); toast(t ? 'Review done. Next one: ' + D.dueLabel(t.due) : 'Review done', true);
-      }
-    }, true);
-    $('#content').addEventListener('change', e => { if (ui.view === 'review' && (e.target.id === 'rvDay' || e.target.id === 'rvTime')) setReviewWhen(Number($('#rvDay').value), $('#rvTime').value); });
-    setTimeout(ensureReview, 15000);
-  }
+  // Weekly review was tried and removed (Nov 29): its repeating task is taken away once on each device
+  function dropReview() { const n = S.tasks.length + S.trash.tasks.length; S.tasks = S.tasks.filter(t => t.id !== 'weekly-review'); S.trash.tasks = S.trash.tasks.filter(t => t.id !== 'weekly-review'); if (S.tasks.length + S.trash.tasks.length !== n) { save(); render(); } }
   const MORE_KEY = 'tally-more-open';
   // The order of the pages under More: yours (drag them), kept in a synced item 'appcfg'; pages added later go at the end
   const appCfgItem = create => { let it = S.tasks.find(t => t.type === 'appcfg'); if (!it && create) it = newTask({ id: 'appcfg', type: 'appcfg', title: 'App settings', cfg: {} }); return it || null; };
@@ -1049,7 +997,6 @@
       meta.push('<span class="' + cls + '">' + I.cal + esc(D.dueLabel(t.due)) + (t.time ? ' ' + D.fmtTime(t.time) : '') + '</span>');
     }
     if (t.recur) meta.push('<span>' + I.repeat + esc(D.recurText(t.recur)) + '</span>');
-    if (t.id === REVIEW_ID && !t.done) meta.push('<button type="button" class="chipbtn revgo" data-reviewgo="1">Start review</button>');
     if (notStarted(t) && !t.done) meta.push('<span class="later-lbl">' + I.up + 'Starts ' + esc(D.dueLabel(t.start)) + '</span>');
     if (isWaiting(t)) meta.push(waitChip(t));
     if (t.reminder && !t.done && !t.expFor && !(isWaiting(t) && nudgeRem(t))) meta.push('<span>' + I.bell + esc(D.reminderLabel(t.reminder)) + '</span>');
@@ -1060,11 +1007,12 @@
     if (t.jFrom) { const src = taskById(t.jFrom); if (src && isNote(src)) meta.push('<span class="jfrom" data-jopen="' + src.due + '" title="Open in the journal">' + I.journal + 'Journal</span>'); else if (src && isPage(src)) meta.push('<span class="jfrom" data-jlink="' + esc(src.title) + '" title="Open the page">' + I.journal + esc(src.title) + '</span>'); }
     if (t.notes) meta.push('<span>' + I.note + 'Note</span>');
     if (opts.showList && l && S.lists.length > 1) meta.push('<span><span class="dot" style="background:' + l.color + ';margin:0;width:8px;height:8px"></span>' + esc(l.name) + '</span>');
+    const skipBtns = (nudgeDue(t) ? '<button type="button" class="skipbtn" data-act="followed" title="You chased them: Tally nudges you again in ' + (t.waiting.every || 3) + ' days">Followed up</button>' : '') +
+      (!t.done && t.recur && t.due && t.due < todayISO() ? '<button type="button" class="skipbtn" data-act="skip" title="Didn\u2019t do it? Skip to the next one (' + esc(D.dueLabel(D.nextOccurrence(t.due, t.recur))) + ')">Skip</button>' : ''); // on the phone they sit under the task, so the title keeps its width
     return '<div class="task' + (t.done ? ' done' : '') + (ui.selected === t.id ? ' sel' : '') + (ui.multi.has(t.id) ? ' msel' : '') + (notStarted(t) && !t.done ? ' later' : '') + '" data-id="' + t.id + '" draggable="' + !t.done + '">' +
       '<button type="button" class="check" data-act="toggle" aria-label="' + (t.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(t.title)) + '">' + I.check + '</button>' +
-      '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div>' + (meta.length ? '<div class="tmeta">' + meta.join('') + '</div>' : '') + (!t.done && t.steps.length && !t.fold ? '<div class="isteps">' + t.steps.map(st => '<div class="istep' + (st.done ? ' done' : '') + '"><button type="button" class="check small" data-stepdone="' + t.id + ':' + st.id + '" aria-label="' + (st.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(st.title)) + '">' + I.check + '</button><span>' + esc(unbr(st.title)) + '</span></div>').join('') + '</div>' : '') + '</div>' +
-      (nudgeDue(t) ? '<button type="button" class="skipbtn" data-act="followed" title="You chased them: Tally nudges you again in ' + (t.waiting.every || 3) + ' days">Followed up</button>' : '') +
-      (!t.done && t.recur && t.due && t.due < todayISO() ? '<button type="button" class="skipbtn" data-act="skip" title="Didn\u2019t do it? Skip to the next one (' + esc(D.dueLabel(D.nextOccurrence(t.due, t.recur))) + ')">Skip</button>' : '') +
+      '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div>' + (meta.length ? '<div class="tmeta">' + meta.join('') + '</div>' : '') + (!t.done && t.steps.length && !t.fold ? '<div class="isteps">' + t.steps.map(st => '<div class="istep' + (st.done ? ' done' : '') + '"><button type="button" class="check small" data-stepdone="' + t.id + ':' + st.id + '" aria-label="' + (st.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(st.title)) + '">' + I.check + '</button><span>' + esc(unbr(st.title)) + '</span></div>').join('') + '</div>' : '') + (isPhone() && skipBtns ? '<div class="tbtns">' + skipBtns + '</div>' : '') + '</div>' +
+      (isPhone() ? '' : skipBtns) +
       (t.done ? '' : '<button type="button" class="iconbtn sunbtn' + (t.myDay === todayISO() ? ' on' : '') + '" data-act="myday" aria-label="' + (t.myDay === todayISO() ? 'Remove from My Day' : 'Add to My Day') + '" title="' + (t.myDay === todayISO() ? 'Remove from My Day' : 'Add to My Day') + '">' + I.sun + '</button>') +
       '<button type="button" class="iconbtn morebtn" data-act="more" aria-label="More actions" title="More actions (or right-click)">' + I.dots + '</button></div>';
   }
@@ -1158,11 +1106,9 @@
         section('Later', sortTasks(o.filter(t => t.due > T7)), opt);
       if (!html) html = empty('All clear', 'Nothing to do. Type a task in the box above to add one.');
       const nTrash = viewCount('trash');
-      actions = '<button type="button" class="chipbtn" data-view="review">' + I.check + 'Weekly review</button><button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>';
+      actions = isPhone() ? '' : '<button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>';
       const weekAgo = Date.now() - 7 * 86400000;
       html += section('Completed in the last 7 days', S.tasks.filter(t => t.done && taskInScope(t) && t.doneAt > weekAgo).sort((a, b) => b.doneAt - a.doneAt), { key: 'log', showList: multi });
-    } else if (v === 'review') {
-      ({ title, sub, html, actions } = renderReview(o, T));
     } else if (v === 'calendar') {
       title = 'Calendar'; html = renderCalendar();
     } else if (v === 'done') {
@@ -1744,7 +1690,6 @@
         '<button type="button" data-mact="donesound">' + I.check + (S.settings.doneSound === false ? 'Sound when a task is done: off' : 'Sound when a task is done: on') + '</button>' +
         '<div class="mlabel">Your data</div>' + (syncAvailable() ? (sync.user ? '<button type="button" data-mact="signout">' + I.x + 'Sign out of sync (' + esc(sync.user.email || '') + ')</button>' : '<button type="button" data-mact="signin">' + I.repeat + 'Turn on sync\u2026</button>') : '') +
         (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts in My Day\u2026</button>' : '') +
-        '<button type="button" data-mact="review">' + I.check + 'Weekly review\u2026</button>' +
         '<button type="button" data-mact="emailtasks">' + I.inbox + 'Turn emails into tasks\u2026</button>' +
         '<button type="button" data-mact="feed">' + I.cal + 'Show tasks in Outlook or Google\u2026</button>' +
         '<button type="button" data-mact="outlook">' + I.cal + (olOn() ? 'Outlook meetings: shown\u2026' : 'Show my Outlook meetings\u2026') + '</button>' +
@@ -2086,7 +2031,6 @@
       const hc = e.target.closest('[data-holc]'); if (hc) { const h = holSettings(); h[hc.dataset.holc] = !h[hc.dataset.holc]; S.settings.hol = h; delete S.settings.holidays; save(); renderMenu(); renderMain(); if (h[hc.dataset.holc]) refreshHolidays(true); return; }
       const tcb = e.target.closest('[data-tcolor]'); if (tcb) { const [k, cn] = tcb.dataset.tcolor.split(':'); S.settings.typeColors = Object.assign({}, S.settings.typeColors, { [k]: cn }); save(); applyTypeColors(); renderMenu(); renderMain(); return; }
       if (ma && ma.dataset.mact === 'bdayrem') { S.settings.bdayRemind = S.settings.bdayRemind === false ? true : false; save(); renderMenu(); pushRefresh(false); return; }
-      if (ma && ma.dataset.mact === 'review') { ui.menu = null; setView('review'); return; }
       if (ma && ma.dataset.mact === 'emailtasks') { ui.menu = null; renderMenu(); openEmailTasks(); return; }
       if (ma && ma.dataset.mact === 'applock') { const on = !appLockWanted(); if (!on && !vault.key) { ui.menu = null; renderMenu(); toast('Unlock first, then turn the lock off.'); return; } try { localStorage.setItem(APPLOCK_KEY, on ? '1' : '0'); } catch (x) { } renderMenu(); toast(on ? 'Tally will ask for your passphrase when it opens' : 'Tally opens without a passphrase on this device'); return; }
       if (ma && ma.dataset.mact === 'donesound') { S.settings.doneSound = S.settings.doneSound === false; save(); renderMenu(); if (S.settings.doneSound) playDone(); return; }
@@ -7162,7 +7106,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); bindReview(); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }
