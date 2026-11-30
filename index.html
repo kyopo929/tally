@@ -8453,7 +8453,11 @@ body.applocked .app { visibility: hidden; }
       if (e.target.dataset.nitem && e.key === 'Backspace' && !e.target.value) { e.preventDefault(); const idx = n.items.findIndex(i => i.id === e.target.dataset.nitem); n.items.splice(idx, 1); save(); renderDetail(); renderMain(); const prev = det.querySelectorAll('[data-nitem]')[Math.max(0, idx - 1)]; prev ? prev.focus() : $('#nNewItem').focus(); }
     });
     // drag & drop files: onto the open panel or a card adds them; elsewhere on Notes/Documents makes a new one
-    const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+    const dtTypes = e => [...((e.dataTransfer && e.dataTransfer.types) || [])];
+    const hasFiles = e => dtTypes(e).includes('Files');
+    // Outlook on the web (and the new Outlook app) hands over a link to the attachment, not the file itself
+    const hasLink = e => !hasFiles(e) && (dtTypes(e).includes('text/uri-list') || dtTypes(e).some(x => x.toLowerCase() === 'downloadurl'));
+    const editable = el => el && el.closest && el.closest('input, textarea, [contenteditable=""], [contenteditable="true"]');
     const dropTarget = e => {
       if (!$('#sheet').hidden) return null;
       const inPanel = e.target.closest('#detail') && selRaw();
@@ -8467,19 +8471,47 @@ body.applocked .app { visibility: hidden; }
       if (paperView(ui.view) && !ui.search) return { make: ui.view === 'docs' ? 'doc' : 'note' };
       return null;
     };
+    // links only count when dropped on something that holds files (not into a text box, where they paste as text)
+    const linkTarget = e => { if (!hasLink(e) || editable(e.target)) return null; const tg = dropTarget(e); return tg && !tg.make ? tg : null; };
+    const clearOver = () => { document.body.classList.remove('filedrag'); document.querySelectorAll('.ncard.over, .ndrop.over').forEach(x => x.classList.remove('over')); };
     document.addEventListener('dragover', e => {
-      if (!hasFiles(e)) return; const tg = dropTarget(e); if (!tg) return;
+      const tg = hasFiles(e) ? dropTarget(e) : linkTarget(e);
+      if (!tg) {
+        // never let Chrome open a dropped file in place of Tally
+        if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'none'; clearOver(); }
+        return;
+      }
       e.preventDefault(); e.dataTransfer.dropEffect = 'copy';
       document.querySelectorAll('.ncard.over, .ndrop.over').forEach(x => x.classList.remove('over'));
       const c = e.target.closest('.ncard'); if (c) c.classList.add('over');
       if (e.target.closest('#detail')) { const dz = det.querySelector('.ndrop'); if (dz) dz.classList.add('over'); }
       document.body.classList.add('filedrag');
     });
-    document.addEventListener('dragleave', e => { if (!e.relatedTarget) { document.body.classList.remove('filedrag'); document.querySelectorAll('.ncard.over, .ndrop.over').forEach(x => x.classList.remove('over')); } });
+    document.addEventListener('dragleave', e => { if (!e.relatedTarget) clearOver(); });
+    // turn a dropped link (Outlook attachment, picture from a web page) into a file, when the site allows it
+    const NOT_FILE = 'Outlook only passed a link to that attachment, not the file. Click the attachment’s ⋯ → Download, then drag it in from your Downloads.';
+    async function linkFiles(e) {
+      const dt = e.dataTransfer; let name = '', mime = '', url = '';
+      const du = dt.getData('DownloadURL') || dt.getData('downloadurl');
+      if (du) { const m = du.match(/^([^:]*):([^:]*):(.+)$/); if (m) { mime = m[1]; name = m[2]; url = m[3]; } }
+      if (!url) url = (dt.getData('text/uri-list') || '').split(/\r?\n/).find(x => x && !x.startsWith('#')) || '';
+      if (!/^(https?:|blob:|data:)/i.test(url)) return null;
+      try {
+        const r = await fetch(url, { credentials: 'include' }); if (!r.ok) return null;
+        const b = await r.blob(); mime = b.type || mime;
+        if (!b.size || /^text\/html/i.test(mime)) return null; // a sign-in or web page, not the attachment
+        if (!name) { const cd = r.headers.get('content-disposition') || ''; const m = cd.match(/filename\*?=(?:UTF-8'')?"?([^";]+)/i); name = m ? decodeURIComponent(m[1]) : decodeURIComponent((new URL(url, location.href).pathname.split('/').pop() || 'file')); }
+        return [new File([b], name || 'file', { type: mime })];
+      } catch (_) { return null; }
+    }
     document.addEventListener('drop', async e => {
-      if (!hasFiles(e)) return; const tg = dropTarget(e); if (!tg) return;
-      e.preventDefault(); document.body.classList.remove('filedrag'); document.querySelectorAll('.ncard.over, .ndrop.over').forEach(x => x.classList.remove('over'));
-      const files = [...e.dataTransfer.files]; if (!files.length) return;
+      const link = !hasFiles(e);
+      const tg = link ? linkTarget(e) : dropTarget(e);
+      if (!tg) { if (hasFiles(e)) { e.preventDefault(); clearOver(); toast('Drop files on a task’s Files box, a note, or a journal day.'); } return; }
+      e.preventDefault(); clearOver();
+      let files = link ? null : [...e.dataTransfer.files];
+      if (link) { const pending = linkFiles(e); toast('Getting the file…'); files = await pending; if (!files) { toast(NOT_FILE); return; } }
+      if (!files.length) { toast(NOT_FILE); return; }
       let n = tg.item || (tg.jid ? (tg.jid.startsWith('new:') ? newEntry(tg.jid.slice(4)) : taskById(tg.jid)) : tg.jiso ? ensureDayNote(tg.jiso) : null);
       if (n && shut(n)) { if (!(await needVault())) return; }
       snapshot();
