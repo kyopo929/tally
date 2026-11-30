@@ -1259,12 +1259,15 @@
       const laneEnd = [], hidden = [0, 0, 0, 0, 0, 0, 0];
       wk.forEach(x => { let l = laneEnd.findIndex(e => e < x.c0); if (l < 0) { l = laneEnd.length; laneEnd.push(-1); } laneEnd[l] = x.c1; x.lane = l; if (l >= MAXLANES) for (let c = x.c0; c <= x.c1; c++) hidden[c]++; });
       const lanes = Math.min(MAXLANES, laneEnd.length);
+      // each day only leaves room for the bars that actually cross it, so its own items move up into the free space
+      const dayLanes = [0, 0, 0, 0, 0, 0, 0];
+      wk.forEach(x => { if (x.lane < MAXLANES) for (let c = x.c0; c <= x.c1; c++) dayLanes[c] = Math.max(dayLanes[c], x.lane + 1); });
       h += '<div class="cal-week" style="--lanes:' + lanes + '"><div class="cal-bars">' + wk.filter(x => x.lane < MAXLANES).map(x =>
         '<button type="button" class="cbar' + (x.sp.s < wsISO ? ' cl' : '') + (x.sp.e > weISO ? ' cr' : '') + '" ' + (x.sp.t.holiday ? 'data-dayopen="' + x.sp.s + '"' : 'data-open="' + x.sp.t.id + '" draggable="true" data-drag="' + x.sp.t.id + '" data-from="' + x.sp.s + '"') + ' style="grid-column:' + (x.c0 + 1) + ' / ' + (x.c1 + 2) + ';grid-row:' + (x.lane + 1) + ';--c:' + eventColor(x.sp.t) + '" title="' + esc(plainLinks(x.sp.t.title)) + ': ' + esc(D.dueLabel(x.sp.s)) + ' to ' + esc(D.dueLabel(x.sp.e)) + (x.sp.t.holiday ? '' : '. Drag to move, drag the right edge to change the end date') + '">' + esc(plainLinks(x.sp.t.title)) + '<span class="brange">' + esc(shortRange(x.sp.s, x.sp.e)) + '</span>' + (!x.sp.t.holiday && x.sp.e <= weISO ? '<span class="grip" draggable="true" data-resize="' + x.sp.t.id + '" title="Drag to change the end date"></span>' : '') + '</button>').join('') + '</div>';
       for (let i = 0; i < 7; i++) {
         const d = D.addDays(ws, i), iso = D.toISO(d);
         const items = (byDay[iso] || []).sort(calOrder);
-        h += '<div class="cal-day' + (d.getMonth() !== m ? ' out' : '') + (iso === T ? ' today' : '') + (ui.dayPanel === iso ? ' picked' : '') + (holDays.has(iso) ? ' hol' : '') + '" data-day="' + iso + '"><span class="dnum">' + d.getDate() + '</span><div class="cal-items">' +
+        h += '<div class="cal-day' + (d.getMonth() !== m ? ' out' : '') + (iso === T ? ' today' : '') + (ui.dayPanel === iso ? ' picked' : '') + (holDays.has(iso) ? ' hol' : '') + '" style="--dl:' + dayLanes[i] + '" data-day="' + iso + '"><span class="dnum">' + d.getDate() + '</span><div class="cal-items">' +
           (hidden[i] ? '<button type="button" class="linkbtn hint calmore" data-dayopen="' + iso + '" title="See everything on this day">+' + hidden[i] + ' more</button>' : '') +
           items.map(({ t, kind, ghost }) => {
             if (kind === 'skip') return '<button type="button" class="cchip taskchip skipped" data-open="' + t.id + '" title="' + esc(plainLinks(t.title)) + ' (skipped)"><span class="ring"></span><span class="ctext">' + esc(plainLinks(t.title)) + '</span><em>skipped</em></button>';

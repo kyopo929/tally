@@ -453,7 +453,7 @@ textarea.ctl { resize: vertical; min-height: 90px; }
 .cal-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
 .cal-weeks { flex: 1; display: flex; flex-direction: column; gap: 1px; margin-top: 1px; }
 .cal-week { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; flex: 1 0 auto; min-height: calc(92px + var(--lanes, 0) * 20px); }
-.cal-week .cal-day { min-height: 0; padding-top: calc(32px + var(--lanes, 0) * 20px); position: relative; }
+.cal-week .cal-day { min-height: 0; padding-top: calc(32px + var(--dl, var(--lanes, 0)) * 20px); position: relative; }
 .cal-week .dnum { position: absolute; top: 5px; left: 6px; }
 .cal-items { display: flex; flex-direction: column; gap: 3px; }
 .cal-bars { position: absolute; top: 31px; left: 0; right: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 18px; row-gap: 2px; z-index: 2; pointer-events: none; padding: 0 3px; column-gap: 1px; }
@@ -496,7 +496,7 @@ textarea.daynote { min-height: 160px; }
 .evchip { background: color-mix(in srgb, var(--c) 14%, var(--surface)) !important; color: color-mix(in srgb, var(--c) 72%, var(--ink)) !important; border-left: 3px solid var(--c) !important; font-weight: 600; }
 .evchip:hover { background: color-mix(in srgb, var(--c) 22%, var(--surface)) !important; }
 .cal-bars { grid-auto-rows: 16px; row-gap: 3px; }
-.cal-week .cal-day { padding-top: calc(32px + var(--lanes, 0) * 19px); }
+.cal-week .cal-day { padding-top: calc(32px + var(--dl, var(--lanes, 0)) * 19px); }
 .cbar { background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: color-mix(in srgb, var(--c) 70%, var(--ink)); font-weight: 500; font-size: 11px; line-height: 16px; border-radius: 4px; box-shadow: inset 2px 0 0 var(--c); }
 .cbar.cl { box-shadow: none; }
 .cbar:hover { filter: none; background: color-mix(in srgb, var(--c) 22%, var(--surface)); }
@@ -4103,12 +4103,15 @@ body.applocked .app { visibility: hidden; }
       const laneEnd = [], hidden = [0, 0, 0, 0, 0, 0, 0];
       wk.forEach(x => { let l = laneEnd.findIndex(e => e < x.c0); if (l < 0) { l = laneEnd.length; laneEnd.push(-1); } laneEnd[l] = x.c1; x.lane = l; if (l >= MAXLANES) for (let c = x.c0; c <= x.c1; c++) hidden[c]++; });
       const lanes = Math.min(MAXLANES, laneEnd.length);
+      // each day only leaves room for the bars that actually cross it, so its own items move up into the free space
+      const dayLanes = [0, 0, 0, 0, 0, 0, 0];
+      wk.forEach(x => { if (x.lane < MAXLANES) for (let c = x.c0; c <= x.c1; c++) dayLanes[c] = Math.max(dayLanes[c], x.lane + 1); });
       h += '<div class="cal-week" style="--lanes:' + lanes + '"><div class="cal-bars">' + wk.filter(x => x.lane < MAXLANES).map(x =>
         '<button type="button" class="cbar' + (x.sp.s < wsISO ? ' cl' : '') + (x.sp.e > weISO ? ' cr' : '') + '" ' + (x.sp.t.holiday ? 'data-dayopen="' + x.sp.s + '"' : 'data-open="' + x.sp.t.id + '" draggable="true" data-drag="' + x.sp.t.id + '" data-from="' + x.sp.s + '"') + ' style="grid-column:' + (x.c0 + 1) + ' / ' + (x.c1 + 2) + ';grid-row:' + (x.lane + 1) + ';--c:' + eventColor(x.sp.t) + '" title="' + esc(plainLinks(x.sp.t.title)) + ': ' + esc(D.dueLabel(x.sp.s)) + ' to ' + esc(D.dueLabel(x.sp.e)) + (x.sp.t.holiday ? '' : '. Drag to move, drag the right edge to change the end date') + '">' + esc(plainLinks(x.sp.t.title)) + '<span class="brange">' + esc(shortRange(x.sp.s, x.sp.e)) + '</span>' + (!x.sp.t.holiday && x.sp.e <= weISO ? '<span class="grip" draggable="true" data-resize="' + x.sp.t.id + '" title="Drag to change the end date"></span>' : '') + '</button>').join('') + '</div>';
       for (let i = 0; i < 7; i++) {
         const d = D.addDays(ws, i), iso = D.toISO(d);
         const items = (byDay[iso] || []).sort(calOrder);
-        h += '<div class="cal-day' + (d.getMonth() !== m ? ' out' : '') + (iso === T ? ' today' : '') + (ui.dayPanel === iso ? ' picked' : '') + (holDays.has(iso) ? ' hol' : '') + '" data-day="' + iso + '"><span class="dnum">' + d.getDate() + '</span><div class="cal-items">' +
+        h += '<div class="cal-day' + (d.getMonth() !== m ? ' out' : '') + (iso === T ? ' today' : '') + (ui.dayPanel === iso ? ' picked' : '') + (holDays.has(iso) ? ' hol' : '') + '" style="--dl:' + dayLanes[i] + '" data-day="' + iso + '"><span class="dnum">' + d.getDate() + '</span><div class="cal-items">' +
           (hidden[i] ? '<button type="button" class="linkbtn hint calmore" data-dayopen="' + iso + '" title="See everything on this day">+' + hidden[i] + ' more</button>' : '') +
           items.map(({ t, kind, ghost }) => {
             if (kind === 'skip') return '<button type="button" class="cchip taskchip skipped" data-open="' + t.id + '" title="' + esc(plainLinks(t.title)) + ' (skipped)"><span class="ring"></span><span class="ctext">' + esc(plainLinks(t.title)) + '</span><em>skipped</em></button>';
