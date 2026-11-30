@@ -440,7 +440,7 @@ textarea.ctl { resize: vertical; min-height: 90px; }
 .cal-head { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
 .cal-weeks { flex: 1; display: flex; flex-direction: column; gap: 1px; margin-top: 1px; }
 .cal-week { position: relative; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; flex: 1 0 auto; min-height: calc(92px + var(--lanes, 0) * 20px); }
-.cal-week .cal-day { min-height: 0; padding-top: calc(32px + var(--lanes, 0) * 20px); position: relative; }
+.cal-week .cal-day { min-height: 0; padding-top: calc(32px + var(--dl, var(--lanes, 0)) * 20px); position: relative; }
 .cal-week .dnum { position: absolute; top: 5px; left: 6px; }
 .cal-items { display: flex; flex-direction: column; gap: 3px; }
 .cal-bars { position: absolute; top: 31px; left: 0; right: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: 18px; row-gap: 2px; z-index: 2; pointer-events: none; padding: 0 3px; column-gap: 1px; }
@@ -483,7 +483,7 @@ textarea.daynote { min-height: 160px; }
 .evchip { background: color-mix(in srgb, var(--c) 14%, var(--surface)) !important; color: color-mix(in srgb, var(--c) 72%, var(--ink)) !important; border-left: 3px solid var(--c) !important; font-weight: 600; }
 .evchip:hover { background: color-mix(in srgb, var(--c) 22%, var(--surface)) !important; }
 .cal-bars { grid-auto-rows: 16px; row-gap: 3px; }
-.cal-week .cal-day { padding-top: calc(32px + var(--lanes, 0) * 19px); }
+.cal-week .cal-day { padding-top: calc(32px + var(--dl, var(--lanes, 0)) * 19px); }
 .cbar { background: color-mix(in srgb, var(--c) 16%, var(--surface)); color: color-mix(in srgb, var(--c) 70%, var(--ink)); font-weight: 500; font-size: 11px; line-height: 16px; border-radius: 4px; box-shadow: inset 2px 0 0 var(--c); }
 .cbar.cl { box-shadow: none; }
 .cbar:hover { filter: none; background: color-mix(in srgb, var(--c) 22%, var(--surface)); }
