@@ -1234,6 +1234,20 @@ body.onpay .qa-wrap { display: none; }
 .ptable .psub, .ptable td > .psub { display: block; }
 .ptable tr.off td { opacity: .45; }
 .ptag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
+.ptag.dim { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
+.stsub { margin: -4px 0 12px; }
+.stcards { grid-template-columns: repeat(4, 1fr); max-width: none; margin-bottom: 10px; }
+.stnext { margin: 6px 0 10px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--sun) 16%, transparent); font-size: 13px; }
+.stviz { --s1: #257de0; --s2: #f47230; }
+.stchart { margin: 8px 0 2px; } .stchart .today { stroke: var(--ink); stroke-width: 1.5; }
+.sth { margin: 18px 0 4px; font: 600 15px var(--font-display); }
+.sttable .h-date { width: 140px; } .sttable .h-kind { width: 130px; } .sttable .h-usd, .sttable .h-housing { width: 110px; } .sttable .h-note { min-width: 160px; }
+.sttable .h-tot, .sttable .h-pct { font-variant-numeric: tabular-nums; white-space: nowrap; padding: 0 8px; }
+.sttable .h-pct.up { color: var(--good, #1d7a46); font-weight: 600; } .sttable .h-pct.down { color: var(--danger); }
+.stpays span { display: inline-block; margin: 2px 14px 2px 0; font-size: 12.5px; }
+.roconf { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--sun) 16%, transparent); font-size: 13px; }
+.roconf .btable { margin-top: 8px; } .roconf .c-date { width: 150px; }
+@media (max-width: 900px) { .stcards { grid-template-columns: repeat(2, 1fr); } }
 .phist td { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .phist span { display: inline-block; margin: 2px 14px 2px 0; font-size: 12.5px; }
 .neg { color: var(--danger) !important; }
@@ -1321,8 +1335,8 @@ label.fcrow { grid-template-columns: 22px 1fr auto; cursor: pointer; }
 /* forecast dashboard (palette: validated default, slots 1-4) */
 .fcdash { position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 12px; max-width: var(--payw); margin: 0 auto 14px;
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; }
-:root[data-theme="dark"] .fcdash { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fcdash { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; } }
+:root[data-theme="dark"] .fcdash, :root[data-theme="dark"] .stviz { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fcdash, :root:not([data-theme="light"]) .stviz { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; } }
 .fccard { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px 14px 6px; min-width: 0; }
 .fccard h4 { margin: 0 0 6px; font: 600 13px var(--font-body); color: var(--ink); }
 .fcsvg { width: 100%; height: auto; display: block; stroke: none; stroke-width: 1; } /* not the icon outline style */
@@ -2721,6 +2735,85 @@ body.applocked .app { visibility: hidden; }
 
   const api = { CATS, categorize, parseBank, parseQuick, cleanName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallySpend = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+/* Salary history: what each person earned on any day, and what a pay period owes them. Pure functions, no DOM.
+   A roster person can have hist: [{ id, date: 'YYYY-MM-DD' | '', kind: 'start' | 'raise' | 'change' | 'left', usd, housing, note }]
+   - usd and housing are yearly US dollars, from that date on ('' = since before the records begin).
+   - 'left' is the last day worked: pay stops the day after.
+   - Without any history the roster's own usd / housing are used, unchanged (the way Payments always worked). */
+(function (root) {
+  const KINDS = [['start', 'Started'], ['raise', 'Raise'], ['change', 'Change'], ['left', 'Left (last day)']];
+  const KIND_NAME = Object.fromEntries(KINDS);
+  const DAY = 86400000;
+  const ms = iso => { const [y, m, d] = String(iso).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const addDays = (s, n) => iso(ms(s) + n * DAY);
+  const days = (a, b) => Math.round((ms(b) - ms(a)) / DAY) + 1; // a to b, both days counted
+  const num = v => Number(v) || 0;
+  const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
+  const total = e => num(e.usd) + num(e.housing);
+
+  // History in date order; a "left" line counts from the day after the last day
+  const from = e => !e.date ? '' : e.kind === 'left' ? addDays(e.date, 1) : e.date;
+  function sorted(hist) {
+    return (hist || []).filter(e => e && (e.date === '' || /^\d{4}-\d{2}-\d{2}$/.test(e.date || ''))).slice()
+      .sort((a, b) => from(a).localeCompare(from(b)) || (a.kind === 'left' ? 1 : 0) - (b.kind === 'left' ? 1 : 0));
+  }
+  const has = r => !!(r && r.hist && sorted(r.hist).length);
+
+  // Yearly salary and housing on a day: { usd, housing, on (being paid), entry }
+  function at(r, day) {
+    const hs = sorted(r && r.hist);
+    if (!hs.length) return { usd: num(r && r.usd), housing: num(r && r.housing), on: true, entry: null };
+    let e = null; for (const h of hs) if (from(h) <= day) e = h;
+    if (!e) return hs.some(h => h.kind === 'start') ? { usd: 0, housing: 0, on: false, entry: null, before: true } // not started yet
+      : { usd: num(hs[0].usd), housing: num(hs[0].housing), on: true, entry: hs[0] }; // before the first line: the earliest amount known
+    if (e.kind === 'left') return { usd: 0, housing: 0, on: false, entry: e, left: true };
+    return { usd: num(e.usd), housing: num(e.housing), on: true, entry: e };
+  }
+
+  // What one pay period owes, in dirhams: each day at that day's yearly rate.
+  // freq '2w' → yearly ÷ 26, split over the days in the period; 'mo' → yearly ÷ 12, split over the days in the month.
+  // A steady salary comes out exactly yearly ÷ 26 (or ÷ 12); a change mid-period is split by days.
+  function payFor(r, start, end, rate, freq) {
+    const div = freq === 'mo' ? 12 : 26, k = num(rate) || 3.67;
+    if (!has(r) || !start || !end || end < start) { const a = at(r, end || start || '9999-12-31'); return { amount: r2(total(a) * k / div), split: false, changes: [], off: !a.on }; }
+    const n = days(start, end), hs = sorted(r.hist);
+    const changes = hs.filter(h => from(h) > start && from(h) <= end);
+    let sum = 0, d = start, cur = at(r, start);
+    // walk from change to change instead of day by day
+    const edges = changes.map(from).concat([addDays(end, 1)]);
+    for (const edge of edges) { const len = days(d, edge) - 1; sum += total(cur) * len; d = edge; cur = at(r, d); }
+    return { amount: r2(sum * k / div / n), split: changes.length > 0, changes, off: sum === 0, days: n };
+  }
+
+  // The person's story: every line with the change from the line before, newest last
+  function story(r) {
+    const hs = sorted(r && r.hist); let prev = null;
+    return hs.map(e => {
+      const row = { e, kind: KIND_NAME[e.kind] || e.kind, total: e.kind === 'left' ? 0 : total(e), pct: null, salPct: null };
+      if (prev && e.kind !== 'left' && total(prev)) { row.pct = total(e) / total(prev) - 1; if (num(prev.usd)) row.salPct = num(e.usd) / num(prev.usd) - 1; }
+      if (e.kind !== 'left') prev = e;
+      return row;
+    });
+  }
+  // The most recent pay rise on or before a day (a line paying more in total than the one before)
+  function lastRaise(r, day) {
+    const rs = story(r).filter(x => x.pct != null && x.pct > 0.0001 && (!day || from(x.e) <= day));
+    return rs.length ? rs[rs.length - 1] : null;
+  }
+  // "2 years, 3 months" between two days
+  function span(a, b) {
+    if (!a || !b || b < a) return '';
+    const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number);
+    let m = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0); const y = Math.floor(m / 12); m -= y * 12;
+    if (!y && !m) { const n = days(a, b) - 1; return n + ' day' + (n === 1 ? '' : 's'); }
+    return [y ? y + ' year' + (y === 1 ? '' : 's') : '', m ? m + ' month' + (m === 1 ? '' : 's') : ''].filter(Boolean).join(', ');
+  }
+
+  const api = { KINDS, KIND_NAME, sorted, has, at, payFor, story, lastRaise, span, from, addDays, days };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallySalary = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
 </script>
@@ -6503,9 +6596,17 @@ body.applocked .app { visibility: hidden; }
     save();
   }
   const rateOf = () => payCfg().rate || 3.67;
-  const annUSD = r => (Number(r.usd) || 0) + (Number(r.housing) || 0);
-  const perPay = (r, rate) => r2(annUSD(r) * (rate || rateOf()) / (r.freq === 'mo' ? 12 : 26)); // AED each payday
-  const payName = r => r.alias || r.name;
+  // Salary and housing on a day: from the person's salary history if they have one (src/salary.js), else the roster amounts
+  const SAL = window.TallySalary;
+  const salNow = (r, day) => SAL.at(r, day || todayISO());
+  const annUSD = (r, day) => { const a = salNow(r, day); return a.usd + a.housing; };
+  const perPay = (r, rate) => r2(annUSD(r) * (rate || rateOf()) / (r.freq === 'mo' ? 12 : 26)); // AED each payday, at today's salary
+  const payName = r => r.name;
+  // Is this payment's name this person? (an old alias still counts, so earlier payrolls stay matched)
+  const isRosterMe = (r, payee) => { const n = normName(payee); return !!n && (n === normName(r.name) || (!!r.alias && n === normName(r.alias))); };
+  const lastFor = (map, r) => { const k = Object.keys(map).find(k => isRosterMe(r, k)); return k === undefined ? undefined : map[k]; };
+  // One pay period for a person: { amount, split (salary changed inside it), off (not paid in it) }
+  const periodPay = (r, start, end, rate) => SAL.payFor(r, start ? D.toISO(start) : '', end ? D.toISO(end) : '', rate || rateOf(), r.freq === 'mo' ? 'mo' : '2w');
   // "4000 AED/mo" or "$80,000": the roster keeps a yearly USD amount
   function usdIn(s, rate) { const t = String(s || ''); let n = toNum(t); if (!isFinite(n)) return 0; if (/aed|dhs|dirham/i.test(t)) n = n / rate; if (/\/\s*m|month|monthly/i.test(t)) n = n * 12; return r2(n); }
   // Match a roster name to how the person is written in the payroll ("Jane Doe" → "Jane", "Jon Smyth" → "John Smith")
@@ -6539,11 +6640,11 @@ body.applocked .app { visibility: hidden; }
     if (cfg.rosterSort !== 'custom') rs.sort((a, b) => payName(a).localeCompare(payName(b), undefined, { sensitivity: 'base' }));
     return rs.filter(r => r.freq !== 'mo').concat(rs.filter(r => r.freq === 'mo'));
   }
-  function rosterRank() { const m = new Map(); rosterList().forEach((r, i) => { m.set(normName(payName(r)), i); if (r.name) m.set(normName(r.name), i); }); return m; }
+  function rosterRank() { const m = new Map(); rosterList().forEach((r, i) => { m.set(normName(r.name), i); if (r.alias) m.set(normName(r.alias), i); }); return m; }
   // Put people in a new order (names as written in payroll); others keep their places
   async function rosterReorder(names) {
-    const L = rosterList(), want = names.map(normName), idx = L.map((r, i) => want.includes(normName(payName(r))) ? i : -1).filter(i => i >= 0);
-    const moved = want.map(n => L.find(r => normName(payName(r)) === n)).filter(Boolean);
+    const L = rosterList(), idx = L.map((r, i) => names.some(n => isRosterMe(r, n)) ? i : -1).filter(i => i >= 0);
+    const moved = names.map(n => L.find(r => isRosterMe(r, n))).filter(Boolean);
     if (moved.length !== idx.length) return;
     idx.forEach((i, k) => { L[i] = moved[k]; });
     snapshot(); await setPayCfg({ roster: L, rosterSort: 'custom' }); renderMain(); toast('Payroll order saved', true);
@@ -6583,6 +6684,10 @@ body.applocked .app { visibility: hidden; }
     const yr = xs => xs.reduce((s, r) => s + annUSD(r), 0);
     return { rate, two, mo, twoPay: two.reduce((s, r) => s + perPay(r, rate), 0), moPay: mo.reduce((s, r) => s + perPay(r, rate), 0), yrTwo: yr(two), yrMo: yr(mo), yrAll: yr(on) };
   }
+  // A whole roster payroll for one period, salary changes and starts/leavers split by days
+  const rosterRunTotal = (cfg, start, end, freq) => cfg.roster.filter(r => r.active !== false && (freq === 'mo' ? r.freq === 'mo' : r.freq !== 'mo')).reduce((s, r) => s + periodPay(r, start, end, cfg.rate || 3.67).amount, 0);
+  const changeNote = pp => pp.changes.map(e => ({ start: 'Starts ', raise: 'Raise from ', change: 'Change from ', left: 'Last day ' })[e.kind] + payDate(e.date)).join(', ') + ': split by days';
+  const notOnTag = r => { const a = salNow(r); return a.on ? '' : '<span class="ptag dim">' + (a.left ? 'left ' + esc(payDate(a.entry.date)) : 'not started') + '</span>'; };
   const usdAed = (aed, rate, big) => '<b>AED ' + (big ? money0(aed) : money(aed)) + '</b><span>$' + (big ? money0(aed / rate) : money(aed / rate)) + '</span>';
 
   // Ticked rows: how many and how much (money out, less any money in)
@@ -6685,8 +6790,8 @@ body.applocked .app { visibility: hidden; }
         '<p class="hint pcenter">AED at ' + rate + ' to the dollar. Monthly and yearly are from salaries in the roster (26 paydays a year for 2-week staff).</p>';
     }
     const nx = nextPayroll(all), today = new Date(), me = monthEndName(today);
-    if (nx && !runs.some(r => r.name === nx.name)) h += '<div class="pnext"><div><b>Next payroll: ' + esc(nx.name) + '</b><span class="psub">Pay date about ' + esc(payDate(nx.date)) + (cfg.roster.length ? ' · AED ' + money(T.twoPay) + ' from the roster' : ' · same people and amounts as ' + esc(nx.from)) + ', plus anything that didn’t go through</span></div><button type="button" class="chipbtn solid" data-paybasket="" data-kind="next">Set up basket</button></div>';
-    if (T.mo.length && !runs.some(r => r.name === me)) h += '<div class="pnext"><div><b>Month-end: ' + esc(monthName(today)) + '</b><span class="psub">' + T.mo.map(r => esc(payName(r))).join(', ') + ' · AED ' + money(T.moPay) + ' on ' + esc(payDate(D.toISO(lastOfMonth(today)))) + '</span></div><button type="button" class="chipbtn solid" data-paybasket="" data-kind="month">Set up basket</button></div>';
+    if (nx && !runs.some(r => r.name === nx.name)) h += '<div class="pnext"><div><b>Next payroll: ' + esc(nx.name) + '</b><span class="psub">Pay date about ' + esc(payDate(nx.date)) + (cfg.roster.length ? ' · AED ' + money(rosterRunTotal(cfg, nx.start, nx.end, '2w')) + ' from the roster' : ' · same people and amounts as ' + esc(nx.from)) + ', plus anything that didn’t go through</span></div><button type="button" class="chipbtn solid" data-paybasket="" data-kind="next">Set up basket</button></div>';
+    if (T.mo.length && !runs.some(r => r.name === me)) h += '<div class="pnext"><div><b>Month-end: ' + esc(monthName(today)) + '</b><span class="psub">' + T.mo.map(r => esc(payName(r))).join(', ') + ' · AED ' + money(rosterRunTotal(cfg, new Date(today.getFullYear(), today.getMonth(), 1), lastOfMonth(today), 'mo')) + ' on ' + esc(payDate(D.toISO(lastOfMonth(today)))) + '</span></div><button type="button" class="chipbtn solid" data-paybasket="" data-kind="month">Set up basket</button></div>';
     // roster
     h += '<div class="psec"><h3>Roster <span class="n">' + cfg.roster.length + '</span></h3><span class="hint">' + (cfg.rosterSort === 'custom' ? 'Your order' : 'A–Z') + ' · drag to reorder</span><span class="spacer"></span>' + (cfg.rosterSort === 'custom' ? '<button type="button" class="chipbtn" data-rosteraz="1">Sort A–Z</button>' : '') + '<button type="button" class="chipbtn" data-payrosterimport="1">Import roster</button><button type="button" class="chipbtn" data-payroster="1">Edit roster</button></div>';
     if (!cfg.roster.length) h += '<p class="hint pcenter">Copy your payroll list from Excel (Name to Housing Allowance) and click “Import roster”. Then Tally works out every payroll, month and year, and forecasts the next ones.</p>';
@@ -6695,15 +6800,13 @@ body.applocked .app { visibility: hidden; }
       const rows = rosterList(cfg);
       h += '<div class="pscroll"><table class="ptable"><thead><tr><th>Name</th><th>Project</th><th>Sponsor</th><th>Start</th><th class="r">Yearly $</th><th class="r">Each pay AED</th><th class="r">Monthly AED</th><th class="r">Yearly AED</th><th>Last paid</th></tr></thead><tbody>' +
         rows.map(r => {
-          const pp = perPay(r, rate), lp = lastPaid[payName(r)], off = r.freq !== 'mo' && lp !== undefined && Math.abs(lp - pp) > 1, open = ui.rosterOpen === r.id;
-          const hist = open ? all.filter(x => x.p.payee === payName(r)).slice(0, 12) : [];
-          return '<tr class="' + (r.active === false ? 'off' : '') + (open ? ' open' : '') + '" data-rosteropen="' + r.id + '" draggable="true" data-rdrag="' + esc(payName(r)) + '" title="Click to see payments · drag to change the payroll order"><td><b>' + esc(r.name) + '</b>' + (r.alias && r.alias !== r.name ? '<span class="psub">as ' + esc(r.alias) + '</span>' : '') + (r.freq === 'mo' ? '<span class="ptag">month-end</span>' : '') + '</td><td>' + esc(r.site || '') + '</td><td>' + esc(r.sponsor || '') + '</td><td>' + esc(r.start ? (sheetDate(r.start) ? payDate(sheetDate(r.start)) : r.start) : '') + '</td>' +
+          const pp = perPay(r, rate), lp = lastFor(lastPaid, r), off = r.freq !== 'mo' && lp !== undefined && Math.abs(lp - pp) > 1 && salNow(r).on;
+          return '<tr class="' + (r.active === false ? 'off' : '') + '" data-rosteropen="' + r.id + '" draggable="true" data-rdrag="' + esc(payName(r)) + '" title="Click for their salary story · drag to change the payroll order"><td><b>' + esc(r.name) + '</b>' + (r.freq === 'mo' ? '<span class="ptag">month-end</span>' : '') + (SAL.has(r) ? notOnTag(r) : '<span class="ptag dim" title="No salary history yet: click to add it">no history</span>') + '</td><td>' + esc(r.site || '') + '</td><td>' + esc(r.sponsor || '') + '</td><td>' + esc(r.start ? (sheetDate(r.start) ? payDate(sheetDate(r.start)) : r.start) : '') + '</td>' +
             '<td class="r">' + money0(annUSD(r)) + '</td><td class="r"><b>' + money(pp) + '</b></td><td class="r">' + money(annUSD(r) * rate / 12) + '</td><td class="r">' + money0(annUSD(r) * rate) + '</td>' +
-            '<td>' + (r.freq === 'mo' ? '' : lp === undefined ? '<span class="psub">' + (last ? 'not in last payroll' : '') + '</span>' : '<span class="' + (off ? 'badtxt' : 'psub') + '">' + money(lp) + (off ? ' (differs)' : '') + '</span>') + '</td></tr>' +
-            (open ? '<tr class="phist"><td colspan="9">' + (hist.length ? hist.map(x => '<span>' + esc(payDate(x.p.date)) + ' · ' + esc(x.p.what || '') + ' · <b>' + money(x.p.amount) + '</b></span>').join('') : '<span class="psub">No payments to ' + esc(payName(r)) + ' yet</span>') + '</td></tr>' : '');
+            '<td>' + (r.freq === 'mo' ? '' : lp === undefined ? '<span class="psub">' + (last ? 'not in last payroll' : '') + '</span>' : '<span class="' + (off ? 'badtxt' : 'psub') + '">' + money(lp) + (off ? ' (differs)' : '') + '</span>') + '</td></tr>';
         }).join('') + '</tbody><tfoot><tr><td colspan="5">2-week staff (' + T.two.length + ')</td><td class="r"><b>' + money(T.twoPay) + '</b></td><td class="r">' + money(T.yrTwo * rate / 12) + '</td><td class="r">' + money0(T.yrTwo * rate) + '</td><td></td></tr>' +
         (T.mo.length ? '<tr><td colspan="5">Month-end staff (' + T.mo.length + ')</td><td class="r"><b>' + money(T.moPay) + '</b></td><td class="r">' + money(T.moPay) + '</td><td class="r">' + money0(T.yrMo * rate) + '</td><td></td></tr>' : '') + '</tfoot></table></div>' +
-        '<p class="hint pcenter">Click a person to see what they were paid. “Differs” means the last payroll paid a different amount than the roster: check the roster or the next basket.</p>';
+        '<p class="hint pcenter">Click a person for their salary story: pay over time, raises and what they were paid. “Differs” means the last payroll paid a different amount than the roster (a raise mid-period does this too).</p>';
     }
     // history
     h += '<div class="psec"><h3>History <span class="n">' + runs.length + '</span></h3><span class="spacer"></span><button type="button" class="chipbtn" data-paybasket="" data-kind="blank">' + I.plus + 'Payroll from scratch</button></div>';
@@ -6730,19 +6833,20 @@ body.applocked .app { visibility: hidden; }
     if (kind === 'blank') return { name: '', date: todayISO(), rows: [] };
     const carry = all.filter(x => x.p.run && x.p.failed && !x.p.redone).map(x => ({ carry: x.t.id, on: true, payee: x.p.payee, site: x.p.site, amount: x.p.amount, what: (x.p.what || x.p.run) + ', ' + payDate(x.p.date) + ' payment did not go through', info: 'Didn’t go through' }));
     if (kind === 'month') {
-      const d = lastOfMonth(new Date());
-      return { name: monthEndName(d), date: D.toISO(d), rows: cfg.roster.filter(r => r.active !== false && r.freq === 'mo').map(r => ({ on: true, payee: payName(r), site: r.site || '', amount: perPay(r, rate), what: '', info: 'Roster' })) };
+      const d = lastOfMonth(new Date()), d1 = new Date(d.getFullYear(), d.getMonth(), 1);
+      return { name: monthEndName(d), date: D.toISO(d), rows: cfg.roster.filter(r => r.active !== false && r.freq === 'mo').map(r => { const pp = periodPay(r, d1, d, rate); return { on: !pp.off, payee: payName(r), site: r.site || '', amount: pp.amount, what: '', info: pp.off ? 'Not working this month' : pp.split ? changeNote(pp) : 'Roster', warn: pp.off || pp.split }; }) };
     }
     const nx = nextPayroll(all), last = runs.find(r => r.two), lastPaid = {};
     (last ? last.xs : []).forEach(x => { lastPaid[x.p.payee] = x.p; });
-    const rows = [], seen = new Set();
+    const rows = [], seen = [];
     rosterList(cfg).filter(r => r.active !== false && r.freq !== 'mo').forEach(r => {
-      const nm = payName(r), lp = lastPaid[nm], pp = perPay(r, rate), st = sheetDate(r.start); seen.add(nm);
-      const info = /tbd/i.test(r.start || '') ? 'Start date TBD' : st && nx && st > D.toISO(nx.start) ? 'Starts ' + payDate(st) + ': full pay assumed' : !lp ? 'New: not in the last payroll' : Math.abs(lp.amount - pp) > 1 ? 'Last paid ' + money(lp.amount) : '';
-      rows.push({ on: !/tbd/i.test(r.start || ''), payee: nm, site: r.site || (lp && lp.site) || '', amount: pp, what: '', info, warn: !!info });
+      const nm = payName(r), lp = lastFor(lastPaid, r), st = sheetDate(r.start), hist = SAL.has(r); seen.push(r);
+      const P = nx ? periodPay(r, nx.start, nx.end, rate) : { amount: perPay(r, rate), split: false, off: false, changes: [] }, pp = P.amount;
+      const info = hist && P.off ? 'Not working this period' : hist && P.split ? changeNote(P) : /tbd/i.test(r.start || '') ? 'Start date TBD' : !hist && st && nx && st > D.toISO(nx.start) ? 'Starts ' + payDate(st) + ': full pay assumed' : !lp ? 'New: not in the last payroll' : Math.abs(lp.amount - pp) > 1 ? 'Last paid ' + money(lp.amount) : '';
+      rows.push({ on: !/tbd/i.test(r.start || '') && !(hist && P.off), payee: nm, site: r.site || (lp && lp.site) || '', amount: pp, what: '', info, warn: !!info });
     });
     if (!cfg.roster.length) (last ? last.xs : []).forEach(x => rows.push({ on: true, payee: x.p.payee, site: x.p.site, amount: x.p.amount, what: '', info: '' }));
-    else Object.values(lastPaid).forEach(p => { if (!seen.has(p.payee)) rows.push({ on: false, payee: p.payee, site: p.site, amount: p.amount, what: '', info: 'Not on the roster', warn: true }); });
+    else Object.values(lastPaid).forEach(p => { if (!seen.some(r => isRosterMe(r, p.payee))) rows.push({ on: false, payee: p.payee, site: p.site, amount: p.amount, what: '', info: 'Not on the roster', warn: true }); });
     carry.forEach(c => { const i = rows.findIndex(r => normName(r.payee) === normName(c.payee)); if (i >= 0) rows.splice(i + 1, 0, c); else rows.push(c); }); // right under the person
     return { name: nx ? nx.name : '', date: nx ? nx.date : todayISO(), rows };
   }
@@ -6832,11 +6936,16 @@ body.applocked .app { visibility: hidden; }
     const all = pays(), runs = payRuns(all), names = [...new Set(runs.filter(r => r.two).slice(0, 6).flatMap(r => r.xs.map(x => x.p.payee)))], last = runs.find(r => r.two);
     const siteOf = nm => { const x = last && last.xs.find(x => x.p.payee === nm) || all.find(x => x.p.payee === nm && x.p.site); return x ? x.p.site : ''; };
     const old = payCfg().roster;
-    return parseRoster($('#ri_rows').value).map(r => { const was = old.find(o => normName(o.name) === normName(r.name)) || {}; const alias = was.alias || matchName(r.name, names); return Object.assign({ id: was.id || uid(), freq: '2w', active: true, site: was.site || siteOf(alias) }, r, { alias: alias && alias !== r.name ? alias : (was.alias || '') }); });
+    return parseRoster($('#ri_rows').value).map(r => {
+      const was = old.find(o => normName(o.name) === normName(r.name)) || {}; const alias = was.alias || matchName(r.name, names);
+      const out = Object.assign({ freq: '2w', active: true }, was, { id: was.id || uid(), site: was.site || siteOf(alias) }, r, { alias: alias && alias !== r.name ? alias : (was.alias || '') });
+      if (SAL.has(was)) { const cur = salNow(was); out.hist = was.hist.slice(); if (Math.abs(cur.usd - r.usd) > 0.5 || Math.abs(cur.housing - r.housing) > 0.5) out.hist.push({ id: uid(), date: todayISO(), kind: r.usd + r.housing > cur.usd + cur.housing ? 'raise' : 'change', usd: r.usd, housing: r.housing, note: 'Roster import' }); }
+      return out;
+    });
   }
   function rosterImportSum() {
     const el = $('#riSum'); if (!el) return; const rs = rosterPlan(), rate = rateOf(), tot = rs.reduce((s, r) => s + perPay(r, rate), 0), unmatched = rs.filter(r => !r.alias && !pays().some(x => x.p.payee === r.name));
-    el.innerHTML = rs.length ? '<b>' + rs.length + ' people</b> · every 2 weeks AED ' + money(tot) + ' · per year $' + money0(rs.reduce((s, r) => s + annUSD(r), 0)) + (unmatched.length ? '<br>Not found in past payrolls (new, or written differently): ' + unmatched.map(r => esc(r.name)).join(', ') + '. You can set “Name in payroll” in Edit roster.' : '') : '';
+    el.innerHTML = rs.length ? '<b>' + rs.length + ' people</b> · every 2 weeks AED ' + money(tot) + ' · per year $' + money0(rs.reduce((s, r) => s + annUSD(r), 0)) + (unmatched.length ? '<br>Not found in past payrolls (new, or written differently): ' + unmatched.map(r => esc(r.name)).join(', ') + '.' : '') : '';
   }
   async function rosterImportSave() {
     const rs = rosterPlan(); if (!rs.length) return;
@@ -6844,8 +6953,9 @@ body.applocked .app { visibility: hidden; }
     snapshot(); await setPayCfg({ roster: payCfg().roster.filter(r => r.freq === 'mo').concat(rs) });
     closeSheet(); render(); toast(rs.length + ' people in the roster', true);
   }
-  const ROSTER_COLS = [['name', 'Name'], ['alias', 'Name in payroll'], ['site', 'Project'], ['sponsor', 'Sponsor'], ['start', 'Start'], ['freq', 'Paid'], ['usd', 'Yearly salary $'], ['housing', 'Housing $']];
+  const ROSTER_COLS = [['name', 'Name'], ['site', 'Project'], ['sponsor', 'Sponsor'], ['start', 'Start'], ['freq', 'Paid'], ['usd', 'Yearly salary $'], ['housing', 'Housing $']];
   function rosterRowHtml(r) {
+    if (SAL.has(r)) { const c = salNow(r); r = Object.assign({}, r, { usd: c.usd, housing: c.housing }); } // today's salary from the history
     return '<tr data-rid="' + (r.id || uid()) + '"' + (r.active === false ? ' class="off"' : '') + '><td><input type="checkbox" class="r-on"' + (r.active === false ? '' : ' checked') + ' aria-label="On payroll"></td>' +
       ROSTER_COLS.map(([k, l]) => '<td>' + (k === 'freq' ? '<select class="ctl r-freq" aria-label="' + l + '"><option value="2w"' + (r.freq !== 'mo' ? ' selected' : '') + '>Every 2 weeks</option><option value="mo"' + (r.freq === 'mo' ? ' selected' : '') + '>Month-end</option></select>' : '<input class="ctl r-' + k + ((k === 'usd' || k === 'housing') ? ' r' : '') + '" value="' + esc(k === 'usd' || k === 'housing' ? (r[k] ? money(r[k]) : '') : r[k] || '') + '"' + (k === 'site' ? ' list="pfSites"' : '') + ' aria-label="' + l + '">') + '</td>').join('') +
       '<td class="r-pay r"></td><td><button type="button" class="iconbtn" data-rrm="1" aria-label="Remove person" title="Remove person">' + I.x + '</button></td></tr>';
@@ -6854,7 +6964,7 @@ body.applocked .app { visibility: hidden; }
     const cfg = payCfg();
     $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="roTitle"><div class="sheet-head"><h2 id="roTitle">Roster</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
-      '<p class="hint">Salaries are yearly in US dollars, like your sheet. For someone paid a fixed amount in dirhams, type it like <b>4000 AED/mo</b>. “Name in payroll” is how they’re written in the cash-flow sheet, if different. Untick someone who has left.</p>' +
+      '<p class="hint">Salaries are yearly in US dollars, like your sheet. For someone paid a fixed amount in dirhams, type it like <b>4000 AED/mo</b>. A salary or housing change goes into the person’s salary history: you’ll be asked from which date. Untick someone who has left.</p><div id="roConf"></div>' +
       '<div class="pscroll"><table class="btable"><thead><tr><th></th>' + ROSTER_COLS.map(([k, l]) => '<th' + (k === 'usd' || k === 'housing' ? ' class="r"' : '') + '>' + l + '</th>').join('') + '<th class="r">Each pay AED</th><th></th></tr></thead><tbody id="roRows">' + rosterList(cfg).map(rosterRowHtml).join('') + '</tbody></table></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn" data-radd="1">' + I.plus + 'Add person</button><span class="spacer"></span><label class="hint">Dirhams per dollar <input class="ctl rate" id="ro_rate" value="' + (cfg.rate || 3.67) + '" inputmode="decimal"></label></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-rsave="1">Save roster</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="spacer"></span><b id="roSum"></b></div></div></div>';
@@ -6862,7 +6972,7 @@ body.applocked .app { visibility: hidden; }
   }
   function rosterRead() {
     const rate = toNum($('#ro_rate').value) || 3.67;
-    return [...document.querySelectorAll('#roRows tr')].map(tr => { const g = k => $('.r-' + k, tr).value.trim(); return { id: tr.dataset.rid, active: $('.r-on', tr).checked, name: g('name'), alias: g('alias'), site: g('site'), sponsor: g('sponsor'), start: g('start'), freq: $('.r-freq', tr).value, usd: usdIn(g('usd'), rate), housing: usdIn(g('housing'), rate) }; });
+    return [...document.querySelectorAll('#roRows tr')].map(tr => { const g = k => $('.r-' + k, tr).value.trim(); return { id: tr.dataset.rid, active: $('.r-on', tr).checked, name: g('name'), site: g('site'), sponsor: g('sponsor'), start: g('start'), freq: $('.r-freq', tr).value, usd: usdIn(g('usd'), rate), housing: usdIn(g('housing'), rate) }; });
   }
   function rosterSum() {
     const el = $('#roSum'); if (!el) return; const rate = toNum($('#ro_rate').value) || 3.67, rs = rosterRead();
@@ -6870,10 +6980,119 @@ body.applocked .app { visibility: hidden; }
     const on = rs.filter(r => r.active && r.name), two = on.filter(r => r.freq !== 'mo');
     el.textContent = two.length + ' every 2 weeks: AED ' + money(two.reduce((s, r) => s + perPay(r, rate), 0)) + ' · per year $' + money0(on.reduce((s, r) => s + annUSD(r), 0));
   }
-  async function rosterSave() {
-    const rate = toNum($('#ro_rate').value) || 3.67, rs = rosterRead().filter(r => r.name);
+  /* ---- A person's salary story: pay now, raises, the history (editable) and what they were paid ---- */
+  const stDate = d => d ? payDate(d) : 'Before records';
+  const pctTxt = v => v == null ? '' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
+  function storyChart(r) {
+    const hs = SAL.sorted(r.hist).filter(e => e.date), today = todayISO();
+    if (hs.length < 2 && !(hs.length === 1 && SAL.sorted(r.hist).length > 1)) return '';
+    const x0 = hs[0].date, last = hs[hs.length - 1].date, x1 = SAL.addDays(last > today ? last : today, 30);
+    const W = 1000, H = 170, L = 56, R = 12, T = 12, B = 26, span = SAL.days(x0, x1);
+    const steps = []; // [from, to, salary, housing]
+    const edges = [x0].concat(hs.map(e => SAL.from(e)).filter(d => d > x0)).concat([x1]).filter((d, i, a) => a.indexOf(d) === i).sort();
+    for (let i = 0; i < edges.length - 1; i++) { const a = SAL.at(r, edges[i]); steps.push([edges[i], edges[i + 1], a.usd, a.housing]); }
+    const top = Math.max(1, ...steps.map(s => s[2] + s[3])) * 1.12, X = d => L + (W - L - R) * (SAL.days(x0, d) - 1) / span, Y = v => T + (H - T - B) * (1 - v / top);
+    const k = v => v >= 1e3 ? '$' + Math.round(v / 1e3) + 'k' : '$' + Math.round(v);
+    let g = '<div class="stviz"><svg class="fcsvg stchart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Salary and housing over time">';
+    for (let i = 0; i <= 3; i++) { const v = top / 1.12 * i / 3; g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + k(v) + '</text>'; }
+    steps.forEach(([a, b, u, h]) => { const xa = X(a), xb = X(b); if (u > 0) g += '<rect class="s-pay" x="' + xa + '" y="' + Y(u) + '" width="' + Math.max(0, xb - xa) + '" height="' + (Y(0) - Y(u)) + '"/>'; if (h > 0) g += '<rect class="s-mo" x="' + xa + '" y="' + Y(u + h) + '" width="' + Math.max(0, xb - xa) + '" height="' + (Y(u) - Y(u + h)) + '"/>'; });
+    hs.forEach(e => { const xe = X(SAL.from(e)); g += '<line class="base" x1="' + xe + '" x2="' + xe + '" y1="' + T + '" y2="' + Y(0) + '" stroke-dasharray="2 3"/>'; });
+    const yrs = []; for (let y = +x0.slice(0, 4) + 1; y <= +x1.slice(0, 4); y++) yrs.push(y);
+    const every = Math.ceil(yrs.length / 10) || 1;
+    yrs.forEach((y, i) => { if (i % every) return; const xe = X(y + '-01-01'); g += '<text class="ax" x="' + xe + '" y="' + (H - 8) + '" text-anchor="middle">' + y + '</text>'; });
+    if (today >= x0) g += '<line class="today" x1="' + X(today) + '" x2="' + X(today) + '" y1="' + T + '" y2="' + Y(0) + '"/>';
+    return g + '<line class="base" x1="' + L + '" x2="' + (W - R) + '" y1="' + Y(0) + '" y2="' + Y(0) + '"/></svg><div class="fclegend"><span><i class="s-pay"></i>Salary</span><span><i class="s-mo"></i>Housing</span><span class="psub">dashed: a change · solid: today</span></div></div>';
+  }
+  function storyRowHtml(e) {
+    return '<tr data-hid="' + esc(e.id || uid()) + '"><td></td><td><input class="ctl h-date" type="date" value="' + esc(e.date || '') + '" aria-label="From"></td>' +
+      '<td><select class="ctl h-kind" aria-label="What">' + SAL.KINDS.map(([k, l]) => '<option value="' + k + '"' + (e.kind === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td>' +
+      '<td><input class="ctl h-usd r" value="' + (e.kind === 'left' ? '' : e.usd ? money(e.usd) : '') + '" inputmode="decimal" aria-label="Yearly salary $"></td>' +
+      '<td><input class="ctl h-housing r" value="' + (e.kind === 'left' ? '' : e.housing ? money(e.housing) : '') + '" inputmode="decimal" aria-label="Housing $"></td>' +
+      '<td class="r h-tot"></td><td class="r h-pct"></td><td><input class="ctl h-note" value="' + esc(e.note || '') + '" aria-label="Note"></td>' +
+      '<td><button type="button" class="iconbtn" data-hrm="1" aria-label="Remove line" title="Remove line">' + I.x + '</button></td></tr>';
+  }
+  function openStory(id) {
+    const cfg = payCfg(), r = cfg.roster.find(x => x.id === id); if (!r) return;
+    ui.story = { id, sure: false };
+    const rate = cfg.rate || 3.67, today = todayISO(), now = salNow(r), tot = now.usd + now.housing, hs = SAL.sorted(r.hist), st = SAL.story(r);
+    const started = (hs.find(e => e.kind === 'start' && e.date) || {}).date || sheetDate(r.start) || '', left = hs.find(e => e.kind === 'left');
+    const lr = SAL.lastRaise(r, today), next = hs.filter(e => SAL.from(e) > today)[0];
+    const per = r.freq === 'mo' ? 12 : 26;
+    const pays_ = pays().filter(x => isRosterMe(r, x.p.payee)).sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '')).slice(0, 12);
+    const rows = hs.length ? hs : [{ id: uid(), date: started, kind: 'start', usd: Number(r.usd) || 0, housing: Number(r.housing) || 0, note: '' }];
+    $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="stTitle"><div class="sheet-head"><h2 id="stTitle">' + esc(r.name) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
+      '<p class="psub stsub">' + [r.site, r.sponsor, r.freq === 'mo' ? 'paid month-end' : 'paid every 2 weeks', started ? 'started ' + payDate(started) + ' · ' + SAL.span(started, left ? left.date : today) + (left ? ' (left ' + payDate(left.date) + ')' : '') : ''].filter(Boolean).map(esc).join(' · ') + '</p>' +
+      (now.on ? '<div class="pcards stcards">' +
+        '<div class="pcard"><small>Per year</small><b>$' + money0(tot) + '</b><span>AED ' + money0(tot * rate) + '</span><em>' + (now.housing ? 'salary $' + money0(now.usd) + ' + housing $' + money0(now.housing) : 'no housing') + '</em></div>' +
+        '<div class="pcard"><small>Per month</small><b>$' + money(tot / 12) + '</b><span>AED ' + money(tot * rate / 12) + '</span><em>yearly ÷ 12</em></div>' +
+        '<div class="pcard"><small>' + (r.freq === 'mo' ? 'Each month-end' : 'Every 2 weeks') + '</small><b>AED ' + money(tot * rate / per) + '</b><span>$' + money(tot / per) + '</span><em>yearly ÷ ' + per + ' · AED at ' + rate + '</em></div>' +
+        '<div class="pcard"><small>Last raise</small>' + (lr ? '<b>' + pctTxt(lr.pct) + '</b><span>' + esc(payDate(lr.e.date)) + '</span><em>' + esc(SAL.span(lr.e.date, today) || 'today') + ' ago</em>' : '<b>None yet</b><span>' + (hs.length ? '' : 'add their history below') + '</span><em>' + (started ? 'same pay for ' + esc(SAL.span(started, today)) : '') + '</em>') + '</div></div>'
+        : '<p class="hint pcenter">' + (left ? 'Left on ' + esc(payDate(left.date)) + ': not being paid.' : 'Not started yet.') + '</p>') +
+      (next ? '<p class="stnext">Coming up: <b>' + esc(SAL.KIND_NAME[next.kind]) + ' ' + esc(next.kind === 'left' ? 'after ' + payDate(next.date) : 'on ' + payDate(next.date)) + '</b>' + (next.kind === 'left' ? '' : ' → $' + money0((Number(next.usd) || 0) + (Number(next.housing) || 0)) + ' a year') + '</p>' : '') +
+      storyChart(r) +
+      '<h3 class="sth">Salary history</h3><p class="hint">' + (hs.length ? 'Each line counts from its date until the next one. A date in the middle of a pay period is split by days in that payroll. “Left” is the last day worked.' : 'No history yet. Set the first line to their <b>start date and starting salary</b>, then add a line for each raise. Leave the date empty if you don’t know when it started.') + ' Amounts are yearly US dollars.</p>' +
+      '<div class="pscroll"><table class="btable sttable"><thead><tr><th></th><th>From</th><th>What</th><th class="r">Salary $</th><th class="r">Housing $</th><th class="r">Total $</th><th class="r">Change</th><th>Note</th><th></th></tr></thead><tbody id="stRows">' + rows.map(storyRowHtml).join('') + '</tbody></table></div>' +
+      '<div class="pform-acts"><button type="button" class="chipbtn" data-hadd="1">' + I.plus + 'Add line</button><span class="spacer"></span><button type="button" class="chipbtn solid" data-hsave="1">Save history</button><button type="button" class="chipbtn" data-close="1">Close</button></div><p class="hint" id="stMsg"></p>' +
+      '<h3 class="sth">Recent payments</h3>' + (pays_.length ? '<div class="stpays">' + pays_.map(x => '<span>' + esc(payDate(x.p.date) || 'Pending') + ' · ' + esc(x.p.what || '') + ' · <b>' + money(x.p.amount) + '</b></span>').join('') + '</div>' : '<p class="psub">No payments to ' + esc(r.name) + ' yet.</p>') +
+      '</div></div>';
+    $('#sheet').hidden = false; storyCalc();
+  }
+  function storyRead() {
+    return [...document.querySelectorAll('#stRows tr')].map(tr => { const kind = $('.h-kind', tr).value; return { id: tr.dataset.hid, date: $('.h-date', tr).value, kind, usd: kind === 'left' ? 0 : toNum($('.h-usd', tr).value) || 0, housing: kind === 'left' ? 0 : toNum($('.h-housing', tr).value) || 0, note: $('.h-note', tr).value.trim() }; });
+  }
+  function storyCalc() { // totals and the change from the line before, as you type
+    const rs = storyRead(), st = SAL.story({ hist: rs }), byId = new Map(st.map(x => [x.e.id, x]));
+    document.querySelectorAll('#stRows tr').forEach(tr => { const x = byId.get(tr.dataset.hid), left = $('.h-kind', tr).value === 'left';
+      $('.h-usd', tr).disabled = left; $('.h-housing', tr).disabled = left;
+      $('.h-tot', tr).textContent = left ? '' : x ? money0(x.total) : ''; const pc = $('.h-pct', tr); pc.textContent = x && x.pct != null ? pctTxt(x.pct) : ''; pc.className = 'r h-pct' + (x && x.pct > 0.0001 ? ' up' : x && x.pct < -0.0001 ? ' down' : ''); });
+    if (ui.story) ui.story.sure = false;
+  }
+  async function storySave() {
+    const cfg = payCfg(), r = cfg.roster.find(x => x.id === (ui.story && ui.story.id)), msg = $('#stMsg'); if (!r) return;
+    const rows = storyRead().filter(e => e.date || e.usd || e.housing || e.kind === 'left' || e.note);
+    if (rows.some(e => e.kind !== 'left' && !(e.usd > 0))) { msg.textContent = 'Every line needs a yearly salary (except “Left”).'; return; }
+    if (rows.filter(e => !e.date).length > 1) { msg.textContent = 'Only one line can be without a date (the earliest).'; return; }
+    if (rows.some(e => e.kind === 'left' && !e.date)) { msg.textContent = 'A “Left” line needs the last day worked.'; return; }
+    const next = Object.assign({}, r, { hist: rows }), a = salNow(r), b = SAL.at(next, todayISO());
+    if (Math.abs((a.usd + a.housing) - (b.usd + b.housing)) > 0.5 && !(ui.story && ui.story.sure)) {
+      ui.story.sure = true; msg.innerHTML = '<b class="badtxt">This changes today’s pay from $' + money0(a.usd + a.housing) + ' to $' + money0(b.usd + b.housing) + ' a year' + (b.on ? '' : ' (not being paid)') + '.</b> Click Save history again if that’s right. If not, check the lines (a raise missing?) first.'; return;
+    }
     if (!(await needVault())) return;
-    snapshot(); await setPayCfg({ roster: rs, rate }); closeSheet(); render(); toast('Roster saved', true);
+    snapshot();
+    await setPayCfg({ roster: cfg.roster.map(x => x.id !== r.id ? x : Object.assign({}, x, { hist: rows, usd: rows.length ? b.usd : x.usd, housing: rows.length ? b.housing : x.housing })) });
+    renderMain(); openStory(r.id); toast('Salary history saved', true);
+  }
+  // Who's salary or housing is different from today's: these go into their history from a date you pick
+  function rosterChanges(rs) {
+    const old = new Map(payCfg().roster.map(r => [r.id, r]));
+    return rs.map(r => { const o = old.get(r.id); if (!o) return null; const c = salNow(o); return Math.abs(c.usd - r.usd) > 0.5 || Math.abs(c.housing - r.housing) > 0.5 ? { r, o, c } : null; }).filter(Boolean);
+  }
+  async function rosterSave(step) {
+    const rate = toNum($('#ro_rate').value) || 3.67, rs = rosterRead().filter(r => r.name), ch = rosterChanges(rs), box = $('#roConf');
+    if (ch.length && step !== 'go') { // first ask from when the new amounts count
+      box.innerHTML = '<div class="roconf"><b>Salary changes go into history.</b> From which day does each count? A day in the middle of a pay period is split by days in that payroll.' +
+        '<table class="btable"><tbody>' + ch.map(x => '<tr data-cid="' + esc(x.r.id) + '"><td><b>' + esc(x.r.name) + '</b></td><td class="psub">$' + money0(x.c.usd + x.c.housing) + ' → $' + money0(x.r.usd + x.r.housing) + '</td>' +
+          '<td><select class="ctl c-kind" aria-label="Kind"><option value="raise"' + (x.r.usd + x.r.housing > x.c.usd + x.c.housing ? ' selected' : '') + '>Raise</option><option value="change"' + (x.r.usd + x.r.housing > x.c.usd + x.c.housing ? '' : ' selected') + '>Change</option></select></td>' +
+          '<td><input class="ctl c-date" type="date" value="' + todayISO() + '" aria-label="From"></td><td><input class="ctl c-note" placeholder="note (optional)" aria-label="Note"></td></tr>').join('') + '</tbody></table>' +
+        '<div class="pform-acts"><button type="button" class="chipbtn solid" data-rsave="go">Save with these dates</button></div></div>';
+      box.scrollIntoView({ block: 'nearest' }); return;
+    }
+    const when = new Map([...document.querySelectorAll('#roConf tr[data-cid]')].map(tr => [tr.dataset.cid, { date: $('.c-date', tr).value || todayISO(), kind: $('.c-kind', tr).value, note: $('.c-note', tr).value.trim() }]));
+    const old = new Map(payCfg().roster.map(r => [r.id, r]));
+    const out = rs.map(r => {
+      const o = old.get(r.id), keep = Object.assign({}, o || {}, r); // anything not in the editor (history, old payroll name) stays
+      const x = ch.find(c => c.r.id === r.id);
+      if (x) {
+        const w = when.get(r.id) || { date: todayISO(), kind: 'change', note: '' }, h = SAL.has(o) ? o.hist.slice() : [];
+        if (!h.length && x.c.usd + x.c.housing > 0) h.push({ id: uid(), date: sheetDate(o.start) && sheetDate(o.start) < w.date ? sheetDate(o.start) : '', kind: 'start', usd: x.c.usd, housing: x.c.housing, note: '' });
+        h.push({ id: uid(), date: w.date, kind: w.kind, usd: r.usd, housing: r.housing, note: w.note });
+        keep.hist = h; const now = SAL.at(keep, todayISO()); keep.usd = now.usd; keep.housing = now.housing; // a future date keeps today's pay until then
+      } else if (!o && r.usd && sheetDate(r.start)) keep.hist = [{ id: uid(), date: sheetDate(r.start), kind: 'start', usd: r.usd, housing: r.housing, note: '' }]; // someone new: their start line
+      else if (o && SAL.has(o)) { keep.usd = o.usd; keep.housing = o.housing; }
+      return keep;
+    });
+    if (!(await needVault())) return;
+    snapshot(); await setPayCfg({ roster: out, rate }); closeSheet(); render(); toast(ch.length ? 'Roster saved · ' + ch.length + ' salary change' + (ch.length === 1 ? '' : 's') + ' added to history' : 'Roster saved', true);
   }
 
   /* ---- Forecast: payroll from the roster, month-end staff, repeating payments, Pending items ---- */
@@ -6886,10 +7105,11 @@ body.applocked .app { visibility: hidden; }
     // already set up and not paid yet (Pending), including Pending and Due rows from the sheet
     all.filter(x => !isPaid(x.p)).forEach(x => { const d = x.p.date ? D.fromISO(x.p.date) : today; add(d < today ? today : d, (x.p.payee || x.p.what || 'Payment') + (x.p.run ? ' (payroll ' + x.p.run + ')' : ''), (x.p.dir === 'in' ? 1 : -1) * x.p.amount, x.p.run ? 'pay' : 'other'); });
     // 2-week payroll: from the roster (new people at full pay), or the last payroll if there's no roster
-    const nx = nextPayroll(all), last = runs.find(r => r.two), twoAmt = cfg.roster.length ? T.twoPay : last ? payTotal(last.xs) : 0;
-    if (nx && twoAmt) for (let d = D.fromISO(nx.date); d <= endD; d = D.addDays(d, 14)) { if (!runs.some(r => r.date && Math.abs(D.diffDays(D.fromISO(r.date), d)) <= 5)) add(d, 'Payroll (every 2 weeks)', -twoAmt, 'pay'); }
+    // (from the roster each period's pay follows the salary history, so a raise shows up from its date)
+    const nx = nextPayroll(all), last = runs.find(r => r.two), lastAmt = last ? payTotal(last.xs) : 0;
+    if (nx && (cfg.roster.length || lastAmt)) for (let d = D.fromISO(nx.date), k = 0; d <= endD; d = D.addDays(d, 14), k++) { const amt = cfg.roster.length ? rosterRunTotal(cfg, D.addDays(nx.start, 14 * k), D.addDays(nx.end, 14 * k), '2w') : lastAmt; if (amt && !runs.some(r => r.date && Math.abs(D.diffDays(D.fromISO(r.date), d)) <= 5)) add(d, 'Payroll (every 2 weeks)', -amt, 'pay'); }
     // month-end staff
-    if (T.moPay) for (let m = 0; m <= months; m++) { const d = lastOfMonth(D.addMonths(new Date(today.getFullYear(), today.getMonth(), 1), m)); if (!runs.some(r => r.name === monthEndName(d))) add(d, 'Month-end pay (' + T.mo.length + ')', -T.moPay, 'mo'); }
+    if (T.mo.length) for (let m = 0; m <= months; m++) { const d1 = D.addMonths(new Date(today.getFullYear(), today.getMonth(), 1), m), d = lastOfMonth(d1), amt = rosterRunTotal(cfg, d1, d, 'mo'); if (amt && !runs.some(r => r.name === monthEndName(d))) add(d, 'Month-end pay (' + T.mo.length + ')', -amt, 'mo'); }
     // repeating payments and money coming in
     cfg.recurring.forEach(r => { if (!r.next || !(r.amount > 0)) return; let d = D.fromISO(r.next); const until = r.until ? D.fromISO(r.until) : null; const amt = d => r.from && r.amount2 > 0 && D.toISO(d) >= r.from ? r.amount2 : r.amount; /* new amount from the change date on */ for (let n = 0; n < 400 && d <= endD && (!until || d <= until); n++) { add(d, r.name, (r.dir === 'in' ? 1 : -1) * amt(d), r.dir === 'in' ? 'in' : 'other'); if (r.every === 'once') break; d = stepDate(d, r.every); } });
     return ev.sort((a, b) => a.d - b.d);
@@ -7339,7 +7559,7 @@ body.applocked .app { visibility: hidden; }
       if (d.payrosterimport) return openRosterImport();
       if (d.recedit) return openRecurring();
       if (d.recfind) return openRecFind();
-      if (d.rosteropen) { ui.rosterOpen = ui.rosterOpen === d.rosteropen ? null : d.rosteropen; renderMain(); return; }
+      if (d.rosteropen) return openStory(d.rosteropen);
       if (d.payedit) return openPayForm(d.payedit);
       if (d.paysel) { // Shift-click ticks (or unticks) everything between the last box you clicked and this one
         const boxes = [...document.querySelectorAll('#content [data-paysel]')].map(x => x.dataset.paysel), i = boxes.indexOf(d.paysel), j = boxes.indexOf(ui.payLast);
@@ -7415,7 +7635,10 @@ body.applocked .app { visibility: hidden; }
       if (t.closest('[data-rosterimportgo]')) return rosterImportSave();
       if (t.closest('[data-radd]')) { $('#roRows').insertAdjacentHTML('beforeend', rosterRowHtml({ freq: '2w' })); $('.r-name', $('#roRows').lastElementChild).focus(); return; }
       if (t.closest('[data-rrm]')) { t.closest('tr').remove(); rosterSum(); return; }
-      if (t.closest('[data-rsave]')) return rosterSave();
+      if (t.closest('[data-rsave]')) return rosterSave(t.closest('[data-rsave]').dataset.rsave);
+      if (t.closest('[data-hadd]')) { const tb = $('#stRows'), rs = storyRead(), lastE = rs[rs.length - 1] || {}; tb.insertAdjacentHTML('beforeend', storyRowHtml({ date: todayISO(), kind: 'raise', usd: lastE.kind === 'left' ? 0 : lastE.usd, housing: lastE.kind === 'left' ? 0 : lastE.housing })); $('.h-usd', tb.lastElementChild).focus(); storyCalc(); return; }
+      if (t.closest('[data-hrm]')) { t.closest('tr').remove(); storyCalc(); return; }
+      if (t.closest('[data-hsave]')) return storySave();
       if (t.closest('[data-cadd]')) { $('#reRows').insertAdjacentHTML('beforeend', recRowHtml({})); $('.c-name', $('#reRows').lastElementChild).focus(); return; }
       if (t.closest('[data-crm]')) { t.closest('tr').remove(); return; }
       if (t.closest('[data-csave]')) return recSave();
@@ -7439,12 +7662,13 @@ body.applocked .app { visibility: hidden; }
     $('#sheet').addEventListener('input', e => {
       if (e.target.closest('#bkRows')) basketSum();
       if (e.target.closest('#roRows') || e.target.id === 'ro_rate') rosterSum();
+      if (e.target.closest('#stRows')) storyCalc();
       if (e.target.id === 'pi_rows') importSum();
       if (e.target.id === 'ri_rows') rosterImportSum();
     });
     $('#sheet').addEventListener('change', e => { if (e.target.id === 'bc_file' && e.target.files[0]) { const f = e.target.files[0]; $('#bcMsg').textContent = 'Reading…'; (/\.xlsx$/i.test(f.name) ? readXlsx(f) : f.text().then(csvRows)).then(bankLoad).catch(() => { $('#bcMsg').textContent = 'I couldn’t read that file. Try copying the rows and pasting them instead.'; }); e.target.value = ''; } });
-    $('#sheet').addEventListener('change', e => { if (e.target.closest('#bkRows')) basketSum(); if (e.target.closest('#roRows')) rosterSum(); });
-    $('#sheet').addEventListener('focusout', e => { if (e.target.matches('.b-amt, .r-usd, .r-housing, .c-amt')) { const n = toNum(e.target.value); if (isFinite(n) && !/aed|\/|mo/i.test(e.target.value)) e.target.value = money(n); } });
+    $('#sheet').addEventListener('change', e => { if (e.target.closest('#bkRows')) basketSum(); if (e.target.closest('#roRows')) rosterSum(); if (e.target.closest('#stRows')) storyCalc(); });
+    $('#sheet').addEventListener('focusout', e => { if (e.target.matches('.b-amt, .r-usd, .r-housing, .c-amt, .h-usd, .h-housing')) { const n = toNum(e.target.value); if (isFinite(n) && !/aed|\/|mo/i.test(e.target.value)) e.target.value = money(n); } });
     $('#sheet').addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.target.matches('.pform input')) { e.preventDefault(); savePayForm(); }
       if (e.key === 'Enter' && e.target.matches('#bkRows input')) { e.preventDefault(); const tr = e.target.closest('tr'), nx = tr.nextElementSibling, cls = [...e.target.classList].find(c => c.startsWith('b-')); if (nx && cls) $('.' + cls, nx).focus(); } // Enter moves down a column, like Excel
