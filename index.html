@@ -4223,7 +4223,8 @@ body.applocked .app { visibility: hidden; }
     }
     el.hidden = false;
     if (isEvent(t)) { el.innerHTML = eventDetail(t); autosize($('#dTitle')); return; }
-    if (isPaper(t)) { const keep = el.dataset.open === t.id; el.dataset.open = t.id; el.innerHTML = isDoc(t) ? docEditor(t) : noteEditor(t); autosize($('#nBody')); hydrate(el); if (!keep && !isPhone() && el.classList.contains('paper-modal')) { const b = $('#nBody'); if (b && !b.hidden && !(t.title || t.body)) b.focus(); } return; }
+    // (remembered as data-paper, not data-open: data-open on the panel made every later click in a day panel open this note)
+    if (isPaper(t)) { const keep = el.dataset.paper === t.id; el.dataset.paper = t.id; el.innerHTML = isDoc(t) ? docEditor(t) : noteEditor(t); autosize($('#nBody')); hydrate(el); if (!keep && !isPhone() && el.classList.contains('paper-modal')) { const b = $('#nBody'); if (b && !b.hidden && !(t.title || t.body)) b.focus(); } return; }
     const T = todayISO();
     const groupsOpts = (() => {
       let s = '';
