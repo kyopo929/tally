@@ -18,6 +18,9 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Spending (original site only, `features: ['spending']` in `api/_cfg.js`): personal expenses, separate from Payments. Bank texts that arrive as "Other texts" are read by `src/spend.js` (`parseBank`; Emirates NBD card purchases, account debits and credits, fees) and become `type:'spend'` items with ids from the text (no doubles across devices). Each card or account is marked once as Personal or Work (work texts are skipped). Cash: the add row on the Spending page (amount, what, category guessed from what you type, paid with, date). Only spending is tracked (money-in texts are skipped). Chart: the last 6 months stacked by category, same style as Payments. Settings live in one `spendcfg` item (accounts, learned shop → category).
 - Calendar link: Settings → Show tasks in Outlook or Google. `/feed/<token>.ics` (also `-work`/`-personal`) served by `api/feed.js`; needs `supabase/feed.sql` run once.
 
+## Copies stay bare bones
+Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
+
 ## November 30, 2026: salary history (Payments)
 - Each roster person can have a salary history (`hist` on the roster row in the locked `paycfg` item): lines of { date, kind: start / raise / change / left, usd, housing (yearly US dollars), note }. The math is in `src/salary.js` (pure functions, `node tests/salary.test.js`).
 - Pay follows the history: each pay period is worked out day by day (yearly ÷ 26 for 2-week staff, ÷ 12 for month-end, split over the days of the period), so a raise, a start or a last day in the middle of a period is split correctly in the payroll basket, the Next payroll card and the Forecast. People without history are paid exactly as before.
@@ -78,7 +81,7 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 - Android share sheet: manifest `share_target` → POST `/share-in` handled by sw.js (cache `tally-share`) → app opens `?share=1` and makes a note.
 
 ## Korean flashcards (original site only)
-- Shown only where `/config.js` lists `features: ['korean']`: the original site by default (`api/_cfg.js` `featuresFor`); copies get none unless they set `FEATURES=korean` in Vercel. Even there it only shows while signed in (sync on). Works on the phone too.
+- Shown only where `/config.js` lists `features: ['korean']`: the original site by default (`api/_cfg.js` `featuresFor`); copies never get it. Even there it only shows while signed in (sync on). Works on the phone too.
 - Cards are items with `type:'kocard'` (title = the Korean; `ko` = meaning, example line, source, note, tally count, known, schedules). Settings and the daily review log are one item `kocfg`. They sync like everything else and stay out of task lists, search and the calendar.
 - Spaced repetition like Anki (Again / Hard / Good / Easy, new cards per day), in `src/korean.js`. "I know this" (K) on a new card takes it out of reviews. Optional English → Korean direction per card.
 - Word packs, added one pack at a time. Small hand-made ones in `src/korean-packs.js` (about 490 cards). Big ones in `korean/*.json` (about 7,000 cards: intermediate, idioms, common advanced, beginner; conversational only: technical, formal and old-fashioned words left out, see `tools/ko_drop_words.json` and `tools/ko_keep_idioms.json`), loaded only when added, built by `tools/build_ko_packs.py` from NIKL's 한국어기초사전 (국립국어원, CC BY-SA 2.0 KR: meanings and example sentences) ordered by NIKL's 한국어 학습용 어휘 목록 frequency rank (KOGL type 1). The `korean/` files are under CC BY-SA 2.0 KR.
@@ -94,7 +97,7 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 - My Day shows "Korean · N cards to review" when cards are due.
 
 ## Payments (original site only)
-- Shown only where `/config.js` lists `features: ['payments']`: the original site by default (`api/_cfg.js` `featuresFor`); copies get none unless they set `FEATURES=payments` in Vercel.
+- Shown only where `/config.js` lists `features: ['payments']`: the original site by default (`api/_cfg.js` `featuresFor`); copies never get it.
 - Always locked: payments are items with `type:'payment'`; the roster, repeating payments and bank balance are one item `paycfg`. Everything is in `body`, sealed with the locked-items passphrase before saving or syncing. No payment data is ever in this repo (not in tests or comments either).
 - Columns follow the cash-flow sheet: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes.
 - Tabs: To pay (payrolls grouped), Payroll, Forecast, Chase, All.

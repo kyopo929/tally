@@ -9,11 +9,12 @@ function holidaysFor(req) {
   if (process.env.HOLIDAYS) return process.env.HOLIDAYS.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
   return isOriginal(req) ? ['ae', 'us', 'kr'] : ['ae', 'us'];
 }
-// Extra sections only the original site shows: FEATURES="payments,korean" turns them on for a copy. Default: the original gets payments and korean, copies get none.
-function featuresFor(req) {
-  if (process.env.FEATURES !== undefined) return process.env.FEATURES.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-  return isOriginal(req) ? ['payments', 'korean', 'spending'] : [];
-}
+// Sections beyond the base sidebar (My Day, Calendar, All tasks, Notes, Journal) belong to the original site only.
+// Copies (Byron's and any other) always get none of them: there is no setting that turns them on.
+// RULE for anything new that isn't part of the base: give it a feature name here and check it in the app
+// (like PAY_ON / SP_ON / KO_ON in src/app.js), so copies never show it.
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending'];
+function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();
   return host === ORIGINAL_HOST || process.env.VERCEL_PROJECT_PRODUCTION_URL === ORIGINAL_HOST;
