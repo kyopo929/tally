@@ -18,6 +18,13 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Spending (original site only, `features: ['spending']` in `api/_cfg.js`): personal expenses, separate from Payments. Bank texts that arrive as "Other texts" are read by `src/spend.js` (`parseBank`; Emirates NBD card purchases, account debits and credits, fees) and become `type:'spend'` items with ids from the text (no doubles across devices). Each card or account is marked once as Personal or Work (work texts are skipped). Cash: the add row on the Spending page (amount, what, category guessed from what you type, paid with, date). Only spending is tracked (money-in texts are skipped). Chart: the last 6 months stacked by category, same style as Payments. Settings live in one `spendcfg` item (accounts, learned shop → category).
 - Calendar link: Settings → Show tasks in Outlook or Google. `/feed/<token>.ics` (also `-work`/`-personal`) served by `api/feed.js`; needs `supabase/feed.sql` run once.
 
+## November 30, 2026: salary history (Payments)
+- Each roster person can have a salary history (`hist` on the roster row in the locked `paycfg` item): lines of { date, kind: start / raise / change / left, usd, housing (yearly US dollars), note }. The math is in `src/salary.js` (pure functions, `node tests/salary.test.js`).
+- Pay follows the history: each pay period is worked out day by day (yearly ÷ 26 for 2-week staff, ÷ 12 for month-end, split over the days of the period), so a raise, a start or a last day in the middle of a period is split correctly in the payroll basket, the Next payroll card and the Forecast. People without history are paid exactly as before.
+- Click a person in the roster for their salary story: pay now (yearly, monthly, each payday, USD and AED), last raise and how long ago, a chart of salary and housing over time, the editable history, and recent payments.
+- Changing a salary or housing in Edit roster asks from which day it counts and adds the line to history; a roster import that changes a salary adds a line dated that day.
+- "Name in payroll" is gone from the roster; old payroll names still match earlier payments in the background.
+
 ## November 29, 2026 changes
 - Sidebar: My Day, Calendar, All tasks, Notes, Journal; Payments, Spending and Korean folded under **More** (open/closed remembered per device). New list, Completed and Recently deleted are buttons at the top of All tasks.
 - App lock: on computers, where a passphrase exists (the locked-items one, which Payments uses), Tally asks for it once per browser session (session cookie `tally_unl`); never again while the browser stays open. Phones: no lock on opening; the passphrase is asked once (Payments, locked notes) and remembered. The key is kept in IndexedDB `tally-key` as a non-extractable CryptoKey; "Lock now" forgets it. Settings → Passphrase when Tally opens. Payments stay encrypted as before.
@@ -58,6 +65,7 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 `node tests/parser.test.js` checks the quick-add language (dates, repeats, tags, start dates, reminders).
 `node tests/push.test.js` checks which reminders the server sends and when (time zones, per-device settings, no repeats, clearing on other devices).
 `node tests/outlook.test.js` checks reading Outlook's calendar (repeats, exceptions, time zones).
+`node tests/salary.test.js` checks salary history: pay on a given day, raises and last days in the middle of a pay period.
 `node tests/korean.test.js` checks Korean flashcards (reading card lines, scheduling, streaks).
 `node tests/spend.test.js` checks reading bank texts and the Spending add box.
 `node tests/msg.test.js` checks reading and sorting texts from the phone (broken JSON, one-time codes, people vs businesses, only SMS accepted).
