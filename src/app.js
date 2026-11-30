@@ -3973,7 +3973,7 @@
     if (nx && !runs.some(r => r.name === nx.name)) h += '<div class="pnext"><div><b>Next payroll: ' + esc(nx.name) + '</b><span class="psub">Pay date about ' + esc(payDate(nx.date)) + (cfg.roster.length ? ' · AED ' + money(rosterRunTotal(cfg, nx.start, nx.end, '2w')) + ' from the roster' : ' · same people and amounts as ' + esc(nx.from)) + ', plus anything that didn’t go through</span></div><button type="button" class="chipbtn solid" data-paybasket="" data-kind="next">Set up basket</button></div>';
     if (T.mo.length && !runs.some(r => r.name === me)) h += '<div class="pnext"><div><b>Month-end: ' + esc(monthName(today)) + '</b><span class="psub">' + T.mo.map(r => esc(payName(r))).join(', ') + ' · AED ' + money(rosterRunTotal(cfg, new Date(today.getFullYear(), today.getMonth(), 1), lastOfMonth(today), 'mo')) + ' on ' + esc(payDate(D.toISO(lastOfMonth(today)))) + '</span></div><button type="button" class="chipbtn solid" data-paybasket="" data-kind="month">Set up basket</button></div>';
     // roster
-    h += '<div class="psec"><h3>Roster <span class="n">' + cfg.roster.length + '</span></h3><span class="hint">' + (cfg.rosterSort === 'custom' ? 'Your order' : 'A–Z') + ' · drag to reorder</span><span class="spacer"></span>' + (cfg.rosterSort === 'custom' ? '<button type="button" class="chipbtn" data-rosteraz="1">Sort A–Z</button>' : '') + '<button type="button" class="chipbtn" data-payrosterimport="1">Import roster</button><button type="button" class="chipbtn" data-payroster="1">Edit roster</button></div>';
+    h += '<div class="psec"><h3>Roster <span class="n">' + cfg.roster.length + '</span></h3><span class="hint">' + (cfg.rosterSort === 'custom' ? 'Your order' : 'A–Z') + ' · hold a person, then drag to move them</span><span class="spacer"></span>' + (cfg.rosterSort === 'custom' ? '<button type="button" class="chipbtn" data-rosteraz="1">Sort A–Z</button>' : '') + '<button type="button" class="chipbtn" data-payrosterimport="1">Import roster</button><button type="button" class="chipbtn" data-payroster="1">Edit roster</button></div>';
     if (!cfg.roster.length) h += '<p class="hint pcenter">Copy your payroll list from Excel (Name to Housing Allowance) and click “Import roster”. Then Tally works out every payroll, month and year, and forecasts the next ones.</p>';
     else {
       const last = runs.find(r => r.two), lastPaid = {}; (last ? last.xs : []).forEach(x => { lastPaid[x.p.payee] = (lastPaid[x.p.payee] || 0) + x.p.amount; });
@@ -3981,7 +3981,7 @@
       h += '<div class="pscroll"><table class="ptable"><thead><tr><th>Name</th><th>Project</th><th>Sponsor</th><th>Start</th><th class="r">Yearly $</th><th class="r">Each pay AED</th><th class="r">Monthly AED</th><th class="r">Yearly AED</th><th>Last paid</th></tr></thead><tbody>' +
         rows.map(r => {
           const pp = perPay(r, rate), lp = lastFor(lastPaid, r), off = r.freq !== 'mo' && lp !== undefined && Math.abs(lp - pp) > 1 && salNow(r).on;
-          return '<tr class="' + (r.active === false ? 'off' : '') + '" data-rosteropen="' + r.id + '" draggable="true" data-rdrag="' + esc(payName(r)) + '" title="Click for their salary story · drag to change the payroll order"><td><b>' + esc(r.name) + '</b>' + (r.freq === 'mo' ? '<span class="ptag">month-end</span>' : '') + (SAL.has(r) ? notOnTag(r) : '<span class="ptag dim" title="No salary history yet: click to add it">no history</span>') + '</td><td>' + esc(r.site || '') + '</td><td>' + esc(r.sponsor || '') + '</td><td>' + esc(r.start ? (sheetDate(r.start) ? payDate(sheetDate(r.start)) : r.start) : '') + '</td>' +
+          return '<tr class="' + (r.active === false ? 'off' : '') + '" data-rosteropen="' + r.id + '" data-rdrag="' + esc(payName(r)) + '" title="Click for their salary story · hold the mouse button, then drag to move"><td><b>' + esc(r.name) + '</b>' + (r.freq === 'mo' ? '<span class="ptag">month-end</span>' : '') + (SAL.has(r) ? notOnTag(r) : '<span class="ptag dim" title="No salary history yet: click to add it">no history</span>') + '</td><td>' + esc(r.site || '') + '</td><td>' + esc(r.sponsor || '') + '</td><td>' + esc(r.start ? (sheetDate(r.start) ? payDate(sheetDate(r.start)) : r.start) : '') + '</td>' +
             '<td class="r">' + money0(annUSD(r)) + '</td><td class="r"><b>' + money(pp) + '</b></td><td class="r">' + money(annUSD(r) * rate / 12) + '</td><td class="r">' + money0(annUSD(r) * rate) + '</td>' +
             '<td>' + (r.freq === 'mo' ? '' : lp === undefined ? '<span class="psub">' + (last ? 'not in last payroll' : '') + '</span>' : '<span class="' + (off ? 'badtxt' : 'psub') + '">' + money(lp) + (off ? ' (differs)' : '') + '</span>') + '</td></tr>';
         }).join('') + '</tbody><tfoot><tr><td colspan="5">2-week staff (' + T.two.length + ')</td><td class="r"><b>' + money(T.twoPay) + '</b></td><td class="r">' + money(T.yrTwo * rate / 12) + '</td><td class="r">' + money0(T.yrTwo * rate) + '</td><td></td></tr>' +
@@ -4202,10 +4202,11 @@
     const rows = hs.length ? hs : [{ id: uid(), date: started, kind: 'start', usd: Number(r.usd) || 0, housing: Number(r.housing) || 0, note: '' }];
     $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="stTitle"><div class="sheet-head"><h2 id="stTitle">' + esc(r.name) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
       '<p class="psub stsub">' + [r.site, r.sponsor, r.freq === 'mo' ? 'paid month-end' : 'paid every 2 weeks', started ? 'started ' + payDate(started) + ' · ' + SAL.span(started, left ? left.date : today) + (left ? ' (left ' + payDate(left.date) + ')' : '') : ''].filter(Boolean).map(esc).join(' · ') + '</p>' +
-      (now.on ? '<div class="pcards stcards">' +
-        '<div class="pcard"><small>Per year</small><b>$' + money0(tot) + '</b><span>AED ' + money0(tot * rate) + '</span><em>' + (now.housing ? 'salary $' + money0(now.usd) + ' + housing $' + money0(now.housing) : 'no housing') + '</em></div>' +
-        '<div class="pcard"><small>Per month</small><b>$' + money(tot / 12) + '</b><span>AED ' + money(tot * rate / 12) + '</span><em>yearly ÷ 12</em></div>' +
-        '<div class="pcard"><small>' + (r.freq === 'mo' ? 'Each month-end' : 'Every 2 weeks') + '</small><b>AED ' + money(tot * rate / per) + '</b><span>$' + money(tot / per) + '</span><em>yearly ÷ ' + per + ' · AED at ' + rate + '</em></div>' +
+      (now.on ? '<div class="stnow"><div class="pcard stpaycard"><table class="stpay"><thead><tr><th>Pay now</th><th class="r">USD</th><th class="r">AED</th></tr></thead><tbody>' +
+        '<tr><th>Per year</th><td class="r">' + money0(tot) + '</td><td class="r">' + money0(tot * rate) + '</td></tr>' +
+        (r.freq === 'mo' ? '' : '<tr><th>Per month</th><td class="r">' + money(tot / 12) + '</td><td class="r">' + money(tot * rate / 12) + '</td></tr>') +
+        '<tr class="payday"><th>' + (r.freq === 'mo' ? 'Each month-end' : 'Every 2 weeks') + '</th><td class="r">' + money(tot / per) + '</td><td class="r">' + money(tot * rate / per) + '</td></tr></tbody></table>' +
+        '<em>' + (now.housing ? 'Salary $' + money0(now.usd) + ' + housing $' + money0(now.housing) + ' a year' : 'No housing') + ' · AED at ' + rate + '</em></div>' +
         '<div class="pcard"><small>Last raise</small>' + (lr ? '<b>' + pctTxt(lr.pct) + '</b><span>' + esc(payDate(lr.e.date)) + '</span><em>' + esc(SAL.span(lr.e.date, today) || 'today') + ' ago</em>' : '<b>None yet</b><span>' + (hs.length ? '' : 'add their history below') + '</span><em>' + (started ? 'same pay for ' + esc(SAL.span(started, today)) : '') + '</em>') + '</div></div>'
         : '<p class="hint pcenter">' + (left ? 'Left on ' + esc(payDate(left.date)) + ': not being paid.' : 'Not started yet.') + '</p>') +
       (next ? '<p class="stnext">Coming up: <b>' + esc(SAL.KIND_NAME[next.kind]) + ' ' + esc(next.kind === 'left' ? 'after ' + payDate(next.date) : 'on ' + payDate(next.date)) + '</b>' + (next.kind === 'left' ? '' : ' → $' + money0((Number(next.usd) || 0) + (Number(next.housing) || 0)) + ' a year') + '</p>' : '') +
@@ -4739,7 +4740,7 @@
       if (d.payrosterimport) return openRosterImport();
       if (d.recedit) return openRecurring();
       if (d.recfind) return openRecFind();
-      if (d.rosteropen) return openStory(d.rosteropen);
+      if (d.rosteropen) { if (Date.now() - (ui.rhDone || 0) < 500) return; return openStory(d.rosteropen); } // not right after a hold-and-drag
       if (d.payedit) return openPayForm(d.payedit);
       if (d.paysel) { // Shift-click ticks (or unticks) everything between the last box you clicked and this one
         const boxes = [...document.querySelectorAll('#content [data-paysel]')].map(x => x.dataset.paysel), i = boxes.indexOf(d.paysel), j = boxes.indexOf(ui.payLast);
@@ -4786,6 +4787,29 @@
       if (d.kind === 'p') { snapshot(); keys.forEach((k, i) => { const t = taskById(k.slice(2)), p = t && payOf(t); if (p) p.order = i; }); save(); renderMain(); }
       else rosterReorder(keys.map(k => k.slice(2)));
     });
+    // Roster: hold the mouse button on a person (about a quarter second), then drag up or down; let go to drop
+    let rh = null;
+    const rhStop = () => { if (!rh) return; clearTimeout(rh.t); if (rh.on) { rh.tr.classList.remove('dragging'); document.body.classList.remove('rdragging'); ui.rhDone = Date.now(); } clearMarks(); rh = null; };
+    content.addEventListener('pointerdown', e => {
+      if (ui.view !== 'payments' || e.button !== 0) return; const tr = e.target.closest && e.target.closest('tbody tr[data-rdrag]'); if (!tr) return;
+      rhStop(); const me = rh = { tr, x: e.clientX, y: e.clientY, id: e.pointerId, on: false };
+      me.t = setTimeout(() => { if (rh !== me) return; me.on = true; tr.classList.add('dragging'); document.body.classList.add('rdragging'); try { tr.setPointerCapture(me.id); } catch (err) { } }, 250);
+    });
+    content.addEventListener('pointermove', e => {
+      if (!rh || e.pointerId !== rh.id) return;
+      if (!rh.on) { if (Math.abs(e.clientY - rh.y) > 6 || Math.abs(e.clientX - rh.x) > 6) rhStop(); return; } // moved before the hold: not a drag
+      e.preventDefault(); clearMarks();
+      const box = content.getBoundingClientRect(); if (e.clientY < box.top + 50) content.scrollTop -= 14; else if (e.clientY > box.bottom - 50) content.scrollTop += 14;
+      const over = [...rh.tr.parentElement.querySelectorAll('tr[data-rdrag]')].find(r => { const b = r.getBoundingClientRect(); return e.clientY >= b.top && e.clientY < b.bottom; });
+      if (over && over !== rh.tr) over.classList.add(e.clientY > over.getBoundingClientRect().top + over.offsetHeight / 2 ? 'drop-after' : 'drop-before');
+    });
+    content.addEventListener('pointerup', e => {
+      if (!rh || e.pointerId !== rh.id) return; const h = rh, mark = h.on && h.tr.parentElement.querySelector('.drop-before, .drop-after');
+      const names = mark ? [...h.tr.parentElement.querySelectorAll('tr[data-rdrag]')].map(r => r.dataset.rdrag).filter(n => n !== h.tr.dataset.rdrag) : null;
+      if (names) names.splice(names.indexOf(mark.dataset.rdrag) + (mark.classList.contains('drop-after') ? 1 : 0), 0, h.tr.dataset.rdrag);
+      rhStop(); if (names) rosterReorder(names);
+    });
+    content.addEventListener('pointercancel', rhStop);
     content.addEventListener('dragend', () => { if (!ui.payDrag) return; ui.payDrag = null; clearMarks(); document.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
     $('#content').addEventListener('input', e => { if (e.target.id === 'payFind') { ui.payFind = e.target.value; ui.paySel = new Set(); const pos = e.target.selectionStart; renderMain(); const f = $('#payFind'); if (f) { f.focus(); f.setSelectionRange(pos, pos); } } });
     $('#content').addEventListener('change', e => {

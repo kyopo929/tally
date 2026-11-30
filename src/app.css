@@ -1223,7 +1223,17 @@ body.onpay .qa-wrap { display: none; }
 .ptag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: var(--accent-soft); color: var(--accent); }
 .ptag.dim { background: transparent; color: var(--muted); border: 1px solid var(--line); font-weight: 500; }
 .stsub { margin: -4px 0 12px; }
-.stcards { grid-template-columns: repeat(4, 1fr); max-width: none; margin-bottom: 10px; }
+.stnow { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-bottom: 10px; }
+.stpay { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.stpay th, .stpay td { padding: 4px 6px; text-align: left; font-size: 14px; }
+.stpay thead th { font-size: 11.5px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); padding-top: 0; }
+.stpay thead th.r, .stpay td.r { text-align: right; }
+.stpay tbody th { font-weight: 500; color: var(--muted); }
+.stpay tbody td { font-weight: 600; }
+.stpay tr.payday th, .stpay tr.payday td { border-top: 1px solid var(--line); font-size: 16px; color: var(--ink); font-weight: 700; padding-top: 7px; }
+.stpaycard em { margin-top: 4px; }
+.ptable tbody tr[data-rdrag] { user-select: none; cursor: pointer; }
+body.rdragging, body.rdragging * { cursor: grabbing !important; }
 .stnext { margin: 6px 0 10px; padding: 8px 12px; border-radius: 8px; background: color-mix(in srgb, var(--sun) 16%, transparent); font-size: 13px; }
 .stviz { --s1: #257de0; --s2: #f47230; }
 .stchart { margin: 8px 0 2px; } .stchart .today { stroke: var(--ink); stroke-width: 1.5; }
@@ -1234,7 +1244,7 @@ body.onpay .qa-wrap { display: none; }
 .stpays span { display: inline-block; margin: 2px 14px 2px 0; font-size: 12.5px; }
 .roconf { margin: 0 0 12px; padding: 10px 12px; border-radius: 10px; background: color-mix(in srgb, var(--sun) 16%, transparent); font-size: 13px; }
 .roconf .btable { margin-top: 8px; } .roconf .c-date { width: 150px; }
-@media (max-width: 900px) { .stcards { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 900px) { .stnow { grid-template-columns: 1fr; } }
 .phist td { background: color-mix(in srgb, var(--accent-soft) 45%, transparent); }
 .phist span { display: inline-block; margin: 2px 14px 2px 0; font-size: 12.5px; }
 .neg { color: var(--danger) !important; }
