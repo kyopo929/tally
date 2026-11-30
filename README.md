@@ -14,7 +14,7 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Reminders when the app is closed: web push. `api/push.js` sends them; Supabase's pg_cron calls it every minute. One-time setup at `/setup-push.html` (makes the keys in your browser, gives the Vercel values and the Supabase SQL). Without that setup, reminders still work while the app is open.
 - Outlook meetings in the calendar (read-only, per device): Settings → Show my Outlook meetings → paste Outlook's published ICS link. `api/outlook.js` reads it (Outlook/Google links only) and `api/_outlook.js` expands repeats, skipped and moved meetings, and Windows time-zone names.
 - Dismissing a reminder on one device clears it on the others (`/api/push` `{dismiss}`); notifications have Done and Snooze 1 hour buttons.
-- Texts & WhatsApp in My Day: Settings → Texts & WhatsApp in My Day. MacroDroid on the phone posts each new SMS / WhatsApp notification to `/api/msg?t=<token>` (`api/msg.js`, reading and sorting in `api/_msg.js`; one-time codes dropped). `msg_in` (`supabase/messages.sql`, run once) files one `type:'msg'` item per sender with a nudge an hour later (overnight → 6am). People: "Reply to …" at the top of My Day (Replied / Make a task); businesses: folded "Other texts", removed after 7 days.
+- Texts in My Day: Settings → Texts in My Day. MacroDroid on the phone posts each new SMS to `/api/msg?t=<token>` (`api/msg.js`, reading and sorting in `api/_msg.js`; one-time codes dropped). `msg_in` (`supabase/messages.sql`, run once) files one `type:'msg'` item per sender with a nudge an hour later (overnight → 6am). People: "Reply to …" at the top of My Day (Replied / Make a task); businesses: folded "Other texts", removed after 7 days.
 - Spending (original site only, `features: ['spending']` in `api/_cfg.js`): personal expenses, separate from Payments. Bank texts that arrive as "Other texts" are read by `src/spend.js` (`parseBank`; Emirates NBD card purchases, account debits and credits, fees) and become `type:'spend'` items with ids from the text (no doubles across devices). Each card or account is marked once as Personal or Work (work texts are skipped). Cash: the add row on the Spending page (amount, what, category guessed from what you type, paid with, date). Only spending is tracked (money-in texts are skipped). Chart: the last 6 months stacked by category, same style as Payments. Settings live in one `spendcfg` item (accounts, learned shop → category).
 - Calendar link: Settings → Show tasks in Outlook or Google. `/feed/<token>.ics` (also `-work`/`-personal`) served by `api/feed.js`; needs `supabase/feed.sql` run once.
 
@@ -25,13 +25,13 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Translations: `/api/translate` tries Google then MyMemory; if the server can't, the browser tries both directly. Failures show "Try again".
 - Sidebar boxes (weather, stocks, clocks…) are saved in a synced item `sidecfg`, so a browser clearing its storage no longer wipes them.
 - Spending: the add row keeps what you typed (localStorage `tally-sp-draft`) until you add it; the chart has Daily / Weekly / Monthly.
-- Texts: "Make a task" on business texts too; the new task opens so you can rename it. KakaoTalk (`src:"kt"`) through a third MacroDroid macro; `supabase/messages.sql` updated to accept it (run it again once).
+- Texts: "Make a task" on business texts too; the new task opens so you can rename it.
 - Emails to tasks: share text to Tally from the phone (it asks: task for today, task, or note), or the "+ Task" bookmark (Settings → Turn emails into tasks) on Outlook on the web or any page (`/?task=…&notes=…&url=…`).
 - Korean: no card count in My Day; "+ Heard it" removed; meanings filled in automatically (your cards and the word packs, matched to the dictionary form by `stems()` in `src/korean.js`, else `/api/translate`), example sentences translated and saved on the card (`ko.exEn`); Directions setting (both ways) and an "English → Korean" session button.
 
 - Weekly review: one repeating task (id `weekly-review`, Thursday 9am to start, made once per account; the flag is in `appcfg`). Its "Start review" button (also All tasks and Settings) opens a page of overdue, undated, waiting and next-7-days tasks; day and time are changed there. "Finish review" moves it to the next week.
 - The computer passphrase is asked each time Tally opens (sessionStorage mark, so a refresh doesn't ask). More starts folded each time.
-- Texts only: WhatsApp and KakaoTalk were turned off (`api/_msg.js` skips them; old ones are cleared from My Day).
+- Texts in My Day are SMS only.
 - Spending categories and "Paid with" are A to Z; "Card" is now "BofA Visa" (also `visa`/`bofa`/`card` in the add box).
 
 Live app: https://tally-ntqo.vercel.app (Vercel redeploys on every push to `main`).
@@ -60,7 +60,7 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 `node tests/outlook.test.js` checks reading Outlook's calendar (repeats, exceptions, time zones).
 `node tests/korean.test.js` checks Korean flashcards (reading card lines, scheduling, streaks).
 `node tests/spend.test.js` checks reading bank texts and the Spending add box.
-`node tests/msg.test.js` checks reading and sorting texts from the phone (broken JSON, one-time codes, people vs businesses, WhatsApp summaries).
+`node tests/msg.test.js` checks reading and sorting texts from the phone (broken JSON, one-time codes, people vs businesses, only SMS accepted).
 
 ## Notes, Documents, locks, backups
 - Notes (`type:'note'`) and Documents (`type:'doc'`: holder, number, expires) are task rows. Any item can have `attachments`.
