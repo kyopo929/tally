@@ -9475,12 +9475,36 @@ body.applocked .app { visibility: hidden; }
   }
   const calOrder = (a, b) => calRank(a) - calRank(b) || (a.t.time || '99').localeCompare(b.t.time || '99') || (a.t.createdAt || 0) - (b.t.createdAt || 0);
   // Month view: when a day has more than fits, show what fits plus "+N more" (opens the day)
+  // Weeks share the month's height by need: quiet weeks shrink to what they hold, busy weeks get the room
+  function sizeWeeks() {
+    const weeks = [...document.querySelectorAll('#content .cal-week')]; if (!weeks.length) return;
+    weeks.forEach(w => { w.style.flexGrow = ''; });
+    const H = weeks.reduce((a, w) => a + w.getBoundingClientRect().height, 0);
+    const info = weeks.map(w => {
+      const min = parseFloat(getComputedStyle(w).minHeight) || 0;
+      let need = min;
+      w.querySelectorAll('.cal-day').forEach(day => {
+        const box = day.querySelector(".cal-items"), last = box && box.lastElementChild; if (!last) return; // offsets are from the day (position: relative)
+        need = Math.max(need, last.offsetTop + last.offsetHeight + (parseFloat(getComputedStyle(day).paddingBottom) || 0) + 2);
+      });
+      return { w, min, need };
+    });
+    const total = info.reduce((a, x) => a + x.need, 0);
+    if (total <= H) { const extra = (H - total) / info.length; info.forEach(x => { x.h = x.need + extra; }); }
+    else { // the busiest weeks are cut to the same height, as high as the room allows
+      const asc = info.map(x => x.need).sort((a, b) => a - b); let left = H, cap = 0;
+      for (let i = 0; i < asc.length; i++) { const each = left / (asc.length - i); if (asc[i] >= each) { cap = each; break; } left -= asc[i]; cap = asc[i]; }
+      info.forEach(x => { x.h = Math.max(x.min, Math.min(x.need, cap)); });
+    }
+    info.forEach(x => { x.w.style.flexGrow = String(Math.max(1, Math.round(x.h))); });
+  }
   function fitCal() {
     if (isPhone()) return;
+    document.querySelectorAll('#content .cal-week .cal-day .cal-items').forEach(box => { box.querySelectorAll('.cmore').forEach(x => x.remove()); [...box.children].forEach(k => { k.style.display = ''; }); });
+    sizeWeeks();
     document.querySelectorAll('#content .cal-week .cal-day').forEach(day => {
       const box = day.querySelector('.cal-items'); if (!box) return;
-      box.querySelectorAll('.cmore').forEach(x => x.remove());
-      const kids = [...box.children]; kids.forEach(k => { k.style.display = ''; });
+      const kids = [...box.children];
       if (box.scrollHeight <= box.clientHeight + 1) return;
       const more = document.createElement('button'); more.type = 'button'; more.className = 'cmore'; more.dataset.dayopen = day.dataset.day; box.appendChild(more);
       let hid = 0;
