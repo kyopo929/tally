@@ -559,6 +559,8 @@ textarea.daynote { min-height: 160px; }
 .ico-notes { color: #d29a12; }
 body.onnotes .qa-wrap { display: none; }
 .ncapture { display: flex; align-items: center; gap: 4px; max-width: 620px; margin: 4px auto 4px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 4px 6px 4px 14px; box-shadow: var(--shadow-sm, 0 1px 2px rgba(0,0,0,.06)); }
+.ncapture .nnewlist { flex: none; }
+.calmore { display: block; padding: 0 2px; font-size: 11.5px; text-align: left; }
 .ncapture input { flex: 1; border: 0; background: transparent; font: inherit; font-size: 15px; padding: 9px 0; outline: none; color: var(--ink); }
 .ndrophint { text-align: center; margin: 2px 0 14px; }
 .nlabel { font: 600 11px var(--font-body); text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 2px 6px; }
@@ -4075,7 +4077,7 @@ body.applocked .app { visibility: hidden; }
     const holDays = new Set();
     if (!hide.hol) holidayEvents().forEach(hv => { let d = hv.due; const e = hv.end || hv.due; while (d <= e) { holDays.add(d); d = D.toISO(D.addDays(D.fromISO(d), 1)); } });
     if (isPhone()) return phoneCalendar({ y, m, start, WEEKS, byDay, spans, holDays, T, WS });
-    const MAXLANES = 3;
+    const MAXLANES = 6; // multi-day bars stacked per week before the rest fold into “+N more”
     const lg = (key, color, label, cls) => '<button type="button" class="lg' + (hide[key] ? ' off' : '') + '" data-legend="' + key + '" aria-pressed="' + !hide[key] + '" title="' + (hide[key] ? 'Show ' : 'Hide ') + label.toLowerCase() + '"><i' + (cls ? ' class="' + cls + '"' : ' style="background:' + color + '"') + '></i>' + label + '</button>';
     let h = '<div class="cal-bar"><button type="button" class="cal-title" data-menu="jump:" title="Jump to a month">' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m] + ' ' + y + I.chev + '</button>' +
       '<button type="button" class="iconbtn" data-cal="-1" aria-label="Previous month">' + I.left + '</button><button type="button" class="chipbtn" data-cal="0">Today</button><button type="button" class="iconbtn" data-cal="1" aria-label="Next month">' + I.right + '</button>' +
@@ -4095,7 +4097,7 @@ body.applocked .app { visibility: hidden; }
         const d = D.addDays(ws, i), iso = D.toISO(d);
         const items = (byDay[iso] || []).sort(calOrder);
         h += '<div class="cal-day' + (d.getMonth() !== m ? ' out' : '') + (iso === T ? ' today' : '') + (ui.dayPanel === iso ? ' picked' : '') + (holDays.has(iso) ? ' hol' : '') + '" data-day="' + iso + '"><span class="dnum">' + d.getDate() + '</span><div class="cal-items">' +
-          (hidden[i] ? '<span class="hint">+' + hidden[i] + ' more away</span>' : '') +
+          (hidden[i] ? '<button type="button" class="linkbtn hint calmore" data-dayopen="' + iso + '" title="See everything on this day">+' + hidden[i] + ' more</button>' : '') +
           items.map(({ t, kind, ghost }) => {
             if (kind === 'skip') return '<button type="button" class="cchip taskchip skipped" data-open="' + t.id + '" title="' + esc(plainLinks(t.title)) + ' (skipped)"><span class="ring"></span><span class="ctext">' + esc(plainLinks(t.title)) + '</span><em>skipped</em></button>';
             if (kind === 'expiry') return '<button type="button" class="cchip expchip" data-openitem="' + t.id + '" title="' + esc(noteTitle(t)) + ' expires">' + I.idcard + '<span class="ctext">' + esc(noteTitle(t)) + ' expires</span></button>';
@@ -8202,7 +8204,7 @@ body.applocked .app { visibility: hidden; }
     const ns = all.filter(n => !!n.archived === arch).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.editedAt || b.createdAt) - (a.editedAt || a.createdAt));
     const nArch = all.filter(n => n.archived).length;
     let html = noteTabs();
-    if (!arch) html += '<div class="ncapture"><input id="nNew" placeholder="Take a note… (Enter saves it as the title)" autocomplete="off" aria-label="Take a note"><button type="button" class="iconbtn" data-nnew="list" title="New checklist" aria-label="New checklist">' + I.steps + '</button><button type="button" class="iconbtn" data-nnew="files" title="New note with photos or PDFs" aria-label="New note with photos or PDFs">' + I.image + '</button></div>' +
+    if (!arch) html += '<div class="ncapture"><input id="nNew" placeholder="Take a note… (Enter saves it as the title)" autocomplete="off" aria-label="Take a note"><button type="button" class="chipbtn nnewlist" data-nnew="list" title="New checklist note">' + I.check + 'Checklist</button><button type="button" class="iconbtn" data-nnew="files" title="New note with photos or PDFs" aria-label="New note with photos or PDFs">' + I.image + '</button></div>' +
       '<p class="hint ndrophint">Drop photos or PDFs anywhere here to make a note, or onto a note to add them.</p>';
     html += syncHint();
     const pinned = ns.filter(n => n.pinned), rest = ns.filter(n => !n.pinned);
@@ -8269,8 +8271,8 @@ body.applocked .app { visibility: hidden; }
       '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Title" value="' + esc(n.title || '') + '" aria-label="Note title"><button type="button" class="iconbtn' + (n.pinned ? ' on' : '') + '" data-ndact="pin" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button><button type="button" class="iconbtn" data-ndact="close" aria-label="Close">' + I.x + '</button></div>' +
       (raw.locked ? '<div class="lockednote">' + I.lock + 'Locked · scrambled before it syncs</div>' : '') +
       (n.kind === 'list'
-        ? '<div class="nitems">' + items.filter(i => !i.done).map(itemRow).join('') + '<input id="nNewItem" class="nitext add" placeholder="+ List item" aria-label="Add list item">' + (items.some(i => i.done) ? '<div class="nlabel">' + items.filter(i => i.done).length + ' checked</div>' + items.filter(i => i.done).map(itemRow).join('') : '') + '</div>'
-        : noteTools() + (hasRich(n.body) && ui.nRaw !== n.id ? '<div class="nrich-wrap" data-nraw="1" title="Click to edit">' + richBody(n.body, n.id) + '</div><textarea id="nBody" class="ctl nbody-in" hidden aria-label="Note">' + esc(n.body || '') + '</textarea>' : '<textarea id="nBody" class="ctl nbody-in" placeholder="Note" aria-label="Note">' + esc(n.body || '') + '</textarea>')) +
+        ? '<div class="ntools"><button type="button" class="chipbtn" data-ndact="totext" title="Turn the items back into plain lines">Hide checkboxes</button></div><div class="nitems">' + items.filter(i => !i.done).map(itemRow).join('') + '<input id="nNewItem" class="nitext add" placeholder="+ List item" aria-label="Add list item">' + (items.some(i => i.done) ? '<div class="nlabel">' + items.filter(i => i.done).length + ' checked</div>' + items.filter(i => i.done).map(itemRow).join('') : '') + '</div>'
+        : noteTools().replace('</div>', '<button type="button" class="chipbtn" data-ndact="tolist" title="Every line becomes a tick box; ticked ones drop to the bottom">' + I.check + 'Make it a checklist</button></div>') + (hasRich(n.body) && ui.nRaw !== n.id ? '<div class="nrich-wrap" data-nraw="1" title="Click to edit">' + richBody(n.body, n.id) + '</div><textarea id="nBody" class="ctl nbody-in" hidden aria-label="Note">' + esc(n.body || '') + '</textarea>' : '<textarea id="nBody" class="ctl nbody-in" placeholder="Note" aria-label="Note">' + esc(n.body || '') + '</textarea>')) +
       '<div class="links" id="dLinks">' + linksHtml({ title: n.title, notes: n.kind === 'list' ? items.map(i => i.text).join(' ') : n.body }) + '</div>' +
       attGrid(n) + dropZone() + noteExpLine(raw) +
       
@@ -8666,6 +8668,12 @@ body.applocked .app { visibility: hidden; }
         if (a === 'pin') { raw.pinned = !raw.pinned; touchNote(raw); save(); render(); }
         if (a === 'archive') { snapshot(); raw.archived = !raw.archived; raw.pinned = raw.archived ? false : raw.pinned; touchNote(raw); ui.selected = null; save(); render(); toast(raw.archived ? 'Archived' : 'Brought back from the archive', true); }
         if (a === 'lock') { raw.locked ? unlockItem(raw) : lockItem(raw); }
+        if (a === 'tolist' && isKNote(raw)) { // Keep-style: each line becomes an item ("[x] " lines start ticked)
+          const tb = $('#nBody'); if (tb && !tb.hidden) n.body = tb.value;
+          snapshot(); n.items = (n.body || '').split('\n').map(l => { const m = l.match(NCHK); const t = (m ? l.slice(m[0].length) : l.replace(NBUL, '')).trim(); return t ? { id: uid(), text: t, done: !!(m && m[2] !== ' ') } : null; }).filter(Boolean);
+          n.body = ''; raw.kind = 'list'; touchNote(raw); save(); render(); setTimeout(() => $('#nNewItem') && $('#nNewItem').focus(), 30); return;
+        }
+        if (a === 'totext' && isKNote(raw)) { snapshot(); n.body = (n.items || []).map(i => i.text).join('\n'); n.items = undefined; raw.kind = 'text'; touchNote(raw); save(); render(); return; }
         if (a === 'move') {
           snapshot();
           if (isKNote(raw)) { if (n.kind === 'list') { n.body = (n.items || []).map(i => (i.done ? '[x] ' : '') + i.text).join('\n'); n.items = undefined; } raw.kind = 'text'; raw.type = 'doc'; raw.docByHand = true; raw.archived = false; raw.pinned = false; ui.view = 'docs'; }
@@ -9573,7 +9581,7 @@ body.applocked .app { visibility: hidden; }
   function waitChip(t) {
     if (!isWaiting(t)) return '';
     const w = t.waiting, days = D.diffDays(D.fromISO(todayISO()), D.fromISO(w.since));
-    return '<span class="waitchip' + (nudgeDue(t) ? ' due' : '') + '">' + I.clock + (nudgeDue(t) ? 'Follow up with ' : 'Waiting on ') + '<b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · ' + days + ' day' + (days === 1 ? '' : 's') : ' · since today') + (w.count ? ' · nudged ' + w.count + '×' : '') + '</span>';
+    return '<span class="waitchip' + (nudgeDue(t) ? ' due' : '') + '">' + I.clock + (nudgeDue(t) ? 'Follow up with ' : 'Waiting on ') + '<b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · for ' + days + ' day' + (days === 1 ? '' : 's') : ' · since today') + (w.count ? ' · nudged ' + w.count + '×' : '') + '</span>';
   }
   function waitingField(t) {
     const names = linkNames().slice(0, 40);
