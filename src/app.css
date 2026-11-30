@@ -1176,6 +1176,18 @@ body.onpay .qa-wrap { display: none; }
 .pst.st-paid { background: color-mix(in srgb, #2a9d8f 16%, transparent); color: #1d7268; }
 .pst[data-paynext]:hover { border-color: currentColor; }
 .ptotal { max-width: var(--payw); margin: 8px auto 0; text-align: right; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pmonths { max-width: var(--payw); margin: 0 auto; }
+.pmgroup { margin-bottom: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.pmonth { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; color: var(--ink); }
+.pmonth svg { width: 14px; height: 14px; align-self: center; transition: transform .15s; transform: rotate(-90deg); flex: none; }
+.pmonth.open svg { transform: none; }
+.pmonth .psub { margin-left: auto; }
+.pmgroup .plist { border-top: 1px solid var(--line); }
+.pyear { background: color-mix(in srgb, var(--surface) 60%, transparent); } .pyear > .pmonth b { color: var(--muted); }
+.pmyear { padding: 6px 8px 2px; }
+.pselall .linkbtn { font-size: 12.5px; margin: 0 4px 0 12px; }
+.syears { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: var(--payw); margin: 4px auto 8px; }
+.btable.sheet tr.sopenbal td { font-style: italic; color: var(--muted); padding: 6px 8px; }
 .prun { max-width: var(--payw); margin: 0 auto 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .prun-head { display: grid; grid-template-columns: 18px 1fr auto; grid-template-areas: "c n a" ". s a"; column-gap: 8px; width: 100%; text-align: left; padding: 10px 12px; color: var(--ink); }
 .prun-head svg { grid-area: c; width: 16px; height: 16px; transition: transform .15s; transform: rotate(-90deg); }
