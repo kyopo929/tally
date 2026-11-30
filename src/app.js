@@ -3115,13 +3115,25 @@
     let pick = ''; try { pick = localStorage.getItem(KO_VOICE_KEY) || ''; } catch (e) { }
     return vs.find(v => v.name === pick) || vs.find(v => KO_MALE.test(v.name)) || vs[0];
   }
+  // Speakers and Bluetooth headphones doze off when nothing plays and miss the first split second when they wake.
+  // So before speaking, an inaudible tone wakes them (and keeps them awake while you're reviewing; it stops after 2 idle minutes).
+  const koWake = { ctx: null, idle: null };
+  function koWakeAudio() {
+    let wait = 0;
+    try {
+      const C = window.AudioContext || window.webkitAudioContext; if (!C) return 0;
+      if (!koWake.ctx) { const ctx = koWake.ctx = new C(), g = ctx.createGain(), o = ctx.createOscillator(); g.gain.value = 0.00002; o.frequency.value = 440; o.connect(g); g.connect(ctx.destination); o.start(); wait = 450; }
+      else if (koWake.ctx.state !== 'running') { koWake.ctx.resume(); wait = 450; }
+      clearTimeout(koWake.idle); koWake.idle = setTimeout(() => { try { koWake.ctx.suspend(); } catch (e) { } }, 120000);
+    } catch (e) { }
+    return wait;
+  }
   function koSpeak(text) {
     if (!text || !('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR';
-      const v = koVoice(); if (v) u.voice = v;
-      speechSynthesis.speak(u);
+      const go = () => { const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; const v = koVoice(); if (v) u.voice = v; speechSynthesis.speak(u); };
+      const wait = koWakeAudio(); clearTimeout(koWake.say); if (wait) koWake.say = setTimeout(go, wait); else go();
     } catch (e) { }
   }
   const koVoiceLabel = v => v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*-\s*Korean.*$/i, '').replace(/\s*\(Natural\)/, ' (natural)') + (KO_MALE.test(v.name) ? ' · male' : '');
@@ -3273,7 +3285,7 @@
     else h += '<div class="ko-front" lang="ko">' + esc(c.title) + say(c.title, 'Say it') + '</div>' + (k.ex ? '<div class="ko-ex" lang="ko">' + koMark(k.ex, c.title) + say(k.ex, 'Say the sentence') + '</div>' : '');
     if (shown) {
       h += '<div class="ko-ans">';
-      if (rev) h += '<div class="ko-front" lang="ko">' + esc(c.title) + say(c.title, 'Say it') + '</div>' + (k.ex ? '<div class="ko-ex" lang="ko">' + koMark(k.ex, c.title) + '</div>' : '');
+      if (rev) h += '<div class="ko-front" lang="ko">' + esc(c.title) + say(c.title, 'Say it') + '</div>' + (k.ex ? '<div class="ko-ex" lang="ko">' + koMark(k.ex, c.title) + say(k.ex, 'Say the sentence') + '</div>' : '');
       const failed = koFailed.has(c.id), retry = ' <button type="button" class="linkbtn" data-kotrretry="' + c.id + '">Try again</button>';
       if (!rev) h += '<div class="ko-mean">' + (k.back ? esc(k.back) : '<span class="hint">' + (failed ? 'Couldn’t find the meaning.' + retry : 'Looking up the meaning…') + '</span>') + '</div>';
       if (k.ex) h += '<div class="ko-exen">' + (k.exEn ? esc(k.exEn) : '<span class="hint">' + (failed ? 'Couldn’t translate the sentence.' + retry : 'Translating the sentence…') + '</span>') + '</div>';
@@ -5333,7 +5345,8 @@
   const NCHK = /^(\s*)\[( |x|X)\]\s?/, NBUL = /^(\s*)[•\-*]\s+/;
   const hasRich = t => /^\s*(\[( |x|X)\]|[•\-*]\s)/m.test(t || '');
   // Indent levels: 4 spaces (or a tab) per level, from Tab / Shift+Tab in the note
-  const nLvl = ws => Math.min(4, Math.floor(ws.replace(/\t/g, '    ').length / 4));
+  const NMAX = 8; // deepest indent, in notes and checklists
+  const nLvl = ws => Math.min(NMAX, Math.floor(ws.replace(/\t/g, '    ').length / 4));
   function richBody(text, id) {
     return '<div class="nrich">' + (text || '').split('\n').map((l, i) => {
       let m;
@@ -5343,6 +5356,10 @@
       return '<div class="nr-l"' + (l.trim() && nLvl(ws) ? ' style="--ind:' + nLvl(ws) + '"' : '') + '>' + (l.trim() ? linkify(l.slice(ws.length)) : '&nbsp;') + '</div>';
     }).join('') + '</div>';
   }
+  // Checklist items can sit under one another (lvl 0, 1, 2…). Shown no deeper than one under the item above it.
+  const ilvl = i => Math.max(0, Math.min(NMAX, i.lvl | 0));
+  const showLvls = xs => { let prev = -1; return xs.map(i => { const l = Math.min(ilvl(i), prev + 1); prev = l; return l; }); };
+  const kidsOf = (items, idx) => { const out = [], L = ilvl(items[idx]); for (let j = idx + 1; j < items.length && ilvl(items[j]) > L; j++) out.push(items[j]); return out; };
   const noteTools = () => '<div class="ntools"><button type="button" class="chipbtn" data-nins="chk" title="Checkbox on this line">' + I.check + 'Checkbox</button><button type="button" class="chipbtn" data-nins="bul" title="Bullet on this line"><span class="nbul"></span>Bullet</button></div>';
   function noteCard(raw) {
     const n = E(raw), items = n.items || [], s = shut(raw);
@@ -5351,7 +5368,7 @@
       ((n.title || n.body || items.length || s) ? '<div class="nbody">' +
         (n.title ? '<div class="ntitle">' + esc(unbr(n.title)) + '</div>' : '') +
         (s ? '<div class="nlockline">' + I.lock + 'Locked</div>'
-          : n.kind === 'list' ? '<ul class="nlist">' + items.filter(i => !i.done).slice(0, 6).map(i => '<li><span class="box"></span>' + esc(i.text) + '</li>').join('') + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
+          : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span>' + esc(i.text) + '</li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
             : (n.body ? (hasRich(n.body) ? richBody(n.body.split('\n').slice(0, 14).join('\n'), n.id) : '<div class="ntext">' + linkify(n.body.slice(0, 400)) + '</div>') : '')) +
         (n.expires ? '<div class="expbadge ' + expInfo(n.expires).cls + '">' + esc(expInfo(n.expires).text) + '</div>' : '') + '</div>' : '') +
       '<button type="button" class="npin" data-npin="' + n.id + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin') + '" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>';
@@ -5434,12 +5451,13 @@
   function noteEditor(raw) {
     if (shut(raw)) return lockedPanel(raw);
     const n = E(raw), items = n.items || [];
-    const itemRow = i => '<div class="nitem' + (i.done ? ' done' : '') + '" data-nitemrow="' + i.id + '"><button type="button" class="check small" data-nitemdone="' + i.id + '" aria-label="' + (i.done ? 'Uncheck' : 'Check') + '">' + I.check + '</button><input class="nitext" data-nitem="' + i.id + '" value="' + esc(i.text) + '" aria-label="List item"><button type="button" class="iconbtn" data-nitemdel="' + i.id + '" aria-label="Delete item">' + I.x + '</button></div>';
+    const open_ = items.filter(i => !i.done), done_ = items.filter(i => i.done), lv = new Map(); [open_, done_].forEach(xs => showLvls(xs).forEach((l, k) => lv.set(xs[k].id, l)));
+    const itemRow = i => '<div class="nitem' + (i.done ? ' done' : '') + '" style="--ind:' + (lv.get(i.id) || 0) + '" data-nitemrow="' + i.id + '"><button type="button" class="check small" data-nitemdone="' + i.id + '" aria-label="' + (i.done ? 'Uncheck' : 'Check') + '">' + I.check + '</button><input class="nitext" data-nitem="' + i.id + '" value="' + esc(i.text) + '" aria-label="List item" title="Tab: move under the item above · Shift+Tab: move back out"><button type="button" class="iconbtn" data-nitemdel="' + i.id + '" aria-label="Delete item">' + I.x + '</button></div>';
     return '<div class="d-scroll noteedit" data-notepanel="' + n.id + '">' +
       '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Title" value="' + esc(n.title || '') + '" aria-label="Note title"><button type="button" class="iconbtn' + (n.pinned ? ' on' : '') + '" data-ndact="pin" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button><button type="button" class="iconbtn" data-ndact="close" aria-label="Close">' + I.x + '</button></div>' +
       (raw.locked ? '<div class="lockednote">' + I.lock + 'Locked · scrambled before it syncs</div>' : '') +
       (n.kind === 'list'
-        ? '<div class="ntools"><button type="button" class="chipbtn" data-ndact="totext" title="Turn the items back into plain lines">Hide checkboxes</button></div><div class="nitems">' + items.filter(i => !i.done).map(itemRow).join('') + '<input id="nNewItem" class="nitext add" placeholder="+ List item" aria-label="Add list item">' + (items.some(i => i.done) ? '<div class="nlabel">' + items.filter(i => i.done).length + ' checked</div>' + items.filter(i => i.done).map(itemRow).join('') : '') + '</div>'
+        ? '<div class="ntools"><button type="button" class="chipbtn" data-ndact="totext" title="Turn the items back into plain lines">Hide checkboxes</button><span class="hint">Tab puts an item under the one above it; Shift+Tab moves it back out.</span></div><div class="nitems">' + items.filter(i => !i.done).map(itemRow).join('') + '<input id="nNewItem" class="nitext add" placeholder="+ List item" aria-label="Add list item">' + (items.some(i => i.done) ? '<div class="nlabel">' + items.filter(i => i.done).length + ' checked</div>' + items.filter(i => i.done).map(itemRow).join('') : '') + '</div>'
         : noteTools().replace('</div>', '<button type="button" class="chipbtn" data-ndact="tolist" title="Every line becomes a tick box; ticked ones drop to the bottom">' + I.check + 'Make it a checklist</button></div>') + (hasRich(n.body) && ui.nRaw !== n.id ? '<div class="nrich-wrap" data-nraw="1" title="Click to edit">' + richBody(n.body, n.id) + '</div><textarea id="nBody" class="ctl nbody-in" hidden aria-label="Note">' + esc(n.body || '') + '</textarea>' : '<textarea id="nBody" class="ctl nbody-in" placeholder="Note" aria-label="Note">' + esc(n.body || '') + '</textarea>')) +
       '<div class="links" id="dLinks">' + linksHtml({ title: n.title, notes: n.kind === 'list' ? items.map(i => i.text).join(' ') : n.body }) + '</div>' +
       attGrid(n) + dropZone() + noteExpLine(raw) +
@@ -5838,10 +5856,10 @@
         if (a === 'lock') { raw.locked ? unlockItem(raw) : lockItem(raw); }
         if (a === 'tolist' && isKNote(raw)) { // Keep-style: each line becomes an item ("[x] " lines start ticked)
           const tb = $('#nBody'); if (tb && !tb.hidden) n.body = tb.value;
-          snapshot(); n.items = (n.body || '').split('\n').map(l => { const m = l.match(NCHK); const t = (m ? l.slice(m[0].length) : l.replace(NBUL, '')).trim(); return t ? { id: uid(), text: t, done: !!(m && m[2] !== ' ') } : null; }).filter(Boolean);
+          snapshot(); n.items = (n.body || '').split('\n').map(l => { const m = l.match(NCHK); const t = (m ? l.slice(m[0].length) : l.replace(NBUL, '')).trim(); return t ? { id: uid(), text: t, done: !!(m && m[2] !== ' '), lvl: nLvl(l.match(/^\s*/)[0]) } : null; }).filter(Boolean);
           n.body = ''; raw.kind = 'list'; touchNote(raw); save(); render(); setTimeout(() => $('#nNewItem') && $('#nNewItem').focus(), 30); return;
         }
-        if (a === 'totext' && isKNote(raw)) { snapshot(); n.body = (n.items || []).map(i => i.text).join('\n'); n.items = undefined; raw.kind = 'text'; touchNote(raw); save(); render(); return; }
+        if (a === 'totext' && isKNote(raw)) { snapshot(); n.body = (n.items || []).map(i => '    '.repeat(ilvl(i)) + i.text).join('\n'); n.items = undefined; raw.kind = 'text'; touchNote(raw); save(); render(); return; }
         if (a === 'move') {
           snapshot();
           if (isKNote(raw)) { if (n.kind === 'list') { n.body = (n.items || []).map(i => (i.done ? '[x] ' : '') + i.text).join('\n'); n.items = undefined; } raw.kind = 'text'; raw.type = 'doc'; raw.docByHand = true; raw.archived = false; raw.pinned = false; ui.view = 'docs'; }
@@ -5863,7 +5881,7 @@
         if (a === 'copynum') copyText(n.number || '', 'Number copied');
         return;
       }
-      const it = e.target.closest('[data-nitemdone]'); if (it) { const x = n.items.find(i => i.id === it.dataset.nitemdone); x.done = !x.done; touchNote(raw); save(); renderDetail(); renderMain(); return; }
+      const it = e.target.closest('[data-nitemdone]'); if (it) { const ix = n.items.findIndex(i => i.id === it.dataset.nitemdone), x = n.items[ix], to = !x.done; x.done = to; kidsOf(n.items, ix).forEach(k => { k.done = to; }); touchNote(raw); save(); renderDetail(); renderMain(); return; }
       const idl = e.target.closest('[data-nitemdel]'); if (idl) { n.items = n.items.filter(i => i.id !== idl.dataset.nitemdel); touchNote(raw); save(); renderDetail(); renderMain(); return; }
     });
     det.addEventListener('input', e => {
@@ -5883,7 +5901,13 @@
     det.addEventListener('keydown', e => {
       const raw = selRaw(); if (!raw || !isPaper(raw)) return; const n = E(raw);
       if (e.target.id === 'nNewItem' && e.key === 'Enter' && e.target.value.trim()) { n.items = (n.items || []).concat([{ id: uid(), text: e.target.value.trim(), done: false }]); touchNote(raw); save(); renderDetail(); renderMain(); $('#nNewItem').focus(); }
-      if (e.target.dataset.nitem && e.key === 'Enter') { e.preventDefault(); const idx = n.items.findIndex(i => i.id === e.target.dataset.nitem); const ni = { id: uid(), text: '', done: false }; n.items.splice(idx + 1, 0, ni); save(); renderDetail(); const inp = det.querySelector('[data-nitem="' + ni.id + '"]'); inp && inp.focus(); }
+      if (e.target.dataset.nitem && e.key === 'Enter') { e.preventDefault(); const idx = n.items.findIndex(i => i.id === e.target.dataset.nitem); const ni = { id: uid(), text: '', done: false, lvl: ilvl(n.items[idx]) }; n.items.splice(idx + 1, 0, ni); save(); renderDetail(); const inp = det.querySelector('[data-nitem="' + ni.id + '"]'); inp && inp.focus(); }
+      if (e.target.dataset.nitem && e.key === 'Tab') { // under the item above (one level at most), or back out
+        e.preventDefault(); const idx = n.items.findIndex(i => i.id === e.target.dataset.nitem), x = n.items[idx]; if (!x) return;
+        const above = n.items.slice(0, idx).filter(i => i.done === x.done).pop();
+        x.lvl = e.shiftKey ? Math.max(0, ilvl(x) - 1) : Math.min(NMAX, above ? ilvl(above) + 1 : 0, ilvl(x) + 1);
+        touchNote(raw); save(); renderDetail(); renderMain(); const inp = det.querySelector('[data-nitem="' + x.id + '"]'); if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } return;
+      }
       if (e.target.dataset.nitem && e.key === 'Backspace' && !e.target.value) { e.preventDefault(); const idx = n.items.findIndex(i => i.id === e.target.dataset.nitem); n.items.splice(idx, 1); save(); renderDetail(); renderMain(); const prev = det.querySelectorAll('[data-nitem]')[Math.max(0, idx - 1)]; prev ? prev.focus() : $('#nNewItem').focus(); }
     });
     // drag & drop files: onto the open panel or a card adds them; elsewhere on Notes/Documents makes a new one
@@ -6045,7 +6069,7 @@
       const a = v.lastIndexOf('\n', s0 - 1) + 1, bi = v.indexOf('\n', Math.max(s1 - (s1 > s0 && v[s1 - 1] === '\n' ? 1 : 0), s0)), b = bi < 0 ? v.length : bi;
       const lines = v.slice(a, b).split('\n'); let d0 = 0, dAll = 0;
       const out = lines.map((l, k) => {
-        if (!e.shiftKey) { if (nLvl(l.match(/^\s*/)[0]) >= 4) return l; if (k === 0) d0 = 4; dAll += 4; return '    ' + l; }
+        if (!e.shiftKey) { if (nLvl(l.match(/^\s*/)[0]) >= NMAX) return l; if (k === 0) d0 = 4; dAll += 4; return '    ' + l; }
         const cut = (l.match(/^( {1,4}|\t)/) || [''])[0].length; if (k === 0) d0 = -cut; dAll -= cut; return l.slice(cut);
       });
       ta.setRangeText(out.join('\n'), a, b, 'preserve');
