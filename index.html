@@ -1189,6 +1189,18 @@ body.onpay .qa-wrap { display: none; }
 .pst.st-paid { background: color-mix(in srgb, #2a9d8f 16%, transparent); color: #1d7268; }
 .pst[data-paynext]:hover { border-color: currentColor; }
 .ptotal { max-width: var(--payw); margin: 8px auto 0; text-align: right; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pmonths { max-width: var(--payw); margin: 0 auto; }
+.pmgroup { margin-bottom: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.pmonth { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; padding: 9px 12px; color: var(--ink); }
+.pmonth svg { width: 14px; height: 14px; align-self: center; transition: transform .15s; transform: rotate(-90deg); flex: none; }
+.pmonth.open svg { transform: none; }
+.pmonth .psub { margin-left: auto; }
+.pmgroup .plist { border-top: 1px solid var(--line); }
+.pyear { background: color-mix(in srgb, var(--surface) 60%, transparent); } .pyear > .pmonth b { color: var(--muted); }
+.pmyear { padding: 6px 8px 2px; }
+.pselall .linkbtn { font-size: 12.5px; margin: 0 4px 0 12px; }
+.syears { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: var(--payw); margin: 4px auto 8px; }
+.btable.sheet tr.sopenbal td { font-style: italic; color: var(--muted); padding: 6px 8px; }
 .prun { max-width: var(--payw); margin: 0 auto 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .prun-head { display: grid; grid-template-columns: 18px 1fr auto; grid-template-areas: "c n a" ". s a"; column-gap: 8px; width: 100%; text-align: left; padding: 10px 12px; color: var(--ink); }
 .prun-head svg { grid-area: c; width: 16px; height: 16px; transition: transform .15s; transform: rotate(-90deg); }
@@ -6746,12 +6758,38 @@ body.applocked .app { visibility: hidden; }
           '<div class="plist prunlines">' + payOrder(rs).map(x => payRow(x, { why: true, rdrag: true })).join('') + '</div>'; });
         xs = loose.slice().sort((a, b) => (isSched(b.p) - isSched(a.p)) || (isSched(a.p) ? (a.p.date || '').localeCompare(b.p.date || '') : 0) || (a.p.order ?? 1e9) - (b.p.order ?? 1e9) || (b.p.date || '').localeCompare(a.p.date || '')); // your dragged order; new ones after, newest first
       }
-      ui.payShown = xs.map(x => x.t.id);
+      if (tab === 'all' && xs.length && !(ui.payFind || '').trim()) { html += payByMonth(xs); xs = []; }
+      else ui.payShown = xs.map(x => x.t.id);
       if (xs.length) html += '<div class="pselall"><label><input type="checkbox" data-payselall="1"' + (xs.every(x => ui.paySel.has(x.t.id)) ? ' checked' : '') + '> Select all ' + xs.length + '</label></div><div class="plist">' + xs.slice(0, lim).map(x => payRow(x, { why: true, drag: tab === 'topay' })).join('') + '</div>' + (xs.length > lim ? '<div class="more-wrap"><button type="button" class="chipbtn" data-paymore="1">Show older</button></div>' : '') + '<div class="ptotal">' + xs.length + ' payment' + (xs.length === 1 ? '' : 's') + ' · net out AED ' + money(payTotal(xs)) + '</div>';
-      else if (!(tab === 'topay' && payFilter('topay', all).length)) html += empty({ topay: 'Nothing waiting to be paid', chase: 'Nothing to chase', all: all.length ? 'No matches' : 'No payments yet' }[tab], { topay: 'New requests, payrolls you set up, and Pending or Due items show up here.', chase: 'Missing receipts, transfers that didn’t go through and anything you’re following up show up here.', all: all.length ? 'Try a different word.' : 'Click “Import from sheet” to bring in rows from your Excel, or “+ Payment” to add one.' }[tab]);
+      else if (tab !== 'all' || !all.length || (ui.payFind || '').trim()) if (!(tab === 'topay' && payFilter('topay', all).length)) html += empty({ topay: 'Nothing waiting to be paid', chase: 'Nothing to chase', all: all.length ? 'No matches' : 'No payments yet' }[tab], { topay: 'New requests, payrolls you set up, and Pending or Due items show up here.', chase: 'Missing receipts, transfers that didn’t go through and anything you’re following up show up here.', all: all.length ? 'Try a different word.' : 'Click “Import from sheet” to bring in rows from your Excel, or “+ Payment” to add one.' }[tab]);
     }
     const toPay = payFilter('topay', all);
     return { title, sub: toPay.length ? toPay.length + ' pending · AED ' + money(payTotal(toPay)) : 'Nothing pending', html, actions: lockBtn() };
+  }
+
+  // All payments folded by month (newest first); last year and before fold into one line per year. Pending stays on top.
+  function payByMonth(xs) {
+    const yNow = String(new Date().getFullYear()), pend = xs.filter(x => !isPaid(x.p) && !isSched(x.p) && !x.p.date), dated = xs.filter(x => !pend.includes(x));
+    const months = new Map(); dated.forEach(x => { const k = (x.p.date || '').slice(0, 7) || 'none'; if (!months.has(k)) months.set(k, []); months.get(k).push(x); });
+    const keys = [...months.keys()].sort().reverse();
+    if (!ui.payOpenM) ui.payOpenM = new Set(keys.length ? ['m:' + keys[0]] : []); // the latest month starts open
+    const op = ui.payOpenM, shown = [];
+    const mName = k => k === 'none' ? 'No date' : D.MON_SHORT[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4);
+    const sum = rs => rs.length + ' payment' + (rs.length === 1 ? '' : 's') + ' · net out AED ' + money(payTotal(rs));
+    const head = (key, label, rs, cls) => '<button type="button" class="pmonth' + (cls ? ' ' + cls : '') + (op.has(key) ? ' open' : '') + '" data-paymonth="' + key + '" aria-expanded="' + op.has(key) + '">' + I.chev + '<b>' + label + '</b><span class="psub">' + sum(rs) + '</span></button>';
+    const list = rs => { rs.forEach(x => shown.push(x.t.id)); return '<div class="plist">' + rs.map(x => payRow(x, { why: true })).join('') + '</div>'; };
+    let h = '';
+    if (pend.length) h += '<div class="pmgroup">' + head('m:pend', 'Pending, no date', pend) + (op.has('m:pend') ? list(pend) : '') + '</div>';
+    const years = []; keys.forEach(k => { const y = k === 'none' ? yNow : k.slice(0, 4); if (!years.includes(y)) years.push(y); });
+    years.forEach(y => {
+      const ks = keys.filter(k => (k === 'none' ? yNow : k.slice(0, 4)) === y), monthsHtml = ks.map(k => '<div class="pmgroup">' + head('m:' + k, mName(k), months.get(k)) + (op.has('m:' + k) ? list(months.get(k)) : '') + '</div>').join('');
+      if (y === yNow) { h += monthsHtml; return; }
+      const rs = ks.flatMap(k => months.get(k));
+      h += '<div class="pmgroup pyear">' + head('y:' + y, y + ' (archived)', rs, 'yr') + (op.has('y:' + y) ? '<div class="pmyear">' + monthsHtml + '</div>' : '') + '</div>';
+    });
+    ui.payShown = shown;
+    return (shown.length ? '<div class="pselall"><label><input type="checkbox" data-payselall="1"' + (shown.every(id => ui.paySel.has(id)) ? ' checked' : '') + '> Select all ' + shown.length + ' shown</label><span class="spacer"></span><button type="button" class="linkbtn" data-paymonth="all">Open all months</button> · <button type="button" class="linkbtn" data-paymonth="none">Fold all</button></div>' : '<div class="pselall"><span class="hint">Click a month to see its payments.</span></div>') +
+      '<div class="pmonths">' + h + '</div><div class="ptotal">' + xs.length + ' payment' + (xs.length === 1 ? '' : 's') + ' · net out AED ' + money(payTotal(xs)) + '</div>';
   }
 
   /* ---- Sheet: every payment as an editable spreadsheet, in the cash-flow sheet's columns ---- */
@@ -6775,12 +6813,17 @@ body.applocked .app { visibility: hidden; }
       let b = Number(cfg.balance); for (let i = k; i >= 0; i--) { bal.set(paid[i].t.id, b); b -= netOf(paid[i].p); }
       b = Number(cfg.balance); for (let i = k + 1; i < paid.length; i++) { b += netOf(paid[i].p); bal.set(paid[i].t.id, b); }
       open.forEach(x => { b += (x.p.dir === 'in' ? 1 : -1) * (Number(x.p.amount) || 0); bal.set(x.t.id, b); }); } // then on through scheduled and pending: can we afford them?
-    const fp = payFind(paid), fo = payFind(open), lim = ui.sheetLimit || 150, shown = fp.slice(-lim);
+    const yNow = String(new Date().getFullYear()), years = [...new Set(paid.map(x => (x.p.date || '').slice(0, 4)).filter(Boolean))].sort(); if (!years.includes(yNow)) years.push(yNow);
+    const yr = years.includes(ui.sheetYear) ? ui.sheetYear : yNow, q = (ui.payFind || '').trim(), cur = yr === yNow;
+    const fp = payFind(q ? paid : paid.filter(x => (x.p.date || '').slice(0, 4) === yr)), fo = q || cur ? payFind(open) : [], lim = ui.sheetLimit || 150, shown = fp.slice(-lim);
+    const first = shown[0], openBal = first && bal.has(first.t.id) ? bal.get(first.t.id) - netOf(first.p) : null;
+    const yearBar = years.length > 1 ? '<div class="syears"><span class="hint">Year</span>' + years.map(y => '<button type="button" class="chipbtn' + (y === yr && !q ? ' solid' : '') + '" data-sheetyear="' + y + '">' + y + (y === yNow ? '' : ' · archived') + '</button>').join('') + (q ? '<span class="hint">Filtering every year</span>' : '') + '</div>' : '';
     const head = '<thead><tr><th>Date</th><th>Vendor/Customer</th><th>Check #</th><th>Project</th><th>Description/Invoice #</th><th class="r">Deposit</th><th class="r">Check</th><th class="r">Balance</th><th>Notes</th><th>Status</th><th></th></tr></thead>';
     let h = '<input class="ctl pfind" id="payFind" placeholder="Filter by name, project, description or amount, or a date like 2026-11" value="' + esc(ui.payFind || '') + '" aria-label="Filter payments">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
+      yearBar +
       (fp.length > shown.length ? '<div class="more-wrap"><button type="button" class="chipbtn" data-sheetmore="1">Show ' + Math.min(300, fp.length - shown.length) + ' older rows</button></div>' : '') +
-      '<div class="pscroll sheetwrap"><table class="btable sheet">' + head + '<tbody>' + shown.map(x => sheetRowHtml(x, bal.get(x.t.id))).join('') + '</tbody>' +
+      '<div class="pscroll sheetwrap"><table class="btable sheet">' + head + '<tbody>' + (!q && openBal != null && fp.length === shown.length ? '<tr class="sopenbal"><td colspan="7">' + (cur ? 'Brought forward from ' + (+yr - 1) : 'Opening balance ' + yr) + '</td><td class="r sbal">' + money(openBal) + '</td><td colspan="3"></td></tr>' : '') + shown.map(x => sheetRowHtml(x, bal.get(x.t.id))).join('') + '</tbody>' +
       (fo.length ? '<tbody class="sopen"><tr><td colspan="11" class="ssec">Scheduled and pending (' + fo.length + ') · balance shows what’s left after each · drag pending rows to reorder</td></tr>' + fo.map(x => sheetRowHtml(x, bal.get(x.t.id), true)).join('') + '</tbody>' : '') + '</table></div>' +
       '<div class="paybar"><button type="button" class="chipbtn" data-sadd="paid">' + I.plus + 'Row (paid)</button><button type="button" class="chipbtn" data-sadd="req">' + I.plus + 'Row (pending)</button><span class="spacer"></span><span class="hint">' + (cfg.balance == null ? 'Enter your bank balance in the Forecast tab to fill the Balance column.' : 'Balance ends at your bank balance of ' + money(cfg.balance) + ' (entered ' + esc(payDate(cfg.balanceDate)) + '). Enter moves down, like Excel.') + '</span></div>';
     return h;
@@ -7572,7 +7615,7 @@ body.applocked .app { visibility: hidden; }
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
@@ -7596,6 +7639,7 @@ body.applocked .app { visibility: hidden; }
       if (d.bankcheck) return openBankCheck();
       if (d.spendopen !== undefined) { ui.spendOpen = ui.spendOpen === d.spendopen ? null : d.spendopen; const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return; }
       if (d.rosteraz) { (async () => { snapshot(); await setPayCfg({ rosterSort: 'alpha' }); renderMain(); toast('Payroll order: A–Z', true); })(); return; }
+      if (d.sheetyear) { ui.sheetYear = d.sheetyear; ui.sheetLimit = 150; ui.payFind = ''; renderMain(); return; }
       if (d.sheetmore) { ui.sheetLimit = (ui.sheetLimit || 150) + 300; renderMain(); return; }
       if (d.sadd) { (async () => { snapshot(); const t = await addPayment({ status: d.sadd, date: d.sadd === 'paid' ? todayISO() : '' }); save(); ui.payFind = ''; renderMain(); const f = document.querySelector('tr[data-sid="' + t.id + '"] .s-payee'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } })(); return; }
       if (d.sdel) { if (!b.dataset.sure) { b.dataset.sure = '1'; b.classList.add('danger-btn'); b.title = 'Click again to delete'; return; } const t = taskById(d.sdel); if (t) { snapshot(); trashTask(t); save(); renderMain(); toast('Row moved to Recently deleted', true); } return; }
@@ -7604,6 +7648,11 @@ body.applocked .app { visibility: hidden; }
         if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Click again to delete ' + ui.paySel.size; return; }
         const xs = S.tasks.filter(t => isPay(t) && ui.paySel.has(t.id)); snapshot(); xs.forEach(t => trashTask(t)); ui.paySel = new Set(); save(); render(); toast(xs.length + ' payment' + (xs.length === 1 ? '' : 's') + ' moved to Recently deleted', true); return;
       }
+      if (d.paymonth) { const op = ui.payOpenM || (ui.payOpenM = new Set());
+        if (d.paymonth === 'all') { const ks = new Set(pays().map(x => 'm:' + ((x.p.date || '').slice(0, 7) || 'none'))); ks.add('m:pend'); pays().forEach(x => x.p.date && ks.add('y:' + x.p.date.slice(0, 4))); ui.payOpenM = ks; }
+        else if (d.paymonth === 'none') ui.payOpenM = new Set();
+        else op.has(d.paymonth) ? op.delete(d.paymonth) : op.add(d.paymonth);
+        const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return; }
       if (d.paymore) { ui.payLimit = (ui.payLimit || 200) + 300; renderMain(); return; }
       if (d.runmore) { ui.runLimit = (ui.runLimit || 12) + 24; renderMain(); return; }
       if (d.payopen) { ui.payOpen = ui.payOpen === d.payopen ? null : d.payopen; renderMain(); return; }
@@ -8200,7 +8249,7 @@ body.applocked .app { visibility: hidden; }
       ((n.title || n.body || items.length || s) ? '<div class="nbody">' +
         (n.title ? '<div class="ntitle">' + esc(unbr(n.title)) + '</div>' : '') +
         (s ? '<div class="nlockline">' + I.lock + 'Locked</div>'
-          : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span>' + esc(i.text) + '</li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
+          : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span>' + esc(plainLinks(i.text)) + '</li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
             : (n.body ? (hasRich(n.body) ? richBody(n.body.split('\n').slice(0, 14).join('\n'), n.id) : '<div class="ntext">' + linkify(n.body.slice(0, 400)) + '</div>') : '')) +
         (n.expires ? '<div class="expbadge ' + expInfo(n.expires).cls + '">' + esc(expInfo(n.expires).text) + '</div>' : '') + '</div>' : '') +
       '<button type="button" class="npin" data-npin="' + n.id + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin') + '" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>';
@@ -8284,7 +8333,7 @@ body.applocked .app { visibility: hidden; }
     if (shut(raw)) return lockedPanel(raw);
     const n = E(raw), items = n.items || [];
     const open_ = items.filter(i => !i.done), done_ = items.filter(i => i.done), lv = new Map(); [open_, done_].forEach(xs => showLvls(xs).forEach((l, k) => lv.set(xs[k].id, l)));
-    const itemRow = i => '<div class="nitem' + (i.done ? ' done' : '') + '" style="--ind:' + (lv.get(i.id) || 0) + '" data-nitemrow="' + i.id + '"><button type="button" class="check small" data-nitemdone="' + i.id + '" aria-label="' + (i.done ? 'Uncheck' : 'Check') + '">' + I.check + '</button><input class="nitext" data-nitem="' + i.id + '" value="' + esc(i.text) + '" aria-label="List item" title="Tab: move under the item above · Shift+Tab: move back out"><button type="button" class="iconbtn" data-nitemdel="' + i.id + '" aria-label="Delete item">' + I.x + '</button></div>';
+    const itemRow = i => '<div class="nitem' + (i.done ? ' done' : '') + '" style="--ind:' + (lv.get(i.id) || 0) + '" data-nitemrow="' + i.id + '"><button type="button" class="check small" data-nitemdone="' + i.id + '" aria-label="' + (i.done ? 'Uncheck' : 'Check') + '">' + I.check + '</button>' + (/\[\[|https?:\/\//.test(i.text) ? '<div class="nitext nview" data-nitemedit="' + i.id + '" title="Click to edit">' + linkify(i.text) + '</div>' : '') + '<input class="nitext" data-nitem="' + i.id + '" value="' + esc(i.text) + '" aria-label="List item" title="Tab: move under the item above · Shift+Tab: move back out"' + (/\[\[|https?:\/\//.test(i.text) ? ' hidden' : '') + '><button type="button" class="iconbtn" data-nitemdel="' + i.id + '" aria-label="Delete item">' + I.x + '</button></div>';
     return '<div class="d-scroll noteedit" data-notepanel="' + n.id + '">' +
       '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Title" value="' + esc(n.title || '') + '" aria-label="Note title"><button type="button" class="iconbtn' + (n.pinned ? ' on' : '') + '" data-ndact="pin" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button><button type="button" class="iconbtn" data-ndact="close" aria-label="Close">' + I.x + '</button></div>' +
       (raw.locked ? '<div class="lockednote">' + I.lock + 'Locked · scrambled before it syncs</div>' : '') +
@@ -8713,6 +8762,7 @@ body.applocked .app { visibility: hidden; }
         if (a === 'copynum') copyText(n.number || '', 'Number copied');
         return;
       }
+      const ne = e.target.closest('[data-nitemedit]'); if (ne && !e.target.closest('[data-jlink], a')) { const inp = ne.nextElementSibling; ne.hidden = true; inp.hidden = false; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); return; }
       const it = e.target.closest('[data-nitemdone]'); if (it) { const ix = n.items.findIndex(i => i.id === it.dataset.nitemdone), x = n.items[ix], to = !x.done; x.done = to; kidsOf(n.items, ix).forEach(k => { k.done = to; }); touchNote(raw); save(); renderDetail(); renderMain(); return; }
       const idl = e.target.closest('[data-nitemdel]'); if (idl) { n.items = n.items.filter(i => i.id !== idl.dataset.nitemdel); touchNote(raw); save(); renderDetail(); renderMain(); return; }
     });
@@ -8723,6 +8773,10 @@ body.applocked .app { visibility: hidden; }
       if (e.target.id === 'dHolder') { if (raw.holderAuto && raw.holder) ui.autoHolder = { id: raw.id, name: raw.holder.trim() }; if (!e.target.value.trim() && ui.autoHolder && ui.autoHolder.id === raw.id) { const m = S.settings.meNames || (S.settings.meNames = []); if (!isMe(ui.autoHolder.name)) m.push(ui.autoHolder.name); ui.autoHolder = null; } raw.holder = e.target.value; raw.holderAuto = false; retitleTasks(raw); touchNote(raw); save(); }
       if (e.target.id === 'dNumber') { n.number = e.target.value; touchNote(raw); save(); }
       if (e.target.dataset.nitem) { const x = n.items.find(i => i.id === e.target.dataset.nitem); if (x) { x.text = e.target.value; touchNote(raw); save(); renderMain(); } }
+    });
+    det.addEventListener('focusout', e => { // done editing an item with links: show the links again
+      const inp = e.target.dataset && e.target.dataset.nitem && e.target, v = inp && inp.previousElementSibling; if (!inp) return;
+      if (/\[\[|https?:\/\//.test(inp.value)) { if (v && v.dataset.nitemedit) { v.innerHTML = linkify(inp.value); v.hidden = false; inp.hidden = true; } }
     });
     det.addEventListener('change', e => {
       const raw = selRaw(); if (!raw || !isPaper(raw)) return;
