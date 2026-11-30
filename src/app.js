@@ -5956,9 +5956,12 @@
     const dtTypes = e => [...((e.dataTransfer && e.dataTransfer.types) || [])];
     const hasFiles = e => dtTypes(e).includes('Files');
     // drags that start inside Tally (moving tasks, calendar chips, payments…) are left to their own handlers
+    // (a drop inside re-draws the page, so the dragged row is gone and its dragend never reaches here:
+    // clear the flag on every drop too, and a drag that carries files always came from outside)
     let dragInside = false;
     document.addEventListener('dragstart', () => { dragInside = true; }, true);
     document.addEventListener('dragend', () => { dragInside = false; }, true);
+    document.addEventListener('drop', e => { if (!hasFiles(e)) setTimeout(() => { dragInside = false; }); }, true);
     const editable = el => el && el.closest && el.closest('input, textarea, [contenteditable=""], [contenteditable="true"]');
     const dropTarget = e => {
       if (!$('#sheet').hidden) return null;
@@ -5976,7 +5979,7 @@
     // what an outside drop lands on: files go anywhere that holds files; links (Outlook on the web, pictures from pages)
     // only onto an open item, a card or the journal, and never into a text box, where they paste as text
     const outsideTarget = e => {
-      if (dragInside) return null;
+      if (dragInside && !hasFiles(e)) return null;
       if (!hasFiles(e) && editable(e.target)) return null;
       const tg = dropTarget(e); return tg && (hasFiles(e) || !tg.make) ? tg : false;
     };
