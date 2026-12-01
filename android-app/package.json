@@ -1,0 +1,17 @@
+{
+  "name": "tally-android",
+  "private": true,
+  "description": "Android app shell for Tally. It opens the live site, so normal Tally updates need no rebuild.",
+  "scripts": {
+    "sync": "cap sync android",
+    "open": "cap open android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/local-notifications": "^8.3.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.0.0"
+  }
+}
