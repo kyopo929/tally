@@ -253,6 +253,10 @@ svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; s
 .steps .step .check svg { width: 10px; height: 10px; }
 .steps .step.done span { text-decoration: line-through; color: var(--muted); }
 .steps .step span { flex: 1; overflow-wrap: anywhere; }
+.steps .step input.stepin { flex: 1; min-width: 0; width: auto; padding: 2px 4px; margin: -2px -4px; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; }
+.steps .step input.stepin:hover { border-color: var(--line); }
+.steps .step input.stepin:focus { border-color: var(--accent); }
+.steps .step.done input.stepin { text-decoration: line-through; color: var(--muted); }
 .steps .step .iconbtn { opacity: 0; padding: 2px; }
 .steps .step:hover .iconbtn { opacity: 1; }
 .steps input { width: 100%; border: 0; outline: none; background: transparent; padding: 9px 10px; border-top: 1px solid var(--line); }
@@ -1680,6 +1684,8 @@ body.applocked .app { visibility: hidden; }
 .hl-on::selection { color: transparent; background: color-mix(in srgb, var(--accent) 25%, transparent); }
 .hl-link { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 2px; }
 .hl-br { color: var(--muted); opacity: .55; }
+.sp-avg .sp-zoomhint { float: right; opacity: .75; }
+.ko-item .ko-backbtn { align-self: center; margin-right: 4px; }
 
 </style>
 </head>
@@ -3448,11 +3454,13 @@ body.applocked .app { visibility: hidden; }
     spend: { title: 'Spending', icon: I.wallet, cls: 'ico-spend' },
     korean: { title: 'Korean', icon: '<span class="ko-glyph" lang="ko">한</span>', cls: 'ico-ko' }
   };
+  // "Later" on All tasks: due more than 7 days from today. Left out of the All tasks number.
+  const isLater = t => !!t.due && t.due > D.toISO(D.addDays(new Date(), 7));
   function viewCount(v) {
     const o = open();
     if (v === 'myday') return o.filter(isMyDay).length;
     if (v === 'upcoming') return o.filter(t => t.due).length;
-    if (v === 'all') return o.length;
+    if (v === 'all') return o.filter(t => !isLater(t)).length; // tasks due more than 7 days out aren't counted
     if (v === 'notes' || v === 'docs' || v === 'journal') return '';
     if (v === 'payments') return vault.key ? pays().filter(x => x.p.status === 'req' || x.p.status === 'ok').length : '';
     if (v === 'korean') return koCount();
@@ -3945,7 +3953,7 @@ body.applocked .app { visibility: hidden; }
       html += section('Later', sortTasks(o.filter(t => t.due && t.due > end)), { showList: true });
       if (!html) html = empty('No dates yet', 'Tasks with a due date show up here.');
     } else if (v === 'all') {
-      title = 'All tasks'; sub = o.length + ' open';
+      title = 'All tasks'; { const nl = o.filter(isLater).length; sub = (o.length - nl) + ' open' + (nl ? ' · ' + nl + ' later' : ''); }
       const multi = S.lists.length > 1;
       const iso = n => D.toISO(D.addDays(new Date(), n));
       const T1 = iso(1), T7 = iso(7);
@@ -4248,7 +4256,7 @@ body.applocked .app { visibility: hidden; }
     el.innerHTML = '<div class="d-scroll">' +
       '<div class="d-title"><button type="button" class="check" data-dact="toggle" aria-label="Complete">' + I.check + '</button><textarea id="dTitle" rows="1" aria-label="Task title">' + esc(t.title) + '</textarea><button type="button" class="iconbtn" data-dact="close" aria-label="Close details">' + I.x + '</button></div>' +
       (t.expFor && taskById(t.expFor) && isPaper(taskById(t.expFor)) ? '<button type="button" class="toggle-row" data-expdoc="' + t.expFor + '">' + I.idcard + 'Open ' + (isDoc(taskById(t.expFor)) ? 'document' : 'note') + ': ' + esc(trunc(noteTitle(taskById(t.expFor)), 40)) + '</button>' : '') +
-      '<div class="card steps">' + t.steps.map(s => '<div class="step' + (s.done ? ' done' : '') + '" data-step="' + s.id + '"><button type="button" class="check" data-sact="toggle" aria-label="Complete step">' + I.check + '</button><span>' + esc(unbr(s.title)) + '</span><button type="button" class="iconbtn" data-sact="del" aria-label="Delete step">' + I.x + '</button></div>').join('') +
+      '<div class="card steps">' + t.steps.map(s => '<div class="step' + (s.done ? ' done' : '') + '" data-step="' + s.id + '"><button type="button" class="check" data-sact="toggle" aria-label="Complete step">' + I.check + '</button><input class="stepin" data-stepedit="' + s.id + '" value="' + esc(unbr(s.title)) + '" aria-label="Edit step"><button type="button" class="iconbtn" data-sact="del" aria-label="Delete step">' + I.x + '</button></div>').join('') +
       '<input id="dStep" placeholder="+ Add step" aria-label="Add step"></div>' +
       '<button type="button" class="toggle-row' + (t.myDay === T ? ' on' : '') + '" data-dact="myday">' + I.sun + (t.myDay === T ? 'Added to My Day' : 'Add to My Day') + '</button>' +
       '<div class="field"><span class="field-label">Due</span><div class="row2"><input type="date" class="ctl" id="dDue" value="' + (t.due || '') + '" aria-label="Due date"><input type="time" class="ctl" id="dTime" value="' + (t.time || '') + '" aria-label="Time"' + (t.due ? '' : ' disabled') + '></div>' +
@@ -5189,6 +5197,7 @@ body.applocked .app { visibility: hidden; }
       const t = taskById(ui.selected); if (!t) return;
       if (e.target.id === 'dTitle') { t.title = e.target.value.replace(/\n/g, ' '); autosize(e.target); save(); renderMain(); }
       if (e.target.id === 'dNotes') { t.notes = e.target.value; save(); renderMain(); $('#dLinks').innerHTML = linksHtml(t); }
+      if (e.target.dataset.stepedit) { const s = t.steps.find(x => x.id === e.target.dataset.stepedit); if (s && e.target.value.trim()) { s.title = e.target.value.trim(); save(); renderMain(); } }
       if (e.target.id === 'dRecurText') {
         const v = e.target.value.trim(); const hint = $('#dRecurHint');
         if (!v) { hint.textContent = 'Press Enter to apply.'; return; }
@@ -5204,6 +5213,12 @@ body.applocked .app { visibility: hidden; }
       const qa = $('#qa'), was = qa.value; setQaEvent(true, day); qa.value = v; addFromQuick(); qa.value = was; if (ui.qaEvent) setQaEvent(false); qa.blur();
       ui.dayPanel = day; renderDetail(); const n = $('#dayEv'); if (n) n.focus();
     });
+    det.addEventListener('focusout', e => {
+      if (!e.target.dataset || !e.target.dataset.stepedit) return;
+      const t = taskById(ui.selected); if (!t) return;
+      if (!e.target.value.trim()) { t.steps = t.steps.filter(x => x.id !== e.target.dataset.stepedit); save(); }
+      setTimeout(() => { if (!document.activeElement || !document.activeElement.closest('#detail')) render(); }, 0);
+    });
     det.addEventListener('focusin', e => { if (e.target.id === 'dTitle') e.target.dataset.was = e.target.value; });
     det.addEventListener('focusout', e => {
       if (e.target.id !== 'dTitle' || e.target.dataset.was === e.target.value) return;
@@ -5212,6 +5227,7 @@ body.applocked .app { visibility: hidden; }
     det.addEventListener('keydown', e => {
       const t = taskById(ui.selected); if (!t) return;
       if (e.target.id === 'dTitle' && e.key === 'Enter' && !(sug && sug.inp === e.target)) { e.preventDefault(); e.target.blur(); }
+      if (e.target.dataset.stepedit && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); if (e.key === 'Escape') { const s = t.steps.find(x => x.id === e.target.dataset.stepedit); if (s) e.target.value = s.title; } e.target.blur(); return; }
       if (e.target.id === 'dStep' && e.key === 'Enter' && e.target.value.trim()) { t.steps.push({ id: uid(), title: e.target.value.trim(), done: false }); save(); render(); $('#dStep').focus(); }
       if (e.target.id === 'dRecurText' && e.key === 'Enter') {
         const v = e.target.value.trim(); if (!v) return;
@@ -5931,6 +5947,8 @@ body.applocked .app { visibility: hidden; }
   const KO_VOICE_KEY = 'tally-ko-voice', KO_MALE = /injoon|hyunsu|bongjin|gookmin|jihun|male|남성|남자/i;
   const koCards = () => S.tasks.filter(isKo);
   const koByFront = front => koCards().find(c => K.sameFront(c.title, front));
+  const koOrder = c => (c.ko || {}).later || c.createdAt; // new cards come up in this order; "Not now" sends one to the back
+  const KO_LEECH = 8; // a card forgotten this many times is set aside on its own (Anki's leech threshold)
   const koKey = s => String(s || '').replace(/[\s.,!?~…"'“”‘’()]/g, '').toLowerCase();
   function koCfg(create) {
     let c = S.tasks.filter(t => t.type === 'kocfg').sort((a, b) => a.createdAt - b.createdAt)[0];
@@ -5946,15 +5964,17 @@ body.applocked .app { visibility: hidden; }
   }
   // What's waiting today: reviews that are due, plus new cards up to the daily limit
   function koToday() {
-    const T = todayISO(), cfg = koCfg(), cs = koCards().filter(c => !(c.ko || {}).known).sort((a, b) => a.createdAt - b.createdAt);
+    const T = todayISO(), cfg = koCfg(), cs = koCards().filter(c => { const k = c.ko || {}; return !k.known && !k.aside; }).sort((a, b) => koOrder(a) - koOrder(b));
     const due = [], fresh = [];
     for (const c of cs) {
       const k = c.ko || {};
+      const one = K.isDue(k.s, T) || K.isNewCard(k.s) || (k.s && k.s.last === T); // Korean → English is on today, or was done today
       if (K.isDue(k.s, T)) due.push({ id: c.id, dir: 1 }); else if (K.isNewCard(k.s)) fresh.push({ id: c.id, dir: 1 });
-      if ((k.rev || cfg.rev) && k.s && k.s.reps) { if (K.isDue(k.s2, T)) due.push({ id: c.id, dir: 2 }); else if (K.isNewCard(k.s2)) fresh.push({ id: c.id, dir: 2 }); }
+      // the other direction waits for another day, so the two sides of one card never meet in the same day (Anki's "bury siblings")
+      if ((k.rev || cfg.rev) && k.s && k.s.reps && !one) { if (K.isDue(k.s2, T)) due.push({ id: c.id, dir: 2 }); else if (K.isNewCard(k.s2)) fresh.push({ id: c.id, dir: 2 }); }
     }
     const left = Math.max(0, cfg.newPerDay - ((cfg.log[T] || {}).n || 0));
-    return { due, fresh: fresh.slice(0, left), freshAll: fresh.length };
+    return { due, fresh: fresh.slice(0, left), freshAll: fresh.length, freshList: fresh };
   }
   const koCount = () => { if (!koOn()) return 0; const t = koToday(); return t.due.length + t.fresh.length; };
   function koStart() {
@@ -5966,7 +5986,7 @@ body.applocked .app { visibility: hidden; }
   }
   // English → Korean right now: every card you've already learned the other way, due ones first (up to 20)
   function koStartRev() {
-    const T = todayISO(), cs = koCards().filter(c => { const k = c.ko || {}; return !k.known && k.back && k.s && k.s.reps; });
+    const T = todayISO(), cs = koCards().filter(c => { const k = c.ko || {}; return !k.known && !k.aside && k.back && k.s && k.s.reps; });
     const due = cs.filter(c => K.isDue((c.ko || {}).s2, T)), fresh = cs.filter(c => K.isNewCard((c.ko || {}).s2));
     const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const q = shuffle(due).concat(shuffle(fresh)).slice(0, 20).map(c => ({ id: c.id, dir: 2 }));
@@ -5980,12 +6000,35 @@ body.applocked .app { visibility: hidden; }
     const cur = koCur(); if (!cur || !ui.ko.shown) return;
     const c = taskById(cur.id), key = cur.dir === 2 ? 's2' : 's', was = (c.ko || {})[key];
     const isNew = K.isNewCard(was);
-    c.ko = Object.assign({}, c.ko, { [key]: K.grade(was, g, todayISO()) });
+    const ns = K.grade(was, g, todayISO());
+    c.ko = Object.assign({}, c.ko, { [key]: ns });
     koLogAdd(isNew);
     ui.ko.q.shift();
-    if (g === 1) ui.ko.q.push(cur); else ui.ko.done++;
+    const leech = g === 1 && ns.lapses >= KO_LEECH && !(c.ko || {}).aside;
+    if (leech) { c.ko = Object.assign({}, c.ko, { aside: true }); ui.ko.q = ui.ko.q.filter(x => x.id !== c.id); }
+    else if (g === 1) ui.ko.q.push(cur); else ui.ko.done++;
     ui.ko.shown = false;
     save(); renderSide(); renderMain();
+    if (leech) toast(c.title + ' keeps slipping (forgotten ' + ns.lapses + ' times), so it’s set aside for now. Bring it back from Korean → Set aside when you’re ready.');
+  }
+  // "Not now": a new card goes to the back of the line of new words and comes up again later; the next one takes its place today
+  function koEndOfLine() { return koCards().reduce((m, c) => Math.max(m, koOrder(c)), Date.now()) + 1; }
+  function koLater() {
+    const cur = koCur(); if (!cur) return;
+    const c = taskById(cur.id); snapshot();
+    c.ko = Object.assign({}, c.ko, { later: koEndOfLine() });
+    ui.ko.q = ui.ko.q.filter(x => x.id !== c.id); ui.ko.shown = false;
+    const inQ = new Set(ui.ko.q.map(x => x.id + ':' + x.dir)), nx = koToday().freshList.find(x => x.id !== c.id && !inQ.has(x.id + ':' + x.dir));
+    if (nx) ui.ko.q.push(nx);
+    save(); renderSide(); renderMain(); toast('Not now: ' + c.title + ' moved to the back of the line', true);
+  }
+  // "Set aside" (Anki's suspend): out of reviews until you bring it back. Nothing about the card is lost.
+  function koAside(id, on) {
+    const c = taskById(id); if (!c) return; snapshot();
+    c.ko = Object.assign({}, c.ko, { aside: !!on });
+    if (on && ui.ko.q) { ui.ko.q = ui.ko.q.filter(x => x.id !== id); ui.ko.shown = false; }
+    if (!on && K.isNewCard((c.ko || {}).s)) c.ko.later = koEndOfLine(); // a new word you bring back joins the end of the line
+    save(); renderSide(); renderMain(); toast((on ? 'Set aside: ' : 'Back in your reviews: ') + c.title, true);
   }
   function koKnow() { // a new card you already know: never shown again (undo in the toast, or untick it in the card)
     const cur = koCur(); if (!cur) return;
@@ -6134,13 +6177,15 @@ body.applocked .app { visibility: hidden; }
     let h = tabs + koAddHtml() + '<div class="ko-home">';
     h += '<div class="ko-stats"><div class="pcard"><small>To review</small><b>' + td.due.length + '</b><em>' + td.fresh.length + ' new</em></div><div class="pcard"><small>Streak</small><b>' + st + '</b><em>day' + (st === 1 ? '' : 's') + (doneToday ? ' · ' + doneToday + ' today' : '') + '</em></div><div class="pcard"><small>Cards</small><b>' + cs.length + '</b><em>' + (known ? known + ' known · ' : '') + heard + ' tally mark' + (heard === 1 ? '' : 's') + '</em></div></div>';
     if (!cs.length) h += '<div class="ko-go"><p><b>No cards yet.</b> Start with a word pack below, paste a YouTube transcript, or add a word you didn’t catch in the boxes above.</p></div>';
-    const nRev = cs.filter(c => { const k = c.ko || {}; return !k.known && k.back && k.s && k.s.reps; }).length;
+    const nRev = cs.filter(c => { const k = c.ko || {}; return !k.known && !k.aside && k.back && k.s && k.s.reps; }).length;
     const revBtn = nRev ? '<button type="button" class="chipbtn big" data-kostartrev="1" title="Shows the English, you say the Korean">English → Korean</button>' : '';
-    if (cs.length && n) h += '<div class="ko-go"><button type="button" class="chipbtn solid big" data-kostart="1">Review ' + n + ' card' + (n === 1 ? '' : 's') + '</button>' + revBtn + '<span class="hint">About ' + Math.max(1, Math.round(n * 8 / 60)) + ' min' + (isPhone() ? '' : ' · Space shows the answer, 1–4 rate it, K if you already know a new word') + '</span></div>';
+    if (cs.length && n) h += '<div class="ko-go"><button type="button" class="chipbtn solid big" data-kostart="1">Review ' + n + ' card' + (n === 1 ? '' : 's') + '</button>' + revBtn + '<span class="hint">About ' + Math.max(1, Math.round(n * 8 / 60)) + ' min' + (isPhone() ? '' : ' · Space shows the answer, 1–4 rate it, K if you already know a new word, N for not now') + '</span></div>';
     else if (cs.length) h += '<div class="ko-go"><p><b>All caught up for today.</b> ' + (td.freshAll ? td.freshAll + ' new card' + (td.freshAll === 1 ? '' : 's') + ' waiting, ' + cfg.newPerDay + ' a day. ' : '') + 'Add the words you didn’t catch tonight and they’ll show up tomorrow.</p>' + (td.freshAll ? '<button type="button" class="chipbtn" data-komore="1">Learn 10 more now</button>' : '') + revBtn + '</div>';
+    const aside = cs.filter(c => (c.ko || {}).aside).length;
     const toSort = koSortList().length, blank = cs.filter(c => !(c.ko || {}).back && !(c.ko || {}).known).length;
     const stale = KO_PACKS.filter(p => p.big && (cfg.packs || {})[p.id] && cfg.packs[p.id] !== p.v);
     if (stale.length) h += '<div class="ko-tools"><div class="ko-tool ko-stale"><div><b>Word packs trimmed to everyday Korean</b><span>Technical, formal and old-fashioned words were taken out of ' + esc(stale.map(p => p.name).join(', ')) + '. Remove them from your cards too? Words you tallied or edited stay.</span></div><button type="button" class="chipbtn solid" data-kotrim="1">Remove them</button></div></div>';
+    if (aside) h += '<div class="ko-tools"><div class="ko-tool"><div><b>' + aside + ' card' + (aside === 1 ? '' : 's') + ' set aside</b><span>Words you put away for now, and ones forgotten ' + KO_LEECH + ' times. They stay out of your reviews until you bring them back.</span></div><button type="button" class="chipbtn" data-koasideshow="1">See them</button><button type="button" class="chipbtn" data-koasideall="1">Bring all back</button></div></div>';
     if (toSort || blank) h += '<div class="ko-tools">' +
       (toSort ? '<div class="ko-tool"><div><b>Quick sort</b><span>' + toSort.toLocaleString() + ' new word' + (toSort === 1 ? '' : 's') + ' you haven’t seen yet. Mark the ones you already know so reviews only hold real gaps. About 2 seconds a word.</span></div><button type="button" class="chipbtn solid" data-kosort="1">Sort words</button></div>' : '') +
       (blank ? '<div class="ko-tool"><div><b>' + blank + ' card' + (blank === 1 ? '' : 's') + ' without a meaning</b><span>Copy them, paste into a chat with Claude, then paste the answer back.</span></div><button type="button" class="chipbtn" data-komeancopy="1">Copy for Claude</button><button type="button" class="chipbtn" data-komeanpaste="1">Paste meanings</button></div>' : '') + '</div>';
@@ -6178,9 +6223,9 @@ body.applocked .app { visibility: hidden; }
       if (k.note) h += '<div class="ko-note">' + esc(k.note) + '</div>';
       h += koChips(c) + '</div>';
     }
-    h += '<div class="ko-meta">' + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span class="spacer"></span><button type="button" class="linkbtn" data-koedit="' + c.id + '">Edit</button></div></div>';
+    h += '<div class="ko-meta">' + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span class="spacer"></span>' + (isNew && shown ? '<button type="button" class="linkbtn" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="linkbtn" data-koaside="' + c.id + '" title="Take it out of your reviews until you bring it back">Set aside</button><button type="button" class="linkbtn" data-koedit="' + c.id + '">Edit</button></div></div>';
     if (shown) koFillCard(c);
-    if (!shown) h += '<div class="ko-acts">' + (isNew && !rev ? '<button type="button" class="chipbtn big" data-koknow="1">I know this <kbd>K</kbd></button>' : '') + '<button type="button" class="chipbtn solid big" data-koshow="1">Show answer <kbd>Space</kbd></button></div>';
+    if (!shown) h += '<div class="ko-acts">' + (isNew && !rev ? '<button type="button" class="chipbtn big" data-koknow="1">I know this <kbd>K</kbd></button>' : '') + (isNew ? '<button type="button" class="chipbtn big" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="chipbtn solid big" data-koshow="1">Show answer <kbd>Space</kbd></button></div>';
     else {
       const t = todayISO(), lbl = g => K.ivlLabel(K.grade(sched, g, t).ivl);
       h += '<div class="ko-acts grades">' + [[1, 'Again'], [2, 'Hard'], [3, 'Good'], [4, 'Easy']].map(([g, n]) => '<button type="button" class="ko-g g' + g + '" data-kog="' + g + '"><b>' + n + '</b><small>' + lbl(g) + '</small><kbd>' + g + '</kbd></button>').join('') + '</div>';
@@ -6195,14 +6240,16 @@ body.applocked .app { visibility: hidden; }
       if (q) xs = cs.filter(c => (c.title + ' ' + ((c.ko || {}).back || '') + ' ' + ((c.ko || {}).ex || '') + ' ' + ((c.ko || {}).src || '')).toLowerCase().includes(q));
       xs = xs.slice().sort((a, b) => b.createdAt - a.createdAt);
     }
-    const next = k => k.known ? 'Known' : !k.s || !k.s.due ? 'New' : k.s.due <= T ? 'Due now' : K.diffDays(k.s.due, T) === 1 ? 'Tomorrow' : 'In ' + K.ivlLabel(K.diffDays(k.s.due, T));
+    if (!compact && ui.ko.only === 'aside') xs = xs.filter(c => (c.ko || {}).aside);
+    const next = k => k.known ? 'Known' : k.aside ? 'Set aside' : !k.s || !k.s.due ? 'New' : k.s.due <= T ? 'Due now' : K.diffDays(k.s.due, T) === 1 ? 'Tomorrow' : 'In ' + K.ivlLabel(K.diffDays(k.s.due, T));
     let h = compact ? '' : '<input class="ctl ko-find" id="koFind" placeholder="Filter cards: Korean, meaning, sentence or pack" value="' + esc(ui.ko.find || '') + '" aria-label="Filter cards">';
+    if (!compact && ui.ko.only === 'aside') h += '<div class="section-head">Set aside <button type="button" class="sect-act" data-kotab="cards">Show all cards</button>' + (xs.length ? '<button type="button" class="sect-act" data-koasideall="1">Bring all back</button>' : '') + '</div>';
     if (!xs.length) return h + (compact ? '' : empty(cs.length ? 'No matches' : 'No cards yet', cs.length ? 'Try a different word.' : 'Add a word pack on the Review tab, or type a word in the box above.'));
     const more = !compact && xs.length > ui.doneLimit ? xs.length - ui.doneLimit : 0;
     h += '<div class="tasks ko-list">' + xs.slice(0, compact ? xs.length : ui.doneLimit).map(c => {
       const k = c.ko || {};
-      return '<div class="task ko-item' + (k.known ? ' known' : '') + '"><div class="tbody" data-koedit="' + c.id + '" role="button" tabindex="0"><div class="ttitle"><span lang="ko">' + esc(c.title) + '</span>' + (k.back ? ' <span class="ko-dim">· ' + esc(k.back) + '</span>' : '') + '</div><div class="tmeta">' + (k.ex ? '<span lang="ko">' + esc(trunc(k.ex, 60)) + '</span>' : '') + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span>' + next(k) + '</span>' + (k.rev ? '<span>Both ways</span>' : '') + (k.hits ? '<span>Heard ' + k.hits + '×</span>' : '') + '</div></div>' +
-        '<button type="button" class="iconbtn" data-kosay="' + esc(c.title) + '" aria-label="Say it" title="Say it">' + I.ko + '</button></div>';
+      return '<div class="task ko-item' + (k.known || k.aside ? ' known' : '') + '"><div class="tbody" data-koedit="' + c.id + '" role="button" tabindex="0"><div class="ttitle"><span lang="ko">' + esc(c.title) + '</span>' + (k.back ? ' <span class="ko-dim">· ' + esc(k.back) + '</span>' : '') + '</div><div class="tmeta">' + (k.ex ? '<span lang="ko">' + esc(trunc(k.ex, 60)) + '</span>' : '') + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span>' + next(k) + '</span>' + (k.rev ? '<span>Both ways</span>' : '') + (k.hits ? '<span>Heard ' + k.hits + '×</span>' : '') + '</div></div>' +
+        (k.aside ? '<button type="button" class="chipbtn ko-backbtn" data-koback="' + c.id + '">Bring back</button>' : '') + '<button type="button" class="iconbtn" data-kosay="' + esc(c.title) + '" aria-label="Say it" title="Say it">' + I.ko + '</button></div>';
     }).join('') + '</div>' + (more ? '<p class="hint">' + more + ' more. Type in the filter to find one.</p>' : '');
     return h;
   }
@@ -6239,7 +6286,7 @@ body.applocked .app { visibility: hidden; }
       '<label class="ko-chk"><input type="checkbox" id="ko_rev"' + (k.rev ? ' checked' : '') + '> Also practice English → Korean <span class="hint">for words you want to start using</span></label>' +
       '<label class="ko-chk"><input type="checkbox" id="ko_known"' + (k.known ? ' checked' : '') + '> I know this <span class="hint">never comes up in reviews</span></label>' +
       (c ? koChips(c, true) : '') + (c ? '<p class="hint">' + (k.s && k.s.due ? 'Next review: ' + esc(D.dueLabel(k.s.due)) + ' · reviewed ' + (k.s.reps || 0) + '× · forgot ' + (k.s.lapses || 0) + '×' : 'Not reviewed yet') + '</p>' : '') +
-      '<div class="ko-row">' + (c ? '<button type="button" class="danger-btn" data-kodel="' + c.id + '">Delete card</button>' + (k.s && k.s.due ? '<button type="button" class="chipbtn" data-koreset="' + c.id + '" title="Start this card over as new">Start over</button>' : '') : '') + '<span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-kosave="' + (c ? c.id : '') + '">Save</button></div></div></div>';
+      '<div class="ko-row">' + (c ? '<button type="button" class="danger-btn" data-kodel="' + c.id + '">Delete card</button>' + (k.s && k.s.due ? '<button type="button" class="chipbtn" data-koreset="' + c.id + '" title="Start this card over as new">Start over</button>' : '') + '<button type="button" class="chipbtn" data-koasidef="' + c.id + '">' + (k.aside ? 'Bring back' : 'Set aside') + '</button>' : '') + '<span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-kosave="' + (c ? c.id : '') + '">Save</button></div></div></div>';
     $('#sheet').hidden = false; $('#ko_' + (c || pre ? 'back' : 'front')).focus();
   }
   function koSave(id) {
@@ -6382,10 +6429,10 @@ body.applocked .app { visibility: hidden; }
 
   /* ---- quick sort: new words one at a time, "I know it" or "Learn it" ---- */
   function koSortList(src) {
-    return koCards().filter(c => { const k = c.ko || {}; return !k.known && !k.sorted && K.isNewCard(k.s) && (!src || k.src === src); }).sort((a, b) => a.createdAt - b.createdAt).map(c => c.id);
+    return koCards().filter(c => { const k = c.ko || {}; return !k.known && !k.sorted && !k.aside && K.isNewCard(k.s) && (!src || k.src === src); }).sort((a, b) => koOrder(a) - koOrder(b)).map(c => c.id);
   }
   function koSortStart() {
-    ui.ko.sort = { ids: koSortList(ui.ko.sortSrc), i: 0, peek: false, known: 0, learn: 0, hist: [] };
+    ui.ko.sort = { ids: koSortList(ui.ko.sortSrc), i: 0, peek: false, known: 0, learn: 0, later: 0, hist: [] };
     ui.ko.q = null; renderMain();
   }
   function koSortHtml() {
@@ -6393,29 +6440,29 @@ body.applocked .app { visibility: hidden; }
     const pick = '<select class="ctl ko-sortsrc" id="koSortSrc" aria-label="Which words"><option value="">All new words</option>' + srcs.map(x => '<option' + (ui.ko.sortSrc === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
     while (st.i < st.ids.length && !taskById(st.ids[st.i])) st.i++;
     const c = st.i < st.ids.length && taskById(st.ids[st.i]);
-    const bar = '<div class="ko-bar"><span>' + (c ? (st.ids.length - st.i).toLocaleString() + ' left' : 'Done') + ' · ' + st.known + ' known · ' + st.learn + ' to learn</span><span class="spacer"></span>' + pick + (ui.ko.sortSrc && c ? '<button type="button" class="linkbtn ko-allknown" data-kosortall="1" title="Mark every word left in this pack as known">All known</button>' : '') + '<button type="button" class="linkbtn" data-kosortstop="1">Done</button></div><div class="ko-prog"><i style="width:' + Math.round(100 * st.i / Math.max(1, st.ids.length)) + '%"></i></div>';
+    const bar = '<div class="ko-bar"><span>' + (c ? (st.ids.length - st.i).toLocaleString() + ' left' : 'Done') + ' · ' + st.known + ' known · ' + st.learn + ' to learn' + (st.later ? ' · ' + st.later + ' not now' : '') + '</span><span class="spacer"></span>' + pick + (ui.ko.sortSrc && c ? '<button type="button" class="linkbtn ko-allknown" data-kosortall="1" title="Mark every word left in this pack as known">All known</button>' : '') + '<button type="button" class="linkbtn" data-kosortstop="1">Done</button></div><div class="ko-prog"><i style="width:' + Math.round(100 * st.i / Math.max(1, st.ids.length)) + '%"></i></div>';
     if (!c) return '<div class="ko-review">' + bar + '<div class="ko-done"><strong>All sorted</strong><p>' + st.known + ' marked as known, ' + st.learn + ' to learn. The ones to learn come up as new cards, ' + koCfg().newPerDay + ' a day.</p><button type="button" class="chipbtn solid" data-kosortstop="1">Back to Korean</button></div></div>';
     const k = c.ko || {};
     return '<div class="ko-review">' + bar + '<div class="ko-card ko-sortcard"><div class="ko-front" lang="ko">' + esc(c.title) + '<button type="button" class="ko-play" data-kosay="' + esc(c.title) + '" aria-label="Say it">' + I.ko + '</button></div>' +
       (k.ex ? '<div class="ko-ex" lang="ko">' + koMark(k.ex, c.title) + '</div>' : '') +
       (st.peek ? '<div class="ko-ans"><div class="ko-mean">' + (k.back ? esc(k.back) : '<span class="hint">No meaning yet</span>') + '</div></div>' : '<button type="button" class="linkbtn" data-kosortpeek="1">Show meaning <kbd>Space</kbd></button>') +
       '<div class="ko-meta">' + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span class="spacer"></span>' + (st.hist.length ? '<button type="button" class="linkbtn" data-kosortback="1">Back <kbd>Z</kbd></button>' : '') + '</div></div>' +
-      '<div class="ko-acts ko-sortacts"><button type="button" class="chipbtn big" data-kosortgo="know">I know it <kbd>K</kbd></button><button type="button" class="chipbtn solid big" data-kosortgo="learn">Learn it <kbd>L</kbd></button></div></div>';
+      '<div class="ko-acts ko-sortacts"><button type="button" class="chipbtn big" data-kosortgo="know">I know it <kbd>K</kbd></button><button type="button" class="chipbtn big" data-kosortgo="later" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button><button type="button" class="chipbtn solid big" data-kosortgo="learn">Learn it <kbd>L</kbd></button></div></div>';
   }
   let koSortSaveT = null;
   function koSortMark(how) {
     const st = ui.ko.sort; if (!st) return;
     const c = taskById(st.ids[st.i]); if (!c) return;
     st.hist.push({ id: c.id, was: Object.assign({}, c.ko), how });
-    c.ko = Object.assign({}, c.ko, how === 'know' ? { known: true } : { sorted: true });
-    st[how === 'know' ? 'known' : 'learn']++; st.i++; st.peek = false;
+    c.ko = Object.assign({}, c.ko, how === 'know' ? { known: true } : how === 'later' ? { sorted: true, later: koEndOfLine() } : { sorted: true });
+    st[how === 'know' ? 'known' : how]++; st.i++; st.peek = false;
     clearTimeout(koSortSaveT); koSortSaveT = setTimeout(() => { save(); renderSide(); }, 1500); // one save for a run of quick taps
     renderMain();
   }
   function koSortBack() {
     const st = ui.ko.sort; if (!st || !st.hist.length) return;
     const h = st.hist.pop(), c = taskById(h.id); if (c) c.ko = h.was;
-    st[h.how === 'know' ? 'known' : 'learn']--; st.i = Math.max(0, st.i - 1); while (st.i > 0 && st.ids[st.i] !== h.id) st.i--; st.peek = false;
+    st[h.how === 'know' ? 'known' : h.how]--; st.i = Math.max(0, st.i - 1); while (st.i > 0 && st.ids[st.i] !== h.id) st.i--; st.peek = false;
     clearTimeout(koSortSaveT); koSortSaveT = setTimeout(() => { save(); renderSide(); }, 1500);
     renderMain();
   }
@@ -6462,7 +6509,7 @@ body.applocked .app { visibility: hidden; }
   }
   function koResetAll() {
     snapshot();
-    koCards().forEach(c => { c.ko = Object.assign({}, c.ko, { s: null, s2: null, known: false, sorted: false }); });
+    koCards().forEach(c => { c.ko = Object.assign({}, c.ko, { s: null, s2: null, known: false, sorted: false, aside: false }); });
     koSetCfg({ log: {} }); ui.ko.q = null; ui.ko.sort = null;
     save(); closeSheet(); render(); toast('Progress reset: every card is new again', true);
   }
@@ -6504,7 +6551,7 @@ body.applocked .app { visibility: hidden; }
       const bm = e.target.closest('[data-kobm]'); if (bm) { e.preventDefault(); toast('Drag this button up to your bookmarks bar. Clicking it here does nothing.'); return; }
       if (e.target.closest('[data-kobmcopy]')) { try { navigator.clipboard.writeText(koBookmarklet()).then(() => toast('Copied. Make a new bookmark and paste this as its address.'), () => toast('Your browser blocked the clipboard here')); } catch (x) { toast('Your browser blocked the clipboard here'); } return; }
       if (ui.view !== 'korean') return;
-      const b = e.target.closest('[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kog],[data-kosay],[data-koedit],[data-kotrretry],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
+      const b = e.target.closest('[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kolater],[data-koaside],[data-koback],[data-koasideall],[data-koasideshow],[data-kog],[data-kosay],[data-koedit],[data-kotrretry],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
       const d = b.dataset;
       if (d.kosort) return koSortStart();
       if (d.kosortgo) return koSortMark(d.kosortgo);
@@ -6517,12 +6564,17 @@ body.applocked .app { visibility: hidden; }
       if (d.koresetAll) return koResetForm();
       if (d.kotrim) return koTrim(b);
       if (d.koword) return koWordCard(b);
-      if (d.kotab) { ui.ko.tab = d.kotab; renderMain(); return; }
+      if (d.kotab) { ui.ko.tab = d.kotab; ui.ko.only = null; renderMain(); return; }
       if (d.kostart) return koStart();
       if (d.kostartrev) return koStartRev();
       if (d.kostop) return koStop();
       if (d.koshow) { ui.ko.shown = true; renderMain(); return; }
       if (d.koknow) return koKnow();
+      if (d.kolater) return koLater();
+      if (d.koaside) return koAside(d.koaside, true);
+      if (d.koback) { e.stopPropagation(); return koAside(d.koback, false); }
+      if (d.koasideshow) { ui.ko.tab = 'cards'; ui.ko.only = 'aside'; ui.ko.find = ''; renderMain(); return; }
+      if (d.koasideall) { const xs = koCards().filter(c => (c.ko || {}).aside); snapshot(); let end = koEndOfLine(); xs.forEach(c => { c.ko = Object.assign({}, c.ko, { aside: false }, K.isNewCard((c.ko || {}).s) ? { later: end++ } : {}); }); ui.ko.only = null; save(); renderSide(); renderMain(); toast(xs.length + ' card' + (xs.length === 1 ? '' : 's') + ' back in your reviews', true); return; }
       if (d.kog) return koGrade(Number(d.kog));
       if (d.kosay !== undefined) { e.stopPropagation(); koSpeak(d.kosay); return; }
       if (d.kotrretry) { const c = taskById(d.kotrretry); if (c) { koFailed.delete(c.id); koFillCard(c, true); renderMain(); } return; }
@@ -6546,6 +6598,7 @@ body.applocked .app { visibility: hidden; }
       const wd = e.target.closest('[data-koword]'); if (wd) return koWordCard(wd);
       if (e.target.closest('[data-komeango]')) return koMeanApply($('#kmText').value);
       if (e.target.closest('[data-koresetgo]')) return koResetAll();
+      const af = e.target.closest('[data-koasidef]'); if (af) { const c = taskById(af.dataset.koasidef); if (!c) return; closeSheet(); koAside(c.id, !(c.ko || {}).aside); return; }
       const del = e.target.closest('[data-kodel]'); if (del) { const c = taskById(del.dataset.kodel); if (!c) return; snapshot(); trashTask(c); save(); closeSheet(); render(); toast('Card moved to Recently deleted', true); return; }
       const rs = e.target.closest('[data-koreset]'); if (rs) { const c = taskById(rs.dataset.koreset); if (!c) return; snapshot(); c.ko = Object.assign({}, c.ko, { s: null, s2: null, known: false }); save(); closeSheet(); render(); toast('Card starts over as new', true); return; }
       if (e.target.closest('[data-kobulkgo]')) {
@@ -6582,6 +6635,7 @@ body.applocked .app { visibility: hidden; }
         const st = ui.ko.sort, cur = taskById(st.ids[st.i]); let used = true;
         if ((e.key === 'k' || e.key === 'K' || e.key === 'ArrowLeft') && cur) koSortMark('know');
         else if ((e.key === 'l' || e.key === 'L' || e.key === 'ArrowRight' || e.key === 'Enter') && cur) koSortMark('learn');
+        else if ((e.key === 'n' || e.key === 'N' || e.key === 'ArrowDown') && cur) koSortMark('later');
         else if (e.key === ' ' && cur) { st.peek = !st.peek; renderMain(); }
         else if (e.key === 'z' || e.key === 'Z' || e.key === 'Backspace') koSortBack();
         else if ((e.key === 'r' || e.key === 'R') && cur) koSpeak(cur.title);
@@ -6596,6 +6650,7 @@ body.applocked .app { visibility: hidden; }
       else if (e.key === ' ' && ui.ko.shown) koGrade(3);
       else if (/^[1-4]$/.test(e.key) && ui.ko.shown) koGrade(Number(e.key));
       else if ((e.key === 'k' || e.key === 'K') && !ui.ko.shown && cur.dir === 1 && K.isNewCard((taskById(cur.id).ko || {}).s)) koKnow();
+      else if ((e.key === 'n' || e.key === 'N') && K.isNewCard((taskById(cur.id).ko || {})[cur.dir === 2 ? 's2' : 's'])) koLater();
       else if (e.key === 'r' || e.key === 'R') koSpeak(taskById(cur.id).title);
       else if (e.key === 'Escape') koStop();
       else hit = false;
@@ -10040,6 +10095,10 @@ body.applocked .app { visibility: hidden; }
     ui.spCatPicked = false; try { localStorage.removeItem(SP_DRAFT); } catch (e) { } save(); render(); toast('Added ' + what.charAt(0).toUpperCase() + what.slice(1) + ', ' + spMoney(amt, ui.spCur), true);
     setTimeout(() => { const a = $('#saAmt'); if (a) a.focus(); }, 30);
   }
+  // How many bars the Spending chart shows, per Daily / Weekly / Monthly; the mouse wheel on the chart changes it (remembered on this device)
+  const SP_ZOOM = 'tally-sp-zoom', SP_ZR = { day: [7, 14, 92], week: [4, 12, 104], month: [3, 6, 36] };
+  function spZoom(by) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, def, hi] = SP_ZR[by]; const n = Number(z[by]) || def; return Math.min(hi, Math.max(lo, n)); }
+  function spSetZoom(by, n) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, , hi] = SP_ZR[by]; z[by] = Math.min(hi, Math.max(lo, n)); try { localStorage.setItem(SP_ZOOM, JSON.stringify(z)); } catch (e) { } return z[by]; }
   function renderSpend() {
     const ym = spMonth(), cfg = spCfg(), all = spItems().filter(t => t.kind !== 'in');
     let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></div>';
@@ -10066,21 +10125,27 @@ body.applocked .app { visibility: hidden; }
       '<div class="pcard"><small>Monthly average</small><b>' + esc(spMoney(avg)) + '</b><em>' + (used.length ? 'over ' + used.length + ' month' + (used.length === 1 ? '' : 's') : 'not enough yet') + '</em></div>' +
       '<div class="pcard"><small>Biggest category</small><b>' + esc(cats.length ? cats[0][0] : '—') + '</b><em>' + (cats.length && total ? esc(spMoney(cats[0][1])) + ' · ' + Math.round(cats[0][1] / total * 100) + '% of the month' : 'nothing yet') + '</em></div></div>';
     // Chart: spending per day, week or month, stacked by category (same look as Payments)
-    const by = ui.spBy || 'month', T0 = todayISO();
+    const by = ui.spBy || 'month', T0 = todayISO(), N = spZoom(by);
+    // The chart ends today (this month) or on the last day of the month you're looking at, and reaches back N days, weeks or months (scroll on it to change N)
+    const endIso = ym === T0.slice(0, 7) ? T0 : (() => { const [yy, mm] = ym.split('-').map(Number); return D.toISO(new Date(yy, mm, 0)); })();
+    const lblEvery = Math.max(1, Math.ceil(N / (isPhone() ? 7 : 15)));
     let buckets;
-    if (by === 'day') { // the days of the month you're looking at
-      const [yy, mm] = ym.split('-').map(Number), n = new Date(yy, mm, 0).getDate(), last = ym === T0.slice(0, 7) ? Number(T0.slice(8)) : n;
-      buckets = []; for (let d = 1; d <= last; d++) { const iso = ym + '-' + String(d).padStart(2, '0'), dt = D.fromISO(iso); buckets.push({ test: x => x === iso, axis: d === 1 || d % (isPhone() ? 7 : 3) === 1 ? String(d) : '', name: D.WD_LONG[dt.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[mm - 1] + ' ' + d, cur: iso === T0 }); }
-    } else if (by === 'week') { // 12 weeks (Monday to Sunday) up to the end of the month you're looking at, or this week
-      const endIso = ym === T0.slice(0, 7) ? T0 : (() => { const [yy, mm] = ym.split('-').map(Number); return D.toISO(new Date(yy, mm, 0)); })();
+    if (by === 'day') {
+      const end = D.fromISO(endIso); let named = false;
+      buckets = []; for (let i = N - 1; i >= 0; i--) {
+        const dt = D.addDays(end, -i), iso = D.toISO(dt), d = dt.getDate(), show = i % lblEvery === 0;
+        const withMonth = show && (!named || d <= lblEvery); if (show) named = true; // first label, and the first label of each month, carry the month name
+        buckets.push({ test: x => x === iso, axis: show ? (withMonth ? D.MON_SHORT[dt.getMonth()] + ' ' + d : String(d)) : '', name: D.WD_LONG[dt.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[dt.getMonth()] + ' ' + d, cur: iso === T0 });
+      }
+    } else if (by === 'week') { // N weeks (Monday to Sunday)
       const end = D.fromISO(endIso), mon = D.addDays(end, -((end.getDay() + 6) % 7));
-      buckets = []; for (let i = 11; i >= 0; i--) { const s0 = D.addDays(mon, -7 * i), a = D.toISO(s0), z = D.toISO(D.addDays(s0, 6)); buckets.push({ test: x => x >= a && x <= z, axis: D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), name: 'Week of ' + D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), cur: T0 >= a && T0 <= z }); }
-      if (isPhone()) buckets.forEach((bk, i) => { if (i % 2) bk.axis = ''; });
-    } else buckets = months.map((m, i) => { const [yy, mm] = m.split('-').map(Number); return { test: x => x.slice(0, 7) === m, axis: D.MON_SHORT[mm - 1] + (mm === 1 || i === 0 ? ' ’' + String(yy).slice(2) : ''), name: spMonthName(m), cur: m === ym, go: m }; });
+      buckets = []; for (let i = N - 1; i >= 0; i--) { const s0 = D.addDays(mon, -7 * i), a = D.toISO(s0), z = D.toISO(D.addDays(s0, 6)); buckets.push({ test: x => x >= a && x <= z, axis: D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), name: 'Week of ' + D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), cur: T0 >= a && T0 <= z }); }
+      buckets.forEach((bk, i) => { if ((N - 1 - i) % lblEvery) bk.axis = ''; });
+    } else buckets = (() => { const ms = []; for (let i = N - 1; i >= 0; i--) ms.push(spShiftMonth(ym, -i)); return ms; })().map((m, i) => { const [yy, mm] = m.split('-').map(Number); return { test: x => x.slice(0, 7) === m, axis: (N - 1 - i) % lblEvery ? '' : D.MON_SHORT[mm - 1] + (mm === 1 || i === 0 ? ' ’' + String(yy).slice(2) : ''), name: spMonthName(m), cur: m === ym, go: m }; });
     const inB = mine.filter(t => aed(t) && t.day && buckets.some(bk => bk.test(t.day)));
     if (mine.some(aed)) {
-      const SB = by === 'month' ? S6 : spSlots(inB), bTot = bk => inB.filter(t => bk.test(t.day)).reduce((a, t) => a + spAed(t), 0);
-      const ph = isPhone(), W = ph ? 420 : 900, H = ph ? 230 : 220, L = ph ? 40 : 56, R = 8, T = 12, B = 28, cw = (W - L - R) / buckets.length, bw = Math.min(46, cw * (by === 'day' ? 0.7 : 0.55));
+      const SB = spSlots(inB), bTot = bk => inB.filter(t => bk.test(t.day)).reduce((a, t) => a + spAed(t), 0);
+      const ph = isPhone(), W = ph ? 420 : 900, H = ph ? 230 : 220, L = ph ? 40 : 56, R = 8, T = 12, B = 28, cw = (W - L - R) / buckets.length, bw = Math.max(2, Math.min(46, cw * (by === 'day' ? 0.7 : 0.55)));
       const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v || 1))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
       const kf = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(Math.round(v));
       const m0 = n => Math.round(n).toLocaleString('en-US');
@@ -10100,8 +10165,8 @@ body.applocked .app { visibility: hidden; }
       const used = tots.filter(v => v > 0), avgB = used.length ? used.reduce((a, v) => a + v, 0) / (by === 'month' ? used.length : buckets.length) : 0;
       const legend = '<div class="fclegend">' + SB.keys.map(k => '<span><i class="' + SB.slot(k) + '"></i>' + esc(k) + '</span>').join('') + '</div>';
       const seg = '<div class="seg sp-by" role="group" aria-label="Show by">' + [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']].map(([k, n]) => '<button type="button" data-spby="' + k + '" aria-pressed="' + (by === k) + '">' + n + '</button>').join('') + '</div>';
-      const ttl = by === 'day' ? 'Each day of ' + spMonthName(ym) : by === 'week' ? 'Each week, the last 12' : 'Where the money goes, by month';
-      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
+      const ttl = by === 'day' ? 'Each day, the last ' + N : by === 'week' ? 'Each week, the last ' + N : 'Each month, the last ' + N;
+      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + (isPhone() ? '' : '<span class="sp-zoomhint">Scroll on the chart to see more or fewer ' + { day: 'days', week: 'weeks', month: 'months' }[by] + '</span>') + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
     }
     if (!xs.length) {
       html += '<div class="empty"><strong>Nothing for ' + esc(spMonthName(ym)) + ' yet</strong>Bank texts for your personal cards land here by themselves. For cash, fill in the boxes above.</div>';
@@ -10166,6 +10231,17 @@ body.applocked .app { visibility: hidden; }
       const sb = e.target.closest('[data-spby]'); if (sb) { ui.spBy = sb.dataset.spby; renderMain(); return; }
       const go = e.target.closest('[data-spgo]'); if (go) { ui.spMonth = go.dataset.spgo; ui.spCat = null; renderMain(); return; }
     });
+    let wheelAcc = 0, wheelT = 0;
+    $('#content').addEventListener('wheel', e => {
+      if (ui.view !== 'spend' || !e.target.closest || !e.target.closest('.sp-dash .fcsvg')) return;
+      e.preventDefault();
+      wheelAcc += e.deltaMode ? e.deltaY * 40 : e.deltaY; // lines → pixels
+      const now = Date.now(); if (Math.abs(wheelAcc) < 60 || now - wheelT < 70) return; wheelT = now;
+      const by = ui.spBy || 'month', n = spZoom(by), out = wheelAcc > 0; wheelAcc = 0; // scroll down (toward you) = see more, up = see fewer
+      const next = spSetZoom(by, out ? Math.max(n + 1, Math.round(n * 1.25)) : Math.min(n - 1, Math.round(n * 0.8)));
+      if (next === n) return;
+      const el = $('#content'), st = el.scrollTop; renderMain(); el.scrollTop = st;
+    }, { passive: false });
     $('#content').addEventListener('keydown', e => { if (ui.view === 'spend' && e.key === 'Enter' && e.target.closest && e.target.closest('.sp-addrow')) { e.preventDefault(); spAddFromRow(); } });
     $('#content').addEventListener('change', e => { if (ui.view === 'spend' && e.target.id === 'saCat') ui.spCatPicked = true; if (ui.view === 'spend' && e.target.closest && e.target.closest('.sp-addrow')) spDraftSave(); });
     $('#content').addEventListener('input', e => { if (ui.view === 'spend' && e.target.closest && e.target.closest('.sp-addrow')) setTimeout(spDraftSave, 0); });
