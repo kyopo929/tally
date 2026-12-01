@@ -4,4 +4,5 @@
     <string name="title_activity_main">Tally</string>
     <string name="package_name">app.tally.jino</string>
     <string name="custom_url_scheme">app.tally.jino</string>
+    <string name="widget_desc">Today\'s tasks from Tally</string>
 </resources>

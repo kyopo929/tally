@@ -4376,7 +4376,20 @@ body.applocked .app { visibility: hidden; }
   const NATIVE_LN = (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.LocalNotifications || null; } catch (e) { return null; } })();
   let lnTimer = null, lnAsked = false;
   function lnId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000 + 1; }
+  // Home-screen widget (Android app): open tasks due today or overdue, overdue first
+  const NATIVE_W = (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.TallyWidget || null; } catch (e) { return null; } })();
+  function nativeWidget() {
+    if (!NATIVE_W) return;
+    try {
+      const soon = D.toISO(D.addDays(new Date(), 1));
+      const items = S.tasks.filter(t => !t.done && !t.deleted && !t.type && t.due && t.due <= soon)
+        .sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : (a.time || '99') < (b.time || '99') ? -1 : 1)
+        .slice(0, 40).map(t => ({ t: plainLinks(t.title || ''), d: t.due }));
+      NATIVE_W.update({ items: JSON.stringify(items) });
+    } catch (e) { console.warn('widget', e); }
+  }
   function nativeSchedule() {
+    nativeWidget();
     if (!NATIVE_LN) return;
     clearTimeout(lnTimer);
     lnTimer = setTimeout(async () => {

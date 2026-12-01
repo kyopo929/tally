@@ -25,3 +25,8 @@ Needs the reminder code on main (merge the android-app branch into main first, s
 The app asks to allow notifications the first time it opens: tap **Allow**.
 It hands the next 14 days of reminders to Android, so they arrive even when Tally is closed.
 Test: add a task with a time 3 minutes away, close the app, wait.
+
+## Home-screen widget (stage 3)
+Touch and hold an empty spot on the home screen → **Widgets** → **Tally** → drag **Tally: Today** onto the screen.
+It lists open tasks due today or overdue (overdue marked "!"); tap it to open Tally.
+It refreshes whenever Tally saves, and every 30 minutes so it rolls over at midnight.
