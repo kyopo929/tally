@@ -3085,7 +3085,7 @@ body.applocked .app { visibility: hidden; }
   async function readStored(k) { if (STORE.off) { try { return localStorage.getItem(k); } catch (e) { return null; } } try { return await dbGet(k); } catch (e) { return null; } }
   let dataVer = 0; // bumped on every save, so caches built from the data know when to rebuild
   function persistLocal() { dataVer++; storeLater(KEY, () => JSON.stringify(S)); }
-  function save() { persistLocal(); schedulePush(); if (vault.key) reseal(); }
+  function save() { persistLocal(); schedulePush(); nativeSchedule(); if (vault.key) reseal(); }
   function snapshot() { ui.undo = JSON.stringify(S); }
 
   /* ---------- model helpers ---------- */
@@ -4371,6 +4371,35 @@ body.applocked .app { visibility: hidden; }
     if (S.settings.autoRemind && t.due && t.time) return t.due + 'T' + t.time;
     return null;
   }
+  // Android app (Capacitor shell): the phone's own alarm system shows reminders even when Tally is closed.
+  // Web push doesn't work inside the app, so the next 14 days of reminders are handed to Android after every save.
+  const NATIVE_LN = (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.LocalNotifications || null; } catch (e) { return null; } })();
+  let lnTimer = null, lnAsked = false;
+  function lnId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000 + 1; }
+  function nativeSchedule() {
+    if (!NATIVE_LN) return;
+    clearTimeout(lnTimer);
+    lnTimer = setTimeout(async () => {
+      try {
+        let perm = await NATIVE_LN.checkPermissions();
+        if (perm.display !== 'granted' && !lnAsked) { lnAsked = true; perm = await NATIVE_LN.requestPermissions(); }
+        if (perm.display !== 'granted') return;
+        const pend = await NATIVE_LN.getPending();
+        if (pend.notifications && pend.notifications.length) await NATIVE_LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+        const now = Date.now(), until = now + 14 * 86400000, list = [];
+        for (const t of S.tasks) {
+          const r = effectiveReminder(t);
+          if (!r || t.remindedFor === r) continue;
+          const at = D.parseLocalDT(r).getTime();
+          if (!(at > now && at < until)) continue;
+          list.push({ id: lnId(t.id + '|' + r), title: plainLinks(t.title || 'Tally'), body: isWaiting(t) ? 'Waiting on ' + t.waiting.who + '. Time to follow up.' : t.due ? D.dueLabel(t.due) + (t.time ? ', ' + D.fmtTime(t.time) : '') : 'Reminder', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { id: t.id } });
+        }
+        list.sort((a, b) => a.schedule.at - b.schedule.at);
+        if (list.length) await NATIVE_LN.schedule({ notifications: list.slice(0, 60) });
+      } catch (e) { console.warn('native reminders', e); }
+    }, 1500);
+  }
+  if (NATIVE_LN) try { NATIVE_LN.addListener('localNotificationActionPerformed', a => { const id = a && a.notification && a.notification.extra && a.notification.extra.id; if (id) { ui.selected = id; render(); } }); } catch (e) { }
   function notifSupported() { return typeof Notification !== 'undefined'; }
   const OSN = IS_ANDROID ? 'Phone' : 'Windows';
   function notifStatus() {
@@ -10354,7 +10383,7 @@ body.applocked .app { visibility: hidden; }
   await loadStored(); persistLocal(); applyTheme(); applyTypeColors();
   ui.view = startView(); // Settings → Pages & swiping
   bind(); if (isPhone()) $('#qa').placeholder = 'Add a task'; updatePreview(); render();
-  const runReminders = () => loadPushed().then(checkReminders, checkReminders);
+  const runReminders = () => { nativeSchedule(); return loadPushed().then(checkReminders, checkReminders); };
   runReminders(); setInterval(runReminders, 15000);
   refreshNews(); setInterval(() => { refreshNews(); if ($('#newsBox')) drawNews(); }, 5 * 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNews(); });
