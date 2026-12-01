@@ -5002,19 +5002,25 @@
       return { thumb: await new Promise(res => c.toBlob(b => res(b), 'image/jpeg', .82)), pages };
     } catch (e) { return { thumb: null, pages: null }; }
   }
-  // Add photos/PDFs to any item (note, document, task, event). Large photos are resized to 2400px so they sync quickly.
+  // Photos and PDFs get a preview; anything else (Word, Excel…) is kept as a plain file you can share or download
+  const isMedia = a => a.mime === 'application/pdf' || (/^image\//.test(a.mime) && !/heic|heif/i.test(a.mime));
+  const fileExt = a => ((a.name || '').match(/\.([a-z0-9]{1,5})$/i) || [, 'FILE'])[1].toUpperCase();
+  const fileKind = a => { const x = fileExt(a); return /^DOC|^RTF|^ODT|^PAGES/.test(x) ? 'word' : /^XL|^CSV|^ODS|^NUMBERS/.test(x) ? 'excel' : /^PPT|^ODP|^KEY/.test(x) ? 'ppt' : 'other'; };
+  const fileFace = (a, small) => '<span class="fface ' + fileKind(a) + (small ? ' small' : '') + '">' + I.note + '<b>' + esc(fileExt(a)) + '</b>' + (small ? '<em>' + esc(a.name) + '</em>' : '') + '</span>';
+  // Add photos/PDFs (or any other file) to any item (note, document, task, event). Large photos are resized to 2400px so they sync quickly.
   async function addFiles(n, files, quiet) {
     n = taskById(n.id) || n;
     let added = 0, skipped = 0;
     for (const f of files) {
-      const mime = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : /\.(jpe?g)$/i.test(f.name) ? 'image/jpeg' : /\.png$/i.test(f.name) ? 'image/png' : '');
-      if (!/^image\//.test(mime) && mime !== 'application/pdf') { skipped++; continue; }
+      const mime = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : /\.(jpe?g)$/i.test(f.name) ? 'image/jpeg' : /\.png$/i.test(f.name) ? 'image/png' : 'application/octet-stream');
       if (f.size > 40 * 1048576) { skipped++; continue; }
       const a = { id: uid(), name: f.name || (mime === 'application/pdf' ? 'Document.pdf' : 'Photo.jpg'), mime, size: f.size };
       try {
         let full = f, thumb = null;
         if (mime === 'application/pdf') {
           const r = await pdfThumb(f); thumb = r.thumb; if (r.pages) a.pages = r.pages;
+        } else if (!/^image\//.test(mime) || /heic|heif/i.test(mime)) {
+          a.ocr = true; // a Word file, spreadsheet or anything else: kept as it is, no preview, not read for search
         } else {
           const im = await loadImage(f); a.w = im.naturalWidth; a.h = im.naturalHeight;
           const MAXD = n.type === 'daynote' ? 1600 : 2400; // journal photos are kept smaller
@@ -5032,7 +5038,7 @@
       } catch (e) { skipped++; }
     }
     touchNote(n); save();
-    if (!quiet && skipped) toast(added + ' added. ' + skipped + ' skipped (only photos and PDFs up to 40 MB).');
+    if (!quiet && skipped) toast(added + ' added. ' + skipped + ' skipped (files up to 40 MB).');
     uploadPending(); setTimeout(runOcr, 3000);
     return added;
   }
@@ -5088,9 +5094,9 @@
   }
   function tiles(t, atts, arch) {
     if (!atts.length) return '';
-    return '<div class="attgrid">' + atts.map(a => '<div class="attwrap' + (a.mime === 'application/pdf' ? ' pdf' : '') + '"><button type="button" class="attopen" data-attopen="' + a.id + '" title="Open ' + esc(a.name) + '"><img alt="' + esc(a.name) + '" data-att="' + a.id + '" data-note="' + t.id + '" data-thumb="' + (isDoc(t) && a.mime !== 'application/pdf' ? '0' : '1') + '">' + (a.mime === 'application/pdf' ? '<span class="pdftag">PDF' + (a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + '</button><span class="attname">' + esc(a.name) + '</span><span class="attbtns"><button type="button" class="attact" data-attarch="' + a.id + '" aria-label="' + (arch ? 'Bring back ' : 'Archive ') + esc(a.name) + '" title="' + (arch ? 'Bring back' : 'Archive (keep it, but out of the way)') + '">' + (arch ? I.restore : I.archive) + '</button><button type="button" class="attact" data-attdel="' + a.id + '" aria-label="Remove ' + esc(a.name) + '" title="Delete">' + I.x + '</button></span></div>').join('') + '</div>';
+    return '<div class="attgrid">' + atts.map(a => '<div class="attwrap' + (a.mime === 'application/pdf' ? ' pdf' : '') + (isMedia(a) ? '' : ' plain') + '"><button type="button" class="attopen" data-attopen="' + a.id + '" title="' + (isMedia(a) ? 'Open ' : 'Download ') + esc(a.name) + '">' + (isMedia(a) ? '<img alt="' + esc(a.name) + '" data-att="' + a.id + '" data-note="' + t.id + '" data-thumb="' + (isDoc(t) && a.mime !== 'application/pdf' ? '0' : '1') + '">' : fileFace(a)) + (a.mime === 'application/pdf' ? '<span class="pdftag">PDF' + (a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + '</button><span class="attname">' + esc(a.name) + '</span><span class="attbtns"><button type="button" class="attact" data-attarch="' + a.id + '" aria-label="' + (arch ? 'Bring back ' : 'Archive ') + esc(a.name) + '" title="' + (arch ? 'Bring back' : 'Archive (keep it, but out of the way)') + '">' + (arch ? I.restore : I.archive) + '</button><button type="button" class="attact" data-attdel="' + a.id + '" aria-label="Remove ' + esc(a.name) + '" title="Delete">' + I.x + '</button></span></div>').join('') + '</div>';
   }
-  const dropZone = small => '<div class="ndrop' + (small ? ' small' : '') + '" data-ndropzone="1">' + I.image + '<span>Drop photos or PDFs here, paste with Ctrl+V, or <button type="button" class="linkbtn" data-pickfiles="1">choose files</button></span></div>';
+  const dropZone = small => '<div class="ndrop' + (small ? ' small' : '') + '" data-ndropzone="1">' + I.image + '<span>Drop photos, PDFs or other files here, paste with Ctrl+V, or <button type="button" class="linkbtn" data-pickfiles="1">choose files</button></span></div>';
   // For the task and event panels
   function attField(t) { return '<div class="field"><span class="field-label">Files</span>' + attGrid(t) + dropZone(true) + '</div>'; }
   async function removeAttachment(raw, attId) { unfocusOl(); snapshot(); raw.attachments = (raw.attachments || []).filter(a => a.id !== attId); touchNote(raw); save(); render(); toast('Removed', true); }
@@ -5368,14 +5374,14 @@
     if (shut(n) && atts.some(a => a.enc)) return '<div class="nlocked">' + I.lock + '<span>' + atts.length + ' file' + (atts.length === 1 ? '' : 's') + '</span></div>';
     const shown = atts.slice(0, 6), extra = atts.length - shown.length, k = shown.length;
     const rows = { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3] }[k];
-    const whole = isDoc(n) && k === 1; // a single document picture: show the whole page, not a crop
-    const ar = a => whole && a.w && a.h ? a.w / a.h : a.mime === 'application/pdf' ? 0.78 : (a.w && a.h ? Math.min(2.2, Math.max(k === 1 ? 0.8 : 0.6, a.w / a.h)) : 1.33);
+    const whole = isDoc(n) && k === 1 && isMedia(atts[0]); // a single document picture: show the whole page, not a crop
+    const ar = a => !isMedia(a) ? (k === 1 ? 2.6 : 1.1) : whole && a.w && a.h ? a.w / a.h : a.mime === 'application/pdf' ? 0.78 : (a.w && a.h ? Math.min(2.2, Math.max(k === 1 ? 0.8 : 0.6, a.w / a.h)) : 1.33);
     let i = 0, h = '<div class="ncollage' + (whole ? ' whole' : '') + '">';
     rows.forEach(r => {
       h += '<div class="nrow">';
       for (let c = 0; c < r; c++, i++) {
         const a = shown[i], pdf = a.mime === 'application/pdf', last = i === k - 1 && extra > 0;
-        h += '<div class="ncell' + (pdf ? ' pdf' : '') + '" style="flex:' + Math.round(ar(a) * 1000) + ' 1 0;aspect-ratio:' + ar(a).toFixed(3) + ';--ar:' + ar(a).toFixed(3) + '"><img alt="" data-att="' + a.id + '" data-note="' + n.id + '" data-thumb="' + (isDoc(n) && !pdf ? '0' : '1') + '">' + (pdf ? '<span class="pdftag">PDF</span>' : '') + (last ? '<span class="moreover">+' + extra + '</span>' : '') + '</div>';
+        h += '<div class="ncell' + (pdf ? ' pdf' : '') + (isMedia(a) ? '' : ' plain') + '" style="flex:' + Math.round(ar(a) * 1000) + ' 1 0;aspect-ratio:' + ar(a).toFixed(3) + ';--ar:' + ar(a).toFixed(3) + '">' + (isMedia(a) ? '<img alt="" data-att="' + a.id + '" data-note="' + n.id + '" data-thumb="' + (isDoc(n) && !pdf ? '0' : '1') + '">' : fileFace(a, true)) + (pdf ? '<span class="pdftag">PDF</span>' : '') + (last ? '<span class="moreover">+' + extra + '</span>' : '') + '</div>';
       }
       h += '</div>';
     });
@@ -5431,7 +5437,7 @@
     const nArch = all.filter(n => n.archived).length;
     let html = noteTabs();
     if (!arch) html += '<div class="ncapture"><input id="nNew" placeholder="Take a note… (Enter saves it as the title)" autocomplete="off" aria-label="Take a note"><button type="button" class="chipbtn nnewlist" data-nnew="list" title="New checklist note">' + I.check + 'Checklist</button><button type="button" class="iconbtn" data-nnew="files" title="New note with photos or PDFs" aria-label="New note with photos or PDFs">' + I.image + '</button></div>' +
-      '<p class="hint ndrophint">Drop photos or PDFs anywhere here to make a note, or onto a note to add them.</p>';
+      '<p class="hint ndrophint">Drop photos, PDFs or other files anywhere here to make a note, or onto a note to add them.</p>';
     html += syncHint();
     const pinned = ns.filter(n => n.pinned), rest = ns.filter(n => !n.pinned);
     if (pinned.length && rest.length) html += '<div class="nlabel">Pinned</div><div class="ngrid">' + pinned.map(n => isDoc(n) ? docCard(n) : noteCard(n)).join('') + '</div><div class="nlabel">Others</div>';
@@ -5548,7 +5554,7 @@
   async function shareItems(items) {
     if (items.some(shut) && !(await needVault())) return;
     const files = await filesOf(items);
-    if (!files.length) { toast('Nothing to send yet: add a photo or PDF first.'); return; }
+    if (!files.length) { toast('Nothing to send yet: add a file first.'); return; }
     const title = items.map(noteTitle).join(', ');
     if (navigator.canShare && navigator.canShare({ files })) {
       try { await navigator.share({ files, title }); }
@@ -5583,9 +5589,15 @@
 
   // ---- lightbox for photos and PDFs
   async function openLightbox(n, a) {
+    if (!a) return;
+    if (!isMedia(a)) {
+      const b = await blobFor(a, false);
+      if (!b) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
+      downloadBlob(new File([b], a.name, { type: a.mime }), a.name); toast('Downloading ' + a.name); return;
+    }
     const el = $('#lightbox'); const u = await urlFor(a, false);
     if (!u) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
-    const atts = (n.attachments || []), i = atts.indexOf(a);
+    const atts = (n.attachments || []).filter(isMedia), i = atts.indexOf(a);
     el.innerHTML = '<div class="lb-bar"><span>' + esc(a.name) + '</span><span class="spacer"></span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + '<a class="chipbtn" href="' + u + '" download="' + esc(a.name) + '">Download</a><button type="button" class="iconbtn" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
       '<div class="lb-body" data-lbclose="1">' + (a.mime === 'application/pdf' ? '<iframe src="' + u + '" title="' + esc(a.name) + '"></iframe>' : '<img src="' + u + '" alt="' + esc(a.name) + '">') + '</div>';
     el.hidden = false; el.dataset.note = n.id;
@@ -5693,7 +5705,7 @@
     doc.destroy && doc.destroy();
     return text;
   }
-  const ocrQueue = () => { const q = []; S.tasks.forEach(t => (t.attachments || []).forEach(a => { if (!a.ocr && !a.enc && !t.locked && !ocr.skip.has(a.id)) q.push([t.id, a.id]); })); return q; };
+  const ocrQueue = () => { const q = []; S.tasks.forEach(t => (t.attachments || []).forEach(a => { if (!a.ocr && !a.enc && !t.locked && isMedia(a) && !ocr.skip.has(a.id)) q.push([t.id, a.id]); })); return q; };
   async function runOcr() {
     if (ocr.busy || IS_ANDROID || document.hidden) return;
     const q = ocrQueue(); ocr.left = q.length;
@@ -6050,7 +6062,7 @@
     });
     $('#lightbox').addEventListener('click', e => {
       if (e.target.closest('[data-lbclose]') && !e.target.closest('img, iframe')) { $('#lightbox').hidden = true; return; }
-      const nx = e.target.closest('[data-lb]'); if (nx) { const n = taskById($('#lightbox').dataset.note); openLightbox(n, n.attachments[Number(nx.dataset.lb)]); }
+      const nx = e.target.closest('[data-lb]'); if (nx) { const n = taskById($('#lightbox').dataset.note); openLightbox(n, n.attachments.filter(isMedia)[Number(nx.dataset.lb)]); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lightbox').hidden) { e.stopPropagation(); $('#lightbox').hidden = true; } }, true);
     $('#filePick').addEventListener('change', e => {
