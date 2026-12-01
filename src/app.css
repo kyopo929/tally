@@ -240,6 +240,10 @@ svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; s
 .steps .step .check svg { width: 10px; height: 10px; }
 .steps .step.done span { text-decoration: line-through; color: var(--muted); }
 .steps .step span { flex: 1; overflow-wrap: anywhere; }
+.steps .step input.stepin { flex: 1; min-width: 0; width: auto; padding: 2px 4px; margin: -2px -4px; border: 1px solid transparent; border-radius: 6px; color: inherit; font: inherit; }
+.steps .step input.stepin:hover { border-color: var(--line); }
+.steps .step input.stepin:focus { border-color: var(--accent); }
+.steps .step.done input.stepin { text-decoration: line-through; color: var(--muted); }
 .steps .step .iconbtn { opacity: 0; padding: 2px; }
 .steps .step:hover .iconbtn { opacity: 1; }
 .steps input { width: 100%; border: 0; outline: none; background: transparent; padding: 9px 10px; border-top: 1px solid var(--line); }
@@ -1667,3 +1671,5 @@ body.applocked .app { visibility: hidden; }
 .hl-on::selection { color: transparent; background: color-mix(in srgb, var(--accent) 25%, transparent); }
 .hl-link { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 2px; }
 .hl-br { color: var(--muted); opacity: .55; }
+.sp-avg .sp-zoomhint { float: right; opacity: .75; }
+.ko-item .ko-backbtn { align-self: center; margin-right: 4px; }

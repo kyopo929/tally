@@ -21,6 +21,16 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 ## Copies stay bare bones
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
+## December 1, 2026 changes
+- Task steps can be edited: click a step's text in the task panel and type (Enter or click away saves, Esc undoes, emptying it deletes the step).
+- All tasks number (sidebar and page header) leaves out tasks due more than 7 days from now; the header says how many are later ("17 open · 30 later").
+- Spending chart: Daily shows the last 14 days (across months), Weekly the last 12 weeks, Monthly the last 6 months. Scrolling the mouse wheel on the chart shows more or fewer (days 7–92, weeks 4–104, months 3–36), remembered per device (localStorage `tally-sp-zoom`).
+- Korean, borrowed from how people run Anki:
+  - **Not now** (N) on a new card, in reviews and in Quick sort: it goes to the back of the line of new words (`ko.later`) and the next new word takes its place today.
+  - **Set aside** (Anki's suspend, `ko.aside`): out of reviews until brought back (review screen, card editor, or Korean → Set aside → Bring back / Bring all back).
+  - Leeches: a card forgotten 8 times is set aside by itself, with a message.
+  - Sibling burying: on a day a card is reviewed Korean → English, its English → Korean side waits for another day.
+
 ## November 30, 2026: salary history (Payments)
 - Each roster person can have a salary history (`hist` on the roster row in the locked `paycfg` item): lines of { date, kind: start / raise / change / left, usd, housing (yearly US dollars), note }. The math is in `src/salary.js` (pure functions, `node tests/salary.test.js`).
 - Pay follows the history: each pay period is worked out day by day (yearly ÷ 26 for 2-week staff, ÷ 12 for month-end, split over the days of the period), so a raise, a start or a last day in the middle of a period is split correctly in the payroll basket, the Next payroll card and the Forecast. People without history are paid exactly as before.
