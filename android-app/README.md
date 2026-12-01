@@ -20,5 +20,8 @@ At the top, pick your phone in the device box, then click the green ▶ (Run). T
 
 Sign in to sync once inside the app (same as before).
 
-## Known for stage 1
-- Notifications from inside the app don't work yet (Android's in-app browser doesn't support web push). Keep the old Chrome-installed Tally for reminders until stage 2 adds native notifications.
+## Reminders (stage 2)
+Needs the reminder code on main (merge the android-app branch into main first, since the app loads the live site).
+The app asks to allow notifications the first time it opens: tap **Allow**.
+It hands the next 14 days of reminders to Android, so they arrive even when Tally is closed.
+Test: add a task with a time 3 minutes away, close the app, wait.
