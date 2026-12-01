@@ -1,0 +1,12 @@
+{
+  "appId": "app.tally.jino",
+  "appName": "Tally",
+  "webDir": "www",
+  "server": {
+    "url": "https://tally-ntqo.vercel.app",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false
+  }
+}
