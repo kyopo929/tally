@@ -1630,8 +1630,14 @@ body.onspend .qamode, body.onspend .qa-wrap { display: none; }
 .sa-amt { display: flex; gap: 6px; min-width: 0; }
 .sa-amt #saCur { width: 76px; flex: none; padding-left: 8px; padding-right: 4px; }
 .sa-amt #saAmt { flex: 1; min-width: 0; }
-.sp-addrow { grid-template-columns: 200px 1.5fr 1fr 1fr 150px auto; }
+.sp-addrow { grid-template-columns: 100px 200px 1.5fr 1fr 1fr 150px auto; }
 @media (max-width: 760px) { .sp-addrow { grid-template-columns: 1fr 1fr; } }
+/* Credit (refund, money back): the row turns green so it's clear it counts against spending */
+.sp-addrow.credit { border-color: #2a9d8f; box-shadow: 0 0 0 1px #2a9d8f inset, var(--shadow); }
+.sp-addrow.credit #saKind { color: #2a9d8f; font-weight: 600; }
+.sp-from { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.sp-from svg { width: 14px; height: 14px; }
+.ico-texts { color: #2856c7; }
 .sp-amt small { display: block; text-align: right; color: var(--muted); font-weight: 400; font-size: 11.5px; }
 .sp-top .chipbtn:not(.solid) { margin-left: auto; }
 .sc-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
@@ -2875,6 +2881,8 @@ body.applocked .app { visibility: hidden; }
   // Supabase keeps the sign-in in localStorage (sb-…-auth-token), so this is known right at start-up, before sync connects.
   function koSignedIn() { if (sync.user) return true; try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; }
   const koOn = () => KO_ON && koSignedIn();
+  const TX_ON = (((window.TALLY_CONFIG || {}).features) || []).includes('texts'); // Texts page under More: original site only (api/_cfg.js)
+  const QUIET = (((window.TALLY_CONFIG || {}).features) || []).includes('nopopups'); // no reminder pop-ups or notifications (Dec 2, 2026): reminders are seen in My Day
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   const COLORS = ['#2856c7', '#2a9d8f', '#d99100', '#c4372c', '#7b4fc9', '#3d8b37', '#d0559a', '#607089'];
 
@@ -3452,6 +3460,7 @@ body.applocked .app { visibility: hidden; }
     journal: { title: 'Journal', icon: I.journal, cls: 'ico-journal' },
     payments: { title: 'Payments', icon: I.pay, cls: 'ico-pay' },
     spend: { title: 'Spending', icon: I.wallet, cls: 'ico-spend' },
+    texts: { title: 'Texts', icon: I.chat, cls: 'ico-texts' },
     korean: { title: 'Korean', icon: '<span class="ko-glyph" lang="ko">한</span>', cls: 'ico-ko' }
   };
   // "Later" on All tasks: due more than 7 days from today. Left out of the All tasks number.
@@ -3464,6 +3473,7 @@ body.applocked .app { visibility: hidden; }
     if (v === 'notes' || v === 'docs' || v === 'journal') return '';
     if (v === 'payments') return vault.key ? pays().filter(x => x.p.status === 'req' || x.p.status === 'ok').length : '';
     if (v === 'korean') return koCount();
+    if (v === 'texts') return msgWaiting().length || '';
     if (v === 'trash') return S.trash.tasks.length + S.trash.lists.length;
     return '';
   }
@@ -3796,7 +3806,7 @@ body.applocked .app { visibility: hidden; }
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Payments, Spending and Korean sit folded under More, out of sight until you open it
-    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], koOn() ? ['korean'] : []));
+    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], koOn() ? ['korean'] : []));
     if (more.length) {
       const openMore = moreOpen() || (!ui.search && more.includes(ui.view));
       h += '<button type="button" class="nav-item quiet nav-more" data-moretoggle="1" aria-expanded="' + openMore + '"><span class="ico-all">' + I.dots + '</span><span class="label">More</span><span class="more-chev">' + I.chev + '</span></button>';
@@ -4006,6 +4016,9 @@ body.applocked .app { visibility: hidden; }
     } else if (v === 'spend') {
       if (!SP_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderSpend());
+    } else if (v === 'texts') {
+      if (!TX_ON) { ui.view = 'myday'; return renderMain(); }
+      ({ title, sub, html, actions } = renderTexts());
     } else if (v === 'korean') {
       if (!koOn()) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderKorean());
@@ -4071,7 +4084,7 @@ body.applocked .app { visibility: hidden; }
     const onNotes = (paperView(v) || v === 'journal' || v === 'jlink') && !ui.search; if (v !== 'docs') ui.docSel = null;
     document.body.classList.toggle('onpay', v === 'payments' && !ui.search);
     const onKo = v === 'korean' && !ui.search; document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = SP_ON && v === 'spend' && !ui.search; document.body.classList.toggle('onspend', onSp);
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts') && !ui.search; document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
@@ -4386,14 +4399,17 @@ body.applocked .app { visibility: hidden; }
   function lnId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000 + 1; }
   function nativeSchedule() {
     if (!NATIVE_LN) return;
+    if (QUIET && lnAsked === 'quiet') return; // already cleared once on this run
     clearTimeout(lnTimer);
     lnTimer = setTimeout(async () => {
       try {
         let perm = await NATIVE_LN.checkPermissions();
+        if (QUIET) lnAsked = 'quiet';
         if (perm.display !== 'granted' && !lnAsked) { lnAsked = true; perm = await NATIVE_LN.requestPermissions(); }
         if (perm.display !== 'granted') return;
         const pend = await NATIVE_LN.getPending();
         if (pend.notifications && pend.notifications.length) await NATIVE_LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
+        if (QUIET) return; // no notifications: reminders are seen in My Day
         const now = Date.now(), until = now + 14 * 86400000, list = [];
         for (const t of S.tasks) {
           const r = effectiveReminder(t);
@@ -4440,6 +4456,7 @@ body.applocked .app { visibility: hidden; }
     if (wp.busy) return wp.busy.then(() => pushRefresh(subscribe));
     wp.busy = (async () => {
       if (!pushSupported()) { wp.state = 'unsupported'; return; }
+      if (QUIET) { await pushForget(); return; } // no notifications: this device stops getting them from the server too
       try {
         const reg = await navigator.serviceWorker.ready;
         let sub = await reg.pushManager.getSubscription();
@@ -4499,7 +4516,7 @@ body.applocked .app { visibility: hidden; }
       const r = effectiveReminder(t);
       if (!r || t.remindedFor === r || r > nowDT) continue;
       t.remindedFor = r; changed = true; if (t.expFor && t.due) t.reminder = expTaskStages(t).find(s => s > r) || null;
-      if (r < oldest || pushedLog.has(t.id + '|' + r)) continue;
+      if (QUIET || r < oldest || pushedLog.has(t.id + '|' + r)) continue; // QUIET: no pop-ups, it's in My Day
       alarmQueue.push(t.id); fireNotification(t);
     }
     if (changed) { save(); renderAlarm(); }
@@ -4579,9 +4596,9 @@ body.applocked .app { visibility: hidden; }
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Public holidays (updated automatically)</div>' + Object.entries(HOL_COUNTRIES).map(([c, n]) => '<button type="button" data-holc="' + c + '">' + I.cal + n + ': ' + (holSettings()[c] ? '<b>shown</b>' : 'hidden (click to show)') + '</button>').join('') +
         '<div class="mlabel">Calendar colors</div><div class="typecolors">' + Object.keys(TYPE_DEFAULTS).filter(k => k !== 'outlook' || olOn()).map(k => '<div class="tcrow"><span>' + TYPE_LABELS[k] + '</span><span class="tcsw">' + Object.entries(EVCOLORS).map(([cn, cv]) => '<button type="button" class="tcdot' + (tc(k) === cv ? ' on' : '') + '" data-tcolor="' + k + ':' + cn + '" style="background:' + cv + '" aria-label="' + TYPE_LABELS[k] + ' ' + cn + '" title="' + cn + '"></button>').join('') + '</span></div>').join('') + '</div>' +
-        '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
+        (QUIET ? '<div class="mlabel">Reminders</div>' : '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
-        '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>' +
+        '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>') +
         (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this computer)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
         '<button type="button" data-mact="donesound">' + I.check + (S.settings.doneSound === false ? 'Sound when a task is done: off' : 'Sound when a task is done: on') + '</button>' +
         '<div class="mlabel">Your data</div>' + (syncAvailable() ? (sync.user ? '<button type="button" data-mact="signout">' + I.x + 'Sign out of sync (' + esc(sync.user.email || '') + ')</button>' : '<button type="button" data-mact="signin">' + I.repeat + 'Turn on sync\u2026</button>') : '') +
@@ -4886,7 +4903,7 @@ body.applocked .app { visibility: hidden; }
       const sc = e.target.closest('[data-scope]'); if (sc) { S.settings.scope = sc.dataset.scope; save(); if (ui.view.startsWith('list:') && !listInScope(listById(ui.view.slice(5)))) ui.view = 'myday'; render(); return; }
       const mb = e.target.closest('[data-menu]'); if (mb) { e.stopPropagation(); ui.menu = ui.menu && ui.menu.key === mb.dataset.menu ? null : { key: mb.dataset.menu, rect: mb.getBoundingClientRect() }; renderMenu(); return; }
       const gt = e.target.closest('[data-gtoggle]'); if (gt) { ui.collapsed[gt.dataset.gtoggle] = !ui.collapsed[gt.dataset.gtoggle]; renderSide(); return; }
-      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
+      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'texts', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
       const nl = e.target.closest('[data-newlist]'); if (nl) { ui.editing = { type: 'newlist', groupId: nl.dataset.newlist || null }; if (nl.dataset.newlist) ui.collapsed[nl.dataset.newlist] = false; renderSide(); return; }
       if (e.target.closest('#newGroup')) { ui.editing = { type: 'newgroup' }; renderSide(); return; }
       if (e.target.closest('#syncSignIn')) { openSignIn(); return; }
@@ -9822,6 +9839,7 @@ body.applocked .app { visibility: hidden; }
   function msgRow(t) {
     const ms = t.msgs || [], open = ui.msgOpen === t.id, shown = open ? ms : ms.slice(-1);
     const num = t.src === 'sms' && t.person && /^[\d\s+()-]{8,}$/.test(t.from || '') ? t.from.replace(/[^\d+]/g, '') : '';
+    const spBtn = SP_ON ? '<button type="button" class="chipbtn" data-msgact="spend" title="Open Spending with this filled in, as money spent or a credit">' + I.wallet + 'Add to spending</button>' : '';
     return '<div class="msg' + (t.person ? '' : ' biz') + '" data-msg="' + esc(t.id) + '">' +
       '<div class="msg-head">' + I.chat + '<b>' + esc(t.title) + '</b><span class="msg-when">' + esc(msgSrc(t)) + ' · ' + esc(msgWhen(t.last || (ms[ms.length - 1] || {}).at || Date.now())) + (ms.length > 1 ? ' · ' + ms.length + ' messages' : '') + '</span>' +
       (t.person ? '' : '<button type="button" class="iconbtn" data-msgact="drop" aria-label="Remove" title="Remove">' + I.x + '</button>') + '</div>' +
@@ -9829,23 +9847,47 @@ body.applocked .app { visibility: hidden; }
       (ms.length > 1 ? '<button type="button" class="linkbtn msg-more" data-msgact="more">' + (open ? 'Show only the latest' : 'Show all ' + ms.length) + '</button>' : '') +
       (t.person ? '<div class="msg-btns"><button type="button" class="chipbtn solid" data-msgact="replied">' + I.check + 'Replied</button>' +
         (num && IS_ANDROID ? '<a class="chipbtn" href="sms:' + esc(num) + '">Text back</a>' : '') +
-        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button></div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button></div>') +
+        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + '</div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + '</div>') +
       '</div>';
   }
   // Message text with web links clickable, nothing else interpreted
   function linkText(s) { return esc(s).replace(/https?:\/\/[^\s<]+/g, u => '<a href="' + u + '" target="_blank" rel="noopener">' + u + '</a>').replace(/\n/g, '<br>'); }
-  function msgSections(which) {
-    const ms = S.tasks.filter(isMsg).sort((a, b) => (b.last || 0) - (a.last || 0));
-    const ppl = which === 'people' ? ms.filter(t => t.person) : [], biz = which === 'biz' ? ms.filter(t => !t.person) : [];
+  // Texts still waiting, newest first. Bank texts already turned into expenses (or skipped as work or money in) are left out.
+  function msgWaiting(which) {
+    let ms = S.tasks.filter(isMsg).sort((a, b) => (b.last || 0) - (a.last || 0));
+    if (which === 'people') return ms.filter(t => t.person);
+    if (SP_ON) { const spent = spendSeen(); ms = ms.map(t => t.person ? t : Object.assign({}, t, { msgs: (t.msgs || []).filter(m => !spent.has(t.id + ':' + m.at)) })).filter(x => x.person || x.msgs.length); }
+    return which === 'biz' ? ms.filter(t => !t.person) : ms;
+  }
+  function msgSections(which, page) {
+    const ppl = which === 'people' || which === 'all' ? msgWaiting('people') : [], biz = which === 'biz' || which === 'all' ? msgWaiting('biz') : [];
     let h = '';
     if (ppl.length) h += '<div class="section"><div class="section-head">Messages to answer <span class="n">' + ppl.length + '</span></div><div class="msgs">' + ppl.map(msgRow).join('') + '</div></div>';
-    if (SP_ON) { const spent = spendSeen(), keep = biz.map(t => Object.assign({}, t, { msgs: (t.msgs || []).filter(m => !spent.has(t.id + ':' + m.at)) })).filter(x => x.msgs.length); biz.length = 0; keep.forEach(x => biz.push(x)); } // bank texts that became expenses
     if (biz.length) {
-      const shown = ui.showDone.msgbiz !== false; // open unless you fold it
-      h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="msgbiz" aria-expanded="' + shown + '">' + I.chev + 'Other texts <span class="n">' + biz.length + '</span></button>' +
+      const shown = page || ui.showDone.msgbiz !== false; // open unless you fold it (always open on the Texts page)
+      h += '<div class="section"><div class="section-head">' + (page ? 'Other texts <span class="n">' + biz.length + '</span>' : '<button type="button" data-done-toggle="msgbiz" aria-expanded="' + shown + '">' + I.chev + 'Other texts <span class="n">' + biz.length + '</span></button>') +
         (shown ? '<button type="button" class="sect-act" data-msgclear="1">Clear all</button>' : '') + '</div>' + (shown ? '<div class="msgs">' + biz.map(msgRow).join('') + '</div>' : '') + '</div>';
     }
     return h;
+  }
+  // More → Texts: every text still waiting, in one place, to decide what each one becomes
+  function renderTexts() {
+    const html = msgSections('all', true);
+    return { title: 'Texts', sub: 'Make a task, add to spending, or clear', actions: '', html: html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.') };
+  }
+  // A text → the Spending add row, filled in from the text (amount, shop, money in or out, date). Adding it clears the text.
+  function msgToSpend(t) {
+    const live = msgWaiting().find(x => x.id === t.id) || t, m = (live.msgs || [])[(live.msgs || []).length - 1]; if (!m) return;
+    const r = SP && SP.parseBank(m.text);
+    let amt = r ? r.amount : '', cur = r ? r.cur : 'AED';
+    if (!r) { const a = /(AED|USD|Dhs?\.?|\$)\s?([\d,]+(?:\.\d{1,2})?)|([\d,]+(?:\.\d{1,2})?)\s?(AED|USD|Dhs?)\b/i.exec(m.text); if (a) { const c = (a[1] || a[4] || '').toUpperCase(); cur = c === 'USD' || c === '$' ? 'USD' : 'AED'; amt = Number((a[2] || a[3]).replace(/,/g, '')) || ''; } }
+    const kind = r ? r.kind : /\b(refund|refunded|credited|reversal|cashback|cash back)\b/i.test(m.text) ? 'in' : 'out';
+    const what = r ? r.name : (t.person ? '' : t.name || '');
+    try { localStorage.setItem(SP_DRAFT, JSON.stringify({ amt: amt ? String(amt) : '', what, cur: ['AED', 'USD'].includes(cur) ? cur : 'AED', kind, day: D.toISO(new Date(m.at)), at: Date.now(), from: { id: t.id, key: t.id + ':' + m.at, person: !!t.person } })); } catch (e) { }
+    ui.spMonth = D.toISO(new Date(m.at)).slice(0, 7); ui.spCatPicked = false;
+    setView('spend');
+    setTimeout(() => { const a = $(amt ? (what ? '#saCat' : '#saWhat') : '#saAmt'); if (a) a.focus(); }, 40);
+    toast('Check it, pick a category, then Add. The text clears when you add it.');
   }
   function dropMsg(t, msg) {
     if (!t) return;
@@ -9874,7 +9916,7 @@ body.applocked .app { visibility: hidden; }
   function tidyMsgs() {
     const now = Date.now(), old = S.tasks.filter(t => isMsg(t) && (t.src === 'wa' || t.src === 'kt' || (t.last || 0) < now - (t.person ? 30 : 7) * 86400000)); // WhatsApp and KakaoTalk were dropped (Nov 2026): texts only
     if (!old.length) return;
-    S.tasks = S.tasks.filter(t => !old.includes(t)); save(); if (ui.view === 'myday') renderMain();
+    S.tasks = S.tasks.filter(t => !old.includes(t)); save(); if (ui.view === 'myday' || ui.view === 'texts') renderMain();
   }
 
   // Settings → Texts in My Day: the private link for the phone, and how to set up MacroDroid
@@ -9948,6 +9990,7 @@ body.applocked .app { visibility: hidden; }
       if (a === 'replied') dropMsg(t, 'Marked as replied');
       else if (a === 'drop') dropMsg(t, 'Removed');
       else if (a === 'task') msgToTask(t);
+      else if (a === 'spend') msgToSpend(t);
     });
     $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="msgs"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openMsgSetup(); } }, true);
     setTimeout(tidyMsgs, 5000); setInterval(tidyMsgs, 3600000);
@@ -9980,9 +10023,9 @@ body.applocked .app { visibility: hidden; }
         const key = t.id + ':' + m.at, id = 'sp-' + spHash(key);
         if (have.has(id) || skipped.has(key)) continue;
         const r = SP.parseBank(m.text); if (!r) continue;
-        if (r.kind === 'in') { skipped.add(key); skip++; continue; } // only spending is tracked
+        if (r.kind === 'in' && !/^card:/.test(r.acct)) { skipped.add(key); skip++; continue; } // money into an account (salary…) isn't tracked; a card refund is a credit
         if (cfg.accts[r.acct] === 'work') { skipped.add(key); skip++; continue; }
-        const cat = cfg.cats[r.name.toLowerCase()] || spCatFor(r.cat);
+        const cat = cfg.cats[r.name.toLowerCase()] || (r.kind === 'in' && (spItems().find(o => o.kind !== 'in' && (o.title || '').toLowerCase() === r.name.toLowerCase()) || {}).cat) || spCatFor(r.cat); // a refund goes back to where the purchase was
         newTask({ id, type: 'spend', title: r.name, amt: r.amount, cur: r.cur, cat, day: D.toISO(new Date(m.at)), kind: r.kind, via: r.acctLabel, acct: r.acct, key, bank: t.name, createdAt: m.at });
         have.add(id); added++;
         if (!cfg.labels[r.acct]) { cfg.labels[r.acct] = r.acctLabel; spSetCfg({ labels: Object.assign({}, cfg.labels) }); }
@@ -10007,7 +10050,10 @@ body.applocked .app { visibility: hidden; }
   // Category colors: the 7 biggest categories in the chart get their own color, the rest share the 8th
   // Dollars count at the fixed rate (the dirham is pegged); other currencies are shown apart
   const SP_USD = 3.67;
-  const spAed = t => { const c = t.cur || 'AED', a = Number(t.amt || 0); return c === 'AED' ? a : c === 'USD' ? Math.round(a * SP_USD * 100) / 100 : null; };
+  const spAed0 = t => { const c = t.cur || 'AED', a = Number(t.amt || 0); return c === 'AED' ? a : c === 'USD' ? Math.round(a * SP_USD * 100) / 100 : null; };
+  // Credits (refunds, money back) count against spending: kind 'in' is negative in every total and chart
+  const spIn = t => t.kind === 'in';
+  const spAed = t => { const v = spAed0(t); return v === null ? null : spIn(t) ? -v : v; };
   // Your categories (Spending → Edit categories). Bank texts are sorted into the built-in kinds, then mapped to yours.
   const abc = a => a.slice().sort((x, y) => x.localeCompare(y, undefined, { sensitivity: 'base' }));
   const spCats = () => { const l = spCfg().catList; return abc(Array.isArray(l) && l.length ? l : SP.CATS); }; // always A to Z
@@ -10068,15 +10114,17 @@ body.applocked .app { visibility: hidden; }
   const spDraft = () => { try { return JSON.parse(localStorage.getItem(SP_DRAFT) || 'null') || {}; } catch (e) { return {}; } };
   function spDraftSave() {
     const v = id => ($('#' + id) ? $('#' + id).value : '');
-    const d = { amt: v('saAmt'), what: v('saWhat'), cat: v('saCat'), via: v('saVia'), day: v('saDay'), cur: v('saCur'), picked: !!ui.spCatPicked, at: Date.now() };
-    try { if (d.amt || d.what) localStorage.setItem(SP_DRAFT, JSON.stringify(d)); else localStorage.removeItem(SP_DRAFT); } catch (e) { }
+    const d = { amt: v('saAmt'), what: v('saWhat'), cat: v('saCat'), via: v('saVia'), day: v('saDay'), cur: v('saCur'), kind: v('saKind'), picked: !!ui.spCatPicked, at: Date.now(), from: spDraft().from };
+    try { if (d.amt || d.what || d.from) localStorage.setItem(SP_DRAFT, JSON.stringify(d)); else localStorage.removeItem(SP_DRAFT); } catch (e) { }
   }
   function spAddHtml() {
     const cfg = spCfg(), vias = spVias(cfg);
     let dr = spDraft(); if (dr.at && Date.now() - dr.at > 3 * 86400000) dr = {}; // a draft from days ago: start fresh
     if (dr.picked) ui.spCatPicked = true;
     const last = dr.via || ui.spVia || 'Cash', day = dr.day || (spMonth() === todayISO().slice(0, 7) ? todayISO() : spMonth() + '-01'), cur = dr.cur || ui.spCur || 'AED';
-    return '<div class="sp-addrow">' +
+    const kind = dr.kind === 'in' ? 'in' : 'out', fromMsg = dr.from && taskById(dr.from.id);
+    return (fromMsg ? '<div class="sp-from">' + I.chat + '<span>From a text by <b>' + esc(fromMsg.name || fromMsg.title) + '</b></span> <button type="button" class="linkbtn" data-sanofrom="1">Cancel</button></div>' : '') + '<div class="sp-addrow' + (kind === 'in' ? ' credit' : '') + '">' +
+      '<select class="ctl" id="saKind" aria-label="Spent or credit"><option value="out"' + (kind === 'out' ? ' selected' : '') + '>Spent</option><option value="in"' + (kind === 'in' ? ' selected' : '') + '>Credit</option></select>' +
       '<div class="sa-amt"><select class="ctl" id="saCur" aria-label="Currency">' + ['AED', 'USD'].map(c => '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="saAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Amount" aria-label="Amount" value="' + esc(dr.amt || '') + '"></div>' +
       '<input class="ctl" id="saWhat" placeholder="What or where" autocomplete="off" aria-label="What or where" value="' + esc(dr.what || '') + '">' +
       '<select class="ctl" id="saCat" aria-label="Category"><option value="">Category\u2026</option>' + spCats().map(c => '<option' + (c === dr.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
@@ -10090,9 +10138,11 @@ body.applocked .app { visibility: hidden; }
     if (!what) { $('#saWhat').focus(); toast('What was it for?'); return; }
     const cat = $('#saCat').value; if (!cat) { $('#saCat').focus(); toast('Pick a category'); return; }
     snapshot(); ui.spVia = $('#saVia').value; ui.spCur = $('#saCur').value;
-    newTask({ type: 'spend', title: what.charAt(0).toUpperCase() + what.slice(1), amt, cur: ui.spCur, cat, day: $('#saDay').value || todayISO(), kind: 'out', via: ui.spVia });
+    const kind = $('#saKind') && $('#saKind').value === 'in' ? 'in' : 'out', from = spDraft().from;
+    newTask(Object.assign({ type: 'spend', title: what.charAt(0).toUpperCase() + what.slice(1), amt, cur: ui.spCur, cat, day: $('#saDay').value || todayISO(), kind, via: ui.spVia }, from && from.key ? { key: from.key } : {}));
+    if (from) { const m = taskById(from.id); if (m && from.person) { clearReminder(m); S.tasks = S.tasks.filter(x => x !== m); } } // a business text hides itself by its key; a person's text is cleared
     if (ui.spCatPicked) spSetCfg({ cats: Object.assign({}, spCfg().cats, { [what.toLowerCase()]: cat }) }); // you chose it: next time it's guessed
-    ui.spCatPicked = false; try { localStorage.removeItem(SP_DRAFT); } catch (e) { } save(); render(); toast('Added ' + what.charAt(0).toUpperCase() + what.slice(1) + ', ' + spMoney(amt, ui.spCur), true);
+    ui.spCatPicked = false; try { localStorage.removeItem(SP_DRAFT); } catch (e) { } save(); render(); toast((kind === 'in' ? 'Credit added: ' : 'Added ') + what.charAt(0).toUpperCase() + what.slice(1) + ', ' + spMoney(amt, ui.spCur), true);
     setTimeout(() => { const a = $('#saAmt'); if (a) a.focus(); }, 30);
   }
   // How many bars the Spending chart shows, per Daily / Weekly / Monthly; the mouse wheel on the chart changes it (remembered on this device)
@@ -10100,7 +10150,7 @@ body.applocked .app { visibility: hidden; }
   function spZoom(by) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, def, hi] = SP_ZR[by]; const n = Number(z[by]) || def; return Math.min(hi, Math.max(lo, n)); }
   function spSetZoom(by, n) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, , hi] = SP_ZR[by]; z[by] = Math.min(hi, Math.max(lo, n)); try { localStorage.setItem(SP_ZOOM, JSON.stringify(z)); } catch (e) { } return z[by]; }
   function renderSpend() {
-    const ym = spMonth(), cfg = spCfg(), all = spItems().filter(t => t.kind !== 'in');
+    const ym = spMonth(), cfg = spCfg(), all = spItems();
     let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></div>';
     html += spAddHtml();
     // New cards and accounts from the bank: yours or work?
@@ -10112,7 +10162,7 @@ body.applocked .app { visibility: hidden; }
     });
     const mine = all.filter(spMine), aed = t => spAed(t) !== null;
     const xs = mine.filter(t => (t.day || '').slice(0, 7) === ym);
-    const total = xs.filter(aed).reduce((a, t) => a + spAed(t), 0);
+    const total = xs.filter(aed).reduce((a, t) => a + spAed(t), 0), credits = -xs.filter(t => aed(t) && spIn(t)).reduce((a, t) => a + spAed(t), 0); const gross = total + credits; // percentages are of what was spent, before money back
     const curs = [...new Set(xs.filter(t => !aed(t)).map(t => t.cur))]; // currencies without a rate: shown apart
     // 6 months up to the one you're looking at
     const months = []; for (let i = 5; i >= 0; i--) months.push(spShiftMonth(ym, -i));
@@ -10120,10 +10170,10 @@ body.applocked .app { visibility: hidden; }
     const S6 = spSlots(range), mTot = m => range.filter(t => t.day.slice(0, 7) === m).reduce((a, t) => a + spAed(t), 0);
     const used = months.filter(m => mTot(m) > 0), avg = used.length ? used.reduce((a, m) => a + mTot(m), 0) / used.length : 0;
     const byCat = {}; xs.filter(aed).forEach(t => { byCat[t.cat || 'Other'] = (byCat[t.cat || 'Other'] || 0) + spAed(t); });
-    const cats = Object.entries(byCat).sort((a, b) => b[1] - a[1]);
-    html += '<div class="pcards sp-pcards"><div class="pcard"><small>Spent in ' + esc(spMonthName(ym)) + '</small><b>' + esc(spMoney(total)) + '</b><em>' + xs.length + ' item' + (xs.length === 1 ? '' : 's') + (curs.length ? ' · plus ' + curs.map(c => esc(spMoney(xs.filter(t => t.cur === c).reduce((a, t) => a + Number(t.amt || 0), 0), c))).join(', ') : '') + '</em></div>' +
+    const cats = Object.entries(byCat).filter(([, v]) => Math.abs(v) >= 0.005).sort((a, b) => b[1] - a[1]);
+    html += '<div class="pcards sp-pcards"><div class="pcard"><small>Spent in ' + esc(spMonthName(ym)) + '</small><b>' + esc(spMoney(total)) + '</b><em>' + xs.length + ' item' + (xs.length === 1 ? '' : 's') + (credits ? ' · after ' + esc(spMoney(credits)) + ' back' : '') + (curs.length ? ' · plus ' + curs.map(c => esc(spMoney(xs.filter(t => t.cur === c).reduce((a, t) => a + Number(t.amt || 0), 0), c))).join(', ') : '') + '</em></div>' +
       '<div class="pcard"><small>Monthly average</small><b>' + esc(spMoney(avg)) + '</b><em>' + (used.length ? 'over ' + used.length + ' month' + (used.length === 1 ? '' : 's') : 'not enough yet') + '</em></div>' +
-      '<div class="pcard"><small>Biggest category</small><b>' + esc(cats.length ? cats[0][0] : '—') + '</b><em>' + (cats.length && total ? esc(spMoney(cats[0][1])) + ' · ' + Math.round(cats[0][1] / total * 100) + '% of the month' : 'nothing yet') + '</em></div></div>';
+      '<div class="pcard"><small>Biggest category</small><b>' + esc(cats.length ? cats[0][0] : '—') + '</b><em>' + (cats.length && gross ? esc(spMoney(cats[0][1])) + ' · ' + Math.round(cats[0][1] / (gross || 1) * 100) + '% of the month' : 'nothing yet') + '</em></div></div>';
     // Chart: spending per day, week or month, stacked by category (same look as Payments)
     const by = ui.spBy || 'month', T0 = todayISO(), N = spZoom(by);
     // The chart ends today (this month) or on the last day of the month you're looking at, and reaches back N days, weeks or months (scroll on it to change N)
@@ -10156,6 +10206,9 @@ body.applocked .app { visibility: hidden; }
       buckets.forEach((bk, i) => {
         const x = L + cw * i + (cw - bw) / 2, cell = {};
         inB.filter(t => bk.test(t.day)).forEach(t => { const k = SB.grp(t.cat); cell[k] = (cell[k] || 0) + spAed(t); });
+        // money back in a category with nothing spent that day/week/month comes off the biggest ones, so the bar is the net amount
+        let back = 0; Object.keys(cell).forEach(k => { if (cell[k] < 0) { back -= cell[k]; delete cell[k]; } });
+        Object.keys(cell).sort((a, b) => cell[b] - cell[a]).forEach(k => { const c = Math.min(cell[k], back); cell[k] -= c; back -= c; });
         const present = SB.keys.filter(k => cell[k] > 0); let base = 0;
         present.forEach((k, j) => { const v = cell[k], hh = y(base) - y(base + v); g += '<path class="' + SB.slot(k) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1) + '"/>'; base += v; });
         if (bk.axis) g += '<text class="ax' + (bk.cur ? ' cur' : '') + '" x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(bk.axis) + '</text>';
@@ -10175,14 +10228,14 @@ body.applocked .app { visibility: hidden; }
     // This month by category: click one to see just those
     const slotOf = c => S6.keys.includes(c) ? S6.slot(c) : 's8', topC = cats.length ? cats[0][1] : 1;
     html += '<div class="section"><div class="section-head">' + esc(spMonthName(ym)) + ' by category</div><div class="sp-cats spt">' + cats.map(([c, v]) =>
-      '<button type="button" class="sp-cat' + (ui.spCat === c ? ' on' : '') + '" data-spcat="' + esc(c) + '"><span class="sp-cname"><i class="sw ' + slotOf(c) + '"></i>' + esc(c) + '</span><span class="sp-bar"><i class="' + slotOf(c) + '" style="width:' + Math.max(2, Math.round(v / topC * 100)) + '%"></i></span><span class="sp-pct">' + Math.round(v / (total || 1) * 100) + '%</span><span class="sp-amt">' + esc(spMoney(v)) + '</span></button>').join('') + '</div></div>';
+      '<button type="button" class="sp-cat' + (ui.spCat === c ? ' on' : '') + '" data-spcat="' + esc(c) + '"><span class="sp-cname"><i class="sw ' + slotOf(c) + '"></i>' + esc(c) + '</span><span class="sp-bar"><i class="' + slotOf(c) + '" style="width:' + (v > 0 ? Math.max(2, Math.round(v / (topC || 1) * 100)) : 0) + '%"></i></span><span class="sp-pct">' + (v > 0 ? Math.round(v / (gross || 1) * 100) + '%' : '') + '</span><span class="sp-amt' + (v < 0 ? ' in' : '') + '">' + (v < 0 ? '+ ' + esc(spMoney(-v)) + ' back' : esc(spMoney(v))) + '</span></button>').join('') + '</div></div>';
     // The list, by day
     const shown = xs.filter(t => !ui.spCat || (t.cat || 'Other') === ui.spCat).sort((a, b) => (b.day || '').localeCompare(a.day || '') || b.createdAt - a.createdAt);
     const days = [...new Set(shown.map(t => t.day))];
     html += '<div class="section"><div class="section-head">' + (ui.spCat ? esc(ui.spCat) + ' <button type="button" class="sect-act" data-spcat="">Show all</button>' : 'Every expense') + '</div>' + days.map(d => {
       const ds = shown.filter(t => t.day === d), tot = ds.filter(aed).reduce((a, t) => a + spAed(t), 0);
       return '<div class="sp-day"><div class="sp-dayhead"><span>' + esc(spDayLabel(d)) + '</span>' + (tot ? '<span>' + esc(spMoney(tot)) + '</span>' : '') + '</div>' + ds.map(t =>
-        '<button type="button" class="sp-row" data-spedit="' + esc(t.id) + '"><span class="sp-what"><b>' + esc(t.title) + '</b><small>' + esc(t.cat || 'Other') + (t.via ? ' · ' + esc(t.via) : '') + (t.note ? ' · ' + esc(t.note) : '') + '</small></span><span class="sp-amt">' + esc(spMoney(t.amt, t.cur)) + ((t.cur || 'AED') !== 'AED' && spAed(t) !== null ? '<small>\u2248 ' + esc(spMoney(spAed(t))) + '</small>' : '') + '</span></button>').join('') + '</div>';
+        '<button type="button" class="sp-row" data-spedit="' + esc(t.id) + '"><span class="sp-what"><b>' + esc(t.title) + '</b><small>' + (spIn(t) ? 'Credit · ' : '') + esc(t.cat || 'Other') + (t.via ? ' · ' + esc(t.via) : '') + (t.note ? ' · ' + esc(t.note) : '') + '</small></span><span class="sp-amt' + (spIn(t) ? ' in' : '') + '">' + (spIn(t) ? '+ ' : '') + esc(spMoney(t.amt, t.cur)) + ((t.cur || 'AED') !== 'AED' && spAed0(t) !== null ? '<small>\u2248 ' + esc(spMoney(spAed0(t))) + '</small>' : '') + '</span></button>').join('') + '</div>';
     }).join('') + '</div>';
     return { title: 'Spending', sub: '', actions: '', html };
   }
@@ -10191,6 +10244,7 @@ body.applocked .app { visibility: hidden; }
     const cfg = spCfg(), vias = spVias(cfg);
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">' + (t ? 'Edit' : 'Add spending') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<div class="field"><label for="spKind">Type</label><select class="ctl" id="spKind"><option value="out"' + (x.kind !== 'in' ? ' selected' : '') + '>Spent</option><option value="in"' + (x.kind === 'in' ? ' selected' : '') + '>Credit (refund, money back)</option></select></div>' +
       '<div class="field"><label for="spAmt">Amount</label><div style="display:flex;gap:8px"><select class="ctl" id="spCur" style="width:auto">' + ['AED', 'USD'].concat(['AED', 'USD'].includes(x.cur) ? [] : [x.cur]).map(c => '<option' + (c === x.cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="spAmt" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(x.amt) + '"></div></div>' +
       '<div class="field"><label for="spWhat">What or where</label><input class="ctl" id="spWhat" value="' + esc(x.title) + '" placeholder="Lunch, Carrefour…"></div>' +
       '<div class="field"><label for="spCatSel">Category</label><select class="ctl" id="spCatSel">' + spCats().concat(spCats().includes(x.cat) ? [] : [x.cat || 'Uncategorized']).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' + (t && t.key ? '<span class="hint">Changing it also sorts future texts from ' + esc(x.title) + '.</span>' : '') + '</div>' +
@@ -10210,7 +10264,7 @@ body.applocked .app { visibility: hidden; }
         spItems().forEach(o => { if (o !== t && o.key && !o.catHand && (o.title || '').toLowerCase() === what.toLowerCase()) o.cat = cat; });
       }
       if (t && cat !== t.cat) it.catHand = true;
-      Object.assign(it, { title: what, amt, cur: $('#spCur').value, cat, day: $('#spDay').value || todayISO(), kind: 'out', via: $('#spVia').value.trim(), note: $('#spNote').value.trim() });
+      Object.assign(it, { title: what, amt, cur: $('#spCur').value, cat, day: $('#spDay').value || todayISO(), kind: $('#spKind').value === 'in' ? 'in' : 'out', via: $('#spVia').value.trim(), note: $('#spNote').value.trim() });
       closeSheet(); save(); render(); toast(t ? 'Saved' : 'Added ' + what, true);
     };
     if (t) $('#spDel').onclick = () => {
@@ -10227,6 +10281,7 @@ body.applocked .app { visibility: hidden; }
       const a = e.target.closest('[data-spacct]'); if (a) { spSetAcct(a.dataset.spacct, a.dataset.who); return; }
       const ed = e.target.closest('[data-spedit]'); if (ed) { openSpendEdit(ed.dataset.spedit); return; }
       if (e.target.closest('[data-saadd]')) { spAddFromRow(); return; }
+      if (e.target.closest('[data-sanofrom]')) { try { localStorage.removeItem(SP_DRAFT); } catch (x) { } renderMain(); return; }
       if (e.target.closest('[data-spcats]')) { openSpendCats(); return; }
       const sb = e.target.closest('[data-spby]'); if (sb) { ui.spBy = sb.dataset.spby; renderMain(); return; }
       const go = e.target.closest('[data-spgo]'); if (go) { ui.spMonth = go.dataset.spgo; ui.spCat = null; renderMain(); return; }
@@ -10243,7 +10298,7 @@ body.applocked .app { visibility: hidden; }
       const el = $('#content'), st = el.scrollTop; renderMain(); el.scrollTop = st;
     }, { passive: false });
     $('#content').addEventListener('keydown', e => { if (ui.view === 'spend' && e.key === 'Enter' && e.target.closest && e.target.closest('.sp-addrow')) { e.preventDefault(); spAddFromRow(); } });
-    $('#content').addEventListener('change', e => { if (ui.view === 'spend' && e.target.id === 'saCat') ui.spCatPicked = true; if (ui.view === 'spend' && e.target.closest && e.target.closest('.sp-addrow')) spDraftSave(); });
+    $('#content').addEventListener('change', e => { if (ui.view === 'spend' && e.target.id === 'saCat') ui.spCatPicked = true; if (ui.view === 'spend' && e.target.id === 'saKind') e.target.closest('.sp-addrow').classList.toggle('credit', e.target.value === 'in'); if (ui.view === 'spend' && e.target.closest && e.target.closest('.sp-addrow')) spDraftSave(); });
     $('#content').addEventListener('input', e => { if (ui.view === 'spend' && e.target.closest && e.target.closest('.sp-addrow')) setTimeout(spDraftSave, 0); });
     // What you type guesses the category, until you pick one yourself
     $('#content').addEventListener('input', e => {

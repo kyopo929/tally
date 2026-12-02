@@ -1617,8 +1617,14 @@ body.onspend .qamode, body.onspend .qa-wrap { display: none; }
 .sa-amt { display: flex; gap: 6px; min-width: 0; }
 .sa-amt #saCur { width: 76px; flex: none; padding-left: 8px; padding-right: 4px; }
 .sa-amt #saAmt { flex: 1; min-width: 0; }
-.sp-addrow { grid-template-columns: 200px 1.5fr 1fr 1fr 150px auto; }
+.sp-addrow { grid-template-columns: 100px 200px 1.5fr 1fr 1fr 150px auto; }
 @media (max-width: 760px) { .sp-addrow { grid-template-columns: 1fr 1fr; } }
+/* Credit (refund, money back): the row turns green so it's clear it counts against spending */
+.sp-addrow.credit { border-color: #2a9d8f; box-shadow: 0 0 0 1px #2a9d8f inset, var(--shadow); }
+.sp-addrow.credit #saKind { color: #2a9d8f; font-weight: 600; }
+.sp-from { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; font-size: 13px; color: var(--muted); }
+.sp-from svg { width: 14px; height: 14px; }
+.ico-texts { color: #2856c7; }
 .sp-amt small { display: block; text-align: right; color: var(--muted); font-weight: 400; font-size: 11.5px; }
 .sp-top .chipbtn:not(.solid) { margin-left: auto; }
 .sc-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
