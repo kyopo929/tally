@@ -5721,7 +5721,7 @@ body.applocked .app { visibility: hidden; }
       '<div class="field"><label for="siEmail">Email</label><input class="ctl" type="email" id="siEmail" autocomplete="email" placeholder="you@example.com"></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="siSend">Email me a sign-in link</button><span class="hint" id="siMsg"></span></div>' +
       '<div id="siStep2" hidden><div class="steps-note"><b>Next:</b><ol><li>Open the email from Supabase and click <b>Sign in</b>.</li><li>A Tally tab opens in your browser. Answer the question it asks, then close that tab.</li><li>Come back to this window. It signs in by itself within a few seconds.</li></ol></div>' +
-      '<button type="button" class="linkbtn" id="siHaveCode">Got a 6-digit code instead?</button><div id="siCodeBox" hidden><div class="field"><label for="siCode">Code</label><input class="ctl" id="siCode" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="123456"></div>' +
+      '<button type="button" class="linkbtn" id="siHaveCode">In the Android app, or got a code? Paste it here</button><div id="siCodeBox" hidden><div class="field"><label for="siCode">Sign-in link or code</label><input class="ctl" id="siCode" autocomplete="one-time-code" placeholder="Paste the Sign in link (touch and hold it → Copy link address)"></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="siVerify">Sign in</button><span class="hint" id="siMsg2"></span></div></div></div></div></div>';
     el.hidden = false; $('#siEmail').focus();
     const send = async () => {
@@ -5731,12 +5731,21 @@ body.applocked .app { visibility: hidden; }
       const { error } = await sync.client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
       if (error) { msg.textContent = error.message; return; }
       msg.textContent = 'Sent to ' + email + '.'; $('#siStep2').hidden = false; waitForLinkSignIn();
+      if (NATIVE_LN || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) $('#siCodeBox').hidden = false; // Android app: the link opens Chrome, so paste it here
     };
     const verify = async () => {
       const email = $('#siEmail').value.trim(), token = $('#siCode').value.replace(/\s/g, ''), msg = $('#siMsg2');
-      if (!token) { msg.textContent = 'Enter the code from the email.'; return; }
+      if (!token) { msg.textContent = 'Paste the link or enter the code from the email.'; return; }
+      // A pasted Sign in link (the Android app can't receive the link itself): verify its token here instead of in a browser tab.
+      let args = { email, token, type: 'email' };
+      if (/token=/.test(token)) {
+        let u = null; try { u = new URL(token); } catch (e) { }
+        const th = u && u.searchParams.get('token');
+        if (!th) { msg.textContent = 'That doesn’t look like the whole link. Copy it again.'; return; }
+        args = { token_hash: th, type: u.searchParams.get('type') || 'email' };
+      }
       msg.textContent = 'Checking…';
-      const { data, error } = await sync.client.auth.verifyOtp({ email, token, type: 'email' });
+      const { data, error } = await sync.client.auth.verifyOtp(args);
       if (error) { msg.textContent = error.message.includes('expired') || error.message.includes('invalid') ? 'That code didn’t work. Check it or send a new one.' : error.message; return; }
       closeSheet(); if (data && data.user) onSignedIn(data.user);
     };
