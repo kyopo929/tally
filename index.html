@@ -1702,7 +1702,26 @@ body.applocked .app { visibility: hidden; }
 .ins-row.ins-bad .sp-what small { color: var(--danger); }
 .ins-row.ins-soon { border-left: 3px solid #d97706; }
 .ins-years, .ins-hist { display: flex; flex-direction: column; gap: 2px; }
-.ins-years > div, .ins-hist > div { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; }
+.ins-years > div, .ins-hist > div, .ins-yr, .ins-histtot { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; }
+.ins-yr { width: 100%; text-align: left; border-radius: 8px; }
+.ins-yr:hover, .ins-yr.on { background: var(--hover); }
+.ins-yr svg { width: 12px; height: 12px; align-self: center; transition: transform .15s; transform: rotate(-90deg); }
+.ins-yr.on svg { transform: none; }
+.ins-years > .ins-yrlist { display: flex; flex-direction: column; align-items: stretch; gap: 0; padding: 0; margin: 2px 0 10px 22px; border-left: 2px solid var(--line); }
+.ins-yrlist span { font-weight: 500; }
+.ins-yrlist small { flex: none !important; }
+.ins-yrlist .ins-chg { min-width: 52px; text-align: right; }
+.ins-yrlist button { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; padding: 5px 10px; border-radius: 6px; }
+.ins-yrlist button:hover { background: var(--hover); }
+.ins-yrlist span { flex: 1; min-width: 0; }
+.ins-yrlist em, .ins-hist em { font-style: normal; color: var(--muted); font-size: 12px; }
+.ins-yrlist small { color: var(--muted); font-size: 12px; }
+.ins-chg { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ins-chg.up { color: var(--danger); }
+.ins-chg.down { color: #2a9d8f; }
+.ins-histtot { border-top: 1px solid var(--line); margin-top: 4px; font-weight: 600; }
+.ins-histtot span { flex: 1; }
+.ins-yearrow { display: flex; gap: 6px; margin-top: 6px; }
 .ins-years span { font-weight: 600; min-width: 48px; }
 .ins-years small { flex: 1; color: var(--muted); font-size: 12px; }
 .ins-hist span { flex: 1; color: var(--muted); }
@@ -6892,7 +6911,7 @@ body.applocked .app { visibility: hidden; }
       const lim = tab === 'all' ? (ui.payLimit || 200) : Infinity;
       if (tab === 'topay') { // group a payroll's lines into one row
         const runs = new Map(), loose = []; xs.forEach(x => { if (x.p.run) { if (!runs.has(x.p.run)) runs.set(x.p.run, []); runs.get(x.p.run).push(x); } else loose.push(x); });
-        [...runs].sort((a, b) => (b[1].every(x => isSched(x.p)) - a[1].every(x => isSched(x.p)))).forEach(([name, rs]) => { // scheduled payrolls first html += '<div class="pnext"><div><b>Payroll ' + esc(name) + '</b><span class="psub">' + rs.length + ' people · AED ' + money(payTotal(rs)) + ' · ' + (rs.every(x => isSched(x.p)) ? '<b class="schedtxt">scheduled for ' + esc(payDate(rs[0].p.date)) + '</b>' : 'pay date ' + esc(payDate(rs[0].p.date))) + '</span></div><button type="button" class="chipbtn" data-paybasket="' + esc(name) + '">Edit basket</button>' + (rs.every(x => isSched(x.p)) ? '' : '<button type="button" class="chipbtn" data-payrunall="' + esc(name) + '" data-to="sched">Schedule for ' + esc(payDate(rs[0].p.date)) + '</button>') + '<button type="button" class="chipbtn solid" data-payrunall="' + esc(name) + '" data-to="paid">Mark all paid</button></div>' +
+        [...runs].sort((a, b) => (b[1].every(x => isSched(x.p)) - a[1].every(x => isSched(x.p)))).forEach(([name, rs]) => { // scheduled payrolls first html += '<div class="pnext"><div><b>Payroll ' + esc(name) + '</b><span class="psub">' + rs.length + ' people · AED ' + money(payTotal(rs)) + ' · ' + (rs.every(x => isSched(x.p)) ? '<b class="schedtxt">scheduled for ' + esc(payDate(rs[0].p.date)) + '</b>' : 'pay date ' + esc(payDate(rs[0].p.date))) + '</span></div><button type="button" class="chipbtn" data-paybasket="' + esc(name) + '">Edit basket</button>' + (rs.every(x => isSched(x.p)) ? '<button type="button" class="chipbtn" data-payrunall="' + esc(name) + '" data-to="req" title="Not set up at the bank after all: back to Pending to keep working on it">Unschedule</button>' : '<button type="button" class="chipbtn" data-payrunall="' + esc(name) + '" data-to="sched">Schedule for ' + esc(payDate(rs[0].p.date)) + '</button>') + '<button type="button" class="chipbtn solid" data-payrunall="' + esc(name) + '" data-to="paid">Mark all paid</button></div>' +
           '<div class="plist prunlines">' + payOrder(rs).map(x => payRow(x, { why: true, rdrag: true })).join('') + '</div>'; });
         xs = loose.slice().sort((a, b) => (isSched(b.p) - isSched(a.p)) || (isSched(a.p) ? (a.p.date || '').localeCompare(b.p.date || '') : 0) || (a.p.order ?? 1e9) - (b.p.order ?? 1e9) || (b.p.date || '').localeCompare(a.p.date || '')); // your dragged order; new ones after, newest first
       }
@@ -10347,12 +10366,17 @@ body.applocked .app { visibility: hidden; }
     const n = insDaysLeft(t);
     return (n < 0 ? 'Expired ' + insDate(t.exp) + ' · ' + (-n) + ' day' + (n === -1 ? '' : 's') + ' ago' : 'Expires ' + insDate(t.exp) + ' · ' + (n === 0 ? 'today' : 'in ' + n + ' day' + (n === 1 ? '' : 's')));
   }
-  // Each year's cost: a policy's cost goes to the year it started (a year before it expires)
+  // A person's policy years, newest first: { from, exp, cost, now } (from = a year before it expires)
+  const insPeriods = t => [].concat(t.hist || [], t.exp ? [{ exp: t.exp, cost: t.cost, now: !t.left }] : []).filter(p => p.exp).map(p => Object.assign({ from: insYear(p.exp, -1) }, p, { cost: Number(p.cost) || 0 })).sort((a, b) => b.exp.localeCompare(a.exp));
+  const insPct = (a, b) => b > 0 ? Math.round((a - b) / b * 1000) / 10 : null;
+  const insChg = pct => pct === null || !isFinite(pct) ? '' : '<span class="ins-chg' + (pct > 0 ? ' up' : pct < 0 ? ' down' : '') + '">' + (pct > 0 ? '+' : '') + pct + '%</span>';
+  // Each year's cost: a policy's cost goes to the year it started (a year before it expires). Each year lists who it was for.
   function insByYear() {
     const y = {};
-    insItems().forEach(t => [].concat(t.hist || [], t.exp ? [{ exp: t.exp, cost: t.cost }] : []).forEach(p => {
-      if (!p.exp || !(Number(p.cost) > 0)) return;
-      const k = insYear(p.exp, -1).slice(0, 4); y[k] = y[k] || { cost: 0, n: 0 }; y[k].cost += Number(p.cost); y[k].n++;
+    insItems().forEach(t => insPeriods(t).forEach((p, i, ps) => {
+      if (!(p.cost > 0)) return;
+      const k = p.from.slice(0, 4); y[k] = y[k] || { cost: 0, n: 0, rows: [] }; y[k].cost += p.cost; y[k].n++;
+      const prev = ps[i + 1]; y[k].rows.push({ t, p, pct: prev ? insPct(p.cost, prev.cost) : null });
     }));
     return Object.entries(y).sort((a, b) => b[0].localeCompare(a[0]));
   }
@@ -10385,7 +10409,11 @@ body.applocked .app { visibility: hidden; }
       '<div class="pcard"><small>To renew</small><b>' + due.length + '</b><em>' + (bad.length ? bad.length + ' expired · ' : '') + 'next ' + INS_DAYS + ' days</em></div></div>';
     const sec = (title, xs) => xs.length ? '<div class="sp-day"><div class="sp-dayhead"><span>' + title + ' (' + xs.length + ')</span><span>' + esc(insMoney(xs.reduce((a, t) => a + (Number(t.cost) || 0), 0))) + '</span></div>' + xs.map(insRow).join('') + '</div>' : '';
     h += sec('Expired', bad) + sec('Expiring in the next ' + INS_DAYS + ' days', soon) + sec('Covered', ok);
-    if (years.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Cost by year (the year each policy started)</span></div><div class="ins-years">' + years.map(([y, v]) => '<div><span>' + y + '</span><small>' + v.n + ' ' + (v.n === 1 ? 'policy' : 'policies') + '</small><b>' + esc(insMoney(v.cost)) + '</b></div>').join('') + '</div></div>';
+    if (years.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Cost by year (the year each policy started) · click a year</span></div><div class="ins-years">' + years.map(([y, v]) => {
+      const open = ui.insYear === y;
+      return '<button type="button" class="ins-yr' + (open ? ' on' : '') + '" data-insyear="' + y + '" aria-expanded="' + open + '">' + I.chev + '<span>' + y + '</span><small>' + v.n + ' ' + (v.n === 1 ? 'policy' : 'policies') + '</small><b>' + esc(insMoney(v.cost)) + '</b></button>' +
+        (open ? '<div class="ins-yrlist">' + v.rows.sort((a, b) => b.p.cost - a.p.cost).map(r => '<button type="button" data-insedit="' + esc(r.t.id) + '"><span>' + esc(r.t.title) + (r.t.left ? ' <em>(removed)</em>' : '') + '</span><small>' + esc(insDate(r.p.from)) + ' to ' + esc(insDate(r.p.exp)) + '</small>' + (insChg(r.pct) || '<span class="ins-chg"></span>') + '<b>' + esc(insMoney(r.p.cost)) + '</b></button>').join('') + '</div>' : '');
+    }).join('') + '</div></div>';
     if (gone.length) { const shown = ui.showDone.insgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="insgone" aria-expanded="' + shown + '">' + I.chev + 'Removed <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(insRow).join('') : '') + '</div>'; }
     if (!insItems().length) h += empty('No one here yet', 'Add each person with their expiry date and yearly cost, or paste your list from Excel.');
     return { title: 'Insurance', sub: 'Staff health insurance', actions: '', html: h };
@@ -10399,7 +10427,7 @@ body.applocked .app { visibility: hidden; }
   function openInsEdit(id, renew) {
     const t = taskById(id); if (!t) return;
     const el = $('#sheet'), nextExp = t.exp ? insYear(t.exp, 1) : insYear(todayISO(), 1);
-    const hist = (t.hist || []).slice().sort((a, b) => b.exp.localeCompare(a.exp));
+    const per = insPeriods(t), paid = per.reduce((a, p) => a + p.cost, 0);
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="insTitle"><div class="sheet-head"><h2 id="insTitle">' + (renew ? 'Renew ' + esc(t.title) : esc(t.title)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       (renew ? '<p class="hint">Now covered to ' + esc(insDate(t.exp)) + (t.cost ? ' at ' + esc(insMoney(t.cost)) : '') + '. That year is kept in the history.</p>' +
         '<div class="field"><label for="inExp">New expiry date</label><input class="ctl" id="inExp" type="date" value="' + esc(nextExp) + '"></div>' +
@@ -10409,7 +10437,9 @@ body.applocked .app { visibility: hidden; }
         '<div class="field"><label for="inExp">Expiry date</label><input class="ctl" id="inExp" type="date" value="' + esc(t.exp || '') + '"></div>' +
         '<div class="field"><label for="inCost">Cost a year (AED)</label><input class="ctl" id="inCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(t.cost || '') + '"></div>' +
         '<div class="field"><label for="inNote">Note</label><input class="ctl" id="inNote" value="' + esc(t.note || '') + '" placeholder="Policy number, insurer…"></div>' +
-        (hist.length ? '<div class="field"><label>Earlier years</label><div class="ins-hist">' + hist.map(p => '<div><span>To ' + esc(insDate(p.exp)) + '</span><b>' + esc(insMoney(p.cost)) + '</b></div>').join('') + '</div></div>' : '') +
+        (per.length ? '<div class="field"><label>Cost by year</label><div class="ins-hist">' + per.map((p, i) => '<div><span>' + esc(insDate(p.from)) + ' to ' + esc(insDate(p.exp)) + (p.now ? ' <em>(now)</em>' : '') + '</span>' + (per[i + 1] ? insChg(insPct(p.cost, per[i + 1].cost)) : '') + '<b>' + esc(insMoney(p.cost)) + '</b></div>').join('') +
+          (per.length > 1 ? '<div class="ins-histtot"><span>Total, ' + per.length + ' years</span><b>' + esc(insMoney(paid)) + '</b></div>' : '') + '</div>' +
+          '<button type="button" class="linkbtn" id="inAddYear">Add an earlier year</button><div id="inYearRow" hidden class="ins-yearrow"><input class="ctl" id="inYExp" type="date" title="That year’s expiry date"><input class="ctl" id="inYCost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cost (AED)"><button type="button" class="chipbtn" id="inYSave">Add</button></div></div>' : '') +
         '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="inSave">Save</button>' +
         (t.left ? '<button type="button" class="chipbtn" id="inBack">Put back</button><button type="button" class="chipbtn danger" id="inDel">Delete for good</button>'
           : '<button type="button" class="chipbtn" id="inRenew">Renew</button><button type="button" class="chipbtn danger" id="inLeft" title="They’re no longer covered. Kept under Removed, so past costs still count.">Remove</button>') + '</div>') +
@@ -10421,6 +10451,14 @@ body.applocked .app { visibility: hidden; }
       snapshot(); if (t.exp) t.hist = (t.hist || []).concat({ exp: t.exp, cost: Number(t.cost) || 0 });
       t.exp = exp; t.cost = Number($('#inCost').value) || 0; done('Renewed ' + t.title + ' to ' + insDate(exp));
     }; return; }
+    if ($('#inAddYear')) {
+      $('#inAddYear').onclick = () => { $('#inYearRow').hidden = false; $('#inYExp').value = per.length ? insYear(per[per.length - 1].exp, -1) : ''; $('#inYCost').focus(); };
+      $('#inYSave').onclick = () => {
+        const exp = $('#inYExp').value, cost = Number($('#inYCost').value); if (!exp || !(cost > 0)) { toast('Enter that year’s expiry date and cost'); return; }
+        if (t.exp && exp >= t.exp) { toast('Pick a date before the current expiry'); return; }
+        snapshot(); t.hist = (t.hist || []).filter(p => p.exp !== exp).concat({ exp, cost }); save(); render(); openInsEdit(id); toast('Added the year to ' + insDate(exp));
+      };
+    }
     $('#inSave').onclick = () => { snapshot(); t.title = $('#inName').value.trim() || t.title; t.exp = $('#inExp').value || ''; t.cost = Number($('#inCost').value) || 0; t.note = $('#inNote').value.trim(); done('Saved'); };
     if (t.left) {
       $('#inBack').onclick = () => { snapshot(); delete t.left; done(t.title + ' is back'); };
@@ -10469,6 +10507,7 @@ body.applocked .app { visibility: hidden; }
       const rn = e.target.closest('[data-insrenew]'); if (rn) { e.stopPropagation(); openInsEdit(rn.dataset.insrenew, true); return; }
       const ed = e.target.closest('[data-insedit]'); if (ed) { openInsEdit(ed.dataset.insedit); return; }
       if (ui.view !== 'insure') return;
+      const yr = e.target.closest('[data-insyear]'); if (yr) { ui.insYear = ui.insYear === yr.dataset.insyear ? null : yr.dataset.insyear; renderMain(); return; }
       if (e.target.closest('[data-insadd]')) { insAdd(); return; }
       if (e.target.closest('[data-inspaste]')) { openInsPaste(); return; }
       if (e.target.closest('[data-inscopy]')) {
