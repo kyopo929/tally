@@ -14,7 +14,8 @@ function holidaysFor(req) {
 // RULE for anything new that isn't part of the base: give it a feature name here and check it in the app
 // (like PAY_ON / SP_ON / KO_ON in src/app.js), so copies never show it.
 // 'texts': the Texts page under More. 'nopopups': reminders never pop up (no in-app pop-up, no phone or Windows notification); they're seen in My Day.
-const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups'];
+// 'insurance': staff health insurance tracker under More.
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();

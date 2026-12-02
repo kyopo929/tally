@@ -1679,3 +1679,18 @@ body.applocked .app { visibility: hidden; }
 .hl-br { color: var(--muted); opacity: .55; }
 .sp-avg .sp-zoomhint { float: right; opacity: .75; }
 .ko-item .ko-backbtn { align-self: center; margin-right: 4px; }
+
+/* Insurance (More → Insurance) */
+.ico-ins { color: #c2410c; }
+.ins-addrow { grid-template-columns: 1.6fr 1fr 170px auto; }
+@media (max-width: 760px) { .ins-addrow { grid-template-columns: 1fr 1fr; } .ins-addrow #iaName { grid-column: 1 / -1; } }
+.ins-row .chipbtn { flex: none; }
+.ins-row.ins-bad { border-left: 3px solid var(--danger); }
+.ins-row.ins-bad .sp-what small { color: var(--danger); }
+.ins-row.ins-soon { border-left: 3px solid #d97706; }
+.ins-years, .ins-hist { display: flex; flex-direction: column; gap: 2px; }
+.ins-years > div, .ins-hist > div { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; }
+.ins-years span { font-weight: 600; min-width: 48px; }
+.ins-years small { flex: 1; color: var(--muted); font-size: 12px; }
+.ins-hist span { flex: 1; color: var(--muted); }
+.ins-years b, .ins-hist b { font-variant-numeric: tabular-nums; }
