@@ -13,7 +13,8 @@ function holidaysFor(req) {
 // Copies (Byron's and any other) always get none of them: there is no setting that turns them on.
 // RULE for anything new that isn't part of the base: give it a feature name here and check it in the app
 // (like PAY_ON / SP_ON / KO_ON in src/app.js), so copies never show it.
-const ORIGINAL_ONLY = ['payments', 'korean', 'spending'];
+// 'texts': the Texts page under More. 'nopopups': reminders never pop up (no in-app pop-up, no phone or Windows notification); they're seen in My Day.
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();

@@ -21,6 +21,12 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 ## Copies stay bare bones
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
+## December 2, 2026 changes
+- No reminder pop-ups (original site only, feature `nopopups` in `api/_cfg.js`): no in-app pop-up, no chime, no phone or Windows notifications. Each device unsubscribes from web push and cancels the Android app's scheduled alarms the next time Tally opens there. Reminders are seen in My Day. The reminder lines in Settings are hidden. Copies keep reminders as before.
+- **Texts** page under More (original site only, feature `texts`): every text still waiting (Messages to answer, Other texts) in one place. Each text: Replied / Make a task / **Add to spending** / remove. The same buttons are on the texts in My Day.
+- Add to spending: opens Spending with the add row filled in from the text (amount, shop, date, Spent or Credit; bank texts read by `parseBank`, others by the first amount and words like "refund"). Adding it clears the text (a business text by its `key`, a person's text is removed). "Cancel" above the row drops the link.
+- Spending credits: the add row and the edit sheet have **Spent / Credit**. Credits (`kind:'in'`) count against spending everywhere: month total ("after AED … back"), categories, chart (a credit in a category with nothing spent comes off the biggest category), day totals. Card refund texts ("Refund of AED … with Credit Card ending …") from personal cards become credits by themselves, in the category of the original purchase. Money into an account (salary…) is still skipped.
+
 ## December 1, 2026 changes
 - Task steps can be edited: click a step's text in the task panel and type (Enter or click away saves, Esc undoes, emptying it deletes the step).
 - All tasks number (sidebar and page header) leaves out tasks due more than 7 days from now; the header says how many are later ("17 open · 30 later").
