@@ -3383,7 +3383,7 @@
       if (k.note) h += '<div class="ko-note">' + esc(k.note) + '</div>';
       h += koChips(c) + '</div>';
     }
-    h += '<div class="ko-meta">' + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span class="spacer"></span>' + (isNew && shown ? '<button type="button" class="linkbtn" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="linkbtn" data-koaside="' + c.id + '" title="Take it out of your reviews until you bring it back">Set aside</button><button type="button" class="linkbtn" data-koedit="' + c.id + '">Edit</button></div></div>';
+    h += '<div class="ko-meta">' + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span class="spacer"></span>' + (isNew && shown ? '<button type="button" class="linkbtn" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="linkbtn" data-koedit="' + c.id + '">Edit</button></div></div>';
     if (shown) koFillCard(c);
     if (!shown) h += '<div class="ko-acts">' + (isNew && !rev ? '<button type="button" class="chipbtn big" data-koknow="1">I know this <kbd>K</kbd></button>' : '') + (isNew ? '<button type="button" class="chipbtn big" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="chipbtn solid big" data-koshow="1">Show answer <kbd>Space</kbd></button></div>';
     else {
