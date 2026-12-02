@@ -21,6 +21,13 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 ## Copies stay bare bones
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
+## December 2, 2026 changes (2)
+- **Insurance** page under More (original site only, feature `insurance` in `api/_cfg.js`): staff health insurance, one item per person (`type:'ins'`: name, expiry `exp`, yearly cost `cost` in AED, `note`, `hist` of earlier years, `left` when removed).
+- Add a person in the row at the top, or **Paste a list** from Excel (name, date as month/day/year, cost; a name already there is updated). **Copy for Excel** copies everyone covered.
+- Sections: Expired, Expiring in the next 30 days, Covered (by expiry date), Cost by year (each policy counted in the year it started), Removed (folded; kept so past years still add up, with Put back / Delete for good).
+- **Renew** sets the next expiry (a year on) and the new cost; last year's period goes into the history shown in the person's sheet.
+- The reminder: anyone expired or expiring within 30 days shows in My Day under "Insurance to renew", with a Renew button, and as the count next to Insurance. No pop-ups.
+
 ## December 2, 2026 changes
 - No reminder pop-ups (original site only, feature `nopopups` in `api/_cfg.js`): no in-app pop-up, no chime, no phone or Windows notifications. Each device unsubscribes from web push and cancels the Android app's scheduled alarms the next time Tally opens there. Reminders are seen in My Day. The reminder lines in Settings are hidden. Copies keep reminders as before.
 - **Texts** page under More (original site only, feature `texts`): every text still waiting (Messages to answer, Other texts) in one place. Each text: Replied / Make a task / **Add to spending** / remove. The same buttons are on the texts in My Day.

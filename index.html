@@ -1693,6 +1693,21 @@ body.applocked .app { visibility: hidden; }
 .sp-avg .sp-zoomhint { float: right; opacity: .75; }
 .ko-item .ko-backbtn { align-self: center; margin-right: 4px; }
 
+/* Insurance (More → Insurance) */
+.ico-ins { color: #c2410c; }
+.ins-addrow { grid-template-columns: 1.6fr 1fr 170px auto; }
+@media (max-width: 760px) { .ins-addrow { grid-template-columns: 1fr 1fr; } .ins-addrow #iaName { grid-column: 1 / -1; } }
+.ins-row .chipbtn { flex: none; }
+.ins-row.ins-bad { border-left: 3px solid var(--danger); }
+.ins-row.ins-bad .sp-what small { color: var(--danger); }
+.ins-row.ins-soon { border-left: 3px solid #d97706; }
+.ins-years, .ins-hist { display: flex; flex-direction: column; gap: 2px; }
+.ins-years > div, .ins-hist > div { display: flex; align-items: baseline; gap: 10px; padding: 6px 10px; }
+.ins-years span { font-weight: 600; min-width: 48px; }
+.ins-years small { flex: 1; color: var(--muted); font-size: 12px; }
+.ins-hist span { flex: 1; color: var(--muted); }
+.ins-years b, .ins-hist b { font-variant-numeric: tabular-nums; }
+
 </style>
 </head>
 <body>
@@ -2883,6 +2898,8 @@ body.applocked .app { visibility: hidden; }
   const koOn = () => KO_ON && koSignedIn();
   const TX_ON = (((window.TALLY_CONFIG || {}).features) || []).includes('texts'); // Texts page under More: original site only (api/_cfg.js)
   const QUIET = (((window.TALLY_CONFIG || {}).features) || []).includes('nopopups'); // no reminder pop-ups or notifications (Dec 2, 2026): reminders are seen in My Day
+  const INS_ON = (((window.TALLY_CONFIG || {}).features) || []).includes('insurance'); // Insurance (staff health insurance) under More: original site only (api/_cfg.js)
+  const isIns = t => !!t && t.type === 'ins';
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   const COLORS = ['#2856c7', '#2a9d8f', '#d99100', '#c4372c', '#7b4fc9', '#3d8b37', '#d0559a', '#607089'];
 
@@ -2930,6 +2947,7 @@ body.applocked .app { visibility: hidden; }
     star: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M12 12.3l1 2 2.2.3-1.6 1.5.4 2.2-2-1-2 1 .4-2.2-1.6-1.5 2.2-.3z" fill="currentColor" stroke-width="1"/></svg>',
     meet: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0111 0"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.6 14.3a4.5 4.5 0 015 4.2"/></svg>',
     chat: '<svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-4.5 3.5V5.5z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
+    shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6l7-3z"/><path d="M12 9v6M9 12h6"/></svg>',
     wallet: '<svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><rect x="4" y="7.5" width="16" height="12" rx="2.5"/><path d="M16 13.5h.01"/></svg>',
     folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 012-2h4l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/></svg>'
   };
@@ -3461,6 +3479,7 @@ body.applocked .app { visibility: hidden; }
     payments: { title: 'Payments', icon: I.pay, cls: 'ico-pay' },
     spend: { title: 'Spending', icon: I.wallet, cls: 'ico-spend' },
     texts: { title: 'Texts', icon: I.chat, cls: 'ico-texts' },
+    insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
     korean: { title: 'Korean', icon: '<span class="ko-glyph" lang="ko">한</span>', cls: 'ico-ko' }
   };
   // "Later" on All tasks: due more than 7 days from today. Left out of the All tasks number.
@@ -3474,6 +3493,7 @@ body.applocked .app { visibility: hidden; }
     if (v === 'payments') return vault.key ? pays().filter(x => x.p.status === 'req' || x.p.status === 'ok').length : '';
     if (v === 'korean') return koCount();
     if (v === 'texts') return msgWaiting().length || '';
+    if (v === 'insure') return insDueList().length || '';
     if (v === 'trash') return S.trash.tasks.length + S.trash.lists.length;
     return '';
   }
@@ -3806,7 +3826,7 @@ body.applocked .app { visibility: hidden; }
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Payments, Spending and Korean sit folded under More, out of sight until you open it
-    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], koOn() ? ['korean'] : []));
+    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], koOn() ? ['korean'] : []));
     if (more.length) {
       const openMore = moreOpen() || (!ui.search && more.includes(ui.view));
       h += '<button type="button" class="nav-item quiet nav-more" data-moretoggle="1" aria-expanded="' + openMore + '"><span class="ico-all">' + I.dots + '</span><span class="label">More</span><span class="more-chev">' + I.chev + '</span></button>';
@@ -3944,7 +3964,7 @@ body.applocked .app { visibility: hidden; }
       const in3 = D.toISO(D.addDays(new Date(), 3));
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
-      html += msgSections('biz');
+      html += insMyDay() + msgSections('biz');
       html += section('Completed today', doneToday, { key: 'myday', showList: true });
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', 'Tap the sun on any task to add it here, or type "today" in the box above.') + html;
     } else if (v === 'upcoming') {
@@ -4016,6 +4036,9 @@ body.applocked .app { visibility: hidden; }
     } else if (v === 'spend') {
       if (!SP_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderSpend());
+    } else if (v === 'insure') {
+      if (!INS_ON) { ui.view = 'myday'; return renderMain(); }
+      ({ title, sub, html, actions } = renderInsurance());
     } else if (v === 'texts') {
       if (!TX_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderTexts());
@@ -4084,7 +4107,7 @@ body.applocked .app { visibility: hidden; }
     const onNotes = (paperView(v) || v === 'journal' || v === 'jlink') && !ui.search; if (v !== 'docs') ui.docSel = null;
     document.body.classList.toggle('onpay', v === 'payments' && !ui.search);
     const onKo = v === 'korean' && !ui.search; document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts') && !ui.search; document.body.classList.toggle('onspend', onSp);
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure') && !ui.search; document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
@@ -4903,7 +4926,7 @@ body.applocked .app { visibility: hidden; }
       const sc = e.target.closest('[data-scope]'); if (sc) { S.settings.scope = sc.dataset.scope; save(); if (ui.view.startsWith('list:') && !listInScope(listById(ui.view.slice(5)))) ui.view = 'myday'; render(); return; }
       const mb = e.target.closest('[data-menu]'); if (mb) { e.stopPropagation(); ui.menu = ui.menu && ui.menu.key === mb.dataset.menu ? null : { key: mb.dataset.menu, rect: mb.getBoundingClientRect() }; renderMenu(); return; }
       const gt = e.target.closest('[data-gtoggle]'); if (gt) { ui.collapsed[gt.dataset.gtoggle] = !ui.collapsed[gt.dataset.gtoggle]; renderSide(); return; }
-      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'texts', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
+      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'texts', 'insure', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
       const nl = e.target.closest('[data-newlist]'); if (nl) { ui.editing = { type: 'newlist', groupId: nl.dataset.newlist || null }; if (nl.dataset.newlist) ui.collapsed[nl.dataset.newlist] = false; renderSide(); return; }
       if (e.target.closest('#newGroup')) { ui.editing = { type: 'newgroup' }; renderSide(); return; }
       if (e.target.closest('#syncSignIn')) { openSignIn(); return; }
@@ -10273,6 +10296,156 @@ body.applocked .app { visibility: hidden; }
       S.tasks = S.tasks.filter(o => o !== t); closeSheet(); save(); render(); toast('Deleted', true);
     };
   }
+  /* ---------- Insurance (More → Insurance): staff health insurance, one item per person ----------
+     type:'ins' { title: name, exp: 'YYYY-MM-DD' (expiry), cost: yearly cost in AED, note, hist: [{ exp, cost }] earlier years, left: 'YYYY-MM-DD' when removed }
+     Removed people stay (folded) so the cost of past years still adds up. Due ones (expired or within INS_DAYS) show in My Day: no pop-ups. */
+  const INS_DAYS = 30;
+  const insItems = () => S.tasks.filter(isIns);
+  const insLive = () => insItems().filter(t => !t.left);
+  const insDaysLeft = t => t.exp ? Math.round((D.fromISO(t.exp) - D.fromISO(todayISO())) / 864e5) : null;
+  const insDue = t => !t.left && t.exp && insDaysLeft(t) <= INS_DAYS;
+  const insDueList = () => insLive().filter(insDue).sort((a, b) => a.exp.localeCompare(b.exp));
+  const insYear = (iso, n) => { const d = D.fromISO(iso); d.setFullYear(d.getFullYear() + n); return D.toISO(d); };
+  const insMoney = n => 'AED ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const insDate = iso => iso ? D.fromISO(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No expiry date';
+  function insWhen(t) {
+    if (!t.exp) return 'No expiry date';
+    const n = insDaysLeft(t);
+    return (n < 0 ? 'Expired ' + insDate(t.exp) + ' · ' + (-n) + ' day' + (n === -1 ? '' : 's') + ' ago' : 'Expires ' + insDate(t.exp) + ' · ' + (n === 0 ? 'today' : 'in ' + n + ' day' + (n === 1 ? '' : 's')));
+  }
+  // Each year's cost: a policy's cost goes to the year it started (a year before it expires)
+  function insByYear() {
+    const y = {};
+    insItems().forEach(t => [].concat(t.hist || [], t.exp ? [{ exp: t.exp, cost: t.cost }] : []).forEach(p => {
+      if (!p.exp || !(Number(p.cost) > 0)) return;
+      const k = insYear(p.exp, -1).slice(0, 4); y[k] = y[k] || { cost: 0, n: 0 }; y[k].cost += Number(p.cost); y[k].n++;
+    }));
+    return Object.entries(y).sort((a, b) => b[0].localeCompare(a[0]));
+  }
+  function insRow(t) {
+    const n = insDaysLeft(t), cls = t.left ? '' : n !== null && n < 0 ? ' ins-bad' : insDue(t) ? ' ins-soon' : '';
+    return '<button type="button" class="sp-row ins-row' + cls + '" data-insedit="' + esc(t.id) + '"><span class="sp-what"><b>' + esc(t.title) + '</b><small>' +
+      (t.left ? 'Removed ' + esc(insDate(t.left)) + (t.exp ? ' · was covered to ' + esc(insDate(t.exp)) : '') : esc(insWhen(t))) + (t.note ? ' · ' + esc(t.note) : '') + '</small></span>' +
+      (!t.left && insDue(t) ? '<span class="chipbtn" data-insrenew="' + esc(t.id) + '">Renew</span>' : '') +
+      '<span class="sp-amt">' + (t.cost ? esc(insMoney(t.cost)) + '<small>a year</small>' : '') + '</span></button>';
+  }
+  // My Day: who needs renewing (expired, or expiring within 30 days). This is the reminder.
+  function insMyDay() {
+    if (!INS_ON) return '';
+    const xs = insDueList(); if (!xs.length) return '';
+    return '<div class="section"><div class="section-head">Insurance to renew <span class="n">' + xs.length + '</span><button type="button" class="sect-act" data-view="insure">Open Insurance</button></div><div class="ins-list">' + xs.map(insRow).join('') + '</div></div>';
+  }
+  function renderInsurance() {
+    const live = insLive().sort((a, b) => (a.exp || '9999').localeCompare(b.exp || '9999') || a.title.localeCompare(b.title)), gone = insItems().filter(t => t.left).sort((a, b) => b.left.localeCompare(a.left));
+    const due = live.filter(insDue), ok = live.filter(t => !insDue(t)), bad = due.filter(t => insDaysLeft(t) < 0), soon = due.filter(t => insDaysLeft(t) >= 0);
+    const yearly = live.reduce((a, t) => a + (Number(t.cost) || 0), 0), years = insByYear();
+    let h = '<div class="sp-addrow ins-addrow">' +
+      '<input class="ctl" id="iaName" placeholder="Name" autocomplete="off">' +
+      '<input class="ctl" id="iaCost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cost a year (AED)">' +
+      '<input class="ctl" id="iaExp" type="date" title="Expiry date">' +
+      '<button type="button" class="chipbtn solid" data-insadd="1">' + I.plus + 'Add</button></div>' +
+      '<div class="sp-top"><span class="hint">Expiry date and the yearly cost. Renewing keeps last year’s cost.</span><span><button type="button" class="chipbtn" data-inspaste="1">Paste a list</button> <button type="button" class="chipbtn" data-inscopy="1">' + I.copy + 'Copy for Excel</button></span></div>' +
+      '<div class="pcards sp-pcards">' +
+      '<div class="pcard"><small>Covered</small><b>' + live.length + ' ' + (live.length === 1 ? 'person' : 'people') + '</b><em>' + (gone.length ? gone.length + ' removed' : '&nbsp;') + '</em></div>' +
+      '<div class="pcard"><small>Cost a year</small><b>' + esc(insMoney(yearly)) + '</b><em>everyone covered now</em></div>' +
+      '<div class="pcard"><small>To renew</small><b>' + due.length + '</b><em>' + (bad.length ? bad.length + ' expired · ' : '') + 'next ' + INS_DAYS + ' days</em></div></div>';
+    const sec = (title, xs) => xs.length ? '<div class="sp-day"><div class="sp-dayhead"><span>' + title + ' (' + xs.length + ')</span><span>' + esc(insMoney(xs.reduce((a, t) => a + (Number(t.cost) || 0), 0))) + '</span></div>' + xs.map(insRow).join('') + '</div>' : '';
+    h += sec('Expired', bad) + sec('Expiring in the next ' + INS_DAYS + ' days', soon) + sec('Covered', ok);
+    if (years.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Cost by year (the year each policy started)</span></div><div class="ins-years">' + years.map(([y, v]) => '<div><span>' + y + '</span><small>' + v.n + ' ' + (v.n === 1 ? 'policy' : 'policies') + '</small><b>' + esc(insMoney(v.cost)) + '</b></div>').join('') + '</div></div>';
+    if (gone.length) { const shown = ui.showDone.insgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="insgone" aria-expanded="' + shown + '">' + I.chev + 'Removed <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(insRow).join('') : '') + '</div>'; }
+    if (!insItems().length) h += empty('No one here yet', 'Add each person with their expiry date and yearly cost, or paste your list from Excel.');
+    return { title: 'Insurance', sub: 'Staff health insurance', actions: '', html: h };
+  }
+  function insAdd() {
+    const name = $('#iaName').value.trim(), cost = Number($('#iaCost').value), exp = $('#iaExp').value;
+    if (!name) { $('#iaName').focus(); toast('Enter a name'); return; }
+    snapshot(); newTask({ type: 'ins', title: name, cost: cost > 0 ? cost : 0, exp: exp || '', hist: [] });
+    save(); render(); toast('Added ' + name, true); setTimeout(() => { const a = $('#iaName'); if (a) a.focus(); }, 30);
+  }
+  function openInsEdit(id, renew) {
+    const t = taskById(id); if (!t) return;
+    const el = $('#sheet'), nextExp = t.exp ? insYear(t.exp, 1) : insYear(todayISO(), 1);
+    const hist = (t.hist || []).slice().sort((a, b) => b.exp.localeCompare(a.exp));
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="insTitle"><div class="sheet-head"><h2 id="insTitle">' + (renew ? 'Renew ' + esc(t.title) : esc(t.title)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      (renew ? '<p class="hint">Now covered to ' + esc(insDate(t.exp)) + (t.cost ? ' at ' + esc(insMoney(t.cost)) : '') + '. That year is kept in the history.</p>' +
+        '<div class="field"><label for="inExp">New expiry date</label><input class="ctl" id="inExp" type="date" value="' + esc(nextExp) + '"></div>' +
+        '<div class="field"><label for="inCost">Cost for the new year (AED)</label><input class="ctl" id="inCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(t.cost || '') + '"></div>' +
+        '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="inRenewSave">Renew</button></div>'
+      : '<div class="field"><label for="inName">Name</label><input class="ctl" id="inName" value="' + esc(t.title) + '"></div>' +
+        '<div class="field"><label for="inExp">Expiry date</label><input class="ctl" id="inExp" type="date" value="' + esc(t.exp || '') + '"></div>' +
+        '<div class="field"><label for="inCost">Cost a year (AED)</label><input class="ctl" id="inCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(t.cost || '') + '"></div>' +
+        '<div class="field"><label for="inNote">Note</label><input class="ctl" id="inNote" value="' + esc(t.note || '') + '" placeholder="Policy number, insurer…"></div>' +
+        (hist.length ? '<div class="field"><label>Earlier years</label><div class="ins-hist">' + hist.map(p => '<div><span>To ' + esc(insDate(p.exp)) + '</span><b>' + esc(insMoney(p.cost)) + '</b></div>').join('') + '</div></div>' : '') +
+        '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="inSave">Save</button>' +
+        (t.left ? '<button type="button" class="chipbtn" id="inBack">Put back</button><button type="button" class="chipbtn danger" id="inDel">Delete for good</button>'
+          : '<button type="button" class="chipbtn" id="inRenew">Renew</button><button type="button" class="chipbtn danger" id="inLeft" title="They’re no longer covered. Kept under Removed, so past costs still count.">Remove</button>') + '</div>') +
+      '</div></div>';
+    el.hidden = false; setTimeout(() => { const f = $(renew ? '#inCost' : '#inExp'); if (f) f.focus(); }, 30);
+    const done = msg => { closeSheet(); save(); render(); toast(msg, true); };
+    if (renew) { $('#inRenewSave').onclick = () => {
+      const exp = $('#inExp').value; if (!exp) { $('#inExp').focus(); toast('Pick the new expiry date'); return; }
+      snapshot(); if (t.exp) t.hist = (t.hist || []).concat({ exp: t.exp, cost: Number(t.cost) || 0 });
+      t.exp = exp; t.cost = Number($('#inCost').value) || 0; done('Renewed ' + t.title + ' to ' + insDate(exp));
+    }; return; }
+    $('#inSave').onclick = () => { snapshot(); t.title = $('#inName').value.trim() || t.title; t.exp = $('#inExp').value || ''; t.cost = Number($('#inCost').value) || 0; t.note = $('#inNote').value.trim(); done('Saved'); };
+    if (t.left) {
+      $('#inBack').onclick = () => { snapshot(); delete t.left; done(t.title + ' is back'); };
+      $('#inDel').onclick = () => { snapshot(); S.tasks = S.tasks.filter(o => o !== t); done('Deleted ' + t.title); };
+    } else {
+      $('#inRenew').onclick = () => openInsEdit(id, true);
+      $('#inLeft').onclick = () => { snapshot(); t.left = todayISO(); done('Removed ' + t.title + ' (kept under Removed)'); };
+    }
+  }
+  // Paste rows from Excel or Google Sheets: name, expiry, cost, in any order on the line. Dates like 02/24/27 are month/day/year.
+  function insParse(text) {
+    const out = [];
+    text.split(/\r?\n/).forEach(line => {
+      const cells = line.split(/\t|\s{2,}|,(?=\s*\S)(?![\d]{3}\b)/).map(c => c.trim()).filter(Boolean); if (!cells.length) return;
+      let name = '', exp = '', cost = 0;
+      cells.forEach(c => {
+        let m;
+        if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/.exec(c))) { const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]); exp = y + '-' + String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0'); }
+        else if ((m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(c))) exp = c;
+        else if (/^(AED\s*)?[\d,]+(\.\d+)?$/i.test(c)) cost = Number(c.replace(/[^\d.]/g, ''));
+        else if (!name && /[a-z]/i.test(c)) name = c;
+      });
+      if (name && !/^name$/i.test(name)) out.push({ name, exp, cost });
+    });
+    return out;
+  }
+  function openInsPaste() {
+    const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="ipTitle"><div class="sheet-head"><h2 id="ipTitle">Paste a list</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<p class="hint">Copy the rows in Excel (name, expiry date, yearly cost) and paste them here. Dates like 02/24/27 are read as month/day/year. A name that’s already here is updated.</p>' +
+      '<textarea class="ctl" id="ipText" rows="10" placeholder="Sadique Shaikh&#9;02/01/27&#9;7626.22"></textarea><div id="ipPrev" class="hint"></div>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="ipGo" disabled>Add</button></div></div></div>';
+    el.hidden = false; setTimeout(() => $('#ipText').focus(), 30);
+    const prev = () => { const r = insParse($('#ipText').value), have = new Set(insItems().map(t => t.title.toLowerCase())), upd = r.filter(x => have.has(x.name.toLowerCase())).length; $('#ipGo').disabled = !r.length; $('#ipPrev').textContent = r.length ? r.length + ' ' + (r.length === 1 ? 'person' : 'people') + (upd ? ' (' + upd + ' already here, will be updated)' : '') + (r.some(x => !x.exp) ? ' · ' + r.filter(x => !x.exp).length + ' without a date' : '') : ''; };
+    $('#ipText').oninput = prev;
+    $('#ipGo').onclick = () => {
+      const r = insParse($('#ipText').value); if (!r.length) return;
+      snapshot();
+      r.forEach(x => { const t = insItems().find(o => o.title.toLowerCase() === x.name.toLowerCase()); if (t) { if (x.exp) t.exp = x.exp; if (x.cost) t.cost = x.cost; delete t.left; } else newTask({ type: 'ins', title: x.name, exp: x.exp, cost: x.cost, hist: [] }); });
+      closeSheet(); save(); render(); toast('Added ' + r.length + ' ' + (r.length === 1 ? 'person' : 'people'), true);
+    };
+  }
+  function bindInsurance() {
+    $('#content').addEventListener('click', e => {
+      if (e.target.closest('[data-view="insure"]')) { setView('insure'); return; }
+      const rn = e.target.closest('[data-insrenew]'); if (rn) { e.stopPropagation(); openInsEdit(rn.dataset.insrenew, true); return; }
+      const ed = e.target.closest('[data-insedit]'); if (ed) { openInsEdit(ed.dataset.insedit); return; }
+      if (ui.view !== 'insure') return;
+      if (e.target.closest('[data-insadd]')) { insAdd(); return; }
+      if (e.target.closest('[data-inspaste]')) { openInsPaste(); return; }
+      if (e.target.closest('[data-inscopy]')) {
+        const rows = [['Name', 'Expiry', 'Cost a year (AED)', 'Note']].concat(insLive().sort((a, b) => (a.exp || '').localeCompare(b.exp || '')).map(t => [t.title, t.exp || '', t.cost || '', t.note || '']));
+        const txt = rows.map(r => r.join('\t')).join('\n');
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied ' + (rows.length - 1) + ' rows: paste into Excel'), () => toast('Couldn’t copy'));
+      }
+    });
+    $('#content').addEventListener('keydown', e => { if (ui.view === 'insure' && e.key === 'Enter' && e.target.closest('.ins-addrow')) { e.preventDefault(); insAdd(); } });
+  }
+
   function bindSpend() {
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'spend') return;
@@ -10542,7 +10715,7 @@ body.applocked .app { visibility: hidden; }
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }
