@@ -21,6 +21,9 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 ## Copies stay bare bones
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
+## December 2, 2026 changes (5)
+- Korean: Set aside is no longer on the study card (too easy to hit by mistake on the phone). It's in the card's Edit sheet.
+
 ## December 2, 2026 changes (4)
 - Payments → Pending: a scheduled payroll has **Unschedule** (back to Pending, to keep working on it). Edit basket → Save as pending does the same.
 - Insurance: click a year under Cost by year to see each person's policy that year (dates, cost, change on their year before). A person's sheet shows Cost by year (all their years, % change, total) and **Add an earlier year** to back-fill history.
