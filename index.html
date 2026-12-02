@@ -6878,7 +6878,8 @@ body.applocked .app { visibility: hidden; }
     let html = '<div class="ntabs ptabs" role="tablist">' + payTabs.map(([k, l]) => '<button type="button" role="tab" class="ntab" data-paytab="' + k + '" aria-selected="' + (tab === k) + '">' + l + (n[k] ? ' <span class="cnt">' + n[k] + '</span>' : '') + '</button>').join('') + '</div>';
     const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (extra || '') + '<span class="spacer"></span>' +
       (ui.paySel.size ? '<span class="psel">' + selTotal() + '</span><button type="button" class="chipbtn" data-paystatus="req">Mark pending</button><button type="button" class="danger-btn" data-paydelsel="1">Delete</button><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button>' : '') +
-      '<button type="button" class="chipbtn" data-paycopy="' + (ui.paySel.size ? 'sel' : tab) + '" title="Copies rows in your sheet’s columns: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes">Copy for Excel' + (ui.paySel.size ? ' (' + ui.paySel.size + ')' : '') + '</button></div>';
+      '<button type="button" class="chipbtn" data-paycopy="' + (ui.paySel.size ? 'sel' : tab) + '" title="Copies rows in your sheet’s columns: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes">Copy for Excel' + (ui.paySel.size ? ' (' + ui.paySel.size + ')' : '') + '</button>' +
+      (ui.paySel.size ? '' : (() => { const set = !!payCfg().xlDone, n = set ? xlNew().length : 0, up = set && xlUpTo(); return '<button type="button" class="chipbtn" data-paycopynew="1" title="Only the paid rows your shared Excel doesn’t have yet, then the Pending rows">Copy new' + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>' + (up ? '<button type="button" class="linkbtn xlupto" data-payxlupto="1" title="Change where your Excel is up to">Excel has up to ' + esc(xlDate(up)) + '</button>' : ''); })()) + '</div>';
     const selOnly = ui.paySel.size ? '<div class="paybar"><span class="psel">' + selTotal() + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paycopy="sel">Copy for Excel</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button></div>' : '';
     html = '<div class="pstick">' + html + (tab === 'runs' || tab === 'fc' || tab === 'spend' ? selOnly : bar()) + '</div>'; // frozen on top while you scroll
     if (tab === 'runs') html += renderPayroll(all);
@@ -7606,11 +7607,42 @@ body.applocked .app { visibility: hidden; }
     const dep = p.dir === 'in' || p.failed || p.twice ? p.amount : '', chk = p.dir === 'in' ? '' : p.amount;
     return [isPaid(p) || isSched(p) ? xlDate(p.date) : 'Pending', p.payee, p.check, p.site, p.what, dep, chk, XL_BAL, notes.join('; ')].map(v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ')).join('\t');
   }
+  // Rows with a date in the sheet (paid or scheduled) come first, in date order; Pending ones always go at the bottom
+  const xlDated = p => isPaid(p) || isSched(p);
+  const xlPend = xs => { const p = xs.filter(x => !xlDated(x.p)); return payOrder(p.filter(x => x.p.date)).concat(payOrder(p.filter(x => !x.p.date))); }; // pending: due-dated first, then no date
+  const xlOrder = xs => payOrder(xs.filter(x => xlDated(x.p))).concat(xlPend(xs));
+  function xlClip(rows, msg, then) {
+    if (!(navigator.clipboard && navigator.clipboard.writeText)) { toast('Copying isn’t available here.'); return; }
+    navigator.clipboard.writeText(rows.join('\r\n')).then(() => { if (then) then(); toast(msg); }, () => toast('Couldn’t copy. Try again.'));
+  }
   function payCopy(xs) {
-    const rows = payOrder(xs).map(x => payXlRow(x.p));
+    const rows = xlOrder(xs).map(x => payXlRow(x.p));
     if (!rows.length) { toast('Nothing to copy'); return; }
-    const done = () => toast(rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' copied. In Excel, click the Date cell of the first empty row and press Ctrl+V.');
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(rows.join('\r\n')).then(done, () => toast('Couldn’t copy. Try again.')); else toast('Copying isn’t available here.');
+    xlClip(rows, rows.length + ' row' + (rows.length === 1 ? '' : 's') + ' copied. In Excel, click the Date cell of the first empty row and press Ctrl+V.');
+  }
+  /* Copy new: only the dated rows that aren't in your Excel yet, then every Pending row at the bottom.
+     paycfg.xlDone = ids of rows already copied this way (synced, locked with the rest of Payments). */
+  const xlDoneSet = () => new Set(payCfg().xlDone || []);
+  const xlNew = () => { const d = xlDoneSet(); return pays().filter(x => xlDated(x.p) && !d.has(x.t.id)); };
+  function xlUpTo() { const d = xlDoneSet(); let m = ''; pays().forEach(x => { if (d.has(x.t.id) && (x.p.date || '') > m) m = x.p.date; }); return m; }
+  function payCopyNew() {
+    if (!payCfg().xlDone) { openXlUpTo(); return; }
+    const fresh = xlNew(), pend = pays().filter(x => !xlDated(x.p));
+    if (!fresh.length && !pend.length) { toast('Nothing new since your last copy'); return; }
+    const rows = payOrder(fresh).concat(xlPend(pend)).map(x => payXlRow(x.p));
+    xlClip(rows, (fresh.length ? fresh.length + ' new row' + (fresh.length === 1 ? '' : 's') : 'No new paid rows') + (pend.length ? ' + ' + pend.length + ' Pending' : '') + ' copied. In Excel, delete the old Pending rows at the bottom, click the first empty Date cell and press Ctrl+V.',
+      async () => { await setPayCfg({ xlDone: [...xlDoneSet()].concat(fresh.map(x => x.t.id)) }); renderMain(); });
+  }
+  // First time (or to fix it): everything paid up to this date is already in the Excel
+  function openXlUpTo() {
+    const last = xlUpTo() || pays().filter(x => xlDated(x.p) && x.p.date <= todayISO()).reduce((m, x) => x.p.date > m ? x.p.date : m, '');
+    $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="xlTitle"><div class="sheet-head"><h2 id="xlTitle">What’s already in your Excel?</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+      '<p>Copy new copies only the paid rows your Excel doesn’t have yet, then the Pending rows. Tell it where your Excel is up to:</p>' +
+      '<div class="field"><label for="xlUpTo">Everything paid up to and including</label><input class="ctl" type="date" id="xlUpTo" value="' + esc(last) + '"></div>' +
+      '<p class="hint">Rows dated after this count as new.</p>' +
+      '<div class="pform-acts"><button type="button" class="chipbtn solid" id="xlSet">Save</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
+    $('#sheet').hidden = false;
+    $('#xlSet').onclick = async () => { const d = $('#xlUpTo').value; await setPayCfg({ xlDone: pays().filter(x => xlDated(x.p) && d && x.p.date <= d).map(x => x.t.id) }); closeSheet(); renderMain(); toast('Saved. Copy new now copies what’s dated after ' + (d ? xlDate(d) : 'nothing') + '.'); };
   }
   const siteList = () => [...new Set(pays().map(x => x.p.site).filter(Boolean).concat(payCfg().roster.map(r => r.site).filter(Boolean)))].sort();
 
@@ -7752,7 +7784,7 @@ body.applocked .app { visibility: hidden; }
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
@@ -7797,6 +7829,8 @@ body.applocked .app { visibility: hidden; }
       if (d.paynext) { const t = taskById(d.paynext), p = t && payOf(t); if (p) set([{ p }], isPaid(p) ? 'req' : 'paid'); return; } // Scheduled or Pending → Paid now; Paid → Pending
       if (d.paystatus) { set(pays().filter(x => ui.paySel.has(x.t.id)), d.paystatus); ui.paySel = new Set(); renderMain(); return; }
       if (d.payrunall) { set(pays().filter(x => x.p.run === d.payrunall && !x.p.failed && !isPaid(x.p)), d.to); return; }
+      if (d.paycopynew) { payCopyNew(); return; }
+      if (d.payxlupto) { openXlUpTo(); return; }
       if (d.paycopy) { const all = pays(); payCopy(d.paycopy === 'sel' ? all.filter(x => ui.paySel.has(x.t.id)) : d.paycopy === 'run' ? all.filter(x => x.p.run === d.name) : payFilter(d.paycopy, all)); return; }
     });
     // Pending: drag a row to change the order (saved with the payment)

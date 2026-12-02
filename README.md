@@ -21,6 +21,10 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 ## Copies stay bare bones
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
+## December 2, 2026 changes (3)
+- Payments → Copy for Excel: rows with a date (Paid, Scheduled) first in date order, then every Pending row at the bottom (pending with a date first, then no date). No more Pending rows in between.
+- Payments → **Copy new**: only the paid/scheduled rows your shared Excel doesn't have yet, then the current Pending rows. In Excel: delete the old Pending rows at the bottom, click the first empty Date cell, Ctrl+V. The first time it asks where your Excel is up to (everything paid up to a date); the link "Excel has up to …" changes it. Copied ids are kept in `paycfg.xlDone` (locked and synced with the rest of Payments). A row edited after it was copied isn't copied again: fix it in Excel by hand.
+
 ## December 2, 2026 changes (2)
 - **Insurance** page under More (original site only, feature `insurance` in `api/_cfg.js`): staff health insurance, one item per person (`type:'ins'`: name, expiry `exp`, yearly cost `cost` in AED, `note`, `hist` of earlier years, `left` when removed).
 - Add a person in the row at the top, or **Paste a list** from Excel (name, date as month/day/year, cost; a name already there is updated). **Copy for Excel** copies everyone covered.
