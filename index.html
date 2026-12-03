@@ -3993,7 +3993,7 @@ body.applocked .app { visibility: hidden; }
     if (ui.search) {
       const q = ui.search.toLowerCase();
       const tq = q.replace(/^@/, '');
-      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'sidecfg' && t.type !== 'appcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
+      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'sidecfg' && t.type !== 'appcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
       const found = sortTasks(S.tasks.filter(t => !t.done && hit(t)));
       const doneFound = S.tasks.filter(t => t.done && hit(t)).sort((a, b) => b.doneAt - a.doneAt);
       title = 'Search'; sub = '\u201c' + ui.search + '\u201d';
@@ -10079,8 +10079,8 @@ body.applocked .app { visibility: hidden; }
   }
   // More → Texts: every text still waiting, in one place, to decide what each one becomes
   function renderTexts() {
-    const html = msgSections('all', true);
-    return { title: 'Texts', sub: 'Make a task, add to spending, or clear', actions: '', html: html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.') };
+    const html = msgSections('all', true), old = renderOldMsgs();
+    return { title: 'Texts', sub: 'Make a task, add to spending, or clear', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old };
   }
   // A text → the Spending add row, filled in from the text (amount, shop, money in or out, date). Adding it clears the text.
   function msgToSpend(t) {
@@ -10096,6 +10096,30 @@ body.applocked .app { visibility: hidden; }
     setTimeout(() => { const a = $(amt ? (what ? '#saCat' : '#saWhat') : '#saAmt'); if (a) a.focus(); }, 40);
     toast('Check it, pick a category, then Add. The text clears when you add it.');
   }
+  /* Cleared texts are kept 30 days (type:'msgold', one item per text, synced): Texts → "Cleared in the last 30 days" → Bring back.
+     Every way a text leaves the list goes through here: Remove, Replied, Clear all, Make a task, Top up, and the weekly tidy. */
+  const MSG_KEEP_DAYS = 30;
+  function archiveMsgs(t, ms, why) {
+    (ms || t.msgs || []).forEach(m => {
+      const id = 'mo-' + spHash(t.id + ':' + m.at); if (taskById(id)) return;
+      newTask({ id, type: 'msgold', title: t.name || t.title || 'Text', msgId: t.id, src: t.src || 'sms', from: t.from || '', name: t.name || '', person: !!t.person, at: m.at, text: m.text, why: why || 'Cleared', gone: Date.now(), createdAt: m.at });
+    });
+  }
+  function msgBack(o) {
+    let t = taskById(o.msgId);
+    if (t && isMsg(t)) { if (!(t.msgs || []).some(m => m.at === o.at)) t.msgs = (t.msgs || []).concat([{ at: o.at, text: o.text }]).sort((a, b) => a.at - b.at); }
+    else t = newTask({ id: o.msgId, type: 'msg', title: (o.person ? 'Reply to ' : '') + (o.name || 'Text'), src: o.src, from: o.from, name: o.name, person: o.person, msgs: [{ at: o.at, text: o.text }], last: o.at, createdAt: o.at });
+    t.keepUntil = Date.now() + 7 * 86400000; // not tidied away again straight off
+    const key = o.msgId + ':' + o.at;
+    if (SP_ON) { const cfg = spCfg(); if ((cfg.skipped || []).includes(key) || (cfg.toPay || []).some(x => x.k === key)) spSetCfg({ skipped: (cfg.skipped || []).filter(k => k !== key), toPay: (cfg.toPay || []).filter(x => x.k !== key) }); }
+    S.tasks = S.tasks.filter(x => x !== o);
+  }
+  function renderOldMsgs() {
+    const xs = S.tasks.filter(t => t.type === 'msgold').sort((a, b) => (b.gone || 0) - (a.gone || 0) || b.at - a.at); if (!xs.length) return '';
+    const shown = !!ui.showDone.msgold;
+    return '<div class="section"><div class="section-head"><button type="button" data-done-toggle="msgold" aria-expanded="' + shown + '">' + I.chev + 'Cleared in the last ' + MSG_KEEP_DAYS + ' days <span class="n">' + xs.length + '</span></button></div>' +
+      (shown ? '<div class="msgs">' + xs.slice(0, 300).map(o => '<div class="msg biz"><div class="msg-head">' + I.chat + '<b>' + esc(o.name || o.title) + '</b><span class="msg-when">' + esc(msgWhen(o.at)) + ' · ' + esc(o.why || 'Cleared') + '</span></div><div class="msg-text">' + linkText(o.text) + '</div><div class="msg-btns"><button type="button" class="chipbtn" data-msgback="' + esc(o.id) + '">' + I.restore + 'Bring back</button></div></div>').join('') + '</div>' : '') + '</div>';
+  }
   // A work text → Payments. Payments live on the computer only, so it waits in Spending's settings (synced) until Payments opens there.
   function msgToPay(t) {
     const live = msgWaiting().find(x => x.id === t.id) || t, m = (live.msgs || [])[(live.msgs || []).length - 1]; if (!m) return;
@@ -10106,13 +10130,14 @@ body.applocked .app { visibility: hidden; }
   function dropMsg(t, msg) {
     if (!t) return;
     snapshot(); clearReminder(t);
+    archiveMsgs(t, null, /replied/i.test(msg || '') ? 'Replied' : 'Removed');
     S.tasks = S.tasks.filter(x => x !== t);
     if (ui.msgOpen === t.id) ui.msgOpen = null;
     save(); render(); if (msg) toast(msg, true);
   }
   function msgToTask(t) {
     const lines = (t.msgs || []).map(m => msgWhen(m.at) + ': ' + m.text).join('\n');
-    snapshot(); clearReminder(t);
+    snapshot(); clearReminder(t); archiveMsgs(t, null, 'Made a task');
     const nt = newTask({ title: t.person ? t.title : 'Deal with text from ' + t.name, due: todayISO(), notes: msgSrc(t) + ' from ' + t.name + (t.from && t.from !== t.name ? ' (' + t.from + ')' : '') + '\n' + lines });
     S.tasks = S.tasks.filter(x => x !== t);
     ui.selected = nt.id; // opens it, so you can rename it or change the date
@@ -10128,9 +10153,11 @@ body.applocked .app { visibility: hidden; }
   }
   // Business texts go after a week; unanswered ones from people after 30 days
   function tidyMsgs() {
-    const now = Date.now(), old = S.tasks.filter(t => isMsg(t) && (t.src === 'wa' || t.src === 'kt' || (t.last || 0) < now - (t.person ? 30 : 7) * 86400000)); // WhatsApp and KakaoTalk were dropped (Nov 2026): texts only
-    if (!old.length) return;
-    S.tasks = S.tasks.filter(t => !old.includes(t)); save(); if (ui.view === 'myday' || ui.view === 'texts') renderMain();
+    const now = Date.now(), old = S.tasks.filter(t => isMsg(t) && (t.src === 'wa' || t.src === 'kt' || ((t.last || 0) < now - (t.person ? 30 : 7) * 86400000 && !((t.keepUntil || 0) > now)))); // WhatsApp and KakaoTalk were dropped (Nov 2026): texts only
+    const gone = S.tasks.filter(t => t.type === 'msgold' && (t.gone || 0) < now - MSG_KEEP_DAYS * 86400000);
+    if (!old.length && !gone.length) return;
+    old.forEach(t => archiveMsgs(t, null, 'Tidied after ' + (t.person ? 30 : 7) + ' days'));
+    S.tasks = S.tasks.filter(t => !old.includes(t) && !gone.includes(t)); save(); if (ui.view === 'myday' || ui.view === 'texts') renderMain();
   }
 
   // Settings → Texts in My Day: the private link for the phone, and how to set up MacroDroid
@@ -10238,7 +10265,8 @@ body.applocked .app { visibility: hidden; }
   }
   function bindMsgs() {
     $('#content').addEventListener('click', e => {
-      if (e.target.closest('[data-msgclear]')) { const xs = S.tasks.filter(t => isMsg(t) && !t.person); snapshot(); xs.forEach(clearReminder); S.tasks = S.tasks.filter(t => !xs.includes(t)); save(); render(); toast('Cleared ' + xs.length + ' text' + (xs.length === 1 ? '' : 's'), true); return; }
+      if (e.target.closest('[data-msgclear]')) { const xs = S.tasks.filter(t => isMsg(t) && !t.person); snapshot(); xs.forEach(clearReminder); xs.forEach(t => archiveMsgs(t, null, 'Cleared')); S.tasks = S.tasks.filter(t => !xs.includes(t)); save(); render(); toast('Cleared ' + xs.length + ' text' + (xs.length === 1 ? '' : 's'), true); return; }
+      const bb = e.target.closest('[data-msgback]'); if (bb) { const o = taskById(bb.dataset.msgback); if (o) { snapshot(); msgBack(o); save(); render(); toast('Text brought back', true); } return; }
       const b = e.target.closest('[data-msgact]'); if (!b) return;
       const t = taskById(b.closest('[data-msg]').dataset.msg); if (!t) return;
       const a = b.dataset.msgact;
@@ -10307,7 +10335,7 @@ body.applocked .app { visibility: hidden; }
         if (open) { if (!(open.notes || '').includes(m.text)) open.notes = ((open.notes || '') + '\n' + msgWhen(m.at) + ': ' + m.text).trim(); }
         else if (!taskById('topup-' + spHash(t.id + ':' + m.at))) newTask({ id: 'topup-' + spHash(t.id + ':' + m.at), topup: svc, title: 'Top up ' + svc, due: todayISO(), myDay: todayISO(), notes: msgWhen(m.at) + ': ' + m.text, createdAt: m.at });
       }
-      t.msgs = (t.msgs || []).filter(m => !hit.includes(m)); ch++;
+      archiveMsgs(t, hit, 'Top-up task'); t.msgs = (t.msgs || []).filter(m => !hit.includes(m)); ch++;
       if (!t.msgs.length) { clearReminder(t); S.tasks = S.tasks.filter(x => x !== t); }
     }
     if (ch) { save(); renderMain(); renderSide(); }
