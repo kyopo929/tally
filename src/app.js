@@ -5751,7 +5751,7 @@
     const ns = all.filter(n => !!n.archived === arch).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.editedAt || b.createdAt) - (a.editedAt || a.createdAt));
     const nArch = all.filter(n => n.archived).length;
     let html = noteTabs();
-    if (!arch) html += '<div class="ncapture"><input id="nNew" placeholder="Take a note… (Enter saves it as the title)" autocomplete="off" aria-label="Take a note"><button type="button" class="chipbtn nnewlist" data-nnew="list" title="New checklist note">' + I.check + 'Checklist</button><button type="button" class="iconbtn" data-nnew="files" title="New note with photos or PDFs" aria-label="New note with photos or PDFs">' + I.image + '</button></div>' +
+    if (!arch) html += '<div class="ncapture"><input id="nNew" placeholder="Take a note or paste one… (Enter saves a typed line as the title)" autocomplete="off" aria-label="Take a note"><button type="button" class="chipbtn nnewlist" data-nnew="list" title="New checklist note">' + I.check + 'Checklist</button><button type="button" class="iconbtn" data-nnew="files" title="New note with photos or PDFs" aria-label="New note with photos or PDFs">' + I.image + '</button></div>' +
       '<p class="hint ndrophint">Drop photos, PDFs or other files anywhere here to make a note, or onto a note to add them.</p>';
     html += syncHint();
     const pinned = ns.filter(n => n.pinned), rest = ns.filter(n => !n.pinned);
@@ -6378,6 +6378,17 @@
       snapshot();
       if (!n) { n = tg.make === 'doc' ? newDoc({ title: files[0].name.replace(/\.[a-z0-9]+$/i, '') }) : newNote({}); ui.selected = n.id; }
       addFilesUI(n, files);
+    });
+    // pasting a longer note into the one-line "Take a note…" box: open it as a full note (a one-line box would squash it into a title)
+    content.addEventListener('paste', e => {
+      if (e.target.id !== 'nNew' || !e.clipboardData || (e.clipboardData.files && e.clipboardData.files.length)) return;
+      const text = String(e.clipboardData.getData('text/plain') || '').replace(/\r\n?/g, '\n').replace(/^\n+|\s+$/g, '');
+      if (!text.includes('\n') && text.length <= 120) return; // short one-liner: let it paste into the box as usual
+      e.preventDefault(); e.stopPropagation();
+      const typed = e.target.value.trim(); e.target.value = '';
+      snapshot(); const n = newNote({ title: typed, body: text }); save(); openNote(n.id);
+      setTimeout(() => { const ta = $('#nBody'); if (ta && !ta.hidden) { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); autosize(ta); } }, 40);
+      toast('Note saved', true);
     });
     document.addEventListener('paste', e => {
       const n = selRaw(); if (!n || shut(n)) return;
