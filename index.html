@@ -1736,6 +1736,8 @@ body.applocked .app { visibility: hidden; }
 /* Sheet: pending rows you've picked to move together */
 .btable.sheet td.spend { cursor: pointer; user-select: none; }
 .btable.sheet tr.on td { background: var(--accent-soft); }
+.impl { max-height: 320px; overflow-y: auto; margin: 6px 0 10px; border: 1px solid var(--line); border-radius: 10px; }
+.impl .prow { cursor: pointer; }
 
 </style>
 </head>
@@ -7737,6 +7739,7 @@ body.applocked .app { visibility: hidden; }
     if (st.bal != null) h += '<div class="pnext"><div><b>Bank balance: AED ' + money(st.bal) + '</b><span class="psub">From the ' + (st.texts ? 'latest text' : 'statement') + ', ' + esc(payDate(st.balDate || st.to)) + (cfg.balance != null ? ' · Tally has AED ' + money(cfg.balance) + ' entered ' + esc(payDate(cfg.balanceDate)) : '') + '</span></div>' + (cfg.balance != null && same2(cfg.balance, st.bal) && cfg.balanceDate === (st.balDate || st.to) ? '<span class="hint">Already in use</span>' : '<button type="button" class="chipbtn solid" data-bcbal="1">Use as bank balance</button>') + '</div>';
     if (r.toPaid.length) h += '<h3>Left the bank but still pending in Tally</h3><div class="plist">' + r.toPaid.map((m, i) => '<div class="prow bcrow">' + line(m.t) + '<button type="button" class="chipbtn" data-bcpaid="' + i + '">Mark ' + (m.xs.length > 1 ? m.xs.length + ' paid' : 'paid') + '</button></div>').join('') + '</div>';
     if (r.partial && r.partial.length) h += '<h3>First batch of a payroll?</h3><p class="hint">Smaller than the payroll it sits next to. When the bank’s second batch arrives and the two add up, it matches by itself.</p><div class="plist">' + r.partial.map(q => '<div class="prow bcrow">' + line(q.t) + '<span class="hint">Payroll ' + esc(q.run) + ': AED ' + money(q.tot) + ' in all, AED ' + money(r2(q.tot - q.t.out)) + ' to go</span></div>').join('') + '</div>';
+    if (r.bankOnly.length > 1) h += '<div class="pform-acts" style="justify-content:flex-end"><button type="button" class="chipbtn solid" data-bcaddall="1">Add all ' + r.bankOnly.length + ' to Tally</button></div>';
     if (r.bankOnly.length) h += '<h3>At the bank, not in Tally</h3>' + (st.texts ? '<p class="hint">Not a payment you track (a transfer between your own accounts, say)? <b>Ignore</b> hides it for good.</p>' : '') + '<div class="plist">' + r.bankOnly.map((t, i) => '<div class="prow bcrow">' + line(t) + '<button type="button" class="chipbtn" data-bcadd="' + i + '">Add to Tally</button>' + (st.texts ? '<button type="button" class="chipbtn" data-bcign="' + i + '">Ignore</button>' : '') + '</div>').join('') + '</div>';
     if (badFees.length) h += '<h3>Bank fees that don’t match</h3><div class="plist">' + badFees.map((f, i) => '<div class="prow bcrow"><span class="pdate">' + esc(payDate(f.d)) + '</span><span class="pmain"><span class="pwho">Bank charged ' + money(f.amt) + '</span><span class="psub">Tally has ' + money(f.have || 0) + ' that day</span></span><span class="pamt">' + money(r2(f.amt - (f.have || 0))) + '</span><button type="button" class="chipbtn" data-bcfee="' + i + '">Add the difference</button></div>').join('') + '</div>';
     if (r.tallyOnly.length && !st.texts) h += '<h3>Paid in Tally, not on this statement</h3><p class="hint">It may still be on its way, or it didn’t go through. Open it to check.</p><div class="plist">' + r.tallyOnly.map(x => payRow(x, { why: true })).join('') + '</div>';
@@ -7951,29 +7954,43 @@ body.applocked .app { visibility: hidden; }
   // and the same vendor or description (a blank vendor matches any). Each payment in Tally matches once, so two equal rows on one day both count.
   function importFresh(rows) {
     const norm = s => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, ''), pool = pays().map(x => x.p);
-    return rows.filter(r => {
-      const i = pool.findIndex(p => p.dir === r.dir && Math.abs((Number(p.amount) || 0) - (Number(r.amount) || 0)) < 0.005 &&
-        (r.date ? p.date === r.date : !isPaid(p) && !isSched(p)) &&
-        (!r.payee || !p.payee || norm(p.payee) === norm(r.payee) || norm(p.what) === norm(r.what)));
-      if (i < 0) return true; pool.splice(i, 1); return false;
+    const amtEq = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
+    const who = (p, r) => !r.payee || !p.payee || norm(p.payee) === norm(r.payee) || norm(p.what) === norm(r.what);
+    const take = test => { const i = pool.findIndex(test); if (i < 0) return false; pool.splice(i, 1); return true; };
+    // 1. the same row: same amount, same date (or both Pending), same person
+    let left = rows.filter(r => !take(p => p.dir === r.dir && amtEq(p.amount, r.amount) && (r.date ? p.date === r.date : !isPaid(p) && !isSched(p)) && who(p, r)));
+    // 2. the same payment with its date moved a few days, in either place (same person, same amount)
+    left = left.filter(r => !(r.date && (r.payee || r.what) && take(p => p.dir === r.dir && amtEq(p.amount, r.amount) && p.date && near(p.date, r.date, 4) && (norm(p.payee) && norm(p.payee) === norm(r.payee) || norm(p.what) && norm(p.what) === norm(r.what)))));
+    // 3. bank fees written as several lines in one place and one line in the other (105 + 52.50 = 157.50)
+    const fee = r => isFeePay(r) || /charges|tt corr|bank fee/i.test((r.payee || '') + ' ' + (r.what || ''));
+    const days = [...new Set(left.filter(r => r.date && fee(r)).map(r => r.date))];
+    days.forEach(d => {
+      const mine = left.filter(r => r.date === d && fee(r)), tot = mine.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+      const one = pool.findIndex(p => isFeePay(p) && p.date && near(p.date, d, 1) && amtEq(p.amount, tot));
+      if (mine.length > 1 && one >= 0) { pool.splice(one, 1); left = left.filter(r => !mine.includes(r)); return; }
+      mine.forEach(r => { const pp = pool.filter(p => isFeePay(p) && p.date === d), ps = pp.reduce((s, p) => s + (Number(p.amount) || 0), 0);
+        if (pp.length > 1 && amtEq(ps, r.amount)) { pp.forEach(p => pool.splice(pool.indexOf(p), 1)); left = left.filter(x => x !== r); } });
     });
+    return left;
   }
   function openImport() {
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="piTitle"><div class="sheet-head"><h2 id="piTitle">Import from your sheet</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body prform">' +
       '<ol class="howto"><li>In Excel, select rows from the <b>Date</b> column across to the <b>notes</b> column (A to I).</li><li>Press <b>Ctrl+C</b>.</li><li>Click the box below and press <b>Ctrl+V</b>.</li></ol>' +
-      '<p class="hint">Rows marked Pending or Due come in as Pending. Rows dated after today come in as Scheduled; everything else comes in as already paid. Rows already in Tally are skipped, so pasting the same rows twice is safe. The data is scrambled on this device before it syncs.</p>' +
+      '<p class="hint">Rows marked Pending or Due come in as Pending. Rows dated after today come in as Scheduled; everything else comes in as already paid. Rows already in Tally are skipped, so pasting the same rows twice is safe. That includes a payment dated a few days differently, and bank fees written as several lines in one place and one in the other. You see the new rows and can untick any before they’re added. The data is scrambled on this device before it syncs.</p>' +
       '<div class="field"><label for="pi_rows">Rows from the sheet</label><textarea class="ctl" id="pi_rows" rows="10"></textarea></div>' +
-      '<p class="hint" id="piSum"></p><div class="pform-acts"><button type="button" class="chipbtn solid" data-payimportgo="1">Import</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="piMsg"></span></div></div></div>';
+      '<div class="hint" id="piSum"></div><div class="pform-acts"><button type="button" class="chipbtn solid" data-payimportgo="1">Import</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="piMsg"></span></div></div></div>';
     $('#sheet').hidden = false; setTimeout(() => $('#pi_rows') && $('#pi_rows').focus(), 30);
   }
   function importSum() {
     const el = $('#piSum'); if (!el) return;
     const rows = parseSheetRows($('#pi_rows').value), fresh = importFresh(rows);
     const runs = new Set(fresh.filter(r => r.run).map(r => r.run)).size, tp = fresh.filter(r => r.status === 'req').length, bad = fresh.filter(r => r.failed && !r.redone).length;
-    el.innerHTML = rows.length ? '<b>' + fresh.length + ' to import</b>' + (rows.length > fresh.length ? ' (' + (rows.length - fresh.length) + ' already in Tally)' : '') + ' · ' + runs + ' payroll' + (runs === 1 ? '' : 's') + ' · ' + tp + ' pending' + (bad ? ' · ' + bad + ' didn’t go through' : '') + (rows.skipped ? ' · ' + rows.skipped + ' skipped (forecast rows, or no date above them)' : '') + (rows.rounding ? ' · ' + rows.rounding + ' rounding rows left out' : '') + ' · out AED ' + money(fresh.filter(r => r.dir === 'out').reduce((s, r) => s + r.amount, 0)) + ', in AED ' + money(fresh.filter(r => r.dir === 'in').reduce((s, r) => s + r.amount, 0)) : '';
+    const list = fresh.length ? '<p class="hint" style="margin-top:8px">Untick anything Tally already has under a different name or date.</p><div class="plist impl">' + fresh.slice(0, 400).map((r, i) => '<label class="prow"><input type="checkbox" class="pchk" data-imp="' + i + '" checked><span class="pdate">' + esc(r.date ? payDate(r.date) : 'Pending') + '</span><span class="pmain"><span class="pwho">' + esc(r.payee || r.what || '') + '</span><span class="psub">' + esc([r.payee ? r.what : '', r.site].filter(Boolean).join(' · ')) + '</span></span><span class="pamt' + (r.dir === 'in' ? ' in' : '') + '">' + (r.dir === 'in' ? '+' : '') + money(r.amount) + '</span></label>').join('') + '</div>' : '';
+    el.innerHTML = rows.length ? list + '<b>' + fresh.length + ' to import</b>' + (rows.length > fresh.length ? ' (' + (rows.length - fresh.length) + ' already in Tally)' : '') + ' · ' + runs + ' payroll' + (runs === 1 ? '' : 's') + ' · ' + tp + ' pending' + (bad ? ' · ' + bad + ' didn’t go through' : '') + (rows.skipped ? ' · ' + rows.skipped + ' skipped (forecast rows, or no date above them)' : '') + (rows.rounding ? ' · ' + rows.rounding + ' rounding rows left out' : '') + ' · out AED ' + money(fresh.filter(r => r.dir === 'out').reduce((s, r) => s + r.amount, 0)) + ', in AED ' + money(fresh.filter(r => r.dir === 'in').reduce((s, r) => s + r.amount, 0)) : '';
   }
   async function saveImport() {
-    const rows = importFresh(parseSheetRows($('#pi_rows').value));
+    const all = importFresh(parseSheetRows($('#pi_rows').value)), off = new Set([...document.querySelectorAll('[data-imp]')].filter(b => !b.checked).map(b => +b.dataset.imp));
+    const rows = all.filter((r, i) => !off.has(i));
     if (!rows.length) { $('#piMsg').textContent = 'Nothing new to import.'; return; }
     if (!(await needVault())) return;
     $('#piMsg').textContent = 'Importing…'; snapshot();
@@ -8138,12 +8155,13 @@ body.applocked .app { visibility: hidden; }
       if (t.closest('[data-crm]')) { t.closest('tr').remove(); return; }
       if (t.closest('[data-csave]')) return recSave();
       if (t.closest('[data-bcpaste]')) { const v = $('#bc_rows').value; bankLoad(v.includes('\t') ? v.split(/\r?\n/).map(l => l.split('\t')) : csvRows(v)); return; }
-      const bc = t.closest('[data-bcbal],[data-bcpaid],[data-bcadd],[data-bcfee],[data-bcign]');
+      const bc = t.closest('[data-bcbal],[data-bcpaid],[data-bcadd],[data-bcaddall],[data-bcfee],[data-bcign]');
       if (bc && ui.bank && ui.bankRes) { (async () => {
         const st = ui.bank, r = ui.bankRes, d = bc.dataset; snapshot();
         if (d.bcbal) { await setPayCfg({ balance: st.bal, balanceDate: st.balDate || st.to }); toast('Bank balance set to AED ' + money(st.bal)); }
         if (d.bcpaid) { const m = r.toPaid[+d.bcpaid]; m.xs.forEach(x => { x.p.status = 'paid'; x.p.date = m.t.date; }); save(); toast(m.xs.length + ' marked paid on ' + payDate(m.t.date), true); }
         if (d.bcadd) { const tx = r.bankOnly[+d.bcadd], ho = tx.inn > 0 && /^money in$/i.test(tx.text) ? headOffice() : null; await addPayment({ date: tx.date, payee: ho ? ho.payee : '', what: ho ? ho.what : tx.text, site: ho ? ho.site : '', amount: tx.inn > 0 ? tx.inn : tx.out, dir: tx.inn > 0 ? 'in' : 'out', status: 'paid', note: tx.ref }); save(); toast('Added to Tally', true); }
+        if (d.bcaddall) { for (const tx of r.bankOnly) { const ho = tx.inn > 0 && /^money in$/i.test(tx.text) ? headOffice() : null, f = !ho && (isFeeLine(tx) || /charges|tt corr|fee|value added tax/i.test(tx.text)); await addPayment({ date: tx.date, payee: ho ? ho.payee : f ? feeVendor() : '', what: ho ? ho.what : f ? 'bank fees' : tx.text, site: ho ? ho.site : '', amount: tx.inn > 0 ? tx.inn : tx.out, dir: tx.inn > 0 ? 'in' : 'out', status: 'paid', note: f ? tx.text : tx.ref || '' }); } save(); toast(r.bankOnly.length + ' added to Tally', true); }
         if (d.bcign) { const tx = r.bankOnly[+d.bcign]; await setPayCfg({ bankIgnore: (payCfg().bankIgnore || []).concat([tx.k]).slice(-500) }); ui.bank = bankTextsSt(); if (!ui.bank) { closeSheet(); renderMain(); toast('Ignored', true); return; } toast('Ignored', true); }
         if (d.bcfee) { const f = r.fees.filter(f => !f.ok)[+d.bcfee]; await addPayment({ date: f.d, payee: feeVendor(), what: 'bank fees', amount: r2(f.amt - (f.have || 0)), dir: 'out', status: 'paid' }); save(); toast('Bank fees added', true); }
         bankRender(); renderMain();

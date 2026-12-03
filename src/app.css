@@ -1723,3 +1723,5 @@ body.applocked .app { visibility: hidden; }
 /* Sheet: pending rows you've picked to move together */
 .btable.sheet td.spend { cursor: pointer; user-select: none; }
 .btable.sheet tr.on td { background: var(--accent-soft); }
+.impl { max-height: 320px; overflow-y: auto; margin: 6px 0 10px; border: 1px solid var(--line); border-radius: 10px; }
+.impl .prow { cursor: pointer; }
