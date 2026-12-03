@@ -50,4 +50,23 @@ ok('add box', () => {
   assert.strictEqual(parseQuick('usd 20 taxi').cur, 'USD');
   assert.strictEqual(parseQuick('lunch'), null);
 });
+ok('other banks: card texts in other word orders', () => {
+  let r = parseBank('Your Credit Card XXXX1234 was used for AED 50.00 at TALABAT on 03/12/2026 10:12. Available limit AED 9,950.00');
+  assert.deepStrictEqual(r, { kind: 'out', amount: 50, cur: 'AED', name: 'Talabat', cat: 'Dining', acct: 'card:1234', acctLabel: 'Credit card …1234' });
+  r = parseBank('AED 50.00 was spent on your Credit Card ending 1234 at SPINNEYS. Available limit AED 9,000'); assert.strictEqual(r.name, 'Spinneys'); assert.strictEqual(r.acct, 'card:1234');
+  r = parseBank('Thank you for using your card ending 1234 for AED 89.50 at NOON.COM on 03-12-2026'); assert.strictEqual(r.amount, 89.5); assert.strictEqual(r.name, 'Noon.com');
+  r = parseBank('Transaction of AED 120.00 at SPINNEYS on your card ending with 5678'); assert.strictEqual(r.acct, 'card:5678'); assert.strictEqual(r.cat, 'Groceries');
+  r = parseBank('Refund of AED 49.00 has been credited to your credit card ending 1234 from AMAZON'); assert.strictEqual(r.kind, 'in'); assert.strictEqual(r.name, 'Amazon');
+});
+ok('card bills are not spending', () => {
+  assert.strictEqual(parseBank('Payment of AED 5,000.00 has been received towards your credit card ending 1234. Thank you'), null);
+  assert.strictEqual(parseBank('Your credit card ending 1234 statement: total amount due AED 4,500. Minimum payment due AED 225 by 25/12/2026'), null);
+  assert.strictEqual(parseBank('Payment of AED 500.00 to your Credit Card ending 1234 has been received'), null);
+});
+ok('low balance: Salik and Darb', () => {
+  const { lowBalance } = require('../src/spend.js');
+  assert.deepStrictEqual(lowBalance('Your Salik balance is low (AED 20). Please recharge to avoid fines.', 'SALIK'), { service: 'Salik' });
+  assert.deepStrictEqual(lowBalance('Dear customer, your account balance is below AED 50. Top up now', 'DARB'), { service: 'Darb' });
+  assert.strictEqual(lowBalance('Salik trip charged AED 4 at Al Barsha gate', 'SALIK'), null);
+});
 console.log('spend tests passed: ' + n);

@@ -19,3 +19,6 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Tally's own text-reading plugin (called by name from the web app)
+-keep class app.tally.jino.** { *; }

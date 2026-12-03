@@ -8,6 +8,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        registerPlugin(TallySmsPlugin.class); // reading texts (replaces MacroDroid)
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

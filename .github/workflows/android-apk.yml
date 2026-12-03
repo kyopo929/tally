@@ -1,0 +1,95 @@
+# Builds the Tally Android app and puts it at a fixed download link, so no laptop is needed:
+#   https://github.com/kyopo929/tally/releases/download/android/tally.apk
+# Runs when anything in android-app/ changes, or from Actions → "Android app" → Run workflow.
+# Needs one secret (Settings → Secrets and variables → Actions): TALLY_KEY_PASSWORD, any long password you make up.
+# The first build makes the signing key, locked with that password, and saves it in android-app/signing/.
+# Every later build signs with the same key, so new versions install over the old one.
+name: Android app
+on:
+  push:
+    branches: [main]
+    paths: ['android-app/**', '.github/workflows/android-apk.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: android-apk
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'kyopo929/tally'
+    runs-on: ubuntu-latest
+    env:
+      TALLY_KEY_PASSWORD: ${{ secrets.TALLY_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check the password secret is there
+        id: chk
+        run: |
+          if [ -z "$TALLY_KEY_PASSWORD" ]; then
+            echo "::warning::Nothing built yet: add the secret TALLY_KEY_PASSWORD (repo Settings → Secrets and variables → Actions → New repository secret), then Actions → Android app → Run workflow."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-java@v4
+        if: steps.chk.outputs.ok == 'true'
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - uses: actions/setup-node@v4
+        if: steps.chk.outputs.ok == 'true'
+        with:
+          node-version: '22'
+
+      - name: Make the signing key (first build only)
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          mkdir -p android-app/signing
+          if [ ! -f android-app/signing/tally.p12 ]; then
+            keytool -genkeypair -storetype PKCS12 -keystore android-app/signing/tally.p12 -alias tally \
+              -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Tally" \
+              -storepass "$TALLY_KEY_PASSWORD" -keypass "$TALLY_KEY_PASSWORD"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add android-app/signing/tally.p12
+            git commit -m "Android app: signing key (locked with the TALLY_KEY_PASSWORD secret)"
+            git push
+          fi
+          keytool -list -keystore android-app/signing/tally.p12 -storepass "$TALLY_KEY_PASSWORD" >/dev/null \
+            || { echo "::error::TALLY_KEY_PASSWORD doesn't open the saved key. Put back the password you first used."; exit 1; }
+
+      - name: Android SDK licenses
+        if: steps.chk.outputs.ok == 'true'
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Build
+        if: steps.chk.outputs.ok == 'true'
+        working-directory: android-app
+        env:
+          TALLY_KEYSTORE: ${{ github.workspace }}/android-app/signing/tally.p12
+          TALLY_VERSION_CODE: ${{ github.run_number }}
+          TALLY_VERSION_NAME: 2.${{ github.run_number }}
+        run: |
+          npm ci
+          npx cap sync android
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/tally.apk"
+
+      - name: Put it at the download link
+        if: steps.chk.outputs.ok == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="Tally for Android, version 2.${{ github.run_number }} ($(date -u +%Y-%m-%d)). On the phone, open https://github.com/${{ github.repository }}/releases/download/android/tally.apk to download, then install."
+          if gh release view android >/dev/null 2>&1; then
+            gh release edit android --notes "$NOTES"
+          else
+            gh release create android --title "Tally Android app" --notes "$NOTES" --latest
+          fi
+          gh release upload android tally.apk --clobber

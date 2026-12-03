@@ -13,8 +13,9 @@ android {
     defaultConfig {
         applicationId "app.tally.jino"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // GitHub builds number themselves (see .github/workflows/android-apk.yml); laptop builds stay 1
+        versionCode((System.getenv("TALLY_VERSION_CODE") ?: "1") as Integer)
+        versionName(System.getenv("TALLY_VERSION_NAME") ?: "1.0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -22,8 +23,24 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig = true
+    }
+    // The key that signs the app. Kept outside the code: GitHub hands it over during the build.
+    signingConfigs {
+        tally {
+            def ks = System.getenv("TALLY_KEYSTORE")
+            if (ks) {
+                storeFile file(ks)
+                storePassword System.getenv("TALLY_KEY_PASSWORD")
+                keyAlias "tally"
+                keyPassword System.getenv("TALLY_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv("TALLY_KEYSTORE")) signingConfig signingConfigs.tally
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

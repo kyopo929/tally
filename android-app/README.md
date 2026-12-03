@@ -1,7 +1,18 @@
-# Tally Android app (stage 1: app shell)
+# Tally Android app
 
 The app opens the live Tally site, so ordinary Tally updates show up without rebuilding.
 Rebuild only when files in this folder change.
+
+## Get it without a laptop (GitHub builds it)
+Every change in this folder is built by GitHub (`.github/workflows/android-apk.yml`) and put at
+https://github.com/kyopo929/tally/releases/download/android/tally.apk. Open that on the phone and install.
+It needs one secret, `TALLY_KEY_PASSWORD` (repo Settings → Secrets and variables → Actions). The first build makes the
+signing key in `signing/`, locked with that password; every later build installs over the last one.
+A copy built on the laptop (below) is signed differently: uninstall it before installing GitHub's, and the other way round.
+
+## Reading texts (replaces MacroDroid)
+Tally → ☰ → Settings → **Texts in My Day…** → **Read texts with this app**. The app sends each incoming text to the
+same private link MacroDroid used (`/api/msg`), even when Tally is closed, and drops one-time codes on the phone.
 
 ## Build and install (laptop, phone plugged in with USB debugging on)
 In PowerShell:

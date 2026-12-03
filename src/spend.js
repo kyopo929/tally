@@ -29,7 +29,7 @@
     let t = String(s || '').replace(/\s+/g, ' ').trim();
     t = t.replace(/\b(?:DTB|POS|ECOM|IPI|IBFT)\b/g, ' ');
     t = t.replace(/\b[A-Z]{3}\s+[\d,]+\.\d{2}\b/g, ' ');            // "AED 15.00" repeated inside
-    t = t.replace(/\b[A-Z]{3}\s*$/, ' ');                             // a trailing currency code
+    t = t.replace(/(?:^|\s)(?:AED|USD|EUR|GBP|SAR|INR|KRW|QAR|OMR|BHD|KWD)\s*$/, ' '); // a trailing currency code
     t = t.split(',')[0];                                             // ", 912-1844160" and similar references
     t = t.replace(/(?:^|\s)[\d\-\/#*]{4,}(?=\s|$)/g, ' ');           // long reference numbers
     t = t.replace(/\s+/g, ' ').trim();
@@ -43,6 +43,8 @@
     const s = String(text || '').replace(/\s+/g, ' ').trim();
     if (!s) return null;
     if (/declined|unsuccessful|failed|not been processed|otp|one[- ]time/i.test(s)) return null;
+    // Card bills, not spending: statements, amounts due, and paying the card off
+    if (/\bstatement\b|due date|minimum (?:payment|amount|due)|(?:total|amount) due|outstanding|payment (?:of [A-Z]{3} ?[\d,.]+ )?(?:has been |was |is )?(?:received|credited)|thank you for (?:your|the) payment|received (?:your|a) payment|towards your (?:credit )?card|to your credit card (?:ending|no|number|account)/i.test(s) && !/\b(?:spent|used for|purchase of|refund)\b/i.test(s)) return null;
     let m;
     // Purchase of AED 300.04 with Debit Card ending 8938 at STEAMGAMES.COM 4259522, 912-1844160. Avl Balance is AED …
     if ((m = /\b(Purchase|Payment|Transaction|Cash withdrawal|Withdrawal|Refund)\b(?: of)? ([A-Z]{3}) ?([\d,]+(?:\.\d+)?) (?:with|using|on|from|to) (?:your )?(Debit|Credit|Prepaid)? ?Card (?:ending|no\.?|number)? ?(?:with )?[X*]*(\d{4})(?: at (.+?)(?=\.\s*(?:Avl|Available|Pls|Please|Your|Current|Bal)|\.?\s*$))?/i.exec(s))) {
@@ -58,6 +60,35 @@
       const cat = kind === 'in' ? 'Other' : categorize(desc + ' ' + name);
       return { kind, amount: num(m[2]), cur: m[1].toUpperCase(), name: cat === 'Bank fees' ? 'Bank fee' : name, cat, acct: 'acct:' + m[4].toUpperCase(), acctLabel: 'Account …' + last(m[4]) };
     }
+    // Other banks' card texts, in any order, e.g.
+    //   "Your Credit Card XXXX1234 was used for AED 50.00 at CARREFOUR on 03/12/2026"
+    //   "AED 50.00 was spent on your Credit Card ending 1234 at TALABAT. Available limit …"
+    //   "Thank you for using your card ending 1234 for AED 50.00 at NOON.COM"
+    //   "Transaction of AED 50.00 at SPINNEYS on your card ending with 1234"
+    const card = /\b(Debit|Credit|Prepaid|Cr\.?|Dr\.?)?\s*Card\b[^.]{0,40}?(?:ending(?: with| in)?|no\.?|number|#)?\s*:?\s*[X*x•.]*\s*(\d{4})\b/i.exec(s);
+    const amt = /\b(AED|USD|EUR|GBP|SAR|INR|KRW|QAR|OMR|BHD|KWD|Dhs?\.?)\s?([\d,]+(?:\.\d+)?)/i.exec(s);
+    if (card && amt && /\b(spent|used|using|purchase|transaction|payment|charged|debited|paid|refund|refunded|reversal|reversed|credited|withdrawal|withdrawn)\b/i.test(s)) {
+      const kind = /\b(refund|refunded|reversal|reversed)\b/i.test(s) || (/\bcredited\b/i.test(s) && !/\bdebited\b/i.test(s)) ? 'in' : 'out';
+      const atm = /\b(atm|cash withdrawal|withdrawn|withdrawal)\b/i.test(s);
+      const at = (kind === 'in' ? /\b(?:at|@|from(?! your)|merchant:?)\s+(.+?)(?=\s+(?:on|dated|using|with|via)\s|\s+\d{1,2}[\/\-.]\d{1,2}|[.;]\s|,\s*(?:avl|available|bal|your|current|on)|\s+(?:avl|available|bal(?:ance)?)\b|\.?\s*$)/i.exec(s) : null) || /\b(?:at|@|from merchant|merchant:?)\s+(.+?)(?=\s+(?:on|dated|using|with|via)\s|\s+\d{1,2}[\/\-.]\d{1,2}|[.;]\s|,\s*(?:avl|available|bal|your|current|on)|\s+(?:avl|available|bal(?:ance)?)\b|\.?\s*$)/i.exec(s);
+      let cur = amt[1].toUpperCase(); if (/^DH/.test(cur)) cur = 'AED';
+      const kindWord = card[1] ? (/^c/i.test(card[1]) ? 'Credit' : /^d/i.test(card[1]) ? 'Debit' : 'Prepaid') : '';
+      const name = atm ? 'Cash withdrawal' : cleanName(at ? at[1] : '');
+      return { kind, amount: num(amt[2]), cur, name, cat: atm ? 'Cash' : categorize(name), acct: 'card:' + card[2], acctLabel: (kindWord ? kindWord + ' card' : 'Card') + ' …' + card[2] };
+    }
+    return null;
+  }
+
+  /* Prepaid road and parking accounts (Salik, Darb, Nol…) saying the balance is low → { service } or null */
+  function lowBalance(text, from) {
+    const s = String(text || '') + ' ', f = String(from || '');
+    if (!/\b(low|insufficient|running low|below|minimum|recharge|top[\s-]?up)\b/i.test(s) || !/\bbalance\b|\brecharge\b|\btop[\s-]?up\b/i.test(s)) return null;
+    if (/\b(otp|code)\b/i.test(s) && /\d{4,8}/.test(s)) return null;
+    const both = f + ' ' + s;
+    if (/salik/i.test(both)) return { service: 'Salik' };
+    if (/\bdarb\b|darb[_\s-]?(?:ad|abu)|ITC|AD[\s-]?Mobility/i.test(both)) return { service: 'Darb' };
+    if (/\bnol\b/i.test(both)) return { service: 'Nol' };
+    if (/mawaqif/i.test(both)) return { service: 'Mawaqif' };
     return null;
   }
 
@@ -77,6 +108,6 @@
     return { kind, amount, cur, name, via, cat: kind === 'in' ? 'Other' : categorize(name) };
   }
 
-  const api = { CATS, categorize, parseBank, parseQuick, cleanName };
+  const api = { CATS, categorize, parseBank, parseQuick, cleanName, lowBalance };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallySpend = api;
 })(typeof window !== 'undefined' ? window : globalThis);

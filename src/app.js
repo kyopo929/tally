@@ -1109,13 +1109,15 @@
       const T1 = iso(1), T7 = iso(7);
       const byOrder = (a, b) => (a.order ?? a.createdAt) - (b.order ?? b.createdAt);
       const opt = { showList: multi };
-      html = section('Overdue', sortTasks(o.filter(t => t.due && t.due < T)), Object.assign({ overdue: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }, opt)) +
-        section('Today', dayItems(T).singles.concat(sortTasks(o.filter(t => t.due === T))), Object.assign({ day: T, spans: dayItems(T).spans }, opt)) +
-        section('Tomorrow', dayItems(T1).singles.concat(sortTasks(o.filter(t => t.due === T1))), Object.assign({ day: T1, spans: dayItems(T1).spans.filter(sp => sp.s === T1) }, opt)) +
-        section('Waiting on others', o.filter(isWaiting).sort((a, b) => (a.waiting.nudge || '').localeCompare(b.waiting.nudge || '')), opt) +
-        section('No date', o.filter(t => !t.due && !isWaiting(t)).sort(byOrder), opt) +
-        section('Next 7 days', sortTasks(o.filter(t => t.due > T1 && t.due <= T7)), opt) +
-        section('Later', sortTasks(o.filter(t => t.due > T7)), opt);
+      const them = o.filter(onThem).sort((a, b) => (a.waiting.since || '').localeCompare(b.waiting.since || '')), oo = o.filter(t => !onThem(t));
+      html = section('Overdue', sortTasks(oo.filter(t => t.due && t.due < T)), Object.assign({ overdue: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }, opt)) +
+        section('Today', dayItems(T).singles.concat(sortTasks(oo.filter(t => t.due === T))), Object.assign({ day: T, spans: dayItems(T).spans }, opt)) +
+        section('Tomorrow', dayItems(T1).singles.concat(sortTasks(oo.filter(t => t.due === T1))), Object.assign({ day: T1, spans: dayItems(T1).spans.filter(sp => sp.s === T1) }, opt)) +
+        section('Waiting on others', oo.filter(isWaiting).sort((a, b) => (a.waiting.nudge || '').localeCompare(b.waiting.nudge || '')), opt) +
+        section('No date', oo.filter(t => !t.due && !isWaiting(t)).sort(byOrder), opt) +
+        section('Next 7 days', sortTasks(oo.filter(t => t.due > T1 && t.due <= T7)), opt) +
+        section('Later', sortTasks(oo.filter(t => t.due > T7)), opt) +
+        section('On them: no follow-up needed', them, Object.assign({ key: 'onthem' }, opt));
       if (!html) html = empty('All clear', 'Nothing to do. Type a task in the box above to add one.');
       const nTrash = viewCount('trash');
       actions = isPhone() ? '' : '<button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>';
@@ -2177,7 +2179,7 @@
       if (act.dataset.act === 'more') { e.stopPropagation(); openTaskMenu(t.id, act.getBoundingClientRect()); return; }
       if (act.dataset.act === 'toggle') completeTask(t);
       else if (act.dataset.act === 'skip') skipTask(t);
-      else if (act.dataset.act === 'followed') { snapshot(); followedUp(t); save(); render(); toast('Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.', true); }
+      else if (act.dataset.act === 'followed') { snapshot(); followedUp(t); save(); render(); toast(t.waiting.nudge ? 'Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.' : 'Noted.', true); }
       else if (act.dataset.act === 'myday') { t.myDay = t.myDay === todayISO() ? null : todayISO(); save(); render(); }
       else if (act.dataset.act === 'open') { ui.evOcc = (act.closest('[data-occ]') || { dataset: {} }).dataset.occ || null; ui.selected = ui.selected === t.id ? null : t.id; ui.confirmDelete = false; renderMain(); renderDetail(); }
     });
@@ -2744,6 +2746,7 @@
   }
   function refreshAfterRemote() {
     if (SP_ON) setTimeout(spendScan, 0);
+    setTimeout(lowBalScan, 0);
     rollEvents();
     if (!S.lists.some(l => l.id === 'inbox')) S.lists.unshift({ id: 'inbox', name: 'Tasks', groupId: null, color: '#607089', system: true });
     if (ui.selected && !taskById(ui.selected)) ui.selected = null;
@@ -2800,6 +2803,7 @@
       subscribeLive();
       setSync('synced');
       pushRefresh(true);
+      setTimeout(nativeSmsRefresh, 3000);
     } catch (err) { setSync('error', err.message || String(err)); }
   }
   function subscribeLive() {
@@ -2809,6 +2813,7 @@
       .subscribe();
   }
   async function signOut() {
+    nativeSms('disable').catch(() => { });
     await pushForget();
     try { await sync.client.auth.signOut(); } catch (e) { }
     if (sync.channel) { try { sync.client.removeChannel(sync.channel); } catch (e) { } }
@@ -4001,11 +4006,13 @@
     const title = 'Payments';
     if (vault.key) payAutoPaid();
     if (!vault.key) return { title, sub: 'Locked', actions: '', html: '<div class="empty"><strong>Payments are locked</strong>They’re scrambled with your passphrase, so only you can read them.<div style="margin-top:14px"><button type="button" class="chipbtn solid" data-payunlock="1">' + I.lock + (vaultItem() ? 'Unlock' : 'Choose a passphrase') + '</button></div></div>' };
+    if (SP_ON) payBankCapture();
     const all = pays().sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || (b.t.createdAt - a.t.createdAt));
+    const bankTodo = SP_ON ? bankTextsTodo() : 0;
     const tab = ui.payTab || 'all'; if (!ui.paySel) ui.paySel = new Set();
     const n = { topay: payFilter('topay', all).length, chase: payFilter('chase', all).length };
     let html = '<div class="ntabs ptabs" role="tablist">' + payTabs.map(([k, l]) => '<button type="button" role="tab" class="ntab" data-paytab="' + k + '" aria-selected="' + (tab === k) + '">' + l + (n[k] ? ' <span class="cnt">' + n[k] + '</span>' : '') + '</button>').join('') + '</div>';
-    const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (extra || '') + '<span class="spacer"></span>' +
+    const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (SP_ON ? '<button type="button" class="chipbtn" data-banktexts="1" title="Texts from the company account, matched to your payments">Company account texts' + (bankTodo ? ' <span class="cnt">' + bankTodo + '</span>' : '') + '</button>' : '') + (extra || '') + '<span class="spacer"></span>' +
       (ui.paySel.size ? '<span class="psel">' + selTotal() + '</span><button type="button" class="chipbtn" data-paystatus="req">Mark pending</button><button type="button" class="danger-btn" data-paydelsel="1">Delete</button><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button>' : '') +
       '<button type="button" class="chipbtn" data-paycopy="' + (ui.paySel.size ? 'sel' : tab) + '" title="Copies rows in your sheet’s columns: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes">Copy for Excel' + (ui.paySel.size ? ' (' + ui.paySel.size + ')' : '') + '</button>' +
       (ui.paySel.size ? '' : (() => { const set = !!payCfg().xlDone, n = set ? xlNew().length : 0, up = set && xlUpTo(); return '<button type="button" class="chipbtn" data-paycopynew="1" title="Only the paid rows your shared Excel doesn’t have yet, then the Pending rows">Copy new' + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>' + (up ? '<button type="button" class="linkbtn xlupto" data-payxlupto="1" title="Change where your Excel is up to">Excel has up to ' + esc(xlDate(up)) + '</button>' : ''); })()) + '</div>';
@@ -4664,12 +4671,67 @@
   const isFeePay = p => { const w = p.what || ''; return /\bbank (fees?|charges?)\b|^charges|tt corr|value added tax/i.test(w) || (/\b(fees?|charges?|vat)\b/i.test(w) && (Number(p.amount) || 0) < 500); }; // bank charges, not an accountant's or agency fee
   const feeVendor = () => { const c = {}; pays().filter(x => isFeePay(x.p) && x.p.payee).forEach(x => { c[x.p.payee] = (c[x.p.payee] || 0) + 1; }); return (Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [''])[0]; }; // the name you use on your bank-fee rows
   const near = (a, b, n) => Math.abs(D.diffDays(D.fromISO(a), D.fromISO(b))) <= n;
+  /* ---- Company account texts: the work account's bank texts, checked like a statement ----
+     Captured into paycfg.bankTexts (locked with the rest of Payments) so they outlast the texts list. */
+  const BAL_RE = /(?:available|avl\.?|current)\s*(?:bal(?:ance)?|bal\.?)\s*(?:is|:)?\s*(?:AED|Dhs?\.?)\s?(-?[\d,]+(?:\.\d+)?)/i;
+  function payBankCapture() {
+    if (!vault.key || !SP_ON || !window.TallySpend || !taskById('paycfg')) return 0;
+    const acc = spCfg().accts, cfg = payCfg(), have = new Set((cfg.bankTexts || []).map(b => b.k)), add = [];
+    for (const t of S.tasks) {
+      if (!isMsg(t) || t.person || t.src !== 'sms') continue;
+      for (const m of t.msgs || []) {
+        const k = t.id + ':' + m.at; if (have.has(k)) continue;
+        const r = window.TallySpend.parseBank(m.text); if (!r || acc[r.acct] !== 'work' || (r.cur && r.cur !== 'AED')) continue;
+        const b = BAL_RE.exec(m.text);
+        add.push({ k, date: D.toISO(new Date(m.at)), at: m.at, text: r.name, ref: r.acctLabel, out: r.kind === 'out' ? r.amount : 0, inn: r.kind === 'in' ? r.amount : 0, bal: b ? toNum(b[1]) : null });
+      }
+    }
+    if (!add.length) return 0;
+    const cut = D.toISO(D.addDays(new Date(), -120));
+    const keep = (cfg.bankTexts || []).concat(add).filter(b => b.date >= cut).sort((a, b) => a.at - b.at).slice(-500);
+    setPayCfg({ bankTexts: keep });
+    return add.length;
+  }
+  function bankTextsSt() {
+    const cfg = payCfg(), ign = new Set(cfg.bankIgnore || []);
+    const tx = (cfg.bankTexts || []).filter(b => !ign.has(b.k)).map(b => Object.assign({}, b));
+    if (!tx.length) return null;
+    const ds = tx.map(t => t.date).sort(), lastBal = tx.slice().reverse().find(t => t.bal != null);
+    return { tx, from: ds[0], to: ds[ds.length - 1], bal: lastBal ? lastBal.bal : null, balDate: lastBal ? lastBal.date : null, texts: true };
+  }
+  // What the company account's texts still need from you: payments that left but are Pending in Tally, and lines Tally doesn't have
+  function bankTextsTodo() { const st = bankTextsSt(); if (!st) return 0; const r = bankMatch(st); return r.toPaid.length + r.bankOnly.length; }
+  function openBankTexts() {
+    payBankCapture();
+    const st = bankTextsSt();
+    $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="bcTitle"><div class="sheet-head"><h2 id="bcTitle">Company account texts</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
+      (st ? '<p class="hint">Every text from the company account (the one you marked <b>work</b> in Spending) is matched to your payments, like a bank statement. A payroll the bank sends as two batches matches too.</p>'
+        : '<p>No company account texts yet. They come in once the phone sends bank texts to Tally and the company account is marked <b>work</b> (Spending, the first time a text from it arrives).</p>') +
+      '<div id="bcOut"></div></div></div>';
+    $('#sheet').hidden = false;
+    ui.bank = st; if (st) bankRender();
+  }
   function bankMatch(st) {
     const used = new Set(), res = { single: [], basket: [], fees: [], bankOnly: [], tallyOnly: [], toPaid: [] };
     st.tx.forEach(t => { delete t.hit; }); // a fresh match every time
     const pool = pays().filter(x => !(x.p.failed && !x.p.redone) && !x.p.twice && (!isPaid(x.p) || (x.p.date && x.p.date >= D.toISO(D.addDays(D.fromISO(st.from), -10)) && x.p.date <= D.toISO(D.addDays(D.fromISO(st.to), 5)))));
     const dirOf = t => t.inn > 0 ? 'in' : 'out', amtOf = t => t.inn > 0 ? t.inn : t.out, same = (a, b) => Math.abs(a - b) < 0.01;
     const main = st.tx.filter(t => !isFeeLine(t)), fees = st.tx.filter(isFeeLine);
+    // 0. a payroll the bank sent as two batches: two lines close together that add up to the whole payroll (checked first,
+    //    so neither batch gets taken for one person's pay)
+    const runFree = () => { const m = new Map(); pool.filter(x => !used.has(x.t.id) && x.p.dir === 'out' && x.p.run && !isFeePay(x.p)).forEach(x => { if (!m.has(x.p.run)) m.set(x.p.run, []); m.get(x.p.run).push(x); }); return [...m.values()]; };
+    const loose = () => main.filter(t => !t.hit && t.out > 0);
+    runFree().forEach(g => {
+      const tot = r2(g.reduce((s, x) => s + x.p.amount, 0)), day = g.map(x => x.p.date).filter(Boolean).sort()[0];
+      const ls = loose().filter(t => !day || near(day, t.date, 5));
+      for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) {
+        if (!near(ls[i].date, ls[j].date, 3) || !same(ls[i].out + ls[j].out, tot)) continue;
+        ls[i].hit = ls[j].hit = true; g.forEach(x => used.add(x.t.id));
+        res.basket.push({ t: ls[i], xs: g, batch: 1 }, { t: ls[j], xs: g, batch: 2 });
+        const pend = g.filter(x => !isPaid(x.p)); if (pend.length) res.toPaid.push({ t: ls[i], xs: pend, both: ls[j] });
+        return;
+      }
+    });
     // 1. one bank line = one payment (same amount and direction, nearest date within 10 days)
     main.forEach(t => {
       const c = pool.filter(x => !used.has(x.t.id) && x.p.dir === dirOf(t) && same(x.p.amount, amtOf(t)) && (!x.p.date || near(x.p.date, t.date, 10))).sort((a, b) => Math.abs(D.diffDays(D.fromISO(a.p.date || t.date), D.fromISO(t.date))) - Math.abs(D.diffDays(D.fromISO(b.p.date || t.date), D.fromISO(t.date))))[0];
@@ -4684,6 +4746,12 @@
       const g = groups.find(xs => xs.length > 1 && same(xs.reduce((s, x) => s + x.p.amount, 0), t.out));
       if (g) { g.forEach(x => used.add(x.t.id)); t.hit = true; res.basket.push({ t, xs: g }); const pend = g.filter(x => !isPaid(x.p)); if (pend.length) res.toPaid.push({ t, xs: pend }); }
     });
+    // 2b. a lone line smaller than a nearby payroll: probably its first batch, waiting for the second
+    res.partial = [];
+    runFree().forEach(g => {
+      const tot = r2(g.reduce((s, x) => s + x.p.amount, 0)), day = g.map(x => x.p.date).filter(Boolean).sort()[0];
+      loose().filter(t => (!day || near(day, t.date, 5)) && t.out < tot - 0.01 && !res.partial.some(q => q.t === t)).forEach(t => { if (st.texts || g.some(x => !isPaid(x.p))) res.partial.push({ t, run: g[0].p.run, tot }); });
+    });
     // 3. bank fees: the day's fee lines against Tally's bank-fee payments around that day
     const fd = new Map(); fees.forEach(t => fd.set(t.date, (fd.get(t.date) || 0) + t.out));
     [...fd].sort().forEach(([d, amt]) => {
@@ -4693,7 +4761,8 @@
       else if (sameDay.length && same(tot, amt)) { sameDay.forEach(x => used.add(x.t.id)); res.fees.push({ d, amt, ok: true }); }
       else { sameDay.forEach(x => used.add(x.t.id)); res.fees.push({ d, amt, have: tot, ok: false }); }
     });
-    res.bankOnly = main.filter(t => !t.hit);
+    res.partial = res.partial.filter(q => !q.t.hit);
+    res.bankOnly = main.filter(t => !t.hit && !res.partial.some(q => q.t === t));
     res.tallyOnly = pool.filter(x => isPaid(x.p) && !used.has(x.t.id) && x.p.date >= st.from && x.p.date <= st.to);
     return res;
   }
@@ -4710,13 +4779,14 @@
     const st = ui.bank, el = $('#bcOut'); if (!st || !el) return;
     const r = bankMatch(st), cfg = payCfg(), line = t => '<span class="pdate">' + esc(payDate(t.date)) + '</span><span class="pmain"><span class="pwho">' + esc(t.text) + '</span><span class="psub">' + esc(t.ref) + '</span></span><span class="pamt' + (t.inn > 0 ? ' in' : '') + '">' + (t.inn > 0 ? '+' + money(t.inn) : money(t.out)) + '</span>';
     const nMatch = r.single.length + r.basket.length, badFees = r.fees.filter(f => !f.ok);
-    let h = '<div class="bcsum"><b>' + esc(payDate(st.from)) + ' – ' + esc(payDate(st.to)) + '</b> · ' + st.tx.length + ' bank lines · <span class="ok">' + nMatch + ' matched</span>' + (r.basket.length ? ' (' + r.basket.length + ' basket' + (r.basket.length === 1 ? '' : 's') + ')' : '') + ' · ' + (r.bankOnly.length ? '<span class="bad">' + r.bankOnly.length + ' not in Tally</span>' : 'nothing missing') + ' · ' + (r.tallyOnly.length ? '<span class="bad">' + r.tallyOnly.length + ' in Tally but not at the bank</span>' : 'nothing extra') + '</div>';
-    if (st.bal != null) h += '<div class="pnext"><div><b>Bank balance: AED ' + money(st.bal) + '</b><span class="psub">From the statement, ' + esc(payDate(st.to)) + (cfg.balance != null ? ' · Tally has AED ' + money(cfg.balance) + ' entered ' + esc(payDate(cfg.balanceDate)) : '') + '</span></div>' + (cfg.balance != null && same2(cfg.balance, st.bal) && cfg.balanceDate === st.to ? '<span class="hint">Already in use</span>' : '<button type="button" class="chipbtn solid" data-bcbal="1">Use as bank balance</button>') + '</div>';
+    let h = '<div class="bcsum"><b>' + esc(payDate(st.from)) + ' – ' + esc(payDate(st.to)) + '</b> · ' + st.tx.length + ' bank lines · <span class="ok">' + nMatch + ' matched</span>' + (r.basket.length ? ' (' + r.basket.length + ' basket' + (r.basket.length === 1 ? '' : 's') + ')' : '') + ' · ' + (r.bankOnly.length ? '<span class="bad">' + r.bankOnly.length + ' not in Tally</span>' : 'nothing missing') + (st.texts ? '' : ' · ' + (r.tallyOnly.length ? '<span class="bad">' + r.tallyOnly.length + ' in Tally but not at the bank</span>' : 'nothing extra')) + '</div>';
+    if (st.bal != null) h += '<div class="pnext"><div><b>Bank balance: AED ' + money(st.bal) + '</b><span class="psub">From the ' + (st.texts ? 'latest text' : 'statement') + ', ' + esc(payDate(st.balDate || st.to)) + (cfg.balance != null ? ' · Tally has AED ' + money(cfg.balance) + ' entered ' + esc(payDate(cfg.balanceDate)) : '') + '</span></div>' + (cfg.balance != null && same2(cfg.balance, st.bal) && cfg.balanceDate === (st.balDate || st.to) ? '<span class="hint">Already in use</span>' : '<button type="button" class="chipbtn solid" data-bcbal="1">Use as bank balance</button>') + '</div>';
     if (r.toPaid.length) h += '<h3>Left the bank but still pending in Tally</h3><div class="plist">' + r.toPaid.map((m, i) => '<div class="prow bcrow">' + line(m.t) + '<button type="button" class="chipbtn" data-bcpaid="' + i + '">Mark ' + (m.xs.length > 1 ? m.xs.length + ' paid' : 'paid') + '</button></div>').join('') + '</div>';
-    if (r.bankOnly.length) h += '<h3>At the bank, not in Tally</h3><div class="plist">' + r.bankOnly.map((t, i) => '<div class="prow bcrow">' + line(t) + '<button type="button" class="chipbtn" data-bcadd="' + i + '">Add to Tally</button></div>').join('') + '</div>';
+    if (r.partial && r.partial.length) h += '<h3>First batch of a payroll?</h3><p class="hint">Smaller than the payroll it sits next to. When the bank’s second batch arrives and the two add up, it matches by itself.</p><div class="plist">' + r.partial.map(q => '<div class="prow bcrow">' + line(q.t) + '<span class="hint">Payroll ' + esc(q.run) + ': AED ' + money(q.tot) + ' in all, AED ' + money(r2(q.tot - q.t.out)) + ' to go</span></div>').join('') + '</div>';
+    if (r.bankOnly.length) h += '<h3>At the bank, not in Tally</h3>' + (st.texts ? '<p class="hint">Not a payment you track (a transfer between your own accounts, say)? <b>Ignore</b> hides it for good.</p>' : '') + '<div class="plist">' + r.bankOnly.map((t, i) => '<div class="prow bcrow">' + line(t) + '<button type="button" class="chipbtn" data-bcadd="' + i + '">Add to Tally</button>' + (st.texts ? '<button type="button" class="chipbtn" data-bcign="' + i + '">Ignore</button>' : '') + '</div>').join('') + '</div>';
     if (badFees.length) h += '<h3>Bank fees that don’t match</h3><div class="plist">' + badFees.map((f, i) => '<div class="prow bcrow"><span class="pdate">' + esc(payDate(f.d)) + '</span><span class="pmain"><span class="pwho">Bank charged ' + money(f.amt) + '</span><span class="psub">Tally has ' + money(f.have || 0) + ' that day</span></span><span class="pamt">' + money(r2(f.amt - (f.have || 0))) + '</span><button type="button" class="chipbtn" data-bcfee="' + i + '">Add the difference</button></div>').join('') + '</div>';
-    if (r.tallyOnly.length) h += '<h3>Paid in Tally, not on this statement</h3><p class="hint">It may still be on its way, or it didn’t go through. Open it to check.</p><div class="plist">' + r.tallyOnly.map(x => payRow(x, { why: true })).join('') + '</div>';
-    h += '<details class="bcok"><summary class="hint">Matched (' + nMatch + ')</summary><div class="plist">' + r.single.map(m => '<div class="prow bcrow">' + line(m.t) + '<span class="hint">' + esc(m.x.p.payee || m.x.p.what || '') + (m.x.p.date && m.x.p.date !== m.t.date ? ' · Tally date ' + esc(payDate(m.x.p.date)) : '') + '</span></div>').join('') + r.basket.map(m => '<div class="prow bcrow">' + line(m.t) + '<span class="hint">' + m.xs.length + ' payments' + (m.xs[0].p.run ? ' · payroll ' + esc(m.xs[0].p.run) : '') + '</span></div>').join('') + '</div></details>';
+    if (r.tallyOnly.length && !st.texts) h += '<h3>Paid in Tally, not on this statement</h3><p class="hint">It may still be on its way, or it didn’t go through. Open it to check.</p><div class="plist">' + r.tallyOnly.map(x => payRow(x, { why: true })).join('') + '</div>';
+    h += '<details class="bcok"><summary class="hint">Matched (' + nMatch + ')</summary><div class="plist">' + r.single.map(m => '<div class="prow bcrow">' + line(m.t) + '<span class="hint">' + esc(m.x.p.payee || m.x.p.what || '') + (m.x.p.date && m.x.p.date !== m.t.date ? ' · Tally date ' + esc(payDate(m.x.p.date)) : '') + '</span></div>').join('') + r.basket.map(m => '<div class="prow bcrow">' + line(m.t) + '<span class="hint">' + (m.batch ? 'Batch ' + m.batch + (m.of ? ' (' + m.xs.length + ' of ' + m.of + ' people)' : ' of 2') + ' · ' : '') + m.xs.length + ' payments' + (m.xs[0] && m.xs[0].p.run ? ' · payroll ' + esc(m.xs[0].p.run) : '') + '</span></div>').join('') + '</div></details>';
     ui.bankRes = r; el.innerHTML = h;
   }
   const same2 = (a, b) => Math.abs(Number(a) - Number(b)) < 0.01;
@@ -4913,7 +4983,7 @@
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-banktexts],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
@@ -4935,6 +5005,7 @@
       }
       if (d.payselClear) { ui.paySel = new Set(); renderMain(); return; }
       if (d.bankcheck) return openBankCheck();
+      if (d.banktexts) return openBankTexts();
       if (d.spendopen !== undefined) { ui.spendOpen = ui.spendOpen === d.spendopen ? null : d.spendopen; const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return; }
       if (d.rosteraz) { (async () => { snapshot(); await setPayCfg({ rosterSort: 'alpha' }); renderMain(); toast('Payroll order: A–Z', true); })(); return; }
       if (d.sheetyear) { ui.sheetYear = d.sheetyear; ui.sheetLimit = 150; ui.payFind = ''; renderMain(); return; }
@@ -5040,12 +5111,13 @@
       if (t.closest('[data-crm]')) { t.closest('tr').remove(); return; }
       if (t.closest('[data-csave]')) return recSave();
       if (t.closest('[data-bcpaste]')) { const v = $('#bc_rows').value; bankLoad(v.includes('\t') ? v.split(/\r?\n/).map(l => l.split('\t')) : csvRows(v)); return; }
-      const bc = t.closest('[data-bcbal],[data-bcpaid],[data-bcadd],[data-bcfee]');
+      const bc = t.closest('[data-bcbal],[data-bcpaid],[data-bcadd],[data-bcfee],[data-bcign]');
       if (bc && ui.bank && ui.bankRes) { (async () => {
         const st = ui.bank, r = ui.bankRes, d = bc.dataset; snapshot();
-        if (d.bcbal) { await setPayCfg({ balance: st.bal, balanceDate: st.to }); toast('Bank balance set to AED ' + money(st.bal)); }
+        if (d.bcbal) { await setPayCfg({ balance: st.bal, balanceDate: st.balDate || st.to }); toast('Bank balance set to AED ' + money(st.bal)); }
         if (d.bcpaid) { const m = r.toPaid[+d.bcpaid]; m.xs.forEach(x => { x.p.status = 'paid'; x.p.date = m.t.date; }); save(); toast(m.xs.length + ' marked paid on ' + payDate(m.t.date), true); }
         if (d.bcadd) { const tx = r.bankOnly[+d.bcadd]; await addPayment({ date: tx.date, payee: tx.inn > 0 ? '' : '', what: tx.text, amount: tx.inn > 0 ? tx.inn : tx.out, dir: tx.inn > 0 ? 'in' : 'out', status: 'paid', note: tx.ref }); save(); toast('Added to Tally', true); }
+        if (d.bcign) { const tx = r.bankOnly[+d.bcign]; await setPayCfg({ bankIgnore: (payCfg().bankIgnore || []).concat([tx.k]).slice(-500) }); ui.bank = bankTextsSt(); if (!ui.bank) { closeSheet(); renderMain(); toast('Ignored', true); return; } toast('Ignored', true); }
         if (d.bcfee) { const f = r.fees.filter(f => !f.ok)[+d.bcfee]; await addPayment({ date: f.d, payee: feeVendor(), what: 'bank fees', amount: r2(f.amt - (f.have || 0)), dir: 'out', status: 'paid' }); save(); toast('Bank fees added', true); }
         bankRender(); renderMain();
       })(); return; }
@@ -6974,23 +7046,27 @@
 
   /* ====================== Waiting on someone (GTD "waiting for") ====================== */
   const WAIT_DAYS = [[2, '2 days'], [3, '3 days'], [5, '5 days'], [7, '1 week'], [14, '2 weeks']];
+  // every 0 = "it's on them": no nudges, folded away at the bottom of All tasks until they come back to you
+  const WAIT_OPTS = WAIT_DAYS.concat([[0, 'never: it’s on them']]);
+  const onThem = t => isWaiting(t) && !t.waiting.every;
   const isWaiting = t => !!(t && t.waiting && !t.done);
   const nudgeRem = t => !!(t && t.waiting && t.reminder && t.reminder.slice(0, 10) === t.waiting.nudge);
-  const nudgeDue = t => isWaiting(t) && t.waiting.nudge <= todayISO();
+  const nudgeDue = t => isWaiting(t) && !!t.waiting.nudge && t.waiting.nudge <= todayISO();
   const shortDate = iso => { const d = D.fromISO(iso); return D.MON_SHORT[d.getMonth()] + ' ' + d.getDate(); };
   // "waiting on Axl: EID copy", "waiting for [[Axl]] EID copy", "wf Axl - quote" → { who, rest }
   const WAIT_RE = /^\s*(?:waiting\s+(?:on|for)|wf)\s+(?:\[\[([^\[\]]+)\]\]|([^\s:,\-–]+))\s*[:,\-–]?\s*/i;
   function parseWaiting(text) { const m = (text || '').match(WAIT_RE); if (!m) return null; const who = (m[1] || m[2]).trim(); const rest = text.slice(m[0].length).trim(); return { who, rest: rest || 'Reply from ' + who }; }
   function setWaiting(t, who, days) {
     who = (who || '').replace(/^\[\[|\]\]$/g, '').trim(); if (!who) return;
-    days = days || (t.waiting && t.waiting.every) || 3;
-    const T = todayISO(), keepSince = t.waiting && t.waiting.who.toLowerCase() === who.toLowerCase();
-    t.waiting = { who, since: keepSince ? t.waiting.since : T, every: days, nudge: D.toISO(D.addDays(D.fromISO(T), days)), count: keepSince ? (t.waiting.count || 0) : 0 };
-    t.reminder = t.waiting.nudge + AM; t.remindedFor = null;
+    days = days === 0 ? 0 : days || (t.waiting && t.waiting.every) || 3;
+    const T = todayISO(), keepSince = t.waiting && t.waiting.who.toLowerCase() === who.toLowerCase(), hadNudge = nudgeRem(t);
+    t.waiting = { who, since: keepSince ? t.waiting.since : T, every: days, nudge: days ? D.toISO(D.addDays(D.fromISO(T), days)) : null, count: keepSince ? (t.waiting.count || 0) : 0 };
+    if (days) { t.reminder = t.waiting.nudge + AM; t.remindedFor = null; } else if (hadNudge) { t.reminder = null; t.remindedFor = null; }
   }
   function followedUp(t) {
     if (!isWaiting(t)) return;
     t.waiting.count = (t.waiting.count || 0) + 1; t.waiting.last = todayISO();
+    if (!t.waiting.every) return;
     t.waiting.nudge = D.toISO(D.addDays(new Date(), t.waiting.every || 3));
     t.reminder = t.waiting.nudge + AM; t.remindedFor = null;
   }
@@ -6998,19 +7074,20 @@
   function waitChip(t) {
     if (!isWaiting(t)) return '';
     const w = t.waiting, days = D.diffDays(D.fromISO(todayISO()), D.fromISO(w.since));
+    if (!w.every) return '<span class="waitchip">' + I.clock + 'On <b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · since ' + esc(shortDate(w.since)) : ' · since today') + '</span>';
     return '<span class="waitchip' + (nudgeDue(t) ? ' due' : '') + '">' + I.clock + (nudgeDue(t) ? 'Follow up with ' : 'Waiting on ') + '<b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · for ' + days + ' day' + (days === 1 ? '' : 's') : ' · since today') + (w.count ? ' · nudged ' + w.count + '×' : '') + '</span>';
   }
   function waitingField(t) {
     const names = linkNames().slice(0, 40);
     if (!isWaiting(t)) {
       if (ui.waitForm !== t.id) return '<button type="button" class="toggle-row" data-wait="open">' + I.clock + 'Waiting on someone…</button>';
-      return '<div class="field waitform"><label for="wWho">Waiting on</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who? e.g. Axl" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_DAYS.map(([d, n]) => '<option value="' + d + '"' + (d === 3 ? ' selected' : '') + '>Follow up in ' + n + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
+      return '<div class="field waitform"><label for="wWho">Waiting on</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who? e.g. Axl" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + (d === 3 ? ' selected' : '') + '>' + (d ? 'Follow up in ' + n : 'Don’t nudge me: it’s on them') + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
         '<div class="row-btns"><button type="button" class="chipbtn solid" data-wait="set">Start waiting</button><button type="button" class="chipbtn" data-wait="cancel">Cancel</button></div></div>';
     }
     const w = t.waiting;
     return '<div class="field waitbox' + (nudgeDue(t) ? ' due' : '') + '"><span class="field-label">' + I.clock + 'Waiting on <button type="button" class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</button> since ' + esc(shortDate(w.since)) + '</span>' +
-      '<div class="hint">' + (nudgeDue(t) ? 'Time to follow up.' : 'Next nudge ' + esc(D.dueLabel(w.nudge)) + '.') + (w.count ? ' Followed up ' + w.count + ' time' + (w.count === 1 ? '' : 's') + (w.last ? ', last ' + esc(shortDate(w.last)) : '') + '.' : '') + '</div>' +
-      '<div class="row-btns"><button type="button" class="chipbtn' + (nudgeDue(t) ? ' solid' : '') + '" data-wait="nudged">Followed up</button><select class="ctl" id="wEvery" aria-label="Nudge every">' + WAIT_DAYS.map(([d, n]) => '<option value="' + d + '"' + (w.every === d ? ' selected' : '') + '>Nudge every ' + n + '</option>').join('') + '</select><button type="button" class="chipbtn" data-wait="stop">Stop waiting</button></div></div>';
+      '<div class="hint">' + (!w.every ? 'No nudges: it’s on them. It sits folded under <b>On them</b> at the bottom of All tasks until they get back to you.' : nudgeDue(t) ? 'Time to follow up.' : 'Next nudge ' + esc(D.dueLabel(w.nudge)) + '.') + (w.count ? ' Followed up ' + w.count + ' time' + (w.count === 1 ? '' : 's') + (w.last ? ', last ' + esc(shortDate(w.last)) : '') + '.' : '') + '</div>' +
+      '<div class="row-btns"><button type="button" class="chipbtn' + (nudgeDue(t) ? ' solid' : '') + '" data-wait="nudged">Followed up</button><select class="ctl" id="wEvery" aria-label="Nudge every">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + ((w.every || 0) === d ? ' selected' : '') + '>' + (d ? 'Nudge every ' + n : 'No nudges: on them') + '</option>').join('') + '</select><button type="button" class="chipbtn" data-wait="stop">Stop waiting</button></div></div>';
   }
   /* ---------- Texts in My Day ----------
      The phone (MacroDroid) sends each new message to /api/msg; the server files one item per sender
@@ -7117,6 +7194,38 @@
     }
     return data.token;
   }
+  /* The Android app reads texts itself (replaces MacroDroid): android-app/.../TallySmsPlugin.java.
+     It sends each text to the same private link, even when Tally is closed. */
+  function nativeSmsOk() { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && ((C.Plugins && C.Plugins.TallySms) || (C.PluginHeaders || []).some(h => h.name === 'TallySms'))); } catch (e) { return false; } }
+  function nativeSms(method, opts) {
+    if (!nativeSmsOk()) return Promise.reject(new Error('Not in the Tally app'));
+    const C = window.Capacitor, P = C.Plugins && C.Plugins.TallySms;
+    if (P && typeof P[method] === 'function') return P[method](opts || {});
+    return C.nativePromise('TallySms', method, opts || {});
+  }
+  const msgLinkFor = token => location.origin + '/api/msg?t=' + token;
+  // Each time Tally opens: hand the app the current link (it changes if you make a new one)
+  async function nativeSmsRefresh() {
+    if (!nativeSmsOk() || !syncReady()) return;
+    try { const st = await nativeSms('getStatus'); if (!st.on) return; await nativeSms('setLink', { url: msgLinkFor(await getMsgToken(false)) }); } catch (e) { }
+  }
+  function nativeSmsBox(st) {
+    const when = st.lastSent ? msgWhen(st.lastSent) : '';
+    let h = '<h3>This phone</h3>';
+    if (st.on && st.sms) {
+      h += '<p style="margin-top:0"><b>On.</b> The Tally app reads your texts itself, even when it’s closed. You can delete the MacroDroid macro.' + (when ? ' Last text sent ' + esc(when) + '.' : '') +
+        (st.queued ? ' <b>' + st.queued + ' waiting to send</b>' + (st.lastError === 'offline' ? ' (no internet when they arrived; they go next time a text arrives or Tally opens)' : '') + '.' : '') + '</p>' +
+        (st.contacts ? '' : '<p class="hint">Names: allow <b>Contacts</b> so texts from people show their name (phone Settings → Apps → Tally → Permissions → Contacts).</p>') +
+        '<p><button type="button" class="chipbtn" id="msNatOff">Stop reading texts</button></p>';
+    } else if (st.on && !st.sms) {
+      h += '<p style="margin-top:0"><b>Waiting for permission.</b> Android didn’t let Tally read texts. If <b>SMS</b> is greyed out in the Tally app’s permissions: phone <b>Settings → Apps → Tally</b>, tap <b>⋮</b> (top right) → <b>Allow restricted settings</b>, then come back and tap the button below.</p>' +
+        '<p><button type="button" class="chipbtn solid" id="msNatOn">Allow texts</button> <button type="button" class="chipbtn" id="msNatOff">Cancel</button></p>';
+    } else {
+      h += '<p style="margin-top:0">The Tally app can read your texts itself, so you don’t need MacroDroid. It skips one-time codes on the phone; they never leave it.</p>' +
+        '<p><button type="button" class="chipbtn solid" id="msNatOn">Read texts with this app</button></p>';
+    }
+    return h;
+  }
   function copyText(v, what) { try { navigator.clipboard.writeText(v).then(() => toast(what + ' copied'), () => toast('Couldn’t copy. Press and hold to copy instead.')); } catch (e) { toast('Couldn’t copy. Press and hold to copy instead.'); } }
   const MSG_BODY_SMS = '{"src":"sms","from":"{sms_number}","name":"{sms_name}","text":"{sms_message}"}';
   async function openMsgSetup() {
@@ -7135,11 +7244,14 @@
       $('#msRetry').onclick = () => openMsgSetup();
       return;
     }
-    const link = location.origin + '/api/msg?t=' + token;
+    const link = msgLinkFor(token);
+    let nat = null;
+    if (nativeSmsOk()) { try { nat = await nativeSms('getStatus'); } catch (e) { nat = null; } }
     const copyRow = (id, label, v) => '<div class="field"><label for="' + id + '">' + label + '</label><div style="display:flex;gap:8px"><input class="ctl" id="' + id + '" readonly value="' + esc(v) + '"><button type="button" class="chipbtn solid" data-mscopy="' + id + '">Copy</button></div></div>';
     el.innerHTML = shell(
       '<p>New texts show up at the top of <b>My Day</b>. From a person: <b>Reply to …</b> until you tap Replied, with a reminder an hour later (overnight ones at 6am). From businesses (banks, deliveries, du): a folded <b>Other texts</b> list that clears itself after a week. One-time codes are thrown away by Tally’s server, never saved.</p>' +
-      copyRow('msLink', 'Your private link for MacroDroid', link) +
+      (nat ? nativeSmsBox(nat) + '<details class="msmacro"><summary>Using MacroDroid instead</summary>' : '') +
+      copyRow('msLink', 'Your private link' + (nat ? '' : ' for MacroDroid'), link) +
       '<span class="hint">Anyone with this link could put messages into your Tally. Don’t share it.</span>' +
       '<p style="margin-top:10px"><button type="button" class="chipbtn" id="msTest">Send a test message</button> <span class="hint" id="msMsg"></span></p>' +
       '<h3>On your phone: texts</h3><ol class="howto">' +
@@ -7150,7 +7262,14 @@
       copyRow('msBodySms', 'Body for texts', MSG_BODY_SMS) +
       '<ol class="howto" start="5"><li>Save the macro (the tick).</li></ol>' +
       '<h3>Keep it running</h3><p style="margin-top:0">Tally doesn’t need to be open on any device: the phone sends each text straight to Tally’s server, and it’s waiting in My Day when you open Tally. Only MacroDroid has to keep running. Android may put it to sleep: phone <b>Settings → Apps → MacroDroid → Battery</b> → <b>Unrestricted</b>. If texts stop, open MacroDroid and check the macro is switched on.</p>' +
-      '<h3>Stop</h3><p style="margin-top:0"><button type="button" class="linkbtn" id="msReset">Make a new link</button>. The old one stops working right away (then paste the new one into the macro).</p>');
+      (nat ? '</details>' : '') +
+      '<h3>Stop</h3><p style="margin-top:0"><button type="button" class="linkbtn" id="msReset">Make a new link</button>. The old one stops working right away' + (nat ? ' (the Tally app picks up the new one by itself; MacroDroid needs it pasted in).' : ' (then paste the new one into the macro).') + '</p>');
+    const natOn = $('#msNatOn'), natOff = $('#msNatOff');
+    if (natOn) natOn.onclick = async () => {
+      try { const st = await nativeSms('enable', { url: link }); openMsgSetup(); toast(st.sms ? 'Tally now reads your texts. Delete the MacroDroid macro.' : 'Texts aren’t allowed yet. See the steps.', true); }
+      catch (e) { toast('Couldn’t switch it on: ' + (e.message || e)); }
+    };
+    if (natOff) natOff.onclick = async () => { try { await nativeSms('disable'); openMsgSetup(); toast('Stopped reading texts', true); } catch (e) { toast(e.message || String(e)); } };
     el.querySelectorAll('[data-mscopy]').forEach(b => b.onclick = () => copyText($('#' + b.dataset.mscopy).value, b.closest('.field').querySelector('label').textContent));
     $('#msTest').onclick = async () => {
       const m = $('#msMsg'); m.textContent = 'Sending…';
@@ -7163,7 +7282,7 @@
     };
     $('#msReset').onclick = async () => {
       if (!$('#msReset').dataset.sure) { $('#msReset').dataset.sure = '1'; $('#msReset').textContent = 'Click again to confirm: make a new link'; return; }
-      try { await getMsgToken(true); openMsgSetup(); toast('New link made. Paste it into the macro.'); } catch (err) { toast(err.message || String(err)); }
+      try { const nt = await getMsgToken(true); if (nat && nat.on) await nativeSms('setLink', { url: msgLinkFor(nt) }).catch(() => { }); openMsgSetup(); toast(nat && nat.on ? 'New link made. The Tally app uses it from now on.' : 'New link made. Paste it into the macro.'); } catch (err) { toast(err.message || String(err)); }
     };
   }
   function bindMsgs() {
@@ -7180,6 +7299,7 @@
     });
     $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="msgs"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openMsgSetup(); } }, true);
     setTimeout(tidyMsgs, 5000); setInterval(tidyMsgs, 3600000);
+    setTimeout(lowBalScan, 2500); setInterval(lowBalScan, 60000);
   }
 
   /* ---------- Spending (personal; original site only, api/_cfg.js features 'spending') ----------
@@ -7219,6 +7339,26 @@
     }
     if (skip) spSetCfg({ skipped: [...skipped].slice(-1500) });
     if (added || skip) { save(); if (ui.view === 'spend' || ui.view === 'myday') renderMain(); renderSide(); }
+  }
+  // Salik, Darb (and Nol, Mawaqif) "balance is low" texts → a "Top up Salik" task for today, one at a time per service.
+  // The text itself is cleared. The id comes from the text, so two devices never double up.
+  function lowBalScan() {
+    const SPX = window.TallySpend; if (!SPX || !SPX.lowBalance) return;
+    let ch = 0;
+    for (const t of S.tasks.slice()) {
+      if (!isMsg(t) || t.person || t.src !== 'sms') continue;
+      const hit = (t.msgs || []).filter(m => SPX.lowBalance(m.text, (t.from || '') + ' ' + (t.name || '')));
+      if (!hit.length) continue;
+      for (const m of hit) {
+        const svc = SPX.lowBalance(m.text, (t.from || '') + ' ' + (t.name || '')).service;
+        const open = S.tasks.find(x => x.topup === svc && !x.done);
+        if (open) { if (!(open.notes || '').includes(m.text)) open.notes = ((open.notes || '') + '\n' + msgWhen(m.at) + ': ' + m.text).trim(); }
+        else if (!taskById('topup-' + spHash(t.id + ':' + m.at))) newTask({ id: 'topup-' + spHash(t.id + ':' + m.at), topup: svc, title: 'Top up ' + svc, due: todayISO(), myDay: todayISO(), notes: msgWhen(m.at) + ': ' + m.text, createdAt: m.at });
+      }
+      t.msgs = (t.msgs || []).filter(m => !hit.includes(m)); ch++;
+      if (!t.msgs.length) { clearReminder(t); S.tasks = S.tasks.filter(x => x !== t); }
+    }
+    if (ch) { save(); renderMain(); renderSide(); }
   }
   // Cards and accounts you haven't sorted yet hold their expenses back from the totals
   const spMine = t => !t.acct || spCfg().accts[t.acct] === 'personal';
@@ -7686,11 +7826,11 @@
       const a = b.dataset.wait;
       if (a === 'open') { ui.waitForm = t.id; renderDetail(); setTimeout(() => $('#wWho') && $('#wWho').focus(), 20); return; }
       if (a === 'cancel') { ui.waitForm = null; renderDetail(); return; }
-      if (a === 'set') { const who = $('#wWho').value.trim(); if (!who) { $('#wWho').focus(); return; } snapshot(); setWaiting(t, who, Number($('#wDays').value)); ui.waitForm = null; save(); render(); toast('Waiting on ' + who + '. Tally will nudge you ' + D.dueLabel(t.waiting.nudge) + '.', true); return; }
-      if (a === 'nudged') { snapshot(); followedUp(t); save(); render(); toast('Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.', true); return; }
+      if (a === 'set') { const who = $('#wWho').value.trim(); if (!who) { $('#wWho').focus(); return; } snapshot(); setWaiting(t, who, Number($('#wDays').value)); ui.waitForm = null; save(); render(); toast(t.waiting.every ? 'Waiting on ' + who + '. Tally will nudge you ' + D.dueLabel(t.waiting.nudge) + '.' : 'On ' + who + ': no nudges. It’s folded under On them in All tasks.', true); return; }
+      if (a === 'nudged') { snapshot(); followedUp(t); save(); render(); toast(t.waiting.nudge ? 'Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.' : 'Noted.', true); return; }
       if (a === 'stop') { snapshot(); stopWaiting(t); save(); render(); toast('No longer waiting', true); }
     });
-    det.addEventListener('change', e => { if (e.target.id !== 'wEvery') return; const t = taskById(ui.selected); if (!isWaiting(t)) return; t.waiting.every = Number(e.target.value); t.waiting.nudge = D.toISO(D.addDays(D.fromISO(t.waiting.last || t.waiting.since), t.waiting.every)); if (t.waiting.nudge < todayISO()) t.waiting.nudge = todayISO(); t.reminder = t.waiting.nudge + AM; t.remindedFor = null; save(); render(); });
+    det.addEventListener('change', e => { if (e.target.id !== 'wEvery') return; const t = taskById(ui.selected); if (!isWaiting(t)) return; const had = nudgeRem(t); t.waiting.every = Number(e.target.value); if (!t.waiting.every) { t.waiting.nudge = null; if (had) { t.reminder = null; t.remindedFor = null; } save(); render(); return; } t.waiting.nudge = D.toISO(D.addDays(D.fromISO(t.waiting.last || t.waiting.since), t.waiting.every)); if (t.waiting.nudge < todayISO()) t.waiting.nudge = todayISO(); t.reminder = t.waiting.nudge + AM; t.remindedFor = null; save(); render(); });
     det.addEventListener('keydown', e => { if (e.target.id === 'wWho' && e.key === 'Enter') { e.preventDefault(); det.querySelector('[data-wait="set"]').click(); } });
   }
 
