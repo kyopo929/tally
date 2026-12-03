@@ -259,6 +259,15 @@
   const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
   // Inside the Windows program (desktop-app/): its own commands for backups and notifications
   const DESK = (() => { try { const T = window.__TAURI__; return T && T.core && typeof T.core.invoke === 'function' ? T.core : null; } catch (e) { return null; } })();
+  // In the Windows program, links that would open a new window (news, links in notes and tasks) go to the normal browser instead
+  if (DESK) document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const a = e.target.closest && e.target.closest('a[href]'); if (!a) return;
+    let u; try { u = new URL(a.getAttribute('href'), location.href); } catch (er) { return; }
+    const outside = u.protocol === 'mailto:' || ((u.protocol === 'https:' || u.protocol === 'http:') && (u.origin !== location.origin || a.target === '_blank'));
+    if (!outside) return;
+    e.preventDefault(); DESK.invoke('open_link', { url: u.href }).catch(() => toast('Couldn’t open the link. If this keeps happening, install the latest Tally for Windows.'));
+  });
   // Ctrl+Alt+T (or the tray's "Add a task") in the Windows program lands here
   window.tallyQuickAdd = () => { try { if (!$('#sheet').hidden) closeSheet(); let q = $('#qa'); if (!q || !q.offsetParent) { setView('myday'); q = $('#qa'); } if (q) { q.focus(); q.select(); } } catch (e) { } };
   const open = () => S.tasks.filter(t => !t.done && !t.type && taskInScope(t));

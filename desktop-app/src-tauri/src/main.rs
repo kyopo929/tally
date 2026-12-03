@@ -11,6 +11,7 @@ use tauri::{
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_opener::OpenerExt;
 
 const KEEP_BACKUPS: usize = 13; // about 3 months of weekly backups
 
@@ -64,6 +65,17 @@ fn notify(app: AppHandle, title: String, body: String) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
+/// Opens an outside link (news, links in notes) in the normal browser; the program's own window can't open new windows.
+#[tauri::command]
+fn open_link(app: AppHandle, url: String) -> Result<(), String> {
+    let u = url.trim();
+    let low = u.to_ascii_lowercase();
+    if !(low.starts_with("https://") || low.starts_with("http://") || low.starts_with("mailto:")) || u.len() > 4000 {
+        return Err("Only web and email links".into());
+    }
+    app.opener().open_url(u, None::<&str>).map_err(|e| e.to_string())
+}
+
 fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -85,6 +97,7 @@ fn main() {
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_opener::init())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -94,7 +107,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify])
+        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link])
         .setup(|app| {
             let handle = app.handle().clone();
 
