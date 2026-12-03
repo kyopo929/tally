@@ -4790,6 +4790,11 @@
     ui.bankRes = r; el.innerHTML = h;
   }
   const same2 = (a, b) => Math.abs(Number(a) - Number(b)) < 0.01;
+  // Money into the company account is head office funding: written like your past deposits (their most common wording)
+  function headOffice() {
+    const xs = pays().filter(x => x.p.dir === 'in'), top = f => { const c = {}; xs.forEach(x => { const v = x.p[f] || ''; c[v] = (c[v] || 0) + 1; }); return (Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [''])[0]; };
+    return { payee: top('payee'), what: top('what') || 'Funds from head office', site: top('site') };
+  }
   async function bankLoad(rows) {
     const st = parseStatement(rows); if (!st) { $('#bcMsg').textContent = 'That doesn’t look like a bank statement: I couldn’t find the Debit and Narration columns.'; return; }
     if (!(await needVault())) return; ui.bank = st; $('#bcMsg').textContent = ''; bankRender();
@@ -5116,7 +5121,7 @@
         const st = ui.bank, r = ui.bankRes, d = bc.dataset; snapshot();
         if (d.bcbal) { await setPayCfg({ balance: st.bal, balanceDate: st.balDate || st.to }); toast('Bank balance set to AED ' + money(st.bal)); }
         if (d.bcpaid) { const m = r.toPaid[+d.bcpaid]; m.xs.forEach(x => { x.p.status = 'paid'; x.p.date = m.t.date; }); save(); toast(m.xs.length + ' marked paid on ' + payDate(m.t.date), true); }
-        if (d.bcadd) { const tx = r.bankOnly[+d.bcadd]; await addPayment({ date: tx.date, payee: tx.inn > 0 ? '' : '', what: tx.text, amount: tx.inn > 0 ? tx.inn : tx.out, dir: tx.inn > 0 ? 'in' : 'out', status: 'paid', note: tx.ref }); save(); toast('Added to Tally', true); }
+        if (d.bcadd) { const tx = r.bankOnly[+d.bcadd], ho = tx.inn > 0 && /^money in$/i.test(tx.text) ? headOffice() : null; await addPayment({ date: tx.date, payee: ho ? ho.payee : '', what: ho ? ho.what : tx.text, site: ho ? ho.site : '', amount: tx.inn > 0 ? tx.inn : tx.out, dir: tx.inn > 0 ? 'in' : 'out', status: 'paid', note: tx.ref }); save(); toast('Added to Tally', true); }
         if (d.bcign) { const tx = r.bankOnly[+d.bcign]; await setPayCfg({ bankIgnore: (payCfg().bankIgnore || []).concat([tx.k]).slice(-500) }); ui.bank = bankTextsSt(); if (!ui.bank) { closeSheet(); renderMain(); toast('Ignored', true); return; } toast('Ignored', true); }
         if (d.bcfee) { const f = r.fees.filter(f => !f.ok)[+d.bcfee]; await addPayment({ date: f.d, payee: feeVendor(), what: 'bank fees', amount: r2(f.amt - (f.have || 0)), dir: 'out', status: 'paid' }); save(); toast('Bank fees added', true); }
         bankRender(); renderMain();

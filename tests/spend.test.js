@@ -58,6 +58,10 @@ ok('other banks: card texts in other word orders', () => {
   r = parseBank('Transaction of AED 120.00 at SPINNEYS on your card ending with 5678'); assert.strictEqual(r.acct, 'card:5678'); assert.strictEqual(r.cat, 'Groceries');
   r = parseBank('Refund of AED 49.00 has been credited to your credit card ending 1234 from AMAZON'); assert.strictEqual(r.kind, 'in'); assert.strictEqual(r.name, 'Amazon');
 });
+ok('money in without "your" (head office funding)', () => {
+  const r = parseBank('AED 277,500.15 has been credited to account 101XXX04XXX01. Current balance is AED 300,000.00');
+  assert.strictEqual(r.kind, 'in'); assert.strictEqual(r.amount, 277500.15); assert.strictEqual(r.acct, 'acct:101XXX04XXX01');
+});
 ok('card bills are not spending', () => {
   assert.strictEqual(parseBank('Payment of AED 5,000.00 has been received towards your credit card ending 1234. Thank you'), null);
   assert.strictEqual(parseBank('Your credit card ending 1234 statement: total amount due AED 4,500. Minimum payment due AED 225 by 25/12/2026'), null);

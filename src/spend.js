@@ -54,7 +54,7 @@
       return { kind, amount: num(m[3]), cur: m[2].toUpperCase(), name, cat: atm ? 'Cash' : categorize(name), acct: 'card:' + m[5], acctLabel: (m[4] ? tidyCase(m[4].toUpperCase()) + ' card' : 'Card') + ' …' + m[5] };
     }
     // AED 72,885.58 has been debited from your account no. 101XXX04XXX01 DTB 1115… TO VARIOUS BENEFICIARIES AED. The available balance is …
-    if ((m = /([A-Z]{3}) ?([\d,]+(?:\.\d+)?) (?:has been|was|is) (debited|credited|deposited|transferred) (?:from|to|into|in) your (?:account|a\/c|acct)(?: no\.?| number)? ?([0-9X*]{4,})\s*(.*?)(?:\.\s*(?:The )?(?:available|avl|current)? ?balance|\.\s*Avl|$)/i.exec(s))) {
+    if ((m = /([A-Z]{3}) ?([\d,]+(?:\.\d+)?) (?:has been|was|is) (debited|credited|deposited|transferred) (?:from|to|into|in) (?:your )?(?:account|a\/c|acct)(?: no\.?| number)? ?([0-9X*]{4,})\s*(.*?)(?:\.\s*(?:The )?(?:available|avl|current)? ?balance|\.\s*Avl|$)/i.exec(s))) {
       const kind = /debited|transferred/i.test(m[3]) && !/to your/i.test(m[0]) ? 'out' : 'in';
       const desc = m[5] || '', name = desc ? cleanName(desc) : kind === 'in' ? 'Money in' : 'Bank payment';
       const cat = kind === 'in' ? 'Other' : categorize(desc + ' ' + name);
