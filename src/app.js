@@ -4075,7 +4075,7 @@
   function sheetRowHtml(x, bal, proj) {
     const p = x.p, dep = p.dir === 'in' || p.failed || p.twice ? money(p.amount) : '', chk = p.dir === 'in' ? '' : money(p.amount);
     const cell = (k, v, cls, attrs) => '<td><input class="ctl s-' + k + (cls ? ' ' + cls : '') + '" value="' + esc(v == null ? '' : v) + '"' + (attrs || '') + '></td>';
-    return '<tr data-sid="' + x.t.id + '" class="' + (p.failed && !p.redone ? 'bad' : '') + (proj ? ' proj' : '') + '"' + (!isPaid(p) && !isSched(p) ? ' draggable="true" data-pdrag="' + x.t.id + '"' : '') + '>' + (isPaid(p) || isSched(p) ? cell('date', p.date || '', isSched(p) ? 'sched' : '', ' type="date"') : '<td class="spend" title="Drag to reorder"><span class="pgrip">⋮⋮</span> Pending</td>') + cell('payee', p.payee) + cell('check', p.check, 'sm') + cell('site', p.site, 'sm', ' list="pfSites"') + cell('what', p.what, 'wide') +
+    return '<tr data-sid="' + x.t.id + '" class="' + (p.failed && !p.redone ? 'bad' : '') + (proj ? ' proj' : '') + (ui.paySel && ui.paySel.has(x.t.id) ? ' on' : '') + '"' + (!isPaid(p) && !isSched(p) ? ' draggable="true" data-pdrag="' + x.t.id + '"' : '') + '>' + (isPaid(p) || isSched(p) ? cell('date', p.date || '', isSched(p) ? 'sched' : '', ' type="date"') : '<td class="spend" data-ssel="' + x.t.id + '" title="Drag to reorder. Click to pick, Shift-click to pick a range, then drag them together"><span class="pgrip">⋮⋮</span> Pending</td>') + cell('payee', p.payee) + cell('check', p.check, 'sm') + cell('site', p.site, 'sm', ' list="pfSites"') + cell('what', p.what, 'wide') +
       cell('dep', dep, 'r', ' inputmode="decimal"') + cell('chk', chk, 'r', ' inputmode="decimal"') + '<td class="r sbal' + (bal < 0 ? ' neg' : '') + '">' + (bal == null ? '' : money(bal)) + '</td>' + cell('note', p.note) +
       '<td><select class="ctl s-status sm">' + PAY_ST.map(([k, l]) => '<option value="' + k + '"' + ((isPaid(p) ? 'paid' : isSched(p) ? 'sched' : 'req') === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td>' +
       '<td><button type="button" class="iconbtn" data-sdel="' + x.t.id + '" aria-label="Delete row" title="Delete row">' + I.x + '</button></td></tr>';
@@ -4503,8 +4503,10 @@
 
   /* ---- Spending: where the money went (paid payments), by category or by project ---- */
   const CATS = ['Payroll', 'Rent & housing', 'Insurance', 'Expense reports', 'Visas', 'Bonuses', 'Bank fees', 'Other'];
+  // Your own categories (paycfg.payCats) sit before Other
+  const payCats = () => CATS.slice(0, -1).concat((payCfg().payCats || []).filter(c => !CATS.includes(c))).concat(['Other']);
   function catOf(p, rosterSet) {
-    if (p.cat && CATS.includes(p.cat)) return p.cat;
+    if (p.cat && payCats().includes(p.cat)) return p.cat;
     const t = ((p.payee || '') + ' ' + (p.what || '')).toLowerCase();
     if (isFeePay(p)) return 'Bank fees';
     if (/\bbonus/.test(t)) return 'Bonuses';
@@ -4524,14 +4526,14 @@
     if (!out.length) return empty('Nothing paid in this period', 'Paid payments show up here, by category and by month.') + spendControls(by, per);
     // groups: categories in a fixed order, or projects (largest 7, the rest as Other)
     const keyOf = x => by === 'cat' ? catOf(x.p, rosterSet) : (x.p.site || '(no project)');
-    let keys; if (by === 'cat') keys = CATS.filter(c => out.some(x => keyOf(x) === c));
+    let keys; if (by === 'cat') keys = payCats().filter(c => out.some(x => keyOf(x) === c));
     else { const tot = {}; out.forEach(x => { tot[keyOf(x)] = (tot[keyOf(x)] || 0) + x.p.amount; }); const ks = Object.keys(tot).sort((a, b) => tot[b] - tot[a]); keys = ks.length > 8 ? ks.slice(0, 7).concat(['Other']) : ks; }
     const grp = x => keys.includes(keyOf(x)) ? keyOf(x) : 'Other';
     const months = [...new Set(out.map(x => x.p.date.slice(0, 7)))].sort(), first = months[0], mlist = [];
     for (let d = D.fromISO(first + '-01'); D.toISO(d).slice(0, 7) <= todayISO().slice(0, 7); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) mlist.push(D.toISO(d).slice(0, 7));
     const cell = {}; out.forEach(x => { const k = grp(x) + '|' + x.p.date.slice(0, 7); cell[k] = (cell[k] || 0) + x.p.amount; });
     const tot = k => mlist.reduce((s, m) => s + (cell[k + '|' + m] || 0), 0), totOut = out.reduce((s, x) => s + x.p.amount, 0), totIn = inn.reduce((s, x) => s + x.p.amount, 0);
-    const slot = k => 's' + (by === 'cat' ? CATS.indexOf(k) + 1 : keys.indexOf(k) + 1);
+    const slot = k => 's' + ((by === 'cat' ? payCats().indexOf(k) : keys.indexOf(k)) % 8 + 1);
     const ranked = keys.slice().sort((a, b) => tot(b) - tot(a));
     let h = spendControls(by, per);
     h += '<div class="pcards">' + '<div class="pcard"><small>Paid out</small>' + usdAed(totOut, rate, true) + '<em>' + out.length + ' payments · ' + mlist.length + ' month' + (mlist.length === 1 ? '' : 's') + '</em></div>' +
@@ -4860,7 +4862,43 @@
     $('#sheet').hidden = false;
     $('#xlSet').onclick = async () => { const d = $('#xlUpTo').value; await setPayCfg({ xlDone: pays().filter(x => xlDated(x.p) && d && x.p.date <= d).map(x => x.t.id) }); closeSheet(); renderMain(); toast('Saved. Copy new now copies what’s dated after ' + (d ? xlDate(d) : 'nothing') + '.'); };
   }
-  const siteList = () => [...new Set(pays().map(x => x.p.site).filter(Boolean).concat(payCfg().roster.map(r => r.site).filter(Boolean)))].sort();
+  const siteList = () => [...new Set(pays().map(x => x.p.site).filter(Boolean).concat(payCfg().roster.map(r => r.site).filter(Boolean), payCfg().projects || []))].sort();
+  // Past vendors, most used first (for type-ahead)
+  function payeeList() { const c = new Map(); pays().forEach(x => { const n = (x.p.payee || '').trim(); if (n) c.set(n, (c.get(n) || 0) + 1); }); return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]); }
+  /* Type-ahead: a list under the box of past entries that start with what you've typed ("N", then "Ne"…).
+     ↑ ↓ to move, Enter or Tab to pick, Esc to close. extra(q) can add a last row like "Add a new project". */
+  function typeAhead(inp, listFn, onPick, extra) {
+    if (!inp) return;
+    inp.removeAttribute('list');
+    let box = null, items = [], at = -1;
+    const close = () => { if (box) box.remove(); box = null; items = []; at = -1; };
+    const pick = i => { const it = items[i]; if (!it) return; close(); if (it.act) it.act(); else { inp.value = it.v; if (onPick) onPick(it.v); } };
+    const words = s => s.toLowerCase().split(/[\s\-&(/,.]+/).filter(Boolean);
+    const show = () => {
+      const q = inp.value.trim().toLowerCase(); close(); if (!q) return;
+      const all = listFn();
+      const starts = all.filter(v => v.toLowerCase().startsWith(q)), inWord = all.filter(v => !v.toLowerCase().startsWith(q) && words(v).some(w => w.startsWith(q)));
+      items = starts.concat(inWord).slice(0, 8).map(v => ({ v }));
+      if (items.length === 1 && items[0].v.toLowerCase() === q) items = [];
+      const ex = extra && extra(inp.value.trim(), all); if (ex) items.push(ex);
+      if (!items.length) return;
+      box = document.createElement('div'); box.className = 'tabox'; box.setAttribute('role', 'listbox');
+      box.innerHTML = items.map((it, i) => '<div class="taopt' + (it.act ? ' new' : '') + '" role="option" data-i="' + i + '">' + (it.act ? esc(it.label) : it.v.toLowerCase().startsWith(q) ? '<b>' + esc(it.v.slice(0, q.length)) + '</b>' + esc(it.v.slice(q.length)) : esc(it.v)) + '</div>').join('');
+      const r = inp.getBoundingClientRect(); Object.assign(box.style, { left: r.left + 'px', top: (r.bottom + 2) + 'px', width: Math.max(r.width, 220) + 'px' });
+      box.addEventListener('mousedown', e => { const o = e.target.closest('.taopt'); if (o) { e.preventDefault(); pick(+o.dataset.i); } });
+      document.body.appendChild(box);
+    };
+    const mark = () => { if (!box) return; box.querySelectorAll('.taopt').forEach((o, i) => o.classList.toggle('on', i === at)); };
+    inp.addEventListener('input', show);
+    inp.addEventListener('blur', () => setTimeout(close, 150));
+    inp.addEventListener('keydown', e => {
+      if (!box) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); at = Math.min(items.length - 1, at + 1); mark(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); at = Math.max(-1, at - 1); mark(); }
+      else if ((e.key === 'Enter' || e.key === 'Tab') && at >= 0) { e.preventDefault(); e.stopPropagation(); pick(at); }
+      else if (e.key === 'Escape') { e.stopPropagation(); close(); }
+    });
+  }
 
   /* ---- one payment ---- */
   function openPayForm(id) {
@@ -4876,15 +4914,30 @@
       inp('site', 'Project', 'list="pfSites" autocomplete="off"') + inp('check', 'Check #', 'autocomplete="off"') + '</div>' +
       inp('what', 'Description / Invoice #', 'autocomplete="off"') +
       '<div class="pgrid">' + f('status', 'Status', '<select class="ctl" id="pf_status">' + opt(PAY_ST, p.status) + '</select>') + f('receipt', 'Receipt', '<select class="ctl" id="pf_receipt">' + opt([['yes', 'Have it'], ['no', 'Missing'], ['na', 'Not needed']], p.receipt) + '</select>') + '</div>' +
-      '<label class="pcheck"><input type="checkbox" id="pf_failed"' + (p.failed ? ' checked' : '') + '> The transfer didn’t go through</label>' +
-      (p.failed ? '<label class="pcheck"><input type="checkbox" id="pf_redone"' + (p.redone ? ' checked' : '') + '> Paid again since</label>' : '') +
-      f('cat', 'Category (for Spending)', '<select class="ctl" id="pf_cat">' + opt([['', 'Automatic']].concat(CATS.map(c => [c, c])), p.cat || '') + '</select>') +
-      f('rec', 'Repeats', '<select class="ctl" id="pf_rec">' + opt([['', 'No']].concat(EVERY.filter(e => e[0] !== 'once')), (payCfg().recurring.find(r => raw && r.src === raw.id) || {}).every || '') + '</select>') +
-      inp('chase', 'Follow up on', 'autocomplete="off" placeholder="e.g. paycheck short by one day"') +
+      f('cat', 'Category (for Spending)', '<select class="ctl" id="pf_cat">' + opt([['', 'Automatic']].concat(payCats().map(c => [c, c]), [['+new', '+ New category…']]), p.cat || '') + '</select><div class="row" id="pfCatNew" hidden style="gap:8px;margin-top:6px"><input class="ctl" id="pf_catname" placeholder="New category, e.g. Office supplies" autocomplete="off"><button type="button" class="chipbtn solid" id="pfCatAdd">Add</button></div>') +
       f('note', 'Notes (copied to the sheet)', '<textarea class="ctl" id="pf_note" rows="2">' + esc(p.note || '') + '</textarea>') +
       (p.run ? '<p class="hint">Part of payroll ' + esc(p.run) + '.</p>' : '') +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-paysave="1">Save</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="pfMsg"></span><span class="spacer"></span>' + (raw ? '<button type="button" class="danger-btn" data-paydel="' + raw.id + '">Delete</button>' : '') + '</div></div></div>';
     $('#sheet').hidden = false; setTimeout(() => $('#pf_payee') && $('#pf_payee').focus(), 30);
+    // Vendor: past names as you type; picking one fills the project, check # and category from their last payment when those are empty
+    typeAhead($('#pf_payee'), payeeList, name => {
+      const last = pays().filter(x => x.p.payee === name).sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || b.t.createdAt - a.t.createdAt)[0]; if (!last) return;
+      if (!$('#pf_site').value.trim() && last.p.site) $('#pf_site').value = last.p.site;
+      if (!$('#pf_check').value.trim() && last.p.check) $('#pf_check').value = last.p.check;
+      if (!$('#pf_cat').value && last.p.cat && payCats().includes(last.p.cat)) $('#pf_cat').value = last.p.cat;
+      $('#pf_amount').focus();
+    });
+    typeAhead($('#pf_site'), siteList, null, (q, all) => q && !all.some(v => v.toLowerCase() === q.toLowerCase()) ? { label: '+ Add “' + q + '” as a new project', act: async () => { $('#pf_site').value = q; await setPayCfg({ projects: [...new Set((payCfg().projects || []).concat([q]))] }); toast('Project added: ' + q); } } : null);
+    const cs = $('#pf_cat'); let prevCat = cs.value;
+    cs.addEventListener('change', () => { if (cs.value === '+new') { $('#pfCatNew').hidden = false; cs.value = prevCat; $('#pf_catname').focus(); } else prevCat = cs.value; });
+    const addCat = async () => {
+      const n = $('#pf_catname').value.trim().replace(/\s+/g, ' '); if (!n) return;
+      const have = payCats().find(c => c.toLowerCase() === n.toLowerCase());
+      if (!have) await setPayCfg({ payCats: (payCfg().payCats || []).concat([n]) });
+      const name = have || n; if (![...cs.options].some(o => o.value === name)) cs.querySelector('option[value="+new"]').insertAdjacentHTML('beforebegin', '<option value="' + esc(name) + '">' + esc(name) + '</option>');
+      cs.value = name; prevCat = name; $('#pfCatNew').hidden = true; $('#pf_catname').value = ''; toast(have ? 'Picked ' + name : 'Category added: ' + name);
+    };
+    $('#pfCatAdd').onclick = addCat; $('#pf_catname').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
   }
   async function savePayForm() {
     const form = $('.pform'); if (!form) return;
@@ -4893,12 +4946,13 @@
     if (!isFinite(amt) || amt <= 0) { $('#pfMsg').textContent = 'Type the amount, like 1500.00'; return; }
     if (!(await needVault())) return;
     if (v('status') === 'sched' && !v('date')) { $('#pfMsg').textContent = 'Pick the date it goes out.'; return; }
-    const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: v('check'), site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: v('receipt'), failed: $('#pf_failed').checked, redone: !!($('#pf_redone') && $('#pf_redone').checked), chase: v('chase'), note: v('note'), cat: $('#pf_cat').value };
+    const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: v('check'), site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: v('receipt'), note: v('note'), cat: $('#pf_cat').value === '+new' ? '' : $('#pf_cat').value };
+    if (!form.dataset.payid) Object.assign(fields, { failed: false, redone: false, chase: '' }); // these left the form (Dec 2026); an existing payment keeps what it had
     snapshot();
     const raw = form.dataset.payid && taskById(form.dataset.payid);
     const t = raw || await addPayment(fields); if (raw) Object.assign(payOf(raw), fields);
-    // Repeats: keep one repeating payment for it (next one after this), or remove it
-    const every = $('#pf_rec').value, cfg = payCfg(), had = cfg.recurring.find(r => r.src === t.id);
+    // Repeats: no longer in the form (Dec 2026); set up repeating payments in the Forecast tab
+    const every = '', cfg = payCfg(), had = null;
     if (every) { let nx = stepDate(fields.date ? D.fromISO(fields.date) : D.startOfDay(new Date()), every); while (nx < D.startOfDay(new Date())) nx = stepDate(nx, every);
       const rec = Object.assign(had || { id: uid(), src: t.id, until: '' }, { name: fields.payee || fields.what, dir: fields.dir, amount: fields.amount, every, next: had && had.every === every && had.next > D.toISO(nx) ? had.next : D.toISO(nx) });
       await setPayCfg({ recurring: had ? cfg.recurring : cfg.recurring.concat([rec]) }); }
@@ -4987,6 +5041,12 @@
     save(); closeSheet(); ui.payTab = 'all'; render(); toast(rows.length + ' rows imported', true);
   }
 
+  // Re-draw without jumping: the page and the sheet stay where you were
+  function keepScroll(fn) {
+    const c = $('#content'), w = $('.sheetwrap'), y = c ? c.scrollTop : 0, wy = w ? w.scrollTop : 0, wx = w ? w.scrollLeft : 0;
+    fn();
+    const c2 = $('#content'), w2 = $('.sheetwrap'); if (c2) c2.scrollTop = y; if (w2) { w2.scrollTop = wy; w2.scrollLeft = wx; }
+  }
   function bindPay() {
     if (!PAY_ON) return;
     const go = () => needVault().then(ok => { if (ok) render(); });
@@ -5000,7 +5060,7 @@
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-banktexts],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-banktexts],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
@@ -5021,6 +5081,12 @@
         const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return;
       }
       if (d.payselClear) { ui.paySel = new Set(); renderMain(); return; }
+      if (d.ssel) { // Sheet: click a pending row's grip to pick it, Shift-click for everything in between
+        const ids = [...document.querySelectorAll('#content [data-ssel]')].map(x => x.dataset.ssel), i = ids.indexOf(d.ssel), j = ids.indexOf(ui.payLast);
+        if (e.shiftKey && j >= 0 && i >= 0) ids.slice(Math.min(i, j), Math.max(i, j) + 1).forEach(id => ui.paySel.add(id));
+        else if (ui.paySel.has(d.ssel)) ui.paySel.delete(d.ssel); else ui.paySel.add(d.ssel);
+        ui.payLast = d.ssel; keepScroll(renderMain); return;
+      }
       if (d.bankcheck) return openBankCheck();
       if (d.banktexts) return openBankTexts();
       if (d.spendopen !== undefined) { ui.spendOpen = ui.spendOpen === d.spendopen ? null : d.spendopen; const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return; }
@@ -5062,10 +5128,14 @@
     });
     content.addEventListener('drop', e => {
       const d = ui.payDrag; if (!d) return; const r = e.target.closest(DRAG); if (!r || r.parentElement !== d.box) return; e.preventDefault();
-      const after = r.classList.contains('drop-after'), keys = [...new Set([...d.box.children].filter(x => x.matches(DRAG)).map(dragKey))].filter(k => k !== d.key);
-      if (dragKey(r) !== d.key) keys.splice(keys.indexOf(dragKey(r)) + (after ? 1 : 0), 0, d.key); else return;
+      const after = r.classList.contains('drop-after'), order = [...new Set([...d.box.children].filter(x => x.matches(DRAG)).map(dragKey))];
+      // dragging one of the rows you picked moves all the picked ones in this list, in their order
+      const moving = d.kind === 'p' && ui.paySel && ui.paySel.has(d.key.slice(2)) ? order.filter(k => ui.paySel.has(k.slice(2))) : [d.key];
+      if (moving.includes(dragKey(r))) { ui.payDrag = null; clearMarks(); return; }
+      const keys = order.filter(k => !moving.includes(k));
+      keys.splice(keys.indexOf(dragKey(r)) + (after ? 1 : 0), 0, ...moving);
       ui.payDrag = null; clearMarks();
-      if (d.kind === 'p') { snapshot(); keys.forEach((k, i) => { const t = taskById(k.slice(2)), p = t && payOf(t); if (p) p.order = i; }); save(); renderMain(); }
+      if (d.kind === 'p') { snapshot(); keys.forEach((k, i) => { const t = taskById(k.slice(2)), p = t && payOf(t); if (p) p.order = i; }); save(); keepScroll(renderMain); if (moving.length > 1) toast(moving.length + ' rows moved', true); }
       else rosterReorder(keys.map(k => k.slice(2)));
     });
     // Roster: hold the mouse button on a person (about a quarter second), then drag up or down; let go to drop

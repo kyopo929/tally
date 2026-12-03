@@ -1713,3 +1713,13 @@ body.applocked .app { visibility: hidden; }
 .ins-years small { flex: 1; color: var(--muted); font-size: 12px; }
 .ins-hist span { flex: 1; color: var(--muted); }
 .ins-years b, .ins-hist b { font-variant-numeric: tabular-nums; }
+
+/* Type-ahead under a box (Payments: vendor, project) */
+.tabox { position: fixed; z-index: 10000; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; box-shadow: var(--shadow); padding: 4px; max-height: 280px; overflow-y: auto; }
+.taopt { padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.taopt:hover, .taopt.on { background: var(--accent-soft); }
+.taopt b { font-weight: 700; }
+.taopt.new { color: var(--accent); border-top: 1px solid var(--line); margin-top: 2px; }
+/* Sheet: pending rows you've picked to move together */
+.btable.sheet td.spend { cursor: pointer; user-select: none; }
+.btable.sheet tr.on td { background: var(--accent-soft); }
