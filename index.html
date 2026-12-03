@@ -10080,7 +10080,7 @@ body.applocked .app { visibility: hidden; }
   // More → Texts: every text still waiting, in one place, to decide what each one becomes
   function renderTexts() {
     const html = msgSections('all', true), old = renderOldMsgs();
-    return { title: 'Texts', sub: 'Make a task, add to spending, or clear', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old };
+    return { title: 'Texts', sub: 'Make a task, add to spending or payments, or clear', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old };
   }
   // A text → the Spending add row, filled in from the text (amount, shop, money in or out, date). Adding it clears the text.
   function msgToSpend(t) {
