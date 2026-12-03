@@ -1,0 +1,8 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "What the live Tally site may ask the program to do: save backups, show notifications",
+  "windows": ["main"],
+  "remote": { "urls": ["https://tally-ntqo.vercel.app", "https://tally-ntqo.vercel.app/*"] },
+  "permissions": ["core:default", "allow-save-backup", "allow-backup-folder", "allow-open-backup-folder", "allow-notify"]
+}

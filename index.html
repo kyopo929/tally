@@ -3187,6 +3187,10 @@ body.applocked .app { visibility: hidden; }
   const PHONE_MQ = window.matchMedia ? window.matchMedia('(max-width: 600px)') : null;
   const isPhone = () => !!(PHONE_MQ && PHONE_MQ.matches);
   const IS_ANDROID = /Android/i.test(navigator.userAgent || '');
+  // Inside the Windows program (desktop-app/): its own commands for backups and notifications
+  const DESK = (() => { try { const T = window.__TAURI__; return T && T.core && typeof T.core.invoke === 'function' ? T.core : null; } catch (e) { return null; } })();
+  // Ctrl+Alt+T (or the tray's "Add a task") in the Windows program lands here
+  window.tallyQuickAdd = () => { try { if (!$('#sheet').hidden) closeSheet(); let q = $('#qa'); if (!q || !q.offsetParent) { setView('myday'); q = $('#qa'); } if (q) { q.focus(); q.select(); } } catch (e) { } };
   const open = () => S.tasks.filter(t => !t.done && !t.type && taskInScope(t));
   /* ---------- Public holidays: UAE, US, South Korea (auto-updated daily from /api/holidays, built-in fallback) ---------- */
   const HOL_KEY = 'tally.holidays.v2';
@@ -4598,11 +4602,11 @@ body.applocked .app { visibility: hidden; }
   }
   function fireNotification(t) {
     try {
-      if (notifSupported() && Notification.permission === 'granted') {
+      if (DESK || (notifSupported() && Notification.permission === 'granted')) {
         const body = isMsg(t) ? (t.src === 'wa' ? 'WhatsApp: ' : t.src === 'kt' ? 'KakaoTalk: ' : 'Text: ') + msgLast(t).slice(0, 160) : isWaiting(t) && nudgeRem(t) ? 'Waiting on ' + t.waiting.who + ' since ' + shortDate(t.waiting.since) + '. Time to follow up.' : t.expFor && t.due ? (t.due === todayISO() ? 'Expires today' : 'Expires ' + D.dueLabel(t.due) + ' (' + D.diffDays(D.fromISO(t.due), D.fromISO(todayISO())) + ' days)') : (t.due ? (isEvent(t) ? '' : 'Due ') + D.dueLabel(t.due) + (t.time ? ' ' + D.fmtTime(t.time) : '') : 'Reminder') + (S.lists.length > 1 ? ' · ' + ((listById(t.listId) || {}).name || '') : '');
-        const plain = () => { const n = new Notification(plainLinks(t.title), { body, tag: t.id }); n.onclick = () => { window.focus(); if (isMsg(t)) showMsg(t); else { ui.selected = t.id; render(); } }; };
+        const plain = () => { if (DESK) { DESK.invoke('notify', { title: plainLinks(t.title), body }).catch(() => { }); return; } const n = new Notification(plainLinks(t.title), { body, tag: t.id }); n.onclick = () => { window.focus(); if (isMsg(t)) showMsg(t); else { ui.selected = t.id; render(); } }; };
         // Phones only allow notifications through the service worker; the same tag means a push for this reminder is replaced, not doubled
-        if (pushSupported() && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(reg => reg.showNotification(plainLinks(t.title), { body, tag: t.id, icon: 'icons/icon-192.png?v=2', badge: 'icons/badge-96.png', data: { id: t.id, at: t.remindedFor || null }, actions: (isMsg(t) ? [{ action: 'done', title: 'Replied' }] : isEvent(t) || t.type ? [] : [{ action: 'done', title: 'Done' }]).concat([{ action: 'snooze', title: 'Snooze 1 hour' }]) })).catch(() => { try { plain(); } catch (e) { } });
+        if (!DESK && pushSupported() && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(reg => reg.showNotification(plainLinks(t.title), { body, tag: t.id, icon: 'icons/icon-192.png?v=2', badge: 'icons/badge-96.png', data: { id: t.id, at: t.remindedFor || null }, actions: (isMsg(t) ? [{ action: 'done', title: 'Replied' }] : isEvent(t) || t.type ? [] : [{ action: 'done', title: 'Done' }]).concat([{ action: 'snooze', title: 'Snooze 1 hour' }]) })).catch(() => { try { plain(); } catch (e) { } });
         else plain();
       }
     } catch (e) { }
@@ -8948,9 +8952,16 @@ body.applocked .app { visibility: hidden; }
       catch (e) { toast('Couldn’t save the backup: ' + (e.message || e)); }
     };
   }
+  // The Windows program saves straight to Documents\Tally backups: no folder to pick, nothing to allow
+  async function deskBackup() {
+    const path = await DESK.invoke('save_backup', { name: backupName(), content: await (await backupBlob()).text() });
+    try { localStorage.setItem(LB.LAST, String(Date.now())); } catch (e) { }
+    return path;
+  }
   async function weeklyLocal(force) {
     const last = Number(localStorage.getItem(LB.LAST) || 0);
     if (!force && Date.now() - last < 7 * 86400000) return;
+    if (DESK) { try { await deskBackup(); } catch (e) { } return; }
     const dir = folderOK() && await lbDir(); if (!dir) return;
     try {
       const perm = await dir.queryPermission({ mode: 'readwrite' });
@@ -8968,7 +8979,9 @@ body.applocked .app { visibility: hidden; }
     const el = $('#sheet');
     const head = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="bkTitle"><div class="sheet-head"><h2 id="bkTitle">Backups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">';
     const dir = folderOK() ? await lbDir() : null, last = Number(localStorage.getItem(LB.LAST) || 0);
-    const local = '<h3>On this ' + (isPhone() ? 'phone' : 'computer') + '</h3>' + (folderOK()
+    const local = '<h3>On this ' + (isPhone() ? 'phone' : 'computer') + '</h3>' + (DESK
+      ? '<p>Every week the Tally program saves a backup file, with your photos and PDFs, to <b>Documents\\Tally backups</b>. The last ' + LB.KEEP + ' are kept (about 3 months).' + (last ? ' Last one: ' + esc(fmtLong(D.toISO(new Date(last)))) + '.' : '') + '</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="chipbtn solid" id="lbDeskNow">Back up now</button><button type="button" class="chipbtn" id="lbDeskOpen">Open the folder</button></div>'
+      : folderOK()
       ? (dir ? '<p>Every week Tally saves a backup file, with your photos and PDFs, to the folder <b>' + esc(dir.name) + '</b>. The last ' + LB.KEEP + ' are kept (about 3 months).' + (last ? ' Last one: ' + esc(fmtLong(D.toISO(new Date(last)))) + '.' : '') + '</p><p class="hint">If Chrome asks whether Tally may save to the folder, choose <b>Allow on every visit</b> so it happens on its own.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="chipbtn solid" id="lbNow">Back up now</button><button type="button" class="chipbtn" id="lbPick">Change folder</button></div>'
         : '<p>Pick a folder (for example a new <b>Tally backups</b> folder in Documents, or in OneDrive). Tally then saves a backup file there every week, photos and PDFs included, and keeps the last ' + LB.KEEP + ' (about 3 months).</p><button type="button" class="chipbtn solid" id="lbPick">Choose a folder…</button>')
       : '<p>Download a backup file (photos and PDFs included). It goes to your Downloads.</p><button type="button" class="chipbtn solid" id="lbDown">Download backup</button>') +
@@ -9231,6 +9244,8 @@ body.applocked .app { visibility: hidden; }
       if (e.target.id === 'bkNow') { e.target.disabled = true; e.target.textContent = 'Backing up…'; weeklyBackup(true).then(ok => { toast(ok ? 'Backup saved' : 'Backup didn’t work. Is sync on?'); openBackups(); }); }
       const br = e.target.closest('[data-bkrestore]'); if (br) restoreBackup(br.dataset.bkrestore, br);
       if (e.target.closest('#lbPick')) pickBackupFolder();
+      if (e.target.closest('#lbDeskOpen')) DESK.invoke('open_backup_folder').catch(err => toast('Couldn’t open it: ' + (err.message || err)));
+      if (e.target.closest('#lbDeskNow')) { const b = e.target.closest('#lbDeskNow'); b.disabled = true; b.textContent = 'Saving…'; deskBackup().then(() => { toast('Backup saved to Documents\\Tally backups'); openBackups(); }, err => { toast('Couldn’t save: ' + (err.message || err)); openBackups(); }); }
       if (e.target.closest('#lbDown')) downloadBackup().then(() => toast('Backup downloaded'), err => toast('Couldn’t make the backup: ' + (err.message || err)));
       if (e.target.closest('#lbNow')) { const b = e.target.closest('#lbNow'); b.disabled = true; b.textContent = 'Saving…'; lbDir().then(async dir => { try { if ((await dir.requestPermission({ mode: 'readwrite' })) !== 'granted') throw new Error('not allowed to use the folder'); await writeToFolder(dir); const a = document.getElementById('lbAsk'); if (a) a.remove(); toast('Backup saved to ' + dir.name); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); } openBackups(); }); }
       if (e.target.closest('#shareNow') && ui.shareReady) { const r = ui.shareReady; ui.shareReady = null; closeSheet(); navigator.share({ files: r.files, title: r.title }).catch(() => { }); }

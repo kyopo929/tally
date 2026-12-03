@@ -1,0 +1,164 @@
+// Tally for Windows: a window on the live Tally site, plus a tray icon, start with Windows,
+// Ctrl+Alt+T to add a task from anywhere, weekly backups to Documents\Tally backups, and notifications.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::{fs, path::PathBuf};
+use tauri::{
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    AppHandle, Manager, WindowEvent,
+};
+use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tauri_plugin_notification::NotificationExt;
+
+const KEEP_BACKUPS: usize = 13; // about 3 months of weekly backups
+
+fn backup_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    let d = app.path().document_dir().map_err(|e| e.to_string())?.join("Tally backups");
+    fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    Ok(d)
+}
+
+fn is_backup_name(n: &str) -> bool {
+    n.starts_with("Tally backup ") && n.ends_with(".json") && !n.contains('/') && !n.contains('\\') && !n.contains("..")
+}
+
+/// Writes one backup file (the web app makes the content) and keeps only the newest ones.
+#[tauri::command]
+fn save_backup(app: AppHandle, name: String, content: String) -> Result<String, String> {
+    if !is_backup_name(&name) {
+        return Err("Not a Tally backup name".into());
+    }
+    let d = backup_dir(&app)?;
+    let p = d.join(&name);
+    fs::write(&p, content).map_err(|e| e.to_string())?;
+    let mut files: Vec<String> = fs::read_dir(&d)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| e.file_name().into_string().ok())
+        .filter(|n| is_backup_name(n))
+        .collect();
+    files.sort();
+    files.reverse();
+    for old in files.iter().skip(KEEP_BACKUPS) {
+        let _ = fs::remove_file(d.join(old));
+    }
+    Ok(p.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn backup_folder(app: AppHandle) -> Result<String, String> {
+    Ok(backup_dir(&app)?.to_string_lossy().into_owned())
+}
+
+#[tauri::command]
+fn open_backup_folder(app: AppHandle) -> Result<(), String> {
+    let d = backup_dir(&app)?;
+    std::process::Command::new("explorer").arg(d).spawn().map_err(|e| e.to_string())?;
+    Ok(())
+}
+
+#[tauri::command]
+fn notify(app: AppHandle, title: String, body: String) {
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+fn show(app: &AppHandle) {
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+fn quick_add(app: &AppHandle) {
+    show(app);
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.eval("window.tallyQuickAdd && window.tallyQuickAdd()");
+    }
+}
+
+fn main() {
+    tauri::Builder::default()
+        // opening Tally again brings up the one that's already running
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
+        .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _shortcut, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        quick_add(app);
+                    }
+                })
+                .build(),
+        )
+        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify])
+        .setup(|app| {
+            let handle = app.handle().clone();
+
+            // Start with Windows: switched on the first time the program runs (the tray menu turns it off)
+            let auto = app.autolaunch();
+            if let Ok(dir) = app.path().app_data_dir() {
+                let flag = dir.join("autostart-set");
+                if !flag.exists() {
+                    let _ = auto.enable();
+                    let _ = fs::create_dir_all(&dir);
+                    let _ = fs::write(&flag, "1");
+                }
+            }
+
+            // Started by Windows: stay in the tray. Opened by you: show the window.
+            if !std::env::args().any(|a| a == "--hidden") {
+                show(&handle);
+            }
+
+            // Ctrl+Alt+T from anywhere
+            let _ = app
+                .global_shortcut()
+                .register(Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyT));
+
+            // Tray icon and its menu
+            let open_i = MenuItem::with_id(app, "open", "Open Tally", true, None::<&str>)?;
+            let add_i = MenuItem::with_id(app, "add", "Add a task (Ctrl+Alt+T)", true, None::<&str>)?;
+            let auto_i = CheckMenuItem::with_id(app, "auto", "Start with Windows", true, auto.is_enabled().unwrap_or(false), None::<&str>)?;
+            let sep = PredefinedMenuItem::separator(app)?;
+            let quit_i = MenuItem::with_id(app, "quit", "Quit Tally", true, None::<&str>)?;
+            let menu = Menu::with_items(app, &[&open_i, &add_i, &auto_i, &sep, &quit_i])?;
+            let auto_c = auto_i.clone();
+            TrayIconBuilder::with_id("tally")
+                .icon(app.default_window_icon().cloned().expect("app icon"))
+                .tooltip("Tally")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(move |app, e| match e.id.as_ref() {
+                    "open" => show(app),
+                    "add" => quick_add(app),
+                    "auto" => {
+                        let a = app.autolaunch();
+                        let on = a.is_enabled().unwrap_or(false);
+                        let _ = if on { a.disable() } else { a.enable() };
+                        let _ = auto_c.set_checked(a.is_enabled().unwrap_or(!on));
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, e| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = e {
+                        show(tray.app_handle());
+                    }
+                })
+                .build(app)?;
+            Ok(())
+        })
+        // Closing the window keeps Tally running in the tray (Quit is in the tray menu)
+        .on_window_event(|w, e| {
+            if let WindowEvent::CloseRequested { api, .. } = e {
+                api.prevent_close();
+                let _ = w.hide();
+            }
+        })
+        .run(tauri::generate_context!())
+        .expect("error while running Tally");
+}

@@ -1,0 +1,53 @@
+# Builds the Tally program for Windows and puts the installer at a fixed download link:
+#   https://github.com/kyopo929/tally/releases/download/windows/tally-setup.exe
+# Runs when anything in desktop-app/ changes, or from Actions → "Windows app" → Run workflow.
+name: Windows app
+on:
+  push:
+    branches: [main]
+    paths: ['desktop-app/**', '.github/workflows/windows-app.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: windows-app
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'kyopo929/tally'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'desktop-app/src-tauri -> target'
+
+      - name: Build
+        working-directory: desktop-app
+        run: |
+          npm install
+          npx tauri icon ../icons/icon-512.png
+          npx tauri build --config '{"version":"1.0.${{ github.run_number }}"}'
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "$GITHUB_WORKSPACE/tally-setup.exe"
+
+      - name: Put it at the download link
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="Tally for Windows, version 1.0.${{ github.run_number }} ($(date -u +%Y-%m-%d)). Download https://github.com/${{ github.repository }}/releases/download/windows/tally-setup.exe and run it."
+          if gh release view windows >/dev/null 2>&1; then
+            gh release edit windows --notes "$NOTES"
+          else
+            gh release create windows --title "Tally for Windows" --notes "$NOTES" --latest=false
+          fi
+          gh release upload windows tally-setup.exe --clobber

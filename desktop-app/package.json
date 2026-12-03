@@ -1,0 +1,7 @@
+{
+  "name": "tally-desktop",
+  "private": true,
+  "description": "Windows program for Tally. It opens the live site, so normal Tally updates need no reinstall.",
+  "scripts": { "tauri": "tauri" },
+  "devDependencies": { "@tauri-apps/cli": "^2" }
+}
