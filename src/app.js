@@ -4686,6 +4686,14 @@
         add.push({ k, date: D.toISO(new Date(m.at)), at: m.at, text: r.name, ref: r.acctLabel, out: r.kind === 'out' ? r.amount : 0, inn: r.kind === 'in' ? r.amount : 0, bal: b ? toNum(b[1]) : null });
       }
     }
+    for (const x of spCfg().toPay || []) { // texts you sent here with To Payments
+      if (have.has(x.k) || add.some(a => a.k === x.k)) continue;
+      const r = window.TallySpend.parseBank(x.text), b = BAL_RE.exec(x.text);
+      let amt = r ? r.amount : 0, kind = r ? r.kind : '';
+      if (!r) { const a = /(?:AED|Dhs?\.?)\s?([\d,]+(?:\.\d{1,2})?)/i.exec(x.text); amt = a ? toNum(a[1]) : 0; kind = /\b(credited|deposited|received|refund)\b/i.test(x.text) ? 'in' : 'out'; }
+      if (!(amt > 0)) continue;
+      add.push({ k: x.k, date: D.toISO(new Date(x.at)), at: x.at, text: r ? r.name : x.text.slice(0, 80), ref: r ? r.acctLabel : 'Text', out: kind === 'out' ? amt : 0, inn: kind === 'in' ? amt : 0, bal: b ? toNum(b[1]) : null });
+    }
     if (!add.length) return 0;
     const cut = D.toISO(D.addDays(new Date(), -120));
     const keep = (cfg.bankTexts || []).concat(add).filter(b => b.date >= cut).sort((a, b) => a.at - b.at).slice(-500);
@@ -7108,6 +7116,7 @@
     const ms = t.msgs || [], open = ui.msgOpen === t.id, shown = open ? ms : ms.slice(-1);
     const num = t.src === 'sms' && t.person && /^[\d\s+()-]{8,}$/.test(t.from || '') ? t.from.replace(/[^\d+]/g, '') : '';
     const spBtn = SP_ON ? '<button type="button" class="chipbtn" data-msgact="spend" title="Open Spending with this filled in, as money spent or a credit">' + I.wallet + 'Add to spending</button>' : '';
+    const payBtn = SP_ON && !t.person ? '<button type="button" class="chipbtn" data-msgact="pay" title="Work money: send it to Payments (Company account texts, on the computer)">' + I.pay + 'To Payments</button>' : '';
     return '<div class="msg' + (t.person ? '' : ' biz') + '" data-msg="' + esc(t.id) + '">' +
       '<div class="msg-head">' + I.chat + '<b>' + esc(t.title) + '</b><span class="msg-when">' + esc(msgSrc(t)) + ' · ' + esc(msgWhen(t.last || (ms[ms.length - 1] || {}).at || Date.now())) + (ms.length > 1 ? ' · ' + ms.length + ' messages' : '') + '</span>' +
       (t.person ? '' : '<button type="button" class="iconbtn" data-msgact="drop" aria-label="Remove" title="Remove">' + I.x + '</button>') + '</div>' +
@@ -7115,7 +7124,7 @@
       (ms.length > 1 ? '<button type="button" class="linkbtn msg-more" data-msgact="more">' + (open ? 'Show only the latest' : 'Show all ' + ms.length) + '</button>' : '') +
       (t.person ? '<div class="msg-btns"><button type="button" class="chipbtn solid" data-msgact="replied">' + I.check + 'Replied</button>' +
         (num && IS_ANDROID ? '<a class="chipbtn" href="sms:' + esc(num) + '">Text back</a>' : '') +
-        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + '</div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + '</div>') +
+        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + '</div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + payBtn + '</div>') +
       '</div>';
   }
   // Message text with web links clickable, nothing else interpreted
@@ -7156,6 +7165,13 @@
     setView('spend');
     setTimeout(() => { const a = $(amt ? (what ? '#saCat' : '#saWhat') : '#saAmt'); if (a) a.focus(); }, 40);
     toast('Check it, pick a category, then Add. The text clears when you add it.');
+  }
+  // A work text → Payments. Payments live on the computer only, so it waits in Spending's settings (synced) until Payments opens there.
+  function msgToPay(t) {
+    const live = msgWaiting().find(x => x.id === t.id) || t, m = (live.msgs || [])[(live.msgs || []).length - 1]; if (!m) return;
+    const cfg = spCfg(), key = t.id + ':' + m.at; snapshot();
+    spSetCfg({ toPay: (cfg.toPay || []).filter(x => x.k !== key).concat([{ k: key, at: m.at, text: m.text }]).slice(-200), skipped: (cfg.skipped || []).concat([key]).slice(-1500) });
+    save(); render(); toast(PAY_ON ? 'Sent to Payments: Company account texts' : 'Sent to Payments. It’s under Company account texts on the computer.', true);
   }
   function dropMsg(t, msg) {
     if (!t) return;
@@ -7301,6 +7317,7 @@
       else if (a === 'drop') dropMsg(t, 'Removed');
       else if (a === 'task') msgToTask(t);
       else if (a === 'spend') msgToSpend(t);
+      else if (a === 'pay') msgToPay(t);
     });
     $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="msgs"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openMsgSetup(); } }, true);
     setTimeout(tidyMsgs, 5000); setInterval(tidyMsgs, 3600000);
