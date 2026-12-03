@@ -22,6 +22,7 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
 ## December 3, 2026 changes
+- Notes: web links typed or pasted into a note are now real links, underlined, in the open note and on its card. Click the link to open it; click elsewhere on the text to edit.
 - Notes: pasting a longer note (more than one line) into the "Take a note…" box now saves it straight away as a full note and opens it, with the cursor at the end. Anything already typed in the box becomes its title. Short one-line pastes still go into the box as before.
 
 ## December 2, 2026 changes (5)

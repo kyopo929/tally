@@ -5721,10 +5721,10 @@
   function richBody(text, id) {
     return '<div class="nrich">' + (text || '').split('\n').map((l, i) => {
       let m;
-      if ((m = l.match(NCHK))) { const done = m[2] !== ' '; return '<div class="nr-l chk' + (done ? ' done' : '') + '" style="--ind:' + nLvl(m[1]) + '"><button type="button" class="nbox' + (done ? ' on' : '') + '" data-nchk="' + id + ':' + i + '" aria-label="' + (done ? 'Uncheck' : 'Check') + '">' + I.check + '</button><span>' + linkify(l.slice(m[0].length)) + '</span></div>'; }
-      if ((m = l.match(NBUL))) return '<div class="nr-l bul" style="--ind:' + nLvl(m[1]) + '"><span class="nbul l' + (nLvl(m[1]) % 3) + '"></span><span>' + linkify(l.slice(m[0].length)) + '</span></div>';
+      if ((m = l.match(NCHK))) { const done = m[2] !== ' '; return '<div class="nr-l chk' + (done ? ' done' : '') + '" style="--ind:' + nLvl(m[1]) + '"><button type="button" class="nbox' + (done ? ' on' : '') + '" data-nchk="' + id + ':' + i + '" aria-label="' + (done ? 'Uncheck' : 'Check') + '">' + I.check + '</button><span>' + linkify(l.slice(m[0].length), true) + '</span></div>'; }
+      if ((m = l.match(NBUL))) return '<div class="nr-l bul" style="--ind:' + nLvl(m[1]) + '"><span class="nbul l' + (nLvl(m[1]) % 3) + '"></span><span>' + linkify(l.slice(m[0].length), true) + '</span></div>';
       const ws = l.match(/^\s*/)[0];
-      return '<div class="nr-l"' + (l.trim() && nLvl(ws) ? ' style="--ind:' + nLvl(ws) + '"' : '') + '>' + (l.trim() ? linkify(l.slice(ws.length)) : '&nbsp;') + '</div>';
+      return '<div class="nr-l"' + (l.trim() && nLvl(ws) ? ' style="--ind:' + nLvl(ws) + '"' : '') + '>' + (l.trim() ? '<span>' + linkify(l.slice(ws.length), true) + '</span>' : '&nbsp;') + '</div>';
     }).join('') + '</div>';
   }
   // Checklist items can sit under one another (lvl 0, 1, 2…). Shown no deeper than one under the item above it.
@@ -5740,7 +5740,7 @@
         (n.title ? '<div class="ntitle">' + esc(unbr(n.title)) + '</div>' : '') +
         (s ? '<div class="nlockline">' + I.lock + 'Locked</div>'
           : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span>' + esc(plainLinks(i.text)) + '</li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
-            : (n.body ? (hasRich(n.body) ? richBody(n.body.split('\n').slice(0, 14).join('\n'), n.id) : '<div class="ntext">' + linkify(n.body.slice(0, 400)) + '</div>') : '')) +
+            : (n.body ? (hasRich(n.body) ? richBody(n.body.split('\n').slice(0, 14).join('\n'), n.id) : '<div class="ntext">' + linkify(n.body.slice(0, 400), true) + '</div>') : '')) +
         (n.expires ? '<div class="expbadge ' + expInfo(n.expires).cls + '">' + esc(expInfo(n.expires).text) + '</div>' : '') + '</div>' : '') +
       '<button type="button" class="npin" data-npin="' + n.id + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin') + '" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>';
   }
@@ -5829,7 +5829,7 @@
       (raw.locked ? '<div class="lockednote">' + I.lock + 'Locked · scrambled before it syncs</div>' : '') +
       (n.kind === 'list'
         ? '<div class="ntools"><button type="button" class="chipbtn" data-ndact="totext" title="Turn the items back into plain lines">Hide checkboxes</button><span class="hint">Tab puts an item under the one above it; Shift+Tab moves it back out.</span></div><div class="nitems">' + items.filter(i => !i.done).map(itemRow).join('') + '<input id="nNewItem" class="nitext add" placeholder="+ List item" aria-label="Add list item">' + (items.some(i => i.done) ? '<div class="nlabel">' + items.filter(i => i.done).length + ' checked</div>' + items.filter(i => i.done).map(itemRow).join('') : '') + '</div>'
-        : noteTools().replace('</div>', '<button type="button" class="chipbtn" data-ndact="tolist" title="Every line becomes a tick box; ticked ones drop to the bottom">' + I.check + 'Make it a checklist</button></div>') + (hasRich(n.body) && ui.nRaw !== n.id ? '<div class="nrich-wrap" data-nraw="1" title="Click to edit">' + richBody(n.body, n.id) + '</div><textarea id="nBody" class="ctl nbody-in" hidden aria-label="Note">' + esc(n.body || '') + '</textarea>' : '<textarea id="nBody" class="ctl nbody-in" placeholder="Note" aria-label="Note">' + esc(n.body || '') + '</textarea>')) +
+        : noteTools().replace('</div>', '<button type="button" class="chipbtn" data-ndact="tolist" title="Every line becomes a tick box; ticked ones drop to the bottom">' + I.check + 'Make it a checklist</button></div>') + ((hasRich(n.body) || hasUrl(n.body)) && ui.nRaw !== n.id ? '<div class="nrich-wrap" data-nraw="1" title="Click to edit">' + richBody(n.body, n.id) + '</div><textarea id="nBody" class="ctl nbody-in" hidden aria-label="Note">' + esc(n.body || '') + '</textarea>' : '<textarea id="nBody" class="ctl nbody-in" placeholder="Note" aria-label="Note">' + esc(n.body || '') + '</textarea>')) +
       '<div class="links" id="dLinks">' + linksHtml({ title: n.title, notes: n.kind === 'list' ? items.map(i => i.text).join(' ') : n.body }) + '</div>' +
       attGrid(n) + dropZone() + noteExpLine(raw) +
       
@@ -6214,6 +6214,7 @@
       if (e.target.closest('[data-dnew]')) { pickFiles(null, 'doc'); return; }
       const nv = e.target.closest('.ntab[data-nview]'); if (nv) { setView(nv.dataset.nview); return; }
       const on = e.target.closest('[data-opennote]'); if (on) { openNote(on.dataset.opennote); return; }
+      if (e.target.closest('a.nurl')) return; // a web link on a note card opens the link, not the note
       const card = e.target.closest('.ncard[data-note]'); if (card) { cardClick(card.dataset.note); return; }
     });
     $('#viewActions').addEventListener('click', e => {
@@ -6497,7 +6498,7 @@
     });
     document.addEventListener('focusout', e => {
       if (e.target.id !== 'nBody') return;
-      setTimeout(() => { if (document.activeElement && document.activeElement.id === 'nBody') return; const raw = ui.selected && taskById(ui.selected); const was = ui.nRaw; ui.nRaw = null; if (raw && isKNote(raw) && raw.kind !== 'list' && (was || hasRich(E(raw).body))) { const a = document.activeElement, id = a && a.id; renderDetail(); if (id && $('#' + id)) $('#' + id).focus(); } }, 120);
+      setTimeout(() => { if (document.activeElement && document.activeElement.id === 'nBody') return; const raw = ui.selected && taskById(ui.selected); const was = ui.nRaw; ui.nRaw = null; if (raw && isKNote(raw) && raw.kind !== 'list' && (was || hasRich(E(raw).body) || hasUrl(E(raw).body))) { const a = document.activeElement, id = a && a.id; renderDetail(); if (id && $('#' + id)) $('#' + id).focus(); } }, 120);
     });
   }
   function pickFiles(n, make) { ui.pickFor = n ? n.id : null; ui.pickMake = make || 'note'; $('#filePick').click(); }
@@ -6542,11 +6543,14 @@
     while ((m = re.exec(t))) { const at = m.index + m[1].length; out += esc(t.slice(last, at)) + jlinkBtn(m[2]); last = at + m[2].length; }
     return out + esc(t.slice(last));
   }
-  const linkify = s => {
+  // urls: true makes web addresses real links (used in notes); elsewhere they stay plain text inside clickable rows
+  const urlLink = u => { const tail = (u.match(/[.,;:!?)\]'"]+$/) || [''])[0], core = u.slice(0, u.length - tail.length), href = /^https?:/i.test(core) ? core : 'https://' + core; return '<a class="nurl" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(core) + '</a>' + esc(tail); };
+  const linkify = (s, urls) => {
     s = String(s ?? ''); let out = '', last = 0; const re = /\[\[([^\[\]\n]{1,60})\]\]|\b(?:https?:\/\/|www\.)\S+/g; let m;
-    while ((m = re.exec(s))) { out += autoLinkText(s.slice(last, m.index)) + (m[1] ? jlinkBtn(m[1].trim()) : esc(m[0])); last = m.index + m[0].length; }
+    while ((m = re.exec(s))) { out += autoLinkText(s.slice(last, m.index)) + (m[1] ? jlinkBtn(m[1].trim()) : urls === true ? urlLink(m[0]) : esc(m[0])); last = m.index + m[0].length; }
     return out + autoLinkText(s.slice(last));
   };
+  const hasUrl = t => /\b(?:https?:\/\/|www\.)\S/i.test(t || '');
   const entryTitle = lines => (lines.find(l => l.text.trim()) || { text: '' }).text.trim().slice(0, 80);
   const tKey = s => s.trim().replace(/\s+/g, ' ').toLowerCase();
   const kids = (ls, i) => !!(ls[i + 1] && ls[i + 1].lvl > ls[i].lvl);
