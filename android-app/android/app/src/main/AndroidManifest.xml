@@ -24,7 +24,7 @@
 
         </activity>
 
-        <!-- Incoming texts go to Tally's server (replaces MacroDroid). Only after you switch it on in Tally's Settings. -->
+        <!-- Incoming texts go to Tally's server. Only after you switch it on in Tally's Settings. -->
         <receiver
             android:name=".SmsReceiver"
             android:exported="true"

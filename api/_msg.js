@@ -3,11 +3,11 @@
 'use strict';
 
 const KEYS = ['src', 'from', 'name', 'text'];
-// MacroDroid leaves a magic-text name as is when it has nothing for it ("{sms_name}")
+// Older senders could leave a placeholder name as is ("{sms_name}")
 const blankMagic = v => (/^\s*[{\[][a-z_=]+[}\]]\s*$/i.test(v) ? '' : v);
 
 // The phone's request, however it arrived: proper JSON, JSON broken by quotes or line breaks inside the
-// message (MacroDroid pastes the text in as is), a form, or the address's ?query.
+// message (the text pasted in as is), a form, or the address's ?query.
 function readMessage(raw, query) {
   let o = null;
   if (raw && typeof raw === 'object' && !Buffer.isBuffer(raw)) o = raw;

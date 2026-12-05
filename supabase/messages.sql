@@ -1,5 +1,5 @@
 -- Texts, WhatsApp & KakaoTalk → Tally. Paste into Supabase → SQL Editor → New query → Run (once).
--- Your phone (MacroDroid) sends each new text to /api/msg with your private link; this files it in Tally
+-- The Tally Android app sends each new text to /api/msg with your private link; this files it in Tally
 -- as one "Reply to <name>" item per sender, which syncs to all your devices like a task.
 
 -- One secret token per person; the phone's link contains it.

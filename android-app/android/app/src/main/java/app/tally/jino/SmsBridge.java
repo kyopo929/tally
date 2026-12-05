@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-/** Sends a text to Tally's server (the same /api/msg link MacroDroid used). Texts that can't be sent wait in a queue. */
+/** Sends a text to Tally's server (the private /api/msg link). Texts that can't be sent wait in a queue. */
 final class SmsBridge {
     static final String PREFS = "tally_sms";
     private static final int MAX_QUEUE = 200;

@@ -10,9 +10,9 @@ It needs one secret, `TALLY_KEY_PASSWORD` (repo Settings → Secrets and variabl
 signing key in `signing/`, locked with that password; every later build installs over the last one.
 A copy built on the laptop (below) is signed differently: uninstall it before installing GitHub's, and the other way round.
 
-## Reading texts (replaces MacroDroid)
+## Reading texts
 Tally → ☰ → Settings → **Texts in My Day…** → **Read texts with this app**. The app sends each incoming text to the
-same private link MacroDroid used (`/api/msg`), even when Tally is closed, and drops one-time codes on the phone.
+private link (`/api/msg`), even when Tally is closed, and drops one-time codes on the phone.
 
 ## Build and install (laptop, phone plugged in with USB debugging on)
 In PowerShell:

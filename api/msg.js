@@ -1,4 +1,4 @@
-// POST /api/msg?t=<your private token>  — your phone (MacroDroid) sends each new text or WhatsApp message here.
+// POST /api/msg?t=<your private token>  — the Tally Android app sends each new text here.
 // Body: {"src":"sms"|"wa","from":"…","name":"…","text":"…"} (broken JSON, forms and ?query also work, see api/_msg.js).
 // One-time codes are dropped. Everything else is filed in Tally by the msg_in function (supabase/messages.sql).
 'use strict';
@@ -31,7 +31,7 @@ module.exports = async function handler(req, res) {
   if (!/^[A-Za-z0-9]{24,}$/.test(token)) return send(res, 404, { error: 'Not found' });
   if (!url || !key) return send(res, 503, { error: 'Sync isn’t set up for this copy of Tally' });
   const body = await rawBody(req);
-  if (body === null) return send(res, 400, { error: 'Couldn\u2019t read the message. In MacroDroid, set the content type to text/plain.' });
+  if (body === null) return send(res, 400, { error: 'Couldn\u2019t read the message.' });
   const m = classify(readMessage(body, q));
   if (m.skip) return send(res, 200, { ok: true, skipped: m.skip });
   try {

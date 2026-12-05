@@ -7230,7 +7230,7 @@
       '<div class="row-btns"><button type="button" class="chipbtn' + (nudgeDue(t) ? ' solid' : '') + '" data-wait="nudged">Followed up</button><select class="ctl" id="wEvery" aria-label="Nudge every">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + ((w.every || 0) === d ? ' selected' : '') + '>' + (d ? 'Nudge every ' + n : 'No nudges: on them') + '</option>').join('') + '</select><button type="button" class="chipbtn" data-wait="stop">Stop waiting</button></div></div>';
   }
   /* ---------- Texts in My Day ----------
-     The phone (MacroDroid) sends each new message to /api/msg; the server files one item per sender
+     The Tally Android app sends each new message to /api/msg; the server files one item per sender
      (type:'msg': src 'sms'|'wa', from, name, person, msgs [{at, text}], last, reminder = a nudge an hour later).
      People: "Reply to Ravi" at the top of My Day until Replied. Businesses: a folded "Other texts" list, gone after 7 days. */
   const msgLast = t => { const m = (t.msgs || [])[(t.msgs || []).length - 1]; return m ? String(m.text || '') : ''; };
@@ -7357,7 +7357,7 @@
     S.tasks = S.tasks.filter(t => !old.includes(t) && !gone.includes(t)); save(); if (ui.view === 'myday' || ui.view === 'texts') renderMain();
   }
 
-  // Settings → Texts in My Day: the private link for the phone, and how to set up MacroDroid
+  // Settings → Texts in My Day: the phone's private link, and switching on text reading in the Android app
   async function getMsgToken(reset) {
     const tbl = () => sync.client.from('msg_tokens');
     const { data, error } = await tbl().select('token,tz').maybeSingle();
@@ -7369,7 +7369,7 @@
     }
     return data.token;
   }
-  /* The Android app reads texts itself (replaces MacroDroid): android-app/.../TallySmsPlugin.java.
+  /* The Android app reads texts itself: android-app/.../TallySmsPlugin.java.
      It sends each text to the same private link, even when Tally is closed. */
   function nativeSmsOk() { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && ((C.Plugins && C.Plugins.TallySms) || (C.PluginHeaders || []).some(h => h.name === 'TallySms'))); } catch (e) { return false; } }
   function nativeSms(method, opts) {
@@ -7388,7 +7388,7 @@
     const when = st.lastSent ? msgWhen(st.lastSent) : '';
     let h = '<h3>This phone</h3>';
     if (st.on && st.sms) {
-      h += '<p style="margin-top:0"><b>On.</b> The Tally app reads your texts itself, even when it’s closed. You can delete the MacroDroid macro.' + (when ? ' Last text sent ' + esc(when) + '.' : '') +
+      h += '<p style="margin-top:0"><b>On.</b> The Tally app reads your texts itself, even when it’s closed.' + (when ? ' Last text sent ' + esc(when) + '.' : '') +
         (st.queued ? ' <b>' + st.queued + ' waiting to send</b>' + (st.lastError === 'offline' ? ' (no internet when they arrived; they go next time a text arrives or Tally opens)' : '') + '.' : '') + '</p>' +
         (st.contacts ? '' : '<p class="hint">Names: allow <b>Contacts</b> so texts from people show their name (phone Settings → Apps → Tally → Permissions → Contacts).</p>') +
         '<p><button type="button" class="chipbtn" id="msNatOff">Stop reading texts</button></p>';
@@ -7396,13 +7396,12 @@
       h += '<p style="margin-top:0"><b>Waiting for permission.</b> Android didn’t let Tally read texts. If <b>SMS</b> is greyed out in the Tally app’s permissions: phone <b>Settings → Apps → Tally</b>, tap <b>⋮</b> (top right) → <b>Allow restricted settings</b>, then come back and tap the button below.</p>' +
         '<p><button type="button" class="chipbtn solid" id="msNatOn">Allow texts</button> <button type="button" class="chipbtn" id="msNatOff">Cancel</button></p>';
     } else {
-      h += '<p style="margin-top:0">The Tally app can read your texts itself, so you don’t need MacroDroid. It skips one-time codes on the phone; they never leave it.</p>' +
+      h += '<p style="margin-top:0">The Tally app can read your texts, even when it’s closed. It skips one-time codes on the phone; they never leave it.</p>' +
         '<p><button type="button" class="chipbtn solid" id="msNatOn">Read texts with this app</button></p>';
     }
     return h;
   }
   function copyText(v, what) { try { navigator.clipboard.writeText(v).then(() => toast(what + ' copied'), () => toast('Couldn’t copy. Press and hold to copy instead.')); } catch (e) { toast('Couldn’t copy. Press and hold to copy instead.'); } }
-  const MSG_BODY_SMS = '{"src":"sms","from":"{sms_number}","name":"{sms_name}","text":"{sms_message}"}';
   async function openMsgSetup() {
     const el = $('#sheet');
     const shell = inner => '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="msTitle"><div class="sheet-head"><h2 id="msTitle">Texts in My Day</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' + inner + '</div></div>';
@@ -7422,30 +7421,18 @@
     const link = msgLinkFor(token);
     let nat = null;
     if (nativeSmsOk()) { try { nat = await nativeSms('getStatus'); } catch (e) { nat = null; } }
-    const copyRow = (id, label, v) => '<div class="field"><label for="' + id + '">' + label + '</label><div style="display:flex;gap:8px"><input class="ctl" id="' + id + '" readonly value="' + esc(v) + '"><button type="button" class="chipbtn solid" data-mscopy="' + id + '">Copy</button></div></div>';
     el.innerHTML = shell(
       '<p>New texts show up at the top of <b>My Day</b>. From a person: <b>Reply to …</b> until you tap Replied, with a reminder an hour later (overnight ones at 6am). From businesses (banks, deliveries, du): a folded <b>Other texts</b> list that clears itself after a week. One-time codes are thrown away by Tally’s server, never saved.</p>' +
-      (nat ? nativeSmsBox(nat) + '<details class="msmacro"><summary>Using MacroDroid instead</summary>' : '') +
-      copyRow('msLink', 'Your private link' + (nat ? '' : ' for MacroDroid'), link) +
-      '<span class="hint">Anyone with this link could put messages into your Tally. Don’t share it.</span>' +
-      '<p style="margin-top:10px"><button type="button" class="chipbtn" id="msTest">Send a test message</button> <span class="hint" id="msMsg"></span></p>' +
-      '<h3>On your phone: texts</h3><ol class="howto">' +
-        '<li>In MacroDroid tap <b>Add macro</b> (the +). Name it <b>Texts to Tally</b>.</li>' +
-        '<li><b>Triggers +</b> → <b>Call/SMS</b> → <b>SMS Received</b> → <b>Any Number</b> → <b>Any Content</b> → OK. Allow the permissions it asks for.</li>' +
-        '<li><b>Actions +</b> → search for <b>HTTP Request</b>. Method <b>POST</b>, URL: your private link above.</li>' +
-        '<li>In the request’s <b>Body</b>, set the content type to <b>text/plain</b> and paste this:</li></ol>' +
-      copyRow('msBodySms', 'Body for texts', MSG_BODY_SMS) +
-      '<ol class="howto" start="5"><li>Save the macro (the tick).</li></ol>' +
-      '<h3>Keep it running</h3><p style="margin-top:0">Tally doesn’t need to be open on any device: the phone sends each text straight to Tally’s server, and it’s waiting in My Day when you open Tally. Only MacroDroid has to keep running. Android may put it to sleep: phone <b>Settings → Apps → MacroDroid → Battery</b> → <b>Unrestricted</b>. If texts stop, open MacroDroid and check the macro is switched on.</p>' +
-      (nat ? '</details>' : '') +
-      '<h3>Stop</h3><p style="margin-top:0"><button type="button" class="linkbtn" id="msReset">Make a new link</button>. The old one stops working right away' + (nat ? ' (the Tally app picks up the new one by itself; MacroDroid needs it pasted in).' : ' (then paste the new one into the macro).') + '</p>');
+      (nat ? nativeSmsBox(nat)
+        : '<h3>Your phone</h3><p style="margin-top:0">Texts come in through the <b>Tally app on your Android phone</b>. On the phone: open Tally → <b>☰ → Settings → Texts in My Day</b> → <b>Read texts with this app</b>.</p>') +
+      '<h3>Check it</h3><p style="margin-top:0"><button type="button" class="chipbtn" id="msTest">Send a test message</button> <span class="hint" id="msMsg"></span></p>' +
+      '<h3>Start fresh</h3><p style="margin-top:0">The phone sends texts to Tally with a private link. <button type="button" class="linkbtn" id="msReset">Make a new link</button> if you think someone else has it. The old one stops working right away and the Tally app picks up the new one the next time it opens.</p>');
     const natOn = $('#msNatOn'), natOff = $('#msNatOff');
     if (natOn) natOn.onclick = async () => {
-      try { const st = await nativeSms('enable', { url: link }); openMsgSetup(); toast(st.sms ? 'Tally now reads your texts. Delete the MacroDroid macro.' : 'Texts aren’t allowed yet. See the steps.', true); }
+      try { const st = await nativeSms('enable', { url: link }); openMsgSetup(); toast(st.sms ? 'Tally now reads your texts.' : 'Texts aren’t allowed yet. See the steps.', true); }
       catch (e) { toast('Couldn’t switch it on: ' + (e.message || e)); }
     };
     if (natOff) natOff.onclick = async () => { try { await nativeSms('disable'); openMsgSetup(); toast('Stopped reading texts', true); } catch (e) { toast(e.message || String(e)); } };
-    el.querySelectorAll('[data-mscopy]').forEach(b => b.onclick = () => copyText($('#' + b.dataset.mscopy).value, b.closest('.field').querySelector('label').textContent));
     $('#msTest').onclick = async () => {
       const m = $('#msMsg'); m.textContent = 'Sending…';
       try {
@@ -7457,7 +7444,7 @@
     };
     $('#msReset').onclick = async () => {
       if (!$('#msReset').dataset.sure) { $('#msReset').dataset.sure = '1'; $('#msReset').textContent = 'Click again to confirm: make a new link'; return; }
-      try { const nt = await getMsgToken(true); if (nat && nat.on) await nativeSms('setLink', { url: msgLinkFor(nt) }).catch(() => { }); openMsgSetup(); toast(nat && nat.on ? 'New link made. The Tally app uses it from now on.' : 'New link made. Paste it into the macro.'); } catch (err) { toast(err.message || String(err)); }
+      try { const nt = await getMsgToken(true); if (nat && nat.on) await nativeSms('setLink', { url: msgLinkFor(nt) }).catch(() => { }); openMsgSetup(); toast('New link made. The Tally app uses it from now on.'); } catch (err) { toast(err.message || String(err)); }
     };
   }
   function bindMsgs() {
