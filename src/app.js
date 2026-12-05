@@ -2745,7 +2745,7 @@
     }
     if (gone.size) [S.tasks, S.lists, S.groups, S.trash.tasks, S.trash.lists].forEach(a => { if (!a || !a.some(x => gone.has(x))) return; const keep = a.filter(x => !gone.has(x)); a.length = 0; keep.forEach(x => a.push(x)); });
     saveSyncMeta();
-    if (changed) { persistLocal(); refreshAfterRemote(); }
+    if (changed) { persistLocal(); lockIfSynced(); refreshAfterRemote(); }
   }
   // Three-way merge of one item: base = the last version both devices agreed on
   function mergeFields(base, mine, theirs) {
@@ -2799,7 +2799,7 @@
         await loadSyncMeta();
         if (sync.meta.uid === user.id) { // another Tally window on this computer already finished setup
           try { const raw = await readStored(KEY); if (raw) S = fromRaw(raw); } catch (e) { }
-          refreshAfterRemote(); await refreshPull(); subscribeLive(); setSync('synced'); return;
+          lockIfSynced(); refreshAfterRemote(); await refreshPull(); subscribeLive(); setSync('synced'); return;
         }
         snapshot();
         sync.meta = { uid: user.id, shadow: {}, lastPull: null };
@@ -3049,6 +3049,8 @@
     $('#alForm').onsubmit = e => { e.preventDefault(); appUnlock(); };
     setTimeout(() => { const i = $('#alPass'); if (i) i.focus(); }, 50);
   }
+  // A new browser has nothing when Tally opens, so it doesn't know there's a passphrase yet. Once sync brings it in, lock straight away.
+  function lockIfSynced() { if (appLockOn() && !vault.key && !onPhone() && !sessHas()) showAppLock(); }
   function hideAppLock() { const el = $('#applock'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.classList.remove('applocked'); }
   // Start-up: on a computer without this session's mark, cover the app straight away; otherwise try the remembered key
   function startLock() {
