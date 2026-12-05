@@ -7654,7 +7654,7 @@
   function spSetZoom(by, n) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, , hi] = SP_ZR[by]; z[by] = Math.min(hi, Math.max(lo, n)); try { localStorage.setItem(SP_ZOOM, JSON.stringify(z)); } catch (e) { } return z[by]; }
   function renderSpend() {
     const ym = spMonth(), cfg = spCfg(), all = spItems();
-    let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></div>';
+    let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><span class="sp-topbtns"><button type="button" class="chipbtn" data-spimport="1" title="Add a Bank of America card statement (CSV)">Import BofA statement</button><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></span></div>';
     html += spAddHtml();
     // New cards and accounts from the bank: yours or work?
     const ask = [...new Set(all.filter(t => t.acct && !cfg.accts[t.acct]).map(t => t.acct))];
@@ -7750,11 +7750,11 @@
       '<div class="field"><label for="spKind">Type</label><select class="ctl" id="spKind"><option value="out"' + (x.kind !== 'in' ? ' selected' : '') + '>Spent</option><option value="in"' + (x.kind === 'in' ? ' selected' : '') + '>Credit (refund, money back)</option></select></div>' +
       '<div class="field"><label for="spAmt">Amount</label><div style="display:flex;gap:8px"><select class="ctl" id="spCur" style="width:auto">' + ['AED', 'USD'].concat(['AED', 'USD'].includes(x.cur) ? [] : [x.cur]).map(c => '<option' + (c === x.cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="spAmt" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(x.amt) + '"></div></div>' +
       '<div class="field"><label for="spWhat">What or where</label><input class="ctl" id="spWhat" value="' + esc(x.title) + '" placeholder="Lunch, Carrefour…"></div>' +
-      '<div class="field"><label for="spCatSel">Category</label><select class="ctl" id="spCatSel">' + spCats().concat(spCats().includes(x.cat) ? [] : [x.cat || 'Uncategorized']).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' + (t && t.key ? '<span class="hint">Changing it also sorts future texts from ' + esc(x.title) + '.</span>' : '') + '</div>' +
+      '<div class="field"><label for="spCatSel">Category</label><select class="ctl" id="spCatSel">' + spCats().concat(spCats().includes(x.cat) ? [] : [x.cat || 'Uncategorized']).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' + (t && t.key ? '<span class="hint">Changing it also sorts future ' + (t.bofaRef ? 'statement lines' : 'texts') + ' from ' + esc(x.title) + '.</span>' : '') + '</div>' +
       '<div class="field"><label for="spDay">Date</label><input class="ctl" id="spDay" type="date" value="' + esc(x.day) + '"></div>' +
       '<div class="field"><label for="spVia">Paid with</label><input class="ctl" id="spVia" list="spVias" value="' + esc(x.via || '') + '"><datalist id="spVias">' + vias.map(v => '<option value="' + esc(v) + '">').join('') + '</datalist></div>' +
       '<div class="field"><label for="spNote">Note</label><input class="ctl" id="spNote" value="' + esc(x.note || '') + '"></div>' +
-      (t && t.key ? '<p class="hint">From a text by ' + esc(t.bank || 'your bank') + '.</p>' : '') +
+      (t && t.bofaRef && t.key ? '<p class="hint">From your BofA statement.</p>' : t && t.key ? '<p class="hint">From a text by ' + esc(t.bank || 'your bank') + '.</p>' : '') +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spSave">Save</button>' + (t ? '<button type="button" class="chipbtn danger" id="spDel">Delete</button>' : '') + '</div></div></div>';
     el.hidden = false; setTimeout(() => (t ? $('#spWhat') : $('#spAmt')).focus(), 30);
     $('#spSave').onclick = () => {
@@ -7775,6 +7775,71 @@
       if (t.key) spSetCfg({ skipped: (spCfg().skipped || []).concat(t.key).slice(-1500) }); // a deleted bank text doesn't come back
       S.tasks = S.tasks.filter(o => o !== t); closeSheet(); save(); render(); toast('Deleted', true);
     };
+  }
+  /* ---- Import a Bank of America card statement (the CSV from online banking, pasted or as a file) ----
+     Each line becomes an expense paid with BofA Visa, in USD, id 'sp-bofa-<reference number>': the same statement twice, or two that overlap,
+     never doubles up (on any device). A line that matches an expense you typed yourself (TallySpend.bofaMatch: about the same amount,
+     a few days apart) shows as "Already in", unticked. Card payments are left out. Read on this device only. */
+  function bofaPlan(text) {
+    const r = SP.parseBofA(text); if (!r) return null;
+    const cfg = spCfg(), all = spItems(), skipped = new Set(cfg.skipped || []);
+    const have = new Set(all.map(t => t.id).concat(all.filter(t => t.bofaRef).map(t => 'sp-bofa-' + t.bofaRef)));
+    const typed = all.filter(t => !t.bofaRef && !t.acct && /bofa|visa|^card$/i.test(t.via || '')), used = new Set();
+    const rows = []; let dup = 0;
+    for (const x of r.rows) {
+      const id = 'sp-bofa-' + x.ref;
+      if (have.has(id) || skipped.has('bofa:' + x.ref)) { dup++; continue; }
+      have.add(id);
+      const m = SP.bofaMatch(x, typed, used); if (m) used.add(m.id);
+      rows.push(Object.assign({ id, match: m, on: !m, cat: cfg.cats[x.name.toLowerCase()] || spCatFor(x.cat) }, x));
+    }
+    return { rows, dup, pay: r.skipped.length };
+  }
+  function openBofaImport() {
+    const el = $('#sheet'); let plan = null;
+    const head = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="biTitle"><div class="sheet-head"><h2 id="biTitle">Import BofA statement</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">';
+    const ask = msg => {
+      el.innerHTML = head + '<p class="hint" style="margin-top:0">In Bank of America online banking, open the card, click <b>Download</b> and pick <b>Microsoft Excel (CSV)</b>. Choose the file here, drop it on this box, or open it in Notepad and paste it all.</p>' +
+        '<div class="field"><input type="file" id="biFile" accept=".csv,text/csv,text/plain"></div>' +
+        '<textarea class="ctl" id="biText" rows="8" placeholder="Posted Date,Reference Number,Payee,Address,Amount…" style="font:12px ui-monospace,Consolas,monospace"></textarea>' +
+        (msg ? '<p class="hint" style="color:var(--danger)">' + esc(msg) + '</p>' : '') +
+        '<p class="hint">Lines you’ve already imported are skipped, and so are ones you typed in yourself as BofA Visa. Card payments aren’t counted as spending.</p>' +
+        '<div class="row-btns"><button type="button" class="chipbtn solid" id="biGo">Check it</button></div></div></div>';
+      el.hidden = false;
+      const go = text => { plan = bofaPlan(text); if (!plan) return ask('That doesn’t look like a BofA card CSV. It should start with “Posted Date,Reference Number,Payee”.'); show(); };
+      $('#biGo').onclick = () => go($('#biText').value);
+      $('#biFile').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(go); };
+      const ta = $('#biText');
+      ta.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); });
+      ta.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); e.stopPropagation(); f.text().then(go); });
+      setTimeout(() => ta.focus(), 30);
+    };
+    const show = () => {
+      const { rows, dup, pay } = plan, nNew = rows.filter(x => !x.match).length, nMatch = rows.length - nNew;
+      const sum = () => rows.filter(x => x.on).reduce((a, x) => a + (x.kind === 'in' ? -x.amount : x.amount), 0);
+      const notes = [nNew ? nNew + ' new' : '', nMatch ? nMatch + ' already typed in by you' : '', dup ? dup + ' already imported' : '', pay ? pay + ' card payment' + (pay === 1 ? '' : 's') + ' left out' : ''].filter(Boolean).join(' · ');
+      el.innerHTML = head + '<p class="hint" style="margin-top:0">' + esc(notes) + (rows.length ? '. Untick anything you don’t want.' : '.') + '</p>' +
+        (rows.length ? '<div class="bi-list">' + rows.map((x, i) => '<label class="bi-row' + (x.match ? ' bi-have' : '') + '"><input type="checkbox" data-bi="' + i + '"' + (x.on ? ' checked' : '') + '><span class="sp-what"><b>' + esc(x.name) + '</b><small>' + esc(spDayLabel(x.day)) + ' · ' + esc(x.cat) + (x.kind === 'in' ? ' · Credit' : '') +
+          (x.match ? ' · <span class="bi-tag">Already in: ' + esc(x.match.title) + ', ' + esc(spMoney(x.match.amt, x.match.cur)) + ', ' + esc(spDayLabel(x.match.day)) + '</span>' : '') + '</small></span><span class="sp-amt' + (x.kind === 'in' ? ' in' : '') + '">' + (x.kind === 'in' ? '+ ' : '') + esc(spMoney(x.amount, 'USD')) + '</span></label>').join('') + '</div>'
+          : '<p><b>Nothing new.</b> Everything on this statement is already in Spending.</p>') +
+        '<div class="row-btns" style="margin-top:12px">' + (rows.length ? '<button type="button" class="chipbtn solid" id="biAdd"></button>' : '') + '<button type="button" class="chipbtn" id="biBack">Another statement</button></div></div></div>';
+      const label = () => { const b = $('#biAdd'); if (!b) return; const n = rows.filter(x => x.on).length; b.textContent = n ? 'Add ' + n + ' (' + spMoney(sum(), 'USD') + ')' : 'Nothing ticked'; b.disabled = !n; };
+      el.querySelectorAll('[data-bi]').forEach(c => c.onchange = () => { rows[Number(c.dataset.bi)].on = c.checked; label(); });
+      label();
+      $('#biBack').onclick = () => ask();
+      if ($('#biAdd')) $('#biAdd').onclick = () => {
+        snapshot(); let n = 0;
+        for (const x of rows) {
+          if (x.match && !x.match.bofaRef) x.match.bofaRef = x.ref; // the one you typed is that line: next time it's skipped straight away
+          if (!x.on) continue;
+          newTask({ id: x.id, type: 'spend', title: x.name, amt: x.amount, cur: 'USD', cat: x.cat, day: x.day, kind: x.kind, via: 'BofA Visa', bofaRef: x.ref, key: 'bofa:' + x.ref, bank: 'Bank of America', note: x.raw !== x.name ? x.raw : '' });
+          n++;
+        }
+        const last = rows.filter(x => x.on).map(x => x.day).sort().pop(); if (last) ui.spMonth = last.slice(0, 7);
+        closeSheet(); save(); render(); toast('Added ' + n + ' from your BofA statement', true);
+      };
+    };
+    ask();
   }
   /* ---------- Insurance (More → Insurance): staff health insurance, one item per person ----------
      type:'ins' { title: name, exp: 'YYYY-MM-DD' (expiry), cost: yearly cost in AED, note, hist: [{ exp, cost }] earlier years, left: 'YYYY-MM-DD' when removed }
@@ -7956,6 +8021,7 @@
       if (e.target.closest('[data-saadd]')) { spAddFromRow(); return; }
       if (e.target.closest('[data-sanofrom]')) { try { localStorage.removeItem(SP_DRAFT); } catch (x) { } renderMain(); return; }
       if (e.target.closest('[data-spcats]')) { openSpendCats(); return; }
+      if (e.target.closest('[data-spimport]')) { openBofaImport(); return; }
       const sb = e.target.closest('[data-spby]'); if (sb) { ui.spBy = sb.dataset.spby; renderMain(); return; }
       const go = e.target.closest('[data-spgo]'); if (go) { ui.spMonth = go.dataset.spgo; ui.spCat = null; renderMain(); return; }
     });
