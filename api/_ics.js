@@ -1,5 +1,7 @@
 // Builds an iCalendar (.ics) feed from Tally tasks. Pure function, no network.
 'use strict';
+// Never in a calendar: locked items, and the private sections' items (they could only show up here if they ever got a due date)
+const PRIVATE = new Set(['payment', 'paycfg', 'spend', 'spendcfg', 'kocard', 'kocfg', 'ins', 'msg', 'msgold', 'page', 'appcfg', 'sidecfg']);
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -62,7 +64,7 @@ function buildIcs(rows, opts) {
   const dtstamp = stamp(now);
   for (const r of rows) {
     const t = r.data;
-    if (r.kind !== 'task' || !t || !t.due || t.done || t.deletedAt || t.type === 'daynote' || t.type === 'note' || t.type === 'doc' || t.type === 'vault') continue; // skip finished, deleted, and private day notes
+    if (r.kind !== 'task' || !t || !t.due || t.done || t.deletedAt || t.type === 'daynote' || t.type === 'note' || t.type === 'doc' || t.type === 'vault' || t.locked || PRIVATE.has(t.type)) continue; // skip finished, deleted, and private day notes
     const l = lists[t.listId], area = areaOf(l);
     if (scope !== 'all' && area !== null && area !== scope) continue;
     lines.push('BEGIN:VEVENT', 'UID:' + t.id + '@tally', 'DTSTAMP:' + dtstamp);
