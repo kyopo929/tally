@@ -1,7 +1,7 @@
 // node tests/spend.test.js — checks reading bank texts and the Spending add box.
 'use strict';
 const assert = require('assert');
-const { parseBank, parseQuick, categorize } = require('../src/spend.js');
+const { parseBank, parseQuick, categorize, parseBofA, bofaMatch } = require('../src/spend.js');
 let n = 0;
 const ok = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAIL: ' + name); throw e; } };
 
@@ -72,5 +72,31 @@ ok('low balance: Salik and Darb', () => {
   assert.deepStrictEqual(lowBalance('Your Salik balance is low (AED 20). Please recharge to avoid fines.', 'SALIK'), { service: 'Salik' });
   assert.deepStrictEqual(lowBalance('Dear customer, your account balance is below AED 50. Top up now', 'DARB'), { service: 'Darb' });
   assert.strictEqual(lowBalance('Salik trip charged AED 4 at Al Barsha gate', 'SALIK'), null);
+});
+ok('BofA card statement CSV', () => {
+  const csv = 'Posted Date,Reference Number,Payee,Address,Amount\n' +
+    '12/03/2026,74382316336031156854203,"Amazon Retail DUBAI","",-30.05\n' +
+    '12/01/2026,24036386334071924628869,"PAYPAL *TWITCHINTER 402-935-7733 CA","402-935-7733  CA ",-38.90\n' +
+    '12/01/2026,24007046335920029005247,"EMIRATES 1762219483565WWW.EMIRATES.NY","WWW.EMIRATES. NY ",-1730.18\n' +
+    '11/25/2026,24011346328100167042693,"WESTLAKE HIGH SCHOOL I RAISE.SNAP.APCA","RAISE.SNAP.AP CA ",-104.00\n' +
+    '11/13/2026,74382316316004107275400,"THE GUILD RESTAURANTS LIMDUBAI","",-470.88\n' +
+    '11/12/2026,74073446316100128700019,"ZOHO* ZOHO-ZOHO CORP DUBAI","",-308.82\n' +
+    '11/10/2026,12345,"PAYMENT - THANK YOU","",2500.00\n' +
+    '11/09/2026,22222,"AMAZON.COM REFUND","",15.00\n';
+  const r = parseBofA(csv);
+  assert.deepStrictEqual(r.rows.map(x => x.name), ['Amazon Retail', 'Twitch', 'Emirates', 'Westlake High School', 'The Guild Restaurants', 'Zoho', 'Amazon.com Refund']);
+  assert.deepStrictEqual(r.rows.map(x => x.cat).slice(0, 5), ['Shopping', 'Entertainment', 'Travel', 'Other', 'Dining']);
+  assert.strictEqual(r.rows[0].day, '2026-12-03'); assert.strictEqual(r.rows[0].amount, 30.05); assert.strictEqual(r.rows[0].ref, '74382316336031156854203');
+  assert.strictEqual(r.rows[6].kind, 'in');
+  assert.strictEqual(r.skipped.length, 1); // the card payment
+  assert.strictEqual(parseBofA('hello'), null);
+});
+ok('BofA line matches an expense typed in by hand, a few cents off', () => {
+  const row = { kind: 'out', amount: 43.89, day: '2026-12-02' };
+  const items = [{ id: 'a', kind: 'out', amt: 43.85, cur: 'USD', day: '2026-12-01' }, { id: 'b', kind: 'out', amt: 161, cur: 'AED', day: '2026-11-28' }, { id: 'c', kind: 'out', amt: 43.89, cur: 'USD', day: '2026-11-20' }];
+  assert.strictEqual(bofaMatch(row, items).id, 'a');
+  assert.strictEqual(bofaMatch(row, items, new Set(['a'])).id, 'b'); // AED 161 ≈ $43.87
+  assert.strictEqual(bofaMatch(row, [items[2]]), null);               // too many days before
+  assert.strictEqual(bofaMatch({ kind: 'out', amount: 50, day: '2026-12-02' }, [items[0]]), null);
 });
 console.log('spend tests passed: ' + n);
