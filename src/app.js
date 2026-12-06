@@ -1871,7 +1871,8 @@
       if (n) navigator.setAppBadge(n).catch(() => { }); else navigator.clearAppBadge().catch(() => { });
     } catch (e) { }
   }
-  function render() { renderSide(); renderMain(); renderDetail(); renderMenu(); }
+  let holdRender = false; // set while a typed date/time is committed, so a click that's on its way still lands (Dec 6, 2026)
+  function render() { if (holdRender) return; renderSide(); renderMain(); renderDetail(); renderMenu(); }
   // On a phone, an open panel, drawer or sheet gets a history entry so the Back button closes it
   let backArmed = false;
   function panelOpen() { return !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
@@ -2465,8 +2466,29 @@
         if (p.recur) { t.recur = p.recur; if (!t.due) t.due = p.due; save(); render(); }
       }
     });
+    // Typing a date or time (e.g. 4:30): the browser reports a change after each part, and redrawing the panel then
+    // threw you out of the box after one digit. Typed values are kept until you leave the box or press Enter.
+    const isDT = el => el && el.tagName === 'INPUT' && (el.type === 'time' || el.type === 'date');
+    let ptrDown = false;
+    document.addEventListener('pointerdown', () => { ptrDown = true; }, true);
+    document.addEventListener('pointerup', () => { ptrDown = false; }, true);
+    det.addEventListener('keydown', e => {
+      if (!isDT(e.target)) return;
+      if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); return; }
+      if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Delete' || e.key === 'ArrowUp' || e.key === 'ArrowDown') e.target._typing = true;
+    }, true);
+    det.addEventListener('focusout', e => {
+      const el = e.target; if (!isDT(el)) return;
+      el._typing = false;
+      if (!el._dirty) return;
+      el._dirty = false;
+      holdRender = true;
+      try { el.dispatchEvent(new Event('change', { bubbles: true })); } finally { holdRender = false; }
+      if (ptrDown) document.addEventListener('pointerup', () => setTimeout(render, 0), { once: true }); else render();
+    });
     det.addEventListener('change', e => {
       const t = taskById(ui.selected); if (!t) return;
+      if (isDT(e.target) && e.target._typing) { e.target._dirty = true; return; }
       if (e.target.id === 'dDue' && isEvent(t) && !e.target.value) { e.target.value = t.due; return; }
       if (e.target.id === 'dSince') { const y = parseInt(e.target.value, 10); if (y >= 1900 && y <= new Date().getFullYear()) t.since = y; else delete t.since; save(); render(); }
       if (e.target.id === 'dEnd') { const v = e.target.value; if (v && v > t.due) { t.end = v; t.time = null; } else delete t.end; save(); render(); overlapToast(t); }
