@@ -1657,7 +1657,8 @@ body.onspend .qamode, body.onspend .qa-wrap { display: none; }
 .applock-box h2 { margin: 0 0 4px; font-size: 20px; }
 .applock-box .ctl, .applock-box .chipbtn { width: 100%; justify-content: center; }
 .applock-box .hint { min-height: 1.2em; margin: 0; }
-body.applocked .app { visibility: hidden; }
+body.applocked .app, body.applocked > *:not(#applock):not(script):not(style) { visibility: hidden !important; } /* sheets, photo viewer, pop-ups too */
+@media print { body.applocked * { visibility: hidden !important; } }
 .ko-exen { color: var(--ink); opacity: .78; font-size: 15px; font-style: italic; margin-top: 4px; }
 .ko-go .chipbtn + .chipbtn { margin-left: 8px; }
 .sp-charthead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }

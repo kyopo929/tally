@@ -6,9 +6,15 @@
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
   const todayISO = () => D.toISO(new Date());
-  const PAY_ON = (((window.TALLY_CONFIG || {}).features) || []).includes('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
+  // Private sections (Payments, Spending, Texts, Insurance) also need you signed in on this device, like Korean, so someone who opens
+  // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
+  // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
+  const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance'];
+  const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
+  const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
-  const SP_ON = (((window.TALLY_CONFIG || {}).features) || []).includes('spending'); // Spending: original site only (api/_cfg.js), on every device
+  const SP_ON = feat('spending'); // Spending: original site only (api/_cfg.js), on every device
   const isSpend = t => !!t && t.type === 'spend';
   const KO_ON = (((window.TALLY_CONFIG || {}).features) || []).includes('korean'); // Korean flashcards: original site only (api/_cfg.js), on every device
   const isKo = t => !!t && t.type === 'kocard';
@@ -16,9 +22,9 @@
   // Supabase keeps the sign-in in localStorage (sb-…-auth-token), so this is known right at start-up, before sync connects.
   function koSignedIn() { if (sync.user) return true; try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; }
   const koOn = () => KO_ON && koSignedIn();
-  const TX_ON = (((window.TALLY_CONFIG || {}).features) || []).includes('texts'); // Texts page under More: original site only (api/_cfg.js)
+  const TX_ON = feat('texts'); // Texts page under More: original site only (api/_cfg.js)
   const QUIET = (((window.TALLY_CONFIG || {}).features) || []).includes('nopopups'); // no reminder pop-ups or notifications (Dec 2, 2026): reminders are seen in My Day
-  const INS_ON = (((window.TALLY_CONFIG || {}).features) || []).includes('insurance'); // Insurance (staff health insurance) under More: original site only (api/_cfg.js)
+  const INS_ON = feat('insurance'); // Insurance (staff health insurance) under More: original site only (api/_cfg.js)
   const isIns = t => !!t && t.type === 'ins';
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   const COLORS = ['#2856c7', '#2a9d8f', '#d99100', '#c4372c', '#7b4fc9', '#3d8b37', '#d0559a', '#607089'];
@@ -176,6 +182,7 @@
   // Your data and the sync bookkeeping live in IndexedDB ("tally-data"), which has room for far more than localStorage's ~5 MB.
   // Saves are batched (a burst of edits is one write). If a save fails, a banner says so and it keeps retrying.
   // Other Tally windows on the device hear about each save through a BroadcastChannel.
+  let wiping = false; // signing out with "remove everything": nothing may be saved again
   const STORE = { db: null, off: false, queue: new Map(), timer: null, failing: false, bc: null };
   try { STORE.bc = new BroadcastChannel('tally-data'); } catch (e) { }
   function dbOpen() {
@@ -183,7 +190,7 @@
     return new Promise((res, rej) => {
       let r; try { r = indexedDB.open('tally-data', 1); } catch (e) { rej(e); return; }
       r.onupgradeneeded = () => r.result.createObjectStore('kv');
-      r.onsuccess = () => { STORE.db = r.result; STORE.db.onversionchange = () => { STORE.db.close(); STORE.db = null; }; res(STORE.db); };
+      r.onsuccess = () => { const db = r.result; STORE.db = db; db.onversionchange = () => { db.close(); if (STORE.db === db) STORE.db = null; }; res(db); };
       r.onerror = () => rej(r.error); r.onblocked = () => rej(new Error('blocked'));
     });
   }
@@ -236,7 +243,7 @@
   }
   async function readStored(k) { if (STORE.off) { try { return localStorage.getItem(k); } catch (e) { return null; } } try { return await dbGet(k); } catch (e) { return null; } }
   let dataVer = 0; // bumped on every save, so caches built from the data know when to rebuild
-  function persistLocal() { dataVer++; storeLater(KEY, () => JSON.stringify(S)); }
+  function persistLocal() { if (wiping) return; dataVer++; storeLater(KEY, () => JSON.stringify(S)); }
   function save() { persistLocal(); schedulePush(); nativeSchedule(); if (vault.key) reseal(); }
   function snapshot() { ui.undo = JSON.stringify(S); }
 
@@ -2810,6 +2817,8 @@
         await push();
         ui.undo = null;
         toast(choice === 'replace' ? 'Synced. You’re using your account’s tasks.' : 'Sync is on.');
+        // First sign-in in this window: the private sections were hidden when it opened, so open it again (once) to show them
+        if (!SIGNED0 && PRIV_FEATS.some(f => (CFG.features || []).includes(f))) { let once = true; try { once = !sessionStorage.getItem('tally_featreload'); sessionStorage.setItem('tally_featreload', '1'); } catch (e) { } if (once) { subscribeLive(); setSync('synced'); flushStore(); setTimeout(() => location.reload(), 1200); return; } }
       } else {
         await refreshPull();
       }
@@ -2826,12 +2835,29 @@
       .subscribe();
   }
   async function signOut() {
+    const wipe = await askChoice('Sign out', 'Is this your own ' + (IS_ANDROID ? 'phone' : 'computer') + '?',
+      [['keep', 'Yes, keep my Tally here', 'Your tasks and notes stay on this ' + (IS_ANDROID ? 'phone' : 'computer') + ', but sync stops.'], ['wipe', 'No, remove everything from here', 'For a borrowed or shared computer. Everything is still in your account; sign in again to get it back.']]) === 'wipe';
+    if (wipe && S.tasks.length && sync.user && !(await pushNowSafe())) return toast('Couldn’t reach your account to save the latest changes, so nothing was removed. Try again when you’re online.');
     nativeSms('disable').catch(() => { });
+    if (vault.key) lockVault(true); keyForget();
     await pushForget();
     try { await sync.client.auth.signOut(); } catch (e) { }
     if (sync.channel) { try { sync.client.removeChannel(sync.channel); } catch (e) { } }
     sync.user = null; sync.channel = null; setSync('off'); renderSide(); renderMenu();
-    toast('Signed out. Your tasks stay on this computer.');
+    if (wipe) return wipeDevice();
+    toast('Signed out. Your tasks stay on this ' + (IS_ANDROID ? 'phone' : 'computer') + '.');
+  }
+  // Make sure everything changed here reached your account before it's removed from this device
+  async function pushNowSafe() { try { if (STORE.queue.size) flushStore(); for (let i = 0; i < 40 && sync.busy; i++) await new Promise(r => setTimeout(r, 250)); await push(); return syncReady() && !pendingChanges().length; } catch (e) { return false; } }
+  // Remove all of Tally from this browser: data, files, the remembered passphrase key, the Outlook link, settings, cached pages
+  async function wipeDevice() {
+    wiping = true; STORE.queue.clear(); if (STORE.timer) { clearTimeout(STORE.timer); STORE.timer = null; }
+    try { if (STORE.db) { STORE.db.close(); STORE.db = null; } } catch (e) { }
+    try { localStorage.clear(); } catch (e) { } try { sessionStorage.clear(); } catch (e) { }
+    ['tally-data', 'tally-files', 'tally-key'].forEach(n => { try { indexedDB.deleteDatabase(n); } catch (e) { } });
+    try { if (window.caches) for (const k of await caches.keys()) await caches.delete(k); } catch (e) { }
+    document.body.innerHTML = '<div class="applock"><div class="applock-box"><h2>Tally was removed from this ' + (IS_ANDROID ? 'phone' : 'computer') + '</h2><p class="hint">Your data is still in your account.</p></div></div>';
+    setTimeout(() => location.replace(location.pathname), 1500);
   }
   function openSignIn() {
     const el = $('#sheet');
@@ -2847,8 +2873,8 @@
       const email = $('#siEmail').value.trim(), msg = $('#siMsg');
       if (!/^\S+@\S+\.\S+$/.test(email)) { msg.textContent = 'Enter a full email address.'; return; }
       msg.textContent = 'Sending…';
-      const { error } = await sync.client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: true } });
-      if (error) { msg.textContent = error.message; return; }
+      const { error } = await sync.client.auth.signInWithOtp({ email, options: { emailRedirectTo: location.origin + location.pathname, shouldCreateUser: CFG.signups !== false } });
+      if (error) { msg.textContent = /signup|not allowed|not found/i.test(error.message || '') ? 'That email doesn’t have a Tally account here.' : error.message; return; }
       msg.textContent = 'Sent to ' + email + '.'; $('#siStep2').hidden = false; waitForLinkSignIn();
       if (NATIVE_LN || (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform())) $('#siCodeBox').hidden = false; // Android app: the link opens Chrome, so paste it here
     };
