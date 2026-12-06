@@ -1568,35 +1568,72 @@
   // Android app (Capacitor shell): the phone's own alarm system shows reminders even when Tally is closed.
   // Web push doesn't work inside the app, so the next 14 days of reminders are handed to Android after every save.
   const NATIVE_LN = (() => { try { const C = window.Capacitor; return C && C.isNativePlatform && C.isNativePlatform() && C.Plugins && C.Plugins.LocalNotifications || null; } catch (e) { return null; } })();
-  let lnTimer = null, lnAsked = false;
+  // Original site (no pop-ups, Dec 2): the phone still shows reminders through Android's own notifications (Dec 6, 2026).
+  // Per phone, on unless switched off in Settings. Computers stay quiet; nothing pops up inside Tally.
+  const PHONE_NOTIF = 'tally.phoneNotif';
+  function phoneNotifOn() { try { return localStorage.getItem(PHONE_NOTIF) !== 'off'; } catch (e) { return true; } }
+  const lnState = { perm: 'unknown', exact: 'unknown' };
+  let lnTimer = null, lnAsked = false, lnOffDone = false, lnTypes = false;
   function lnId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000 + 1; }
   function nativeSchedule() {
     if (!NATIVE_LN) return;
-    if (QUIET && lnAsked === 'quiet') return; // already cleared once on this run
+    const off = QUIET && !phoneNotifOn();
+    if (off && lnOffDone) return; // already cleared once on this run
     clearTimeout(lnTimer);
     lnTimer = setTimeout(async () => {
       try {
         let perm = await NATIVE_LN.checkPermissions();
-        if (QUIET) lnAsked = 'quiet';
-        if (perm.display !== 'granted' && !lnAsked) { lnAsked = true; perm = await NATIVE_LN.requestPermissions(); }
+        if (!off && perm.display !== 'granted' && !lnAsked) { lnAsked = true; perm = await NATIVE_LN.requestPermissions(); }
+        lnState.perm = perm.display;
+        try { if (NATIVE_LN.checkExactNotificationSetting) lnState.exact = (await NATIVE_LN.checkExactNotificationSetting()).exact_alarm || 'unknown'; } catch (e) { }
         if (perm.display !== 'granted') return;
-        const pend = await NATIVE_LN.getPending();
-        if (pend.notifications && pend.notifications.length) await NATIVE_LN.cancel({ notifications: pend.notifications.map(n => ({ id: n.id })) });
-        if (QUIET) return; // no notifications: reminders are seen in My Day
+        if (!off && !lnTypes) { lnTypes = true; try { await NATIVE_LN.registerActionTypes({ types: [{ id: 'tally-task', actions: [{ id: 'done', title: 'Done' }, { id: 'snooze', title: 'Snooze 1 hour' }] }, { id: 'tally-other', actions: [{ id: 'snooze', title: 'Snooze 1 hour' }] }] }); } catch (e) { } }
         const now = Date.now(), until = now + 14 * 86400000, list = [];
-        for (const t of S.tasks) {
+        if (!off) for (const t of S.tasks) {
           const r = effectiveReminder(t);
           if (!r || t.remindedFor === r) continue;
           const at = D.parseLocalDT(r).getTime();
           if (!(at > now && at < until)) continue;
-          list.push({ id: lnId(t.id + '|' + r), title: plainLinks(t.title || 'Tally'), body: isWaiting(t) ? 'Waiting on ' + t.waiting.who + '. Time to follow up.' : t.due ? D.dueLabel(t.due) + (t.time ? ', ' + D.fmtTime(t.time) : '') : 'Reminder', schedule: { at: new Date(at), allowWhileIdle: true }, extra: { id: t.id } });
+          list.push({ id: lnId(t.id + '|' + r), title: plainLinks(t.title || 'Tally'), body: isWaiting(t) ? 'Waiting on ' + t.waiting.who + '. Time to follow up.' : t.due ? D.dueLabel(t.due) + (t.time ? ', ' + D.fmtTime(t.time) : '') : 'Reminder', schedule: { at: new Date(at), allowWhileIdle: true }, actionTypeId: isEvent(t) || t.type ? 'tally-other' : 'tally-task', autoCancel: true, extra: { id: t.id } });
         }
         list.sort((a, b) => a.schedule.at - b.schedule.at);
-        if (list.length) await NATIVE_LN.schedule({ notifications: list.slice(0, 60) });
+        const keep = list.slice(0, 60), ids = new Set(keep.map(n => n.id));
+        // Cancel what's no longer wanted. One whose time has just passed but Android hasn't shown yet (alarms can run
+        // a few minutes late) is left alone while its task is still open, so a save on another device can't swallow it.
+        const pend = await NATIVE_LN.getPending(), drop = [];
+        for (const n of (pend && pend.notifications) || []) {
+          if (ids.has(n.id)) continue;
+          const at = n.schedule && n.schedule.at ? new Date(n.schedule.at).getTime() : NaN, t = n.extra && n.extra.id && taskById(n.extra.id);
+          if (!off && at <= now && t && !t.done && !t.deletedAt) continue;
+          drop.push({ id: n.id });
+        }
+        if (drop.length) await NATIVE_LN.cancel({ notifications: drop });
+        if (off) { lnOffDone = true; return; }
+        lnOffDone = false;
+        if (keep.length) await NATIVE_LN.schedule({ notifications: keep });
       } catch (e) { console.warn('native reminders', e); }
+      if (ui.menu && ui.menu.key === 'settings:') renderMenu();
     }, 1500);
   }
-  if (NATIVE_LN) try { NATIVE_LN.addListener('localNotificationActionPerformed', a => { const id = a && a.notification && a.notification.extra && a.notification.extra.id; if (id) { ui.selected = id; render(); } }); } catch (e) { }
+  // Settings line for the Android app
+  function phoneNotifStatus() {
+    if (QUIET && !phoneNotifOn()) return 'Phone notifications: off (reminders only in My Day)';
+    if (lnState.perm === 'denied') return 'Phone notifications are blocked: how to fix';
+    if (lnState.perm !== 'granted') return 'Turn on phone notifications';
+    return 'Phone notifications: on, even when Tally is closed';
+  }
+  async function phoneNotifTap() {
+    if (QUIET && !phoneNotifOn()) { try { localStorage.removeItem(PHONE_NOTIF); } catch (e) { } lnAsked = false; lnOffDone = false; nativeSchedule(); toast('Phone notifications on'); renderMenu(); return; }
+    if (lnState.perm === 'denied') { ui.menu = null; renderMenu(); openNotifHelp(); return; }
+    if (lnState.perm !== 'granted') { lnAsked = false; nativeSchedule(); return; }
+    if (!QUIET) { toast('Phone notifications are on'); return; }
+    try { localStorage.setItem(PHONE_NOTIF, 'off'); } catch (e) { } lnOffDone = false; nativeSchedule(); toast('Phone notifications off. Reminders stay in My Day.'); renderMenu();
+  }
+  // Take a shown reminder for this task out of the phone's notification shade
+  function closeNativeNotif(id) {
+    if (!NATIVE_LN || !id) return;
+    try { NATIVE_LN.getDeliveredNotifications().then(r => { const ns = ((r && r.notifications) || []).filter(n => n.extra && n.extra.id === id); if (ns.length) return NATIVE_LN.removeDeliveredNotifications({ notifications: ns }); }).catch(() => { }); } catch (e) { }
+  }
   function notifSupported() { return typeof Notification !== 'undefined'; }
   const OSN = IS_ANDROID ? 'Phone' : 'Windows';
   function notifStatus() {
@@ -1729,6 +1766,7 @@
     })();
   }
   function closeLocalNotif(id) {
+    closeNativeNotif(id);
     try { if ('serviceWorker' in navigator && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(reg => reg.getNotifications({ tag: id })).then(ns => ns.forEach(n => n.close())).catch(() => { }); } catch (e) { }
   }
   function renderAlarm() {
@@ -1769,7 +1807,7 @@
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Public holidays (updated automatically)</div>' + Object.entries(HOL_COUNTRIES).map(([c, n]) => '<button type="button" data-holc="' + c + '">' + I.cal + n + ': ' + (holSettings()[c] ? '<b>shown</b>' : 'hidden (click to show)') + '</button>').join('') +
         '<div class="mlabel">Calendar colors</div><div class="typecolors">' + Object.keys(TYPE_DEFAULTS).filter(k => k !== 'outlook' || olOn()).map(k => '<div class="tcrow"><span>' + TYPE_LABELS[k] + '</span><span class="tcsw">' + Object.entries(EVCOLORS).map(([cn, cv]) => '<button type="button" class="tcdot' + (tc(k) === cv ? ' on' : '') + '" data-tcolor="' + k + ':' + cn + '" style="background:' + cv + '" aria-label="' + TYPE_LABELS[k] + ' ' + cn + '" title="' + cn + '"></button>').join('') + '</span></div>').join('') + '</div>' +
-        (QUIET ? '<div class="mlabel">Reminders</div>' : '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
+        (QUIET && !NATIVE_LN ? '' : NATIVE_LN ? '<div class="mlabel">Reminders</div><button type="button" data-mact="phonenotif">' + I.bell + esc(phoneNotifStatus()) + '</button>' + (lnState.perm === 'granted' && (!QUIET || phoneNotifOn()) ? (lnState.exact === 'denied' ? '<button type="button" data-mact="exactalarm">' + I.bell + 'They may come a few minutes late: allow exact times\u2026</button>' : '') + '<button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button><button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' : '') : '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>') +
         (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this computer)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
@@ -2122,6 +2160,8 @@
       if (ma && ma.dataset.mact === 'donesound') { S.settings.doneSound = S.settings.doneSound === false; save(); renderMenu(); if (S.settings.doneSound) playDone(); return; }
       if (ma && ma.dataset.mact === 'autorem') { S.settings.autoRemind = !S.settings.autoRemind; save(); renderMenu(); pushRefresh(false); return; }
       if (ma && ma.dataset.mact === 'notif') { askNotif(); return; }
+      if (ma && ma.dataset.mact === 'phonenotif') { phoneNotifTap(); return; }
+      if (ma && ma.dataset.mact === 'exactalarm') { try { NATIVE_LN.changeExactNotificationSetting().then(() => { nativeSchedule(); }); } catch (e) { } toast('Switch on “Allow setting alarms and reminders”, then come back'); return; }
       if (ma && ma.dataset.mact === 'signin') { ui.menu = null; renderMenu(); openSignIn(); return; }
       if (ma && ma.dataset.mact === 'signout') { ui.menu = null; renderMenu(); signOut(); return; }
       if (ma && ma.dataset.mact === 'fresh') {
@@ -8291,6 +8331,8 @@
     else if (act === 'snooze') { const d = new Date(Date.now() + 60 * 60000); d.setSeconds(0, 0); snapshot(); clearReminder(t); t.reminder = D.toLocalDT(d); t.remRule = null; t.remindedFor = null; save(); render(); toast('Snoozed until ' + D.fmtTime(t.reminder.slice(11)), true); }
     const i = alarmQueue.indexOf(id); if (i >= 0) { alarmQueue.splice(i, 1); renderAlarm(); }
   }
+  // Android app: tapping a phone notification (or its Done / Snooze button)
+  if (NATIVE_LN) try { NATIVE_LN.addListener('localNotificationActionPerformed', a => { const id = a && a.notification && a.notification.extra && a.notification.extra.id; if (!id) return; if (a.actionId === 'done' || a.actionId === 'snooze') notifAction(a.actionId, id); else { openTask(id); setTimeout(() => openTask(id), 2500); } }); } catch (e) { }
   try {
     const qs = new URLSearchParams(location.search), q = qs.get('open'), act = qs.get('act');
     if (q) { history.replaceState(null, '', location.pathname); if (act) notifAction(act, q); else { openTask(q); setTimeout(() => openTask(q), 2500); } }
