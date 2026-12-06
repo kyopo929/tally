@@ -275,6 +275,14 @@
     if (!outside) return;
     e.preventDefault(); DESK.invoke('open_link', { url: u.href }).catch(() => toast('Couldn’t open the link. If this keeps happening, install the latest Tally for Windows.'));
   });
+  // In the Windows program, the X button only hides Tally to the tray, so the page never closes and the unlock was never forgotten.
+  // Closing the window counts as closing Tally: lock now, so opening it again asks for the passphrase.
+  window.tallyClosed = () => { try { if (appLockOn() && !onPhone()) { if (vault.key) lockVault(true); else { sessMark(false); showAppLock(); } } } catch (e) { } };
+  if (DESK) try {
+    const W = window.__TAURI__.window, win = W && W.getCurrentWindow && W.getCurrentWindow();
+    if (win && win.onCloseRequested) win.onCloseRequested(e => { e.preventDefault(); window.tallyClosed(); }); // preventDefault: the program still hides to the tray as before
+    else if (window.__TAURI__.event) window.__TAURI__.event.listen('tauri://close-requested', () => window.tallyClosed());
+  } catch (e) { }
   // Ctrl+Alt+T (or the tray's "Add a task") in the Windows program lands here
   window.tallyQuickAdd = () => { try { if (!$('#sheet').hidden) closeSheet(); let q = $('#qa'); if (!q || !q.offsetParent) { setView('myday'); q = $('#qa'); } if (q) { q.focus(); q.select(); } } catch (e) { } };
   const open = () => S.tasks.filter(t => !t.done && !t.type && taskInScope(t));
