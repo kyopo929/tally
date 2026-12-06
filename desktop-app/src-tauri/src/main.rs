@@ -73,7 +73,23 @@ fn open_link(app: AppHandle, url: String) -> Result<(), String> {
     if !(low.starts_with("https://") || low.starts_with("http://") || low.starts_with("mailto:")) || u.len() > 4000 {
         return Err("Only web and email links".into());
     }
-    app.opener().open_url(u, None::<&str>).map_err(|e| e.to_string())
+    match app.opener().open_url(u, None::<&str>) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            // Fallback: hand the link to Windows' own "open this link" handler (no shell, so & and ? in links are safe)
+            #[cfg(windows)]
+            {
+                if std::process::Command::new("rundll32")
+                    .args(["url.dll,FileProtocolHandler", u])
+                    .spawn()
+                    .is_ok()
+                {
+                    return Ok(());
+                }
+            }
+            Err(e.to_string())
+        }
+    }
 }
 
 fn show(app: &AppHandle) {
