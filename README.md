@@ -22,6 +22,7 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
 ## December 6, 2026 changes
+- Typing a time or date in the task panel (e.g. 4:30) no longer throws you out of the box after one digit. A typed value is saved when you leave the box or press Enter; picking from the calendar or clock still saves straight away.
 - Phone notifications are back, in the Android app only. With no pop-ups (`nopopups`) the computers stay quiet, but the app hands the next 14 days of reminders to Android's own notification system, so they arrive in the phone's notification shade even when Tally is closed. Nothing pops up inside Tally and there's no chime. No app rebuild needed (the app loads the live site).
 - Each notification has **Done** and **Snooze 1 hour** (events and other non-task items: Snooze only). Tapping it opens the task. Completing or deleting a task anywhere takes its notification away on the phone.
 - Settings → Reminders (Android app only): **Phone notifications: on / off** (per phone, localStorage `tally.phoneNotif`), the due-time and birthday reminder switches, and, if Android hasn't allowed exact alarms, **allow exact times…** (otherwise a reminder can come a few minutes late).
