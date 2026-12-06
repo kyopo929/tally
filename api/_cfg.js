@@ -13,7 +13,7 @@ function holidaysFor(req) {
 // Copies (Byron's and any other) always get none of them: there is no setting that turns them on.
 // RULE for anything new that isn't part of the base: give it a feature name here and check it in the app
 // (like PAY_ON / SP_ON / KO_ON in src/app.js), so copies never show it.
-// 'texts': the Texts page under More. 'nopopups': reminders never pop up (no in-app pop-up, no phone or Windows notification); they're seen in My Day.
+// 'texts': the Texts page under More. 'nopopups': reminders never pop up inside Tally and computers get no notifications; they're seen in My Day. The Android app still shows them as phone notifications (switch in Settings).
 // 'insurance': staff health insurance tracker under More.
 const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
