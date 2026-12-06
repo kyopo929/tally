@@ -3286,7 +3286,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
     let u; try { u = new URL(a.getAttribute('href'), location.href); } catch (er) { return; }
     const outside = u.protocol === 'mailto:' || ((u.protocol === 'https:' || u.protocol === 'http:') && (u.origin !== location.origin || a.target === '_blank'));
     if (!outside) return;
-    e.preventDefault(); DESK.invoke('open_link', { url: u.href }).catch(() => toast('Couldn’t open the link. If this keeps happening, install the latest Tally for Windows.'));
+    e.preventDefault(); DESK.invoke('open_link', { url: u.href }).catch(err => toast('Couldn’t open the link' + (err ? ' (' + String(err).slice(0, 90) + ')' : '') + '. Installing the latest Tally for Windows should fix it.'));
   });
   // In the Windows program, the X button only hides Tally to the tray, so the page never closes and the unlock was never forgotten.
   // Closing the window counts as closing Tally: lock now, so opening it again asks for the passphrase.
@@ -4532,7 +4532,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
     return [...new Set(found)].slice(0, 8).map(u => { const href = /^https?:/i.test(u) ? u : 'https://' + u; let host = u; try { host = new URL(href).hostname.replace(/^www\./, ''); } catch (e) { } return '<a href="' + esc(href) + '" target="_blank" rel="noopener noreferrer" title="' + esc(href) + '">' + I.link + esc(host) + '</a>'; }).join('');
   }
   // Reminder presets are kept as a rule (t.remRule) so a repeating task's next one, or a moved date, gets the same reminder.
-  const REM_PRESETS = [['due', 'At due time', 1], ['15m', '15 min before', 1], ['1h', '1 hour before', 1], ['morning', 'Morning of, 6am', 0], ['1w', '1 week before', 0], ['1mo', '1 month before', 0]];
+  const REM_PRESETS = [['due', 'At due time', 1], ['5m', '5 min before', 1], ['15m', '15 min before', 1], ['1h', '1 hour before', 1], ['morning', 'Morning of, 6am', 0], ['1w', '1 week before', 0], ['1mo', '1 month before', 0]];
   function reminderField(t) {
     const presets = t.due ? REM_PRESETS.filter(p => !p[2] || t.time) : [];
     const auto = !t.reminder && S.settings.autoRemind && t.due && t.time;
@@ -4548,6 +4548,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
     if (!t.due) return null;
     const at = (iso, hm) => D.parseLocalDT(iso + 'T' + hm), base = t.time || '06:00';
     if (k === 'due') return t.time ? at(t.due, t.time) : null;
+    if (k === '5m') return t.time ? new Date(at(t.due, t.time) - 5 * 60000) : null;
     if (k === '15m') return t.time ? new Date(at(t.due, t.time) - 15 * 60000) : null;
     if (k === '1h') return t.time ? new Date(at(t.due, t.time) - 60 * 60000) : null;
     if (k === 'morning') return at(t.due, '06:00');
@@ -5511,7 +5512,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
         if (n !== (t.recur.interval || 1)) { const due = t.due ? D.fromISO(t.due) : new Date(); t.recur = { freq: t.recur.freq, interval: n, anchorDay: (t.recur.monthDay || due.getDate()) }; }
         save(); render();
       }
-      if (e.target.id === 'dTime') { const wt = t.time; t.time = e.target.value || null; if (t.remRule && ['due', '15m', '1h'].includes(t.remRule) && !t.time) { t.remRule = null; } else rebaseReminder(t, t.due, wt); save(); render(); }
+      if (e.target.id === 'dTime') { const wt = t.time; t.time = e.target.value || null; if (t.remRule && ['due', '5m', '15m', '1h'].includes(t.remRule) && !t.time) { t.remRule = null; } else rebaseReminder(t, t.due, wt); save(); render(); }
       if (e.target.id === 'dRemD') { const v = e.target.value; t.reminder = v ? v + 'T' + (t.reminder ? t.reminder.slice(11, 16) : '06:00') : null; t.remRule = null; t.remindedFor = null; save(); render(); }
       if (e.target.id === 'dRemT') { const v = e.target.value || '06:00'; t.reminder = (t.reminder ? t.reminder.slice(0, 10) : (t.due || todayISO())) + 'T' + v; t.remRule = null; t.remindedFor = null; save(); render(); }
       if (e.target.id === 'dList') { t.listId = e.target.value; t.sectionId = null; save(); render(); }
@@ -6153,7 +6154,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
     let el = $('#applock'); if (!el) { el = document.createElement('div'); el.id = 'applock'; el.className = 'applock'; document.body.appendChild(el); }
     if (!el.hidden && el.innerHTML) return;
     el.innerHTML = '<form class="applock-box" id="alForm" autocomplete="on"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4" fill="none" stroke="#13923f" stroke-width="2.4" stroke-linecap="round"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6" fill="none" stroke="#13923f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h2>Tally is locked</h2>' +
-      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg">Asked each time you open Tally on a computer.</p></form>';
+      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg"></p></form>';
     el.hidden = false; document.body.classList.add('applocked');
     $('#alForm').onsubmit = e => { e.preventDefault(); appUnlock(); };
     setTimeout(() => { const i = $('#alPass'); if (i) i.focus(); }, 50);
