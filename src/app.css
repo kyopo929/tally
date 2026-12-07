@@ -1805,7 +1805,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
 @media (max-width: 760px) {
   .oni-row { grid-template-columns: minmax(0, 1fr) 70px auto; }
   .oni-row > select[data-onik="d"], .oni-row .oni-diet1 { grid-column: 1 / -1; grid-row: 2; }
-  .oni-row .oni-facts { grid-row: 3; }
+  .oni-row .oni-fit { grid-row: 3; } .oni-row .oni-facts { grid-row: 4; }
   .oni-cols { grid-template-columns: minmax(0, 1fr); }
   .oni-look { margin-left: 0; width: 100%; }
   .oni-node { width: 140px; }
@@ -1819,3 +1819,6 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
 .oni-var small { color: var(--muted); font-size: 12.5px; flex: 1; min-width: 200px; }
 .oni-vars { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: baseline; margin-left: 6px; }
 .oni-vars .oni-chip { font-size: 12px; padding: 1px 8px; }
+.oni-fit { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink); }
+.oni-fit.over { color: var(--danger); font-weight: 600; }
+.oni-fit .linkbtn { margin-left: 6px; }
