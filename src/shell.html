@@ -15,6 +15,9 @@
 </style>
 </head>
 <body>
+<!-- Covers the app from the first moment on a computer that will ask for the passphrase, so the empty calendar never shows first (taken away in startLock) -->
+<div id="preLock" class="applock" hidden><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true" width="44" height="44"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4" fill="none" stroke="#13923f" stroke-width="2.4" stroke-linecap="round"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6" fill="none" stroke="#13923f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span></div>
+<script>try { var pl = localStorage.getItem('tally-applock-seen') === '1' && localStorage.getItem('tally-applock') !== '0', su = sessionStorage.getItem('tally_unl') === '1', sl = +(sessionStorage.getItem('tally_unl_left') || 0); if (pl && !(su && (!sl || Date.now() - sl < 30000))) { document.getElementById('preLock').hidden = false; setTimeout(function () { var e = document.getElementById('preLock'); if (e) e.remove(); }, 20000); } } catch (e) { }</script>
 <div class="app">
   <aside class="side" aria-label="Lists">
     <div class="brand"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4" fill="none" stroke="#13923f" stroke-width="2.4" stroke-linecap="round"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6" fill="none" stroke="#13923f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Tally</div>
