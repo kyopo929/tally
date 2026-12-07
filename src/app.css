@@ -1737,3 +1737,75 @@ body.applocked .app, body.applocked > *:not(#applock):not(script):not(style) { v
 .impl { max-height: 320px; overflow-y: auto; margin: 6px 0 10px; border: 1px solid var(--line); border-radius: 10px; }
 .impl .prow { cursor: pointer; }
 a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; word-break: break-all; }
+
+/* ONI: Oxygen Not Included ranch planner (src/oni.js, renderOni in src/app.js) */
+.ico-oni { color: #b7791f; }
+.oni-cards { max-width: none; margin-bottom: 14px; }
+.oni-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); padding: 12px 14px; margin-bottom: 14px; }
+.oni-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.oni-head h3 { font: 700 15px var(--font-display); margin: 0; letter-spacing: -.01em; }
+.oni-head .iconbtn { margin-left: auto; }
+.oni-look { margin-left: auto; width: min(340px, 100%); }
+.oni-row { display: grid; grid-template-columns: minmax(0, 200px) 76px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.oni-row:first-of-type { border-top: 0; }
+.oni-row .oni-n { text-align: right; }
+.oni-row .oni-facts { grid-column: 1 / -1; margin-top: -2px; }
+.oni-diet1 { align-self: center; }
+.oni-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding-top: 10px; border-top: 1px solid var(--line); }
+.oni-opts .chipbtn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; }
+.oni-opts .chipbtn svg { width: 13px; height: 13px; }
+.oni-moist input[type=range] { width: 140px; vertical-align: middle; accent-color: var(--accent); }
+.oni-chainwrap { overflow-x: auto; padding-bottom: 4px; }
+.oni-chain { position: relative; display: flex; gap: 34px; align-items: center; min-width: max-content; padding: 6px 2px; }
+.oni-links { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+.oni-links path { fill: none; stroke: var(--muted); stroke-opacity: .45; stroke-width: 2; }
+.oni-col { display: flex; flex-direction: column; gap: 10px; position: relative; z-index: 1; }
+.oni-node { display: grid; gap: 1px; text-align: left; width: 152px; padding: 8px 11px; border: 1.5px solid var(--line); border-left-width: 4px; border-radius: 10px; background: var(--surface); cursor: pointer; }
+.oni-node:hover { background: var(--hover); }
+.oni-node b { font-weight: 600; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.oni-node small { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.oni-node.need { border-left-color: #e76f51; }
+.oni-node.short { border-left-color: var(--danger); }
+.oni-node.short small { color: var(--danger); }
+.oni-node.made { border-left-color: #2a9d8f; }
+.oni-node.used { border-left-color: #8b7bd8; }
+.oni-node.step { border-left-color: var(--sun); background: var(--sun-soft); }
+.oni-node.crit { border-color: var(--sun); border-left-width: 4px; }
+.oni-node.on { outline: 2px solid var(--accent); outline-offset: 1px; }
+.oni-panel { border-color: var(--accent); }
+.oni-state { color: var(--muted); font-size: 12.5px; }
+.oni-q { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
+.oni-q .ctl { width: 110px; text-align: right; }
+.oni-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+.oni-panel h4 { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 8px 0 6px; }
+.oni-opt { padding: 8px 10px; border: 1px solid var(--line); border-radius: 9px; margin-bottom: 6px; }
+.oni-opt.on { border-color: var(--accent); background: var(--accent-soft); }
+.oni-optt { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; margin-bottom: 5px; }
+.oni-optt small { color: var(--muted); font-size: 12px; flex: 1; min-width: 0; }
+.oni-optt .chipbtn { margin-left: auto; }
+.oni-src { font-weight: 600; color: var(--ink); text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.oni-src:hover { color: var(--accent); }
+.oni-flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.oni-arrow { color: var(--muted); padding: 0 2px; }
+.oni-chip { display: inline-flex; align-items: baseline; gap: 4px; border: 1px solid var(--line); border-radius: 99px; padding: 2px 9px; font-size: 12.5px; background: var(--surface); color: var(--ink); }
+.oni-chip:hover { border-color: var(--accent); color: var(--accent); }
+.oni-chip small { color: var(--muted); font-variant-numeric: tabular-nums; }
+.oni-tablewrap { overflow-x: auto; }
+.oni-table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.oni-table th, .oni-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.oni-table th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.oni-table .n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.oni-table .pos { color: #2a9d8f; } .oni-table .neg { color: var(--danger); }
+.oni-table .oni-chip { border: 0; padding: 0; background: none; font-size: 13.5px; }
+.oni-notes { margin: 10px 0 0; padding-left: 18px; color: var(--muted); font-size: 12.5px; }
+.oni-credit { margin: 4px 2px 24px; }
+.oni-credit a { color: var(--accent); }
+@media (max-width: 760px) {
+  .oni-row { grid-template-columns: minmax(0, 1fr) 70px auto; }
+  .oni-row > select[data-onik="d"], .oni-row .oni-diet1 { grid-column: 1 / -1; grid-row: 2; }
+  .oni-row .oni-facts { grid-row: 3; }
+  .oni-cols { grid-template-columns: minmax(0, 1fr); }
+  .oni-look { margin-left: 0; width: 100%; }
+  .oni-node { width: 140px; }
+  .oni-chain { gap: 28px; }
+}
