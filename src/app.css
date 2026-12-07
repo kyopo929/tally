@@ -1844,3 +1844,4 @@ body.ononi .qa-wrap { display: none; }
 .oni-part { font: 600 13px var(--font-display); color: var(--muted); margin: 12px 2px 4px; }
 .oni-part:first-of-type { margin-top: 0; }
 .oni-panel .oni-chainwrap { margin-bottom: 8px; }
+.oni-feed { margin: 0 2px 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, #3d8b37 10%, var(--surface)); }

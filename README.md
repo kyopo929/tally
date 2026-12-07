@@ -22,6 +22,8 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
 ## December 7, 2026 changes
+- Lock screen: on a computer that asks for the passphrase, Tally now covers itself from the first moment (`#preLock` in `src/shell.html`, remembered with `tally-applock-seen`), so the empty calendar no longer shows for a few seconds before the passphrase box.
+- ONI feed farms: the chart goes farm → critters directly, and a line says it in words ("8 Mealwood plants keep 8 Glossy Dreckos fed. Each eats 33% of a plant's growth a cycle and a Mealwood regrows 33% a cycle…").
 - ONI: no add-a-task box on the page. Parts of the chain that don't connect (a Puft ranch and an unrelated Pearl goal) are separate charts, each titled. A critter's page shows its own chain: a full 96-tile stable of it (or as many as your ranch has) with its feed farm, and **Add N to ranch**.
 - ONI **Goals**: add what you want each cycle (e.g. 100 kg of Pearl). It shows short until something makes it; **Find a way** lists every source worked out for that amount. **Use this** adds a building or plant step; for a critter it's **Add N to ranch**.
 - ONI **feed farms**: critters that graze plants (Bammoths on Plume Squash, Dreckos on Mealwood…) get the plants grown for them in the chain automatically, with the plants' own water, dirt or ethanol as needs. **Feed farm · stop** on the plant turns it off.

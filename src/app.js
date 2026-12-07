@@ -3153,13 +3153,15 @@
     try { if (await decStr(v.check, key) !== 'tally-vault-ok') throw 0; } catch (e) { keyForget(); return false; }
     vault.key = key; await openPlain(); return true;
   }
+  const dropPreLock = () => { const e = document.getElementById('preLock'); if (e) e.remove(); };
   function showAppLock() {
     if (!appLockOn() || vault.key) return;
+    try { localStorage.setItem('tally-applock-seen', '1'); } catch (e) { } // next start, cover the app straight away (shell.html)
     let el = $('#applock'); if (!el) { el = document.createElement('div'); el.id = 'applock'; el.className = 'applock'; document.body.appendChild(el); }
     if (!el.hidden && el.innerHTML) return;
     el.innerHTML = '<form class="applock-box" id="alForm" autocomplete="on"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4" fill="none" stroke="#13923f" stroke-width="2.4" stroke-linecap="round"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6" fill="none" stroke="#13923f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h2>Tally is locked</h2>' +
       '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg"></p>' + (builtLabel() ? '<p class="hint applock-built">' + esc(builtLabel()) + '</p>' : '') + '</form>';
-    el.hidden = false; document.body.classList.add('applocked');
+    el.hidden = false; document.body.classList.add('applocked'); dropPreLock();
     $('#alForm').onsubmit = e => { e.preventDefault(); appUnlock(); };
     setTimeout(() => { const i = $('#alPass'); if (i) i.focus(); }, 50);
   }
@@ -3168,8 +3170,9 @@
   function hideAppLock() { const el = $('#applock'); if (el) { el.hidden = true; el.innerHTML = ''; } document.body.classList.remove('applocked'); }
   // Start-up: on a computer without this session's mark, cover the app straight away; otherwise try the remembered key
   function startLock() {
+    if (!appLockOn() || onPhone()) { try { localStorage.removeItem('tally-applock-seen'); } catch (e) { } }
     if (appLockOn() && !onPhone() && !sessHas()) showAppLock();
-    vaultRestore().then(ok => { if (ok) { hideAppLock(); render(); } else showAppLock(); });
+    vaultRestore().then(ok => { if (ok) { hideAppLock(); render(); } else showAppLock(); dropPreLock(); }, dropPreLock);
   }
   async function appUnlock() {
     const v = vaultItem(), msg = $('#alMsg'), p1 = $('#alPass').value; if (!v || !p1) return;
@@ -8388,17 +8391,22 @@
       (ch.length ? '<h4>Changes state</h4>' + ch.map(o => optRow(o, 'x')).join('') : '') + '</div>';
   }
   // The chain as boxes in columns, one chart per part that doesn't touch the others (with a title when there's more than one)
-  function oniChainHtml(p, name) {
+  function oniChainHtml(p0, name) {
+    // A feed farm's plant growth is just the link between the farm and the critters eating it: draw farm → critters directly
+    const hide = new Set(Object.keys(p0.L).filter(id => p0.L[id].unit === '%' && p0.L[id].m > 1e-9 && Math.abs(p0.L[id].m - p0.L[id].u) < 1e-6));
+    const edges = []; p0.edges.forEach(([a, b]) => { if (hide.has(b)) p0.edges.forEach(([c, e]) => { if (c === b) edges.push([a, e]); }); else if (!hide.has(a)) edges.push([a, b]); });
+    const p = Object.assign({}, p0, { edges });
+    if (ui.oni.plans && ui.oni.plans[name] === p0) ui.oni.plans[name] = p;
     const L = p.L, stepBy = {}; p.steps.forEach(s => { stepBy[s.key] = s; });
     const parts = ON.parts(p);
     const title = pt => pt.steps.filter(s => s.kind === 'critter' || s.kind === 'goal').map(s => s.kind === 'goal' ? 'Goal: ' + oniAmt(s.k, s.unit) + ' ' + oniName(s.id) : oniN(s.k) + ' ' + oniPl(s.label, s.k)).join(' · ') || (pt.steps[0] ? pt.steps[0].label : '');
-    return parts.map((pt, pi) => (parts.length > 1 ? '<div class="oni-part">' + esc(title(pt)) + '</div>' : '') + '<div class="oni-chainwrap"><div class="oni-chain" data-plan="' + name + '"><svg class="oni-links" aria-hidden="true"></svg>' +
+    return parts.map((pt, pi) => (parts.length > 1 ? '<div class="oni-part">' + esc(title(pt)) + '</div>' : '') + oniFeedNote(p0, pt) + '<div class="oni-chainwrap"><div class="oni-chain" data-plan="' + name + '"><svg class="oni-links" aria-hidden="true"></svg>' +
         pt.cols.map(col => '<div class="oni-col">' + col.map(n => {
           const s = stepBy[n];
           if (s) {
             const sel = ['critter', 'plant', 'goal'].includes(s.kind) ? s.id : s.item;
             if (s.kind === 'goal') { const g = L[s.id] || { u: 0, m: 0 }, ok = g.m - g.u > -1e-6; return '<button type="button" class="oni-node goal' + (ok ? ' met' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(sel) + '"><b>Goal</b><small>' + esc(oniAmt(s.k, s.unit)) + ' ' + (ok ? 'covered' : 'wanted') + '</small></button>'; }
-            const cnt = s.kind === 'critter' ? '× ' + oniN(s.k) : s.kind === 'plant' ? oniN(s.k, 1) + ' plant' + (Math.abs(s.k - 1) < 1e-9 ? '' : 's') + (s.auto ? ' (feed farm)' : '') : s.batch ? oniN(s.busy, 2) + ' busy · ' + oniN(s.k) + ' runs' : oniN(s.k, 2) + ' running';
+            const cnt = s.kind === 'critter' ? '× ' + oniN(s.k) : s.kind === 'plant' ? oniN(Math.ceil(s.k - 1e-6)) + ' plant' + (Math.abs(Math.ceil(s.k - 1e-6) - 1) < 1e-9 ? '' : 's') + (s.auto ? ' to grow as feed' : '') : s.batch ? oniN(s.busy, 2) + ' busy · ' + oniN(s.k) + ' runs' : oniN(s.k, 2) + ' running';
             return '<button type="button" class="oni-node step' + (s.kind === 'critter' ? ' crit' : s.kind === 'plant' ? ' plant' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(sel) + '"><b>' + esc(s.label) + '</b><small>' + esc(cnt) + '</small></button>';
           }
           const x = L[n] || { u: 0, m: 0 }, net = x.m - x.u;
@@ -8406,6 +8414,21 @@
           const txt = cls === 'need' ? oniAmt(x.u, x.unit) + ' needed' : cls === 'used' ? oniAmt(x.m, x.unit) + ', all used' : cls === 'made' ? oniAmt(net, x.unit) + ' spare' : oniAmt(-net, x.unit) + ' short';
           return '<button type="button" class="oni-node ' + cls + (ui.oni.sel === n ? ' on' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(n) + '"><b>' + esc(oniName(n)) + '</b><small>' + esc(txt) + ' / cycle</small></button>';
         }).join('') + '</div>').join('') + '</div></div>').join('');
+  }
+  // In words: how many plants a feed farm needs and why (each critter eats part of a plant's growth; each plant regrows so much a cycle)
+  function oniFeedNote(p, pt) {
+    const d = ui.oni.data;
+    return pt.steps.filter(s => s.kind === 'plant' && s.auto).map(s => {
+      const grow = ((d.r[s.r].o.find(o => o[0] === s.item) || [])[1] || 0) / 100;
+      const eaters = p.steps.filter(c => c.kind === 'critter' && c.ins.some(x => x[0] === s.item && x[1] != null));
+      const who = eaters.map(c => oniN(c.k) + ' ' + oniPl(c.label, c.k)).join(' and ');
+      const each = eaters.length === 1 ? (eaters[0].ins.find(x => x[0] === s.item)[1] / eaters[0].k) / 100 : null;
+      const per = each && grow ? each / grow : null;
+      const needs = s.ins.filter(x => x[1] != null && x[0] !== s.item).map(x => oniAmt(x[1], x[2]) + ' of ' + oniName(x[0])).join(' and ');
+      return '<p class="oni-feed"><b>' + esc(oniN(Math.ceil(s.k - 1e-6)) + ' ' + s.label + ' plant' + (Math.ceil(s.k - 1e-6) === 1 ? '' : 's')) + '</b> keep ' + esc(who || 'them') + ' fed.' +
+        (each && grow ? ' Each eats ' + esc(oniN(each * 100, 0)) + '% of a plant\u2019s growth a cycle and a ' + esc(s.label) + ' regrows ' + esc(oniN(grow * 100, 0)) + '% a cycle, so that\u2019s ' + esc(per >= 1 ? oniN(per, 2) + ' plant' + (Math.abs(per - 1) < 1e-6 ? '' : 's') + ' per ' + eaters[0].label : '1 plant per ' + oniN(1 / per, 2) + ' ' + oniPl(eaters[0].label, 2)) + '.' : '') +
+        (needs ? ' The farm needs ' + esc(needs) + ' a cycle.' : '') + '</p>';
+    }).join('');
   }
   // A critter's own chain in its panel: a full stable of it (or as many as you have), with its feed farm and your chosen steps
   function oniPreview(id, cfg, inRanch) {
