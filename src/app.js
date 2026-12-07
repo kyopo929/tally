@@ -8266,6 +8266,15 @@
     Object.defineProperty(d, '_fams', { value: fams, enumerable: false });
     return fams;
   }
+  // How many of a critter fit in one 96-tile stable before they get Cramped, and a warning when the row has more
+  function oniFit(r, i, info) {
+    const n = +r.n || 0, name = oniName(r.c);
+    if (!info.sp) return info.age ? '<span class="oni-fit">The game data lists no stable space for ' + esc(name) + 's.</span>' : '';
+    const max = Math.floor(96 / info.sp), st = Math.ceil(n / max);
+    const set = n !== max ? ' <button type="button" class="linkbtn" data-onimax="' + i + '" data-n="' + max + '">Set to ' + max + '</button>' : '';
+    if (n > max) return '<span class="oni-fit over">' + max + ' fit in a 96-tile stable. ' + n + ' need ' + st + ' stables (' + Array.from({ length: st }, (_, k) => Math.min(max, n - k * max)).join(' + ') + '), or they get Cramped.' + set + '</span>';
+    return '<span class="oni-fit">' + max + ' fit in a 96-tile stable' + (n < max && n ? ' (room for ' + (max - n) + ' more)' : n === max ? ' (full)' : '') + '.' + set + '</span>';
+  }
   function oniVarChips(cid) {
     const d = ui.oni.data, c = d.crit[cid]; if (!c) return '';
     const f = oniFams()[c.fam || cid]; if (!f || f.list.length < 2) return '';
@@ -8285,7 +8294,7 @@
     const critOpts = sel => famList.map(f => '<optgroup label="' + esc(f.base.name + (f.list.length > 1 ? ' and variants' : '') + ' · ' + f.dlc) + '">' + f.list.map(c => '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</optgroup>').join('');
     let h = '<div class="pcards oni-cards">' +
       '<div class="pcard"><small>Critters</small><b>' + p.ranch.count + '</b><em>' + (p.ranch.tiles ? oniN(p.ranch.tiles) + ' tiles of stable space' : '&nbsp;') + '</em></div>' +
-      '<div class="pcard"><small>Stables</small><b>' + p.ranch.stables + '</b><em>96 tiles each, 1 feeder and 1 grooming station each</em></div>' +
+      '<div class="pcard"><small>Stables</small><b>' + p.ranch.stables + '</b><em>' + (p.ranch.tiles ? oniN(p.ranch.tiles) + ' of ' + p.ranch.stables * 96 + ' tiles used · ' : '') + '96 tiles each, 1 feeder and 1 grooming station each</em></div>' +
       '<div class="pcard"><small>Eggs a cycle</small><b>' + oniN(p.ranch.eggs, 1) + '</b><em>' + oniN(p.ranch.repl, 2) + ' needed to replace old age · ' + p.ranch.incubators + ' incubator' + (p.ranch.incubators === 1 ? '' : 's') + '</em></div></div>';
     // the ranch
     h += '<div class="oni-card"><div class="oni-head"><h3>Your ranch</h3><label class="oni-look" for="oniLook">' + '<input class="ctl" id="oniLook" list="oniLookList" placeholder="Look up anything: salt, plastic, Rock Crusher…" autocomplete="off"></label></div>';
@@ -8296,6 +8305,7 @@
       return '<div class="oni-row"><select class="ctl" id="oniC' + i + '" data-onirow="' + i + '" data-onik="c" aria-label="Critter">' + critOpts(r.c) + '</select>' +
         '<input class="ctl oni-n" id="oniN' + i + '" type="number" min="0" max="999" inputmode="numeric" value="' + esc(r.n) + '" data-onirow="' + i + '" data-onik="n" aria-label="How many">' + diets +
         '<button type="button" class="iconbtn" data-onidel="' + i + '" aria-label="Remove">' + I.x + '</button>' +
+        oniFit(r, i, info) +
         '<span class="hint oni-facts">' + [info.temp ? 'Comfortable ' + info.temp[0] + ' to ' + info.temp[1] + ' °C' : '', info.sp ? info.sp + ' tiles each' : '', info.age ? 'lives ' + info.age + ' cycles' : '', info.fert ? 'egg every ' + oniN(info.fert) + ' cycles groomed' : ''].filter(Boolean).join(' · ') +
         ' <button type="button" class="linkbtn" data-onisel="' + esc(r.c) + '">About</button>' + oniVarChips(r.c) + '</span></div>';
     }).join('');
@@ -8409,6 +8419,7 @@
       const s = e.target.closest('[data-onisel]'); if (s) { oniSelect(s.dataset.onisel); return; }
       if (e.target.closest('[data-oniclose]')) { ui.oni.sel = null; renderMain(); return; }
       const al = e.target.closest('[data-oniall]'); if (al) { ui.oni.all = al.dataset.oniall || null; renderMain(); return; }
+      const mx = e.target.closest('[data-onimax]'); if (mx) { const rows = cfg.rows.map(r => Object.assign({}, r)); if (rows[+mx.dataset.onimax]) rows[+mx.dataset.onimax].n = +mx.dataset.n; oniSet({ rows }); return; }
       const dl = e.target.closest('[data-onidel]'); if (dl) { const rows = cfg.rows.slice(); rows.splice(+dl.dataset.onidel, 1); oniSet({ rows }); return; }
       if (e.target.closest('[data-oniadd]')) { oniSet({ rows: cfg.rows.concat([{ c: 'hatch', n: 1, d: 0 }]) }); setTimeout(() => { const n = $('#oniC' + cfg.rows.length); if (n) n.focus(); }, 30); return; }
       const ac = e.target.closest('[data-oniaddc]'); if (ac) { const rows = cfg.rows.slice(), have = rows.find(r => r.c === ac.dataset.oniaddc); if (have) have.n = (+have.n || 0) + 1; else rows.push({ c: ac.dataset.oniaddc, n: 1, d: 0 }); oniSet({ rows }); toast('Added ' + oniName(ac.dataset.oniaddc)); }
