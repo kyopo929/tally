@@ -185,6 +185,22 @@
     return { cols: cols.filter(Boolean), col };
   }
 
+  // Split the chain into the parts that don't touch each other (a Puft ranch and an unrelated Pearl goal are two charts).
+  // Returns [{nodes: [...], cols: [[...]], steps: [...]}], biggest first.
+  function parts(p) {
+    const adj = {}, link = (a, b) => { (adj[a] = adj[a] || new Set()).add(b); (adj[b] = adj[b] || new Set()).add(a); };
+    p.edges.forEach(([a, b]) => link(a, b));
+    const lay = layout(p), seen = new Set(), out = [];
+    Object.keys(adj).forEach(start => {
+      if (seen.has(start)) return;
+      const comp = new Set([start]), todo = [start]; seen.add(start);
+      while (todo.length) { const n = todo.pop(); (adj[n] || []).forEach(m => { if (!seen.has(m)) { seen.add(m); comp.add(m); todo.push(m); } }); }
+      const cols = lay.cols.map(c => c.filter(n => comp.has(n))).filter(c => c.length);
+      out.push({ nodes: [...comp], cols, steps: p.steps.filter(s => comp.has(s.key)) });
+    });
+    return out.sort((a, b) => b.nodes.length - a.nodes.length);
+  }
+
   // A recipe's lasting name (survives a data rebuild that reorders recipes): source|inputs>outputs
   const rkey = r => r.s + '|' + r.i.map(x => x[0]).join(',') + '>' + r.o.map(x => x[0]).join(',');
   function byKey(d, key) { const ix = index(d); if (!ix.keys) { ix.keys = {}; d.r.forEach((r, i) => { const k = rkey(r); if (ix.keys[k] == null) ix.keys[k] = i; }); } return ix.keys[key]; }
@@ -194,6 +210,6 @@
     return Object.assign({}, st, { src: m(st.src), use: m(st.use) });
   }
 
-  const api = { unitOf, growth, plantInfo, rkey, byKey, resolve, CYCLE, MUCIN_MAX, index, name, fits, critter, critters, scale, plan, explain, layout };
+  const api = { parts, unitOf, growth, plantInfo, rkey, byKey, resolve, CYCLE, MUCIN_MAX, index, name, fits, critter, critters, scale, plan, explain, layout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyOni = api;
 })(typeof window !== 'undefined' ? window : this);

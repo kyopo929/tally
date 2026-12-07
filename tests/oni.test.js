@@ -70,4 +70,11 @@ ok('plant info: Clampum grows from its seed at 25 to 45 °C', () => {
   const x = O.plantInfo(d, 'clampum');
   assert.strictEqual(x.seed, 'clampum_seed'); assert.deepStrictEqual(x.info.temp, [25, 45]); assert.ok(x.yields.length);
 });
+ok('unrelated things are separate charts', () => {
+  const clam = find('clampum', r => r.o[0][0] === 'pearl');
+  const p = O.plan(d, { rows: [{ c: 'puft', n: 6 }], goals: [{ id: 'pearl', q: 100 }] });
+  assert.strictEqual(O.parts(p).length, 2);
+  const q = O.plan(d, { rows: [{ c: 'slogo', n: 8 }], src: { salt: brine }, use: { slogo_molt: crushMolt } });
+  assert.strictEqual(O.parts(q).length, 1);
+});
 console.log('oni: ' + n + ' passed');

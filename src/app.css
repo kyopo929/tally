@@ -1840,3 +1840,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
 .oni-grow .oni-flow { margin-bottom: 8px; }
 .oni-pn { margin: 2px 0 8px; }
 .oni-pn .ctl { width: 80px; }
+body.ononi .qa-wrap { display: none; }
+.oni-part { font: 600 13px var(--font-display); color: var(--muted); margin: 12px 2px 4px; }
+.oni-part:first-of-type { margin-top: 0; }
+.oni-panel .oni-chainwrap { margin-bottom: 8px; }
