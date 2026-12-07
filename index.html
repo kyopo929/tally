@@ -1835,6 +1835,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
 .oni-fit { grid-column: 1 / -1; font-size: 12.5px; color: var(--ink); }
 .oni-fit.over { color: var(--danger); font-weight: 600; }
 .oni-fit .linkbtn { margin-left: 6px; }
+.applock-built { margin-top: 10px; text-align: center; }
 
 </style>
 </head>
@@ -3391,6 +3392,15 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   const isIns = t => !!t && t.type === 'ins';
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
+  // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
+  const BUILT = '2026-12-07T06:45:15Z';
+  function builtLabel() {
+    const t = new Date(BUILT); if (isNaN(t)) return '';
+    const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
+    const time = t.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const date = day === today ? 'today' : day === yest ? 'yesterday' : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: t.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+    return 'App last updated ' + date + ' at ' + time;
+  }
   const COLORS = ['#2856c7', '#2a9d8f', '#d99100', '#c4372c', '#7b4fc9', '#3d8b37', '#d0559a', '#607089'];
 
   const I = {
@@ -6308,7 +6318,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="siSend">Email me a sign-in link</button><span class="hint" id="siMsg"></span></div>' +
       '<div id="siStep2" hidden><div class="steps-note"><b>Next:</b><ol><li>Open the email from Supabase and click <b>Sign in</b>.</li><li>A Tally tab opens in your browser. Answer the question it asks, then close that tab.</li><li>Come back to this window. It signs in by itself within a few seconds.</li></ol></div>' +
       '<button type="button" class="linkbtn" id="siHaveCode">In the Android app, or got a code? Paste it here</button><div id="siCodeBox" hidden><div class="field"><label for="siCode">Sign-in link or code</label><input class="ctl" id="siCode" autocomplete="one-time-code" placeholder="Paste the Sign in link (touch and hold it → Copy link address)"></div>' +
-      '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="siVerify">Sign in</button><span class="hint" id="siMsg2"></span></div></div></div></div></div>';
+      '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="siVerify">Sign in</button><span class="hint" id="siMsg2"></span></div></div></div>' + (builtLabel() ? '<p class="hint applock-built">' + esc(builtLabel()) + '</p>' : '') + '</div></div>';
     el.hidden = false; $('#siEmail').focus();
     const send = async () => {
       const email = $('#siEmail').value.trim(), msg = $('#siMsg');
@@ -6511,7 +6521,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
     let el = $('#applock'); if (!el) { el = document.createElement('div'); el.id = 'applock'; el.className = 'applock'; document.body.appendChild(el); }
     if (!el.hidden && el.innerHTML) return;
     el.innerHTML = '<form class="applock-box" id="alForm" autocomplete="on"><span class="brand-mark"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4" fill="none" stroke="#13923f" stroke-width="2.4" stroke-linecap="round"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6" fill="none" stroke="#13923f" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><h2>Tally is locked</h2>' +
-      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg"></p></form>';
+      '<input type="text" name="username" value="Tally" autocomplete="username" hidden><input type="password" class="ctl" id="alPass" autocomplete="current-password" placeholder="Passphrase" aria-label="Passphrase"><button type="submit" class="chipbtn solid">Unlock</button><p class="hint" id="alMsg"></p>' + (builtLabel() ? '<p class="hint applock-built">' + esc(builtLabel()) + '</p>' : '') + '</form>';
     el.hidden = false; document.body.classList.add('applocked');
     $('#alForm').onsubmit = e => { e.preventDefault(); appUnlock(); };
     setTimeout(() => { const i = $('#alPass'); if (i) i.focus(); }, 50);
@@ -11629,6 +11639,8 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
     Object.defineProperty(d, '_fams', { value: fams, enumerable: false });
     return fams;
   }
+  // The most of a critter that fit in one 96-tile stable (0 if the game data lists no space for it)
+  const oniMax = cid => { const c = ui.oni.data && ui.oni.data.crit[cid]; return c && c.sp ? Math.floor(96 / c.sp) : 0; };
   // How many of a critter fit in one 96-tile stable before they get Cramped, and a warning when the row has more
   function oniFit(r, i, info) {
     const n = +r.n || 0, name = oniName(r.c);
@@ -11784,15 +11796,15 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       const al = e.target.closest('[data-oniall]'); if (al) { ui.oni.all = al.dataset.oniall || null; renderMain(); return; }
       const mx = e.target.closest('[data-onimax]'); if (mx) { const rows = cfg.rows.map(r => Object.assign({}, r)); if (rows[+mx.dataset.onimax]) rows[+mx.dataset.onimax].n = +mx.dataset.n; oniSet({ rows }); return; }
       const dl = e.target.closest('[data-onidel]'); if (dl) { const rows = cfg.rows.slice(); rows.splice(+dl.dataset.onidel, 1); oniSet({ rows }); return; }
-      if (e.target.closest('[data-oniadd]')) { oniSet({ rows: cfg.rows.concat([{ c: 'hatch', n: 1, d: 0 }]) }); setTimeout(() => { const n = $('#oniC' + cfg.rows.length); if (n) n.focus(); }, 30); return; }
-      const ac = e.target.closest('[data-oniaddc]'); if (ac) { const rows = cfg.rows.slice(), have = rows.find(r => r.c === ac.dataset.oniaddc); if (have) have.n = (+have.n || 0) + 1; else rows.push({ c: ac.dataset.oniaddc, n: 1, d: 0 }); oniSet({ rows }); toast('Added ' + oniName(ac.dataset.oniaddc)); }
+      if (e.target.closest('[data-oniadd]')) { oniSet({ rows: cfg.rows.concat([{ c: 'hatch', n: oniMax('hatch') || 1, d: 0 }]) }); setTimeout(() => { const n = $('#oniC' + cfg.rows.length); if (n) n.focus(); }, 30); return; }
+      const ac = e.target.closest('[data-oniaddc]'); if (ac) { const rows = cfg.rows.slice(), have = rows.find(r => r.c === ac.dataset.oniaddc); if (have) have.n = (+have.n || 0) + 1; else rows.push({ c: ac.dataset.oniaddc, n: oniMax(ac.dataset.oniaddc) || 1, d: 0 }); oniSet({ rows }); toast('Added ' + oniName(ac.dataset.oniaddc)); }
     });
     const onEdit = e => {
       if (ui.view !== 'oni') return;
       const t = e.target, cfg = oniCfg();
       if (t.dataset && t.dataset.onirow != null) {
         const rows = cfg.rows.map(r => Object.assign({}, r)), r = rows[+t.dataset.onirow]; if (!r) return;
-        if (t.dataset.onik === 'c') { r.c = t.value; r.d = 0; } else if (t.dataset.onik === 'd') r.d = +t.value; else r.n = Math.max(0, Math.min(999, +t.value || 0));
+        if (t.dataset.onik === 'c') { r.c = t.value; r.d = 0; const m = oniMax(r.c); if (m) r.n = m; } else if (t.dataset.onik === 'd') r.d = +t.value; else r.n = Math.max(0, Math.min(999, +t.value || 0));
         oniSet({ rows }); return;
       }
       if (t.id === 'oniHappy') { oniSet({ happy: t.checked }); return; }
