@@ -1059,7 +1059,9 @@ button.ol-dot.folded { background: var(--accent); opacity: 1; box-shadow: 0 0 0 
 .jdel:hover { color: var(--danger, #b3261e); }
 .jmeet-tin::-webkit-calendar-picker-indicator { display: none; }
 #detail .jentry.editing .jitem.jlast .ol { min-height: 132px; cursor: text; }
-.jmeet-in { flex: 1 1 170px; width: 0; min-width: 0; }
+.jmeet-in { flex: 1 1 170px; width: 0; min-width: 0; resize: none; overflow: hidden; display: block; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+.jmeet:has(.jmeet-in) { align-items: flex-start; }
+.jmeet:has(.jmeet-in) > svg, .jmeet:has(.jmeet-in) .jmeet-clock, .jmeet:has(.jmeet-in) .jmeet-all { margin-top: 3px; }
 .jmeet-clock { flex: none; }
 .jmeet { min-width: 0; flex-wrap: wrap; row-gap: 2px; }
 #detail .d-scroll { overflow-x: hidden; }

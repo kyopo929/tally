@@ -6707,7 +6707,7 @@
   function meetHead(n, editing) {
     if (!n || !isMeet(n)) return '';
     const time = n.time ? '<span class="jmeet-time">' + D.fmtTime(n.time) + '</span>' : '';
-    if (editing) return '<div class="jmeet">' + I.meet + '<input class="jmeet-in" data-jmeetname="' + n.id + '" value="' + esc(n.meet) + '" placeholder="Meeting name and time, e.g. Ops sync 10am" list="meetNames" autocomplete="off" aria-label="Meeting name">' +
+    if (editing) return '<div class="jmeet">' + I.meet + '<textarea class="jmeet-in" rows="1" data-jmeetname="' + n.id + '" placeholder="Meeting name and time, e.g. Ops sync 10am" autocomplete="off" spellcheck="false" aria-label="Meeting name">' + esc(n.meet) + '</textarea>' +
       '<label class="jmeet-clock' + (n.time ? ' on' : '') + '" title="Meeting time">' + I.clock + '<input type="time" class="jmeet-tin" data-jmeettime="' + n.id + '" value="' + (n.time || '') + '" aria-label="Meeting time"></label>' +
       (mName(n) ? '<button type="button" class="jlink jmeet-all" data-jlink="' + esc(mName(n)) + '" title="Every ' + esc(mName(n)) + ' meeting">All</button>' : '') + '</div>';
     return '<div class="jmeet">' + I.meet + time + (mName(n) ? '<button type="button" class="jlink" data-jlink="' + esc(mName(n)) + '">' + esc(mName(n)) + '</button>' : '<span>Meeting</span>') + '</div>';
@@ -6951,7 +6951,9 @@
   // [[links]] in journal lines, meeting names, task and note titles and notes show in the link color while you write, and clicking one opens its page.
   // The box's own text turns see-through and a copy behind it, with the links colored, shows through (same font, so they line up).
   const HL_FIELDS = '.ol-in, .jmeet-in, #dTitle, #nTitle, #dNotes, #nBody';
+  const growMeet = el => { if (!el.matches('.jmeet-in') || !el.isConnected) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }; // the meeting name wraps onto more lines instead of running off the edge
   function hlSync(el) {
+    growMeet(el);
     const has = /\[\[[^\[\]\n]{1,60}\]\]/.test(el.value), host = el.parentElement; let bk = el._hl;
     if (!has) { if (bk) { bk.remove(); el._hl = null; el.classList.remove('hl-on'); } return; }
     if (!bk || !bk.isConnected) {
@@ -7014,6 +7016,7 @@
   }
   function updateSuggest(inp) {
     const pos = inp.selectionStart, m = inp.value.slice(0, pos).match(/\[\[([^\[\]\n]{0,40})$/);
+    if (!m && inp.matches('.jmeet-in')) { meetSuggest(inp); return; }
     if (!m) { hideSuggest(); return; }
     if (!m[1].trim()) { hideSuggest(); return; } // wait for a letter after [[
     const q = m[1].trim().toLowerCase(), names = linkNames();
@@ -7033,6 +7036,16 @@
     drawSuggest();
     b.hidden = false; placeSuggest(b, inp);
   }
+  // The meeting name box offers earlier meeting names (so meetings of the same name group together). Nothing is picked unless you click one or use the arrow keys.
+  function meetSuggest(inp) {
+    const q = inp.value.trim().toLowerCase();
+    if (!q || inp.value.includes('[[')) { hideSuggest(); return; }
+    const items = meetNames().filter(x => x.toLowerCase().includes(q) && x.toLowerCase() !== q).sort((a, b) => (b.toLowerCase().startsWith(q) ? 1 : 0) - (a.toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 5);
+    if (!items.length) { hideSuggest(); return; }
+    let b = $('#jsug'); if (!b) { b = document.createElement('div'); b.id = 'jsug'; b.className = 'jsug'; b.setAttribute('role', 'listbox'); document.body.appendChild(b); }
+    sug = { inp, whole: true, start: 0, end: inp.value.length, items, sel: -1 };
+    drawSuggest(); b.hidden = false; placeSuggest(b, inp);
+  }
   function drawSuggest() {
     const b = $('#jsug'); if (!b || !sug) return;
     b.innerHTML = sug.items.map((x, k) => '<button type="button" role="option" class="jsug-i' + (k === sug.sel ? ' on' : '') + '" data-sug="' + k + '">' + (typeof x === 'string' ? I.link + esc(x) : I.plus + 'Link “' + esc(x.create) + '”') + '</button>').join('');
@@ -7040,6 +7053,7 @@
   function pickSuggest(k) {
     if (!sug) return;
     const it = sug.items[k], name = typeof it === 'string' ? it : it.create, inp = sug.inp;
+    if (sug.whole) { inp.value = name; inp.focus(); inp.setSelectionRange(name.length, name.length); hideSuggest(); inp.dispatchEvent(new Event('input', { bubbles: true })); hideSuggest(); return; }
     const rest = inp.value.slice(sug.end).replace(/^[^\[\]\n]*\]\]/, '');
     inp.value = inp.value.slice(0, sug.start) + '[[' + name + ']] ' + rest.replace(/^ /, '');
     const c = sug.start + name.length + 5; inp.focus(); inp.setSelectionRange(c, c);
@@ -7153,8 +7167,9 @@
         return;
       }
       if (sug && sug.inp === e.target) {
-        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sug.sel = (sug.sel + (e.key === 'ArrowDown' ? 1 : -1) + sug.items.length) % sug.items.length; drawSuggest(); return; }
-        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); pickSuggest(sug.sel); return; }
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); sug.sel = sug.sel < 0 ? (e.key === 'ArrowDown' ? 0 : sug.items.length - 1) : (sug.sel + (e.key === 'ArrowDown' ? 1 : -1) + sug.items.length) % sug.items.length; drawSuggest(); return; }
+        if ((e.key === 'Enter' || e.key === 'Tab') && sug.sel >= 0) { e.preventDefault(); pickSuggest(sug.sel); return; }
+        if (e.key === 'Enter' || e.key === 'Tab') hideSuggest();
         if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hideSuggest(); return; }
       }
       if (e.key === 'Enter' && e.target.matches && e.target.matches('.jmeet-in')) { e.preventDefault(); const it = e.target.closest('.jitem'), f = it && it.querySelector('.ol-in'); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } return; }
@@ -7183,7 +7198,7 @@
     document.addEventListener('input', e => {
       if (e.target.id === 'jumpIn') { ui.jump.sel = e.target.value.trim() ? 0 : -1; drawJump(e.target.value); return; }
       if (e.target.matches && e.target.matches('#nBody, #dNotes, #qa, #dTitle, #nTitle')) { updateSuggest(e.target); return; }
-      if (e.target.matches && e.target.matches('.jmeet-in')) { const n = taskById(e.target.dataset.jmeetname); if (n) { n.meet = e.target.value; n.title = mName(n) || entryTitle(parseOutline(n.notes)); save(); renderSide(); updateSuggest(e.target); refreshLinksRow(e.target.closest('.jentry'));
+      if (e.target.matches && e.target.matches('.jmeet-in')) { if (/\n/.test(e.target.value)) { const c = e.target.selectionStart; e.target.value = e.target.value.replace(/\r?\n/g, ' '); e.target.setSelectionRange(c, c); } growMeet(e.target); const n = taskById(e.target.dataset.jmeetname); if (n) { n.meet = e.target.value; n.title = mName(n) || entryTitle(parseOutline(n.notes)); save(); renderSide(); updateSuggest(e.target); refreshLinksRow(e.target.closest('.jentry'));
         const hd = e.target.closest('.jmeet'), nm = mName(n); let all = hd.querySelector('.jmeet-all');
         if (!nm) { if (all) all.remove(); } else { if (!all) { all = document.createElement('button'); all.type = 'button'; all.className = 'jlink jmeet-all'; all.textContent = 'All'; hd.appendChild(all); } all.dataset.jlink = nm; all.title = 'Every ' + nm + ' meeting'; } if (ui.view === 'calendar' && e.target.closest('#detail')) renderMain(); } return; }
       const inp = e.target.closest && e.target.closest('.ol-in'); if (!inp) return;
