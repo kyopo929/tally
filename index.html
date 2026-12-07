@@ -1836,6 +1836,23 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
 .oni-fit.over { color: var(--danger); font-weight: 600; }
 .oni-fit .linkbtn { margin-left: 6px; }
 .applock-built { margin-top: 10px; text-align: center; }
+.oni-goal { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 0; border-top: 1px solid var(--line); }
+.oni-goal:first-of-type { border-top: 0; }
+.oni-goal .oni-n { width: 90px; text-align: right; }
+.oni-goal.add #oniGItem { flex: 1; min-width: 180px; max-width: 340px; }
+.oni-goal.add .chipbtn { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; }
+.oni-goal.add .chipbtn svg { width: 13px; height: 13px; }
+.oni-gstate { font-size: 12.5px; font-weight: 600; }
+.oni-gstate.ok { color: #2a9d8f; } .oni-gstate.short { color: var(--danger); }
+.oni-node.goal { border-left-color: var(--danger); background: var(--surface); }
+.oni-node.goal.met { border-left-color: #2a9d8f; }
+.oni-node.step.plant { border-left-color: #3d8b37; background: color-mix(in srgb, #3d8b37 10%, var(--surface)); }
+.oni-grow { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px 10px; margin: 6px 0 10px; }
+.oni-grow h4 { margin-top: 2px; }
+.oni-gfacts { margin: 0 0 8px; font-size: 13.5px; }
+.oni-grow .oni-flow { margin-bottom: 8px; }
+.oni-pn { margin: 2px 0 8px; }
+.oni-pn .ctl { width: 80px; }
 
 </style>
 </head>
@@ -3285,6 +3302,13 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       if (info.fert) { eggs += n / (happy ? info.fert : info.fert * 10); }
       if (info.age) { repl += n / info.age; if (info.inc) inc += n / info.age * info.inc / 5; }
     });
+    // Goals: amounts you want a cycle, taken out at the end of the chain
+    (st.goals || []).forEach(g => {
+      const q = +g.q || 0; if (!g.id || q <= 0) return;
+      const key = 'goal:' + g.id, unit = unitOf(d, g.id);
+      add(g.id, q, 0, unit); edges.push([g.id, key]);
+      steps.push({ key, label: 'Goal', kind: 'goal', id: g.id, k: q, unit, ins: [[g.id, q, unit]], outs: [] });
+    });
     const net = id => L[id] ? L[id].m - L[id].u : 0;
     const choices = [];
     Object.entries(st.use || {}).forEach(([id, i]) => choices.push(['use', id, i]));
@@ -3294,7 +3318,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       let changed = false;
       for (const [side, id, i] of choices) {
         const key = side + ':' + id; if (done.has(key)) continue;
-        const r = d.r[i]; if (!r) { done.add(key); continue; }
+        const r = i >= 0 ? d.r[i] : null; if (!r) { done.add(key); continue; }
         const have = net(id);
         const qty = side === 'use' ? have : -have;
         if (qty <= 1e-9) continue;
@@ -3303,14 +3327,39 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
         const skey = 'r:' + i + ':' + id;
         sc.ins.forEach(x => { if (x[1] == null) return; const iid = side === 'use' && fits(d, id, x[0]) ? id : x[0]; add(iid, x[1], 0, x[2]); edges.push([iid, skey]); });
         sc.outs.forEach(o => { if (o[1] == null) return; add(o[0], 0, o[1], o[2]); edges.push([skey, o[0]]); });
-        steps.push({ key: skey, label: name(d, r.s), kind: d.k[r.s] === 'critter' ? 'critter' : 'building', id: r.s, r: i, side, item: id, k: sc.k, busy: sc.busy, batch: r.m === 'b', ins: sc.ins, outs: sc.outs });
+        steps.push({ key: skey, label: name(d, r.s), kind: ['critter', 'plant', 'geyser'].includes(d.k[r.s]) ? d.k[r.s] : 'building', auto: !(st.src || {})[id] && side === 'src' && unitOf(d, id) === '%', id: r.s, r: i, side, item: id, k: sc.k, busy: sc.busy, batch: r.m === 'b', ins: sc.ins, outs: sc.outs });
       }
+      // Feed farms: a plant critters graze (amount in % of a plant's growth) is grown on its own, unless you said not to
+      if (st.autoFeed !== false) Object.keys(L).forEach(id => {
+        if (L[id].unit !== '%' || net(id) > -1e-9 || (st.src || {})[id] != null || choices.some(c => c[0] === 'src' && c[1] === id)) return;
+        const g = growth(d, id); if (g != null) { choices.push(['src', id, g]); changed = true; }
+      });
       if (!changed) break;
     }
     const ranch = { count, tiles, stables: tiles ? Math.ceil(tiles / 96) : 0, eggs, repl, incubators: count ? Math.max(1, Math.ceil(inc)) : 0 };
     return { L, steps, edges, notes, ranch };
   }
 
+  // The unit an item is counted in (kg, units, % of a plant, kcal), from the first recipe that names it
+  function unitOf(d, id) {
+    const ix = index(d);
+    for (const i of (ix.makes[id] || []).concat(ix.uses[id] || [])) { const r = d.r[i]; const x = r.o.concat(r.i).find(y => y[0] === id); if (x && r.m !== 'h') return x[2]; }
+    return 'kg';
+  }
+  // The recipe for a plant growing (it makes its own % growth), if there is one
+  function growth(d, pid) {
+    const i = (index(d).bySrc[pid] || []).find(i => d.r[i].m === 'c' && d.r[i].o.some(o => o[0] === pid && o[2] === '%'));
+    return i == null ? null : i;
+  }
+  // A plant: its growing conditions, what one plant takes and yields a cycle, and its seed
+  function plantInfo(d, pid) {
+    const rs = (index(d).bySrc[pid] || []).map(i => Object.assign({ idx: i }, d.r[i])).filter(r => r.m === 'c');
+    const yields = rs.filter(r => !r.o.some(o => o[0] === pid && o[2] === '%'));
+    const seedRow = rs.map(r => r.o.find(o => d.k[o[0]] === 'seed' || /_seed$/.test(o[0]))).find(Boolean);
+    let seed = seedRow ? seedRow[0] : null;
+    if (!seed) seed = Object.keys(d.k).find(k => d.k[k] === 'seed' && (d.d || {})[k] === 'The Seed of a ' + name(d, pid) + '.') || null;
+    return { id: pid, name: name(d, pid), info: (d.plant || {})[pid] || {}, yields, growth: growth(d, pid), seed };
+  }
   // Ways to get an item and what it can be turned into, scaled to qty per cycle.
   function explain(d, id, qty) {
     const ix = index(d), q = qty > 0 ? qty : 100;
@@ -3352,11 +3401,11 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   function byKey(d, key) { const ix = index(d); if (!ix.keys) { ix.keys = {}; d.r.forEach((r, i) => { const k = rkey(r); if (ix.keys[k] == null) ix.keys[k] = i; }); } return ix.keys[key]; }
   // st with src/use given as recipe keys → the same with recipe indexes (unknown keys dropped)
   function resolve(d, st) {
-    const m = o => { const x = {}; Object.entries(o || {}).forEach(([id, k]) => { const i = typeof k === 'number' ? k : byKey(d, k); if (i != null) x[id] = i; }); return x; };
+    const m = o => { const x = {}; Object.entries(o || {}).forEach(([id, k]) => { const i = k === 'none' ? -1 : typeof k === 'number' ? k : byKey(d, k); if (i != null) x[id] = i; }); return x; };
     return Object.assign({}, st, { src: m(st.src), use: m(st.use) });
   }
 
-  const api = { rkey, byKey, resolve, CYCLE, MUCIN_MAX, index, name, fits, critter, critters, scale, plan, explain, layout };
+  const api = { unitOf, growth, plantInfo, rkey, byKey, resolve, CYCLE, MUCIN_MAX, index, name, fits, critter, critters, scale, plan, explain, layout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyOni = api;
 })(typeof window !== 'undefined' ? window : this);
 
@@ -3393,7 +3442,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-07T06:45:15Z';
+  const BUILT = '2026-12-07T06:51:18Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -11604,7 +11653,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   function oniLoad() {
     if (ui.oni.data || ui.oni.loading) return;
     ui.oni.loading = true;
-    fetch('oni/data.json?v=2').then(r => { if (!r.ok) throw 0; return r.json(); })
+    fetch('oni/data.json?v=3').then(r => { if (!r.ok) throw 0; return r.json(); })
       .then(j => { ui.oni.data = j; ui.oni.err = false; })
       .catch(() => { ui.oni.err = true; })
       .finally(() => { ui.oni.loading = false; if (ui.view === 'oni') renderMain(); });
@@ -11613,7 +11662,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   function oniAmt(a, unit) {
     if (a == null) return '';
     if (unit === 'u') return oniN(a) + (Math.abs(a - 1) < 1e-9 ? ' unit' : ' units');
-    if (unit === '%') return oniN(a) + '% of a plant';
+    if (unit === '%') return oniN(a / 100, 2) + ' plants\u2019 growth';
     if (unit === 'kcal') return oniN(a) + ' kcal';
     if (unit === 'kg' && Math.abs(a) >= 10000) return oniN(a / 1000, 1) + ' t';
     return oniN(a) + ' ' + (unit || 'kg');
@@ -11672,6 +11721,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       '<div class="pcard"><small>Stables</small><b>' + p.ranch.stables + '</b><em>' + (p.ranch.tiles ? oniN(p.ranch.tiles) + ' of ' + p.ranch.stables * 96 + ' tiles used · ' : '') + '96 tiles each, 1 feeder and 1 grooming station each</em></div>' +
       '<div class="pcard"><small>Eggs a cycle</small><b>' + oniN(p.ranch.eggs, 1) + '</b><em>' + oniN(p.ranch.repl, 2) + ' needed to replace old age · ' + p.ranch.incubators + ' incubator' + (p.ranch.incubators === 1 ? '' : 's') + '</em></div></div>';
     // the ranch
+    h += oniGoals(cfg, p);
     h += '<div class="oni-card"><div class="oni-head"><h3>Your ranch</h3><label class="oni-look" for="oniLook">' + '<input class="ctl" id="oniLook" list="oniLookList" placeholder="Look up anything: salt, plastic, Rock Crusher…" autocomplete="off"></label></div>';
     h += (cfg.rows || []).map((r, i) => {
       const c = ON.critter(d, r.c);
@@ -11696,16 +11746,17 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
         lay.cols.map(col => '<div class="oni-col">' + col.map(n => {
           const s = stepBy[n];
           if (s) {
-            const sel = s.kind === 'critter' ? s.id : s.item;
-            const cnt = s.kind === 'critter' ? '× ' + oniN(s.k) : s.batch ? oniN(s.busy, 2) + ' busy · ' + oniN(s.k) + ' runs' : oniN(s.k, 2) + ' running';
-            return '<button type="button" class="oni-node step' + (s.kind === 'critter' ? ' crit' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(s.kind === 'critter' ? s.id : sel) + '"><b>' + esc(s.label) + '</b><small>' + esc(cnt) + '</small></button>';
+            const sel = ['critter', 'plant', 'goal'].includes(s.kind) ? s.id : s.item;
+            if (s.kind === 'goal') { const g = L[s.id] || { u: 0, m: 0 }, ok = g.m - g.u > -1e-6; return '<button type="button" class="oni-node goal' + (ok ? ' met' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(sel) + '"><b>Goal</b><small>' + esc(oniAmt(s.k, s.unit)) + ' ' + (ok ? 'covered' : 'wanted') + '</small></button>'; }
+            const cnt = s.kind === 'critter' ? '× ' + oniN(s.k) : s.kind === 'plant' ? oniN(s.k, 1) + ' plant' + (Math.abs(s.k - 1) < 1e-9 ? '' : 's') + (s.auto ? ' (feed farm)' : '') : s.batch ? oniN(s.busy, 2) + ' busy · ' + oniN(s.k) + ' runs' : oniN(s.k, 2) + ' running';
+            return '<button type="button" class="oni-node step' + (s.kind === 'critter' ? ' crit' : s.kind === 'plant' ? ' plant' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(sel) + '"><b>' + esc(s.label) + '</b><small>' + esc(cnt) + '</small></button>';
           }
           const x = L[n] || { u: 0, m: 0 }, net = x.m - x.u;
           const cls = x.m < 1e-9 ? 'need' : Math.abs(net) < 1e-6 ? 'used' : net > 0 ? 'made' : 'short';
           const txt = cls === 'need' ? oniAmt(x.u, x.unit) + ' needed' : cls === 'used' ? oniAmt(x.m, x.unit) + ', all used' : cls === 'made' ? oniAmt(net, x.unit) + ' spare' : oniAmt(-net, x.unit) + ' short';
           return '<button type="button" class="oni-node ' + cls + (ui.oni.sel === n ? ' on' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(n) + '"><b>' + esc(oniName(n)) + '</b><small>' + esc(txt) + ' / cycle</small></button>';
         }).join('') + '</div>').join('') + '</div></div></div>';
-    } else h += empty('No critters yet', 'Add a critter to see what it eats and makes.');
+    } else h += empty('Nothing planned yet', 'Add a critter, or a goal like 100 kg of Pearl a cycle.');
     if (ui.oni.sel) h += oniPanel(ui.oni.sel, p, cfg);
     // ledger
     const ids = Object.keys(L).sort((a, b) => (L[a].m - L[a].u) - (L[b].m - L[b].u));
@@ -11717,16 +11768,20 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   }
   function oniPanel(id, p, cfg) {
     const d = ui.oni.data, x = p.L[id], net = x ? x.m - x.u : 0, crit = d.crit[id];
-    const q = crit ? 1 : ui.oni.q > 0 ? ui.oni.q : x ? (Math.abs(net) > 1e-6 ? Math.abs(net) : x.m || x.u) : 100;
+    const pq = d.k[id] === 'plant' ? oniPlantQ(id, p) : null;
+    const q = crit ? 1 : pq != null ? pq : ui.oni.q > 0 ? ui.oni.q : x ? (Math.abs(net) > 1e-6 ? Math.abs(net) : x.m || x.u) : 100;
     const ex = ON.explain(d, id, q);
     const srcKey = (cfg.src || {})[id], useKey = (cfg.use || {})[id];
+    const auto = p.steps.find(s => s.auto && s.item === id), plantSel = d.k[id] === 'plant' ? ON.plantInfo(d, id) : null;
     const short = x && net < -1e-6, spare = x && net > 1e-6;
     const optRow = (o, side) => {
       const r = o.r, key = ON.rkey(r), batch = r.m === 'b';
       if (r.m === 'h') return '<div class="oni-opt"><div class="oni-optt"><b>' + esc(o.label) + '</b><small>at ' + oniN(r.temp, 1) + ' °C</small></div><div class="oni-flow">' + r.i.map(y => oniChip(y[0])).join('') + '<span class="oni-arrow">→</span>' + r.o.map(y => oniChip(y[0])).join('') + '</div></div>';
-      const chosen = side === 'make' ? srcKey === key : useKey === key;
+      const chosen = side === 'make' ? srcKey === key || (!!auto && auto.r === o.i) : useKey === key;
       const can = o.sc && (side === 'make' ? short || chosen : spare || chosen) && x;
-      const btn = can ? (chosen ? '<button type="button" class="chipbtn on" data-onichoose="' + side + '" data-key="">Chosen · stop</button>' : '<button type="button" class="chipbtn" data-onichoose="' + side + '" data-key="' + esc(key) + '">Use this</button>') : '';
+      let btn = can ? (chosen ? '<button type="button" class="chipbtn on" data-onichoose="' + side + '" data-key="">' + (auto && auto.r === o.i ? 'Feed farm · stop' : 'Chosen · stop') + '</button>' : '<button type="button" class="chipbtn" data-onichoose="' + side + '" data-key="' + esc(key) + '">Use this</button>') : '';
+      // a critter way to get it: add that many critters to the ranch instead
+      if (can && !chosen && side === 'make' && o.kind === 'critter' && d.crit[o.src]) { const n = Math.ceil(o.sc.k - 1e-9), di = ON.critter(d, o.src).diets.findIndex(r => r.idx === o.i); btn = '<button type="button" class="chipbtn" data-oniaddn="' + esc(o.src) + '" data-n="' + n + '" data-d="' + Math.max(0, di) + '">Add ' + n + ' to ranch</button>'; }
       const ins = (o.sc ? o.sc.ins : r.i), outs = (o.sc ? o.sc.outs : r.o);
       const flow = ins.map(y => oniChip(y[0], y[1], y[2])).join('') + '<span class="oni-arrow">→</span>' + outs.map(y => oniChip(y[0], y[1], y[2])).join('');
       const count = o.sc ? oniCount(['critter', 'plant', 'geyser'].includes(o.kind) ? o.kind : 'building', o.label, o.sc, batch, r.t) : (r.m === 'x' ? 'listed only' : 'amount depends on what it eats');
@@ -11748,14 +11803,41 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
         return '<div class="oni-var">' + oniChip(x.id) + '<small>' + esc(x.info.how || 'The base ' + f.base.name + '; lays the other variants\u2019 eggs too.') + (diet ? ' Eats ' + esc(diet) + '.' : '') + '</small></div>';
       }).join('') + '</div>';
     }
-    info = oniDesc(id) + info;
+    info = oniDesc(id) + info + (plantSel ? oniPlantBox(plantSel, p, optRow) : '');
     const tagInfo = ex.members.length ? '<p class="hint">Any of: ' + ex.members.map(m => oniChip(m)).join(' ') + '</p>' : ex.tags.length ? '<p class="hint">Counts as: ' + ex.tags.map(t => esc(oniName(t))).join(', ') + '</p>' : '';
     const heat = xs => xs.filter(o => o.r.m === 'h'), real = xs => xs.filter(o => o.r.m !== 'h');
     const ch = heat(ex.makes).concat(heat(ex.uses));
     return '<div class="oni-card oni-panel" id="oniPanel"><div class="oni-head"><h3>' + esc(ex.name) + '</h3>' + state +
-      (crit ? '' : '<label class="oni-q">Work it out for <input class="ctl" id="oniQ" type="number" min="0" step="any" value="' + esc(+q.toFixed(3)) + '"> ' + esc((x && x.unit) || 'kg') + ' a cycle</label>') + '<button type="button" class="iconbtn" data-oniclose="1" aria-label="Close">' + I.x + '</button></div>' + info + tagInfo +
-      (crit ? oniCritCols(id, optRow, list, real(ex.uses)) : '<div class="oni-cols"><div><h4>How to get it</h4>' + list(real(ex.makes), 'make', 'mk:' + id) + '</div><div><h4>What it turns into</h4>' + list(real(ex.uses), 'use', 'us:' + id) + '</div></div>') +
+      (crit || d.k[id] === 'plant' ? '' : '<label class="oni-q">Work it out for <input class="ctl" id="oniQ" type="number" min="0" step="any" value="' + esc(+q.toFixed(3)) + '"> ' + esc((x && x.unit) || 'kg') + ' a cycle</label>') + '<button type="button" class="iconbtn" data-oniclose="1" aria-label="Close">' + I.x + '</button></div>' + info + tagInfo +
+      (crit ? oniCritCols(id, optRow, list, real(ex.uses)) : '<div class="oni-cols"><div><h4>How to get it</h4>' + (plantSel && !real(ex.makes).length ? '<p class="hint">Grow it from its seed (above).</p>' : list(real(ex.makes), 'make', 'mk:' + id)) + '</div><div><h4>What it turns into</h4>' + list(real(ex.uses), 'use', 'us:' + id) + '</div></div>') +
       (ch.length ? '<h4>Changes state</h4>' + ch.map(o => optRow(o, 'x')).join('') : '') + '</div>';
+  }
+  // Goals: what you want each cycle. Each is taken out at the end of the chain, so it shows as short until something makes it.
+  function oniGoals(cfg, p) {
+    const goals = cfg.goals || [], L = p.L;
+    return '<div class="oni-card"><div class="oni-head"><h3>Goals</h3><span class="hint">What you want each cycle. Add one, then click Find a way to plan where it comes from.</span></div>' +
+      goals.map((g, i) => {
+        const x = L[g.id] || { u: 0, m: 0, unit: 'kg' }, net = x.m - x.u, ok = net > -1e-6;
+        return '<div class="oni-goal">' + oniChip(g.id) + '<input class="ctl oni-n" id="oniGQ' + i + '" type="number" min="0" step="any" value="' + esc(g.q) + '" data-onigoal="' + i + '" aria-label="Amount a cycle"><span class="hint">' + esc(x.unit === 'kg' ? 'kg' : x.unit === 'u' ? 'units' : x.unit) + ' a cycle</span>' +
+          '<span class="oni-gstate ' + (ok ? 'ok' : 'short') + '">' + (ok ? 'Covered' + (net > 1e-6 ? ', ' + esc(oniAmt(net, x.unit)) + ' spare' : '') : esc(oniAmt(-net, x.unit)) + ' short') + '</span>' +
+          (ok ? '' : '<button type="button" class="chipbtn solid" data-onisel="' + esc(g.id) + '">Find a way</button>') + '<button type="button" class="iconbtn" data-onigdel="' + i + '" aria-label="Remove goal">' + I.x + '</button></div>';
+      }).join('') +
+      '<div class="oni-goal add"><input class="ctl" id="oniGItem" list="oniLookList" placeholder="Add a goal: Plastic, Pearl, Steel…" autocomplete="off"><input class="ctl oni-n" id="oniGNew" type="number" min="0" step="any" value="100" aria-label="Amount a cycle"><span class="hint">a cycle</span><button type="button" class="chipbtn" data-onigadd="1">' + I.plus + 'Add goal</button></div></div>';
+  }
+  const oniFind = v => { const d = ui.oni.data; v = String(v || '').trim().toLowerCase(); if (!d || !v) return null; return Object.keys(d.n).find(k => d.n[k].toLowerCase() === v && d.k[k] !== 'tag') || Object.keys(d.n).find(k => d.n[k].toLowerCase().includes(v) && d.k[k] !== 'tag') || null; };
+  // How many of a plant the panel works things out for: what the chain grows, else what you typed, else 1
+  function oniPlantN(id, p) { const st = p.steps.find(s => s.kind === 'plant' && s.id === id); return ui.oni.pn > 0 ? ui.oni.pn : st ? st.k : 1; }
+  function oniPlantQ(id, p) { const d = ui.oni.data, g = ON.growth(d, id); const per = g != null ? (d.r[g].o.find(o => o[0] === id) || [0, 0])[1] : 100; return oniPlantN(id, p) * (per || 100); }
+  // A plant's panel: how to grow it, and what that many plants take in and yield a cycle
+  function oniPlantBox(pl, p, optRow) {
+    const d = ui.oni.data, f = pl.info, n = oniPlantN(pl.id, p);
+    const air = f.air ? (f.air.startsWith('sub:') ? 'Must sit in ' + f.air.slice(4) : 'Grows in ' + f.air) : '';
+    const kg = f.kg === 'any' ? 'any pressure' : f.kg ? (f.kg.endsWith('-') ? 'at least ' + f.kg.slice(0, -1) + ' kg pressure' : f.kg.replace('-', ' to ') + ' kg pressure') : '';
+    const facts = [f.temp ? oniN(f.temp[0], 1) + ' to ' + oniN(f.temp[1], 1) + ' °C' : '', f.grow ? 'ready in ' + oniN(f.grow, 1) + ' cycles' : '', f.lux === -1 ? 'needs darkness' : f.lux ? 'needs light (' + oniN(f.lux) + '+ lux)' : '', air, kg].filter(Boolean);
+    const rows = pl.yields.map(r => { const sc = { k: n, busy: n, ins: r.i.map(y => [y[0], y[1] == null ? null : y[1] * n, y[2]]), outs: r.o.map(y => [y[0], y[1] == null ? null : y[1] * n, y[2]]) }; return optRow({ i: r.idx, r, src: pl.id, label: pl.name, kind: 'plant', note: r.note || '', sc }, 'x'); }).join('');
+    return '<div class="oni-grow"><h4>Growing it</h4>' + (facts.length ? '<p class="oni-gfacts">' + esc(facts.join(' · ')) + '</p>' : '<p class="hint">The growing conditions aren\u2019t in the game data yet; see its description.</p>') +
+      (pl.seed ? '<div class="oni-flow">Plant a ' + oniChip(pl.seed) + '<span class="hint">in a farm tile or planter; the description above says if it needs a special one.</span></div>' : '') +
+      '<label class="oni-q oni-pn">Work it out for <input class="ctl" id="oniPN" type="number" min="1" step="1" value="' + esc(+(+n).toFixed(2)) + '"> plant' + (Math.abs(n - 1) < 1e-9 ? '' : 's') + '</label>' + (rows || '<p class="hint">No yield listed.</p>') + '</div>';
   }
   // A critter's panel: what one eats and makes a cycle, its egg, and what uses the critter itself (shearing, milking, other critters' diets)
   function oniCritCols(id, optRow, list, uses) {
@@ -11777,7 +11859,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   }
   function oniSelect(id) {
     const d = ui.oni.data; if (!d) return;
-    ui.oni.sel = id; ui.oni.q = null; ui.oni.all = null; renderMain();
+    ui.oni.sel = id; ui.oni.q = null; ui.oni.pn = null; ui.oni.all = null; renderMain();
     const pn = $('#oniPanel'); if (pn) pn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   }
   function bindOni() {
@@ -11788,9 +11870,12 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       const cfg = oniCfg();
       const ch = e.target.closest('[data-onichoose]'); if (ch) {
         const side = ch.dataset.onichoose === 'make' ? 'src' : 'use', m = Object.assign({}, cfg[side]);
-        if (ch.dataset.key) m[ui.oni.sel] = ch.dataset.key; else delete m[ui.oni.sel];
+        if (ch.dataset.key) m[ui.oni.sel] = ch.dataset.key; else if (side === 'src' && /Feed farm/.test(ch.textContent)) m[ui.oni.sel] = 'none'; else delete m[ui.oni.sel];
         ui.oni.q = null; oniSet({ [side]: m }); return;
       }
+      const an = e.target.closest('[data-oniaddn]'); if (an) { const rows = cfg.rows.map(r => Object.assign({}, r)), have = rows.find(r => r.c === an.dataset.oniaddn && (r.d || 0) === +an.dataset.d); if (have) have.n = (+have.n || 0) + +an.dataset.n; else rows.push({ c: an.dataset.oniaddn, n: +an.dataset.n, d: +an.dataset.d }); oniSet({ rows }); toast('Added ' + an.dataset.n + ' ' + oniName(an.dataset.oniaddn)); return; }
+      if (e.target.closest('[data-onigadd]')) { const id = oniFind(($('#oniGItem') || {}).value), q = +(($('#oniGNew') || {}).value) || 100; if (!id) { toast('Pick something from the list'); return; } oniSet({ goals: (cfg.goals || []).filter(g => g.id !== id).concat([{ id, q }]) }); return; }
+      const gd = e.target.closest('[data-onigdel]'); if (gd) { const goals = (cfg.goals || []).slice(); goals.splice(+gd.dataset.onigdel, 1); oniSet({ goals }); return; }
       const s = e.target.closest('[data-onisel]'); if (s) { oniSelect(s.dataset.onisel); return; }
       if (e.target.closest('[data-oniclose]')) { ui.oni.sel = null; renderMain(); return; }
       const al = e.target.closest('[data-oniall]'); if (al) { ui.oni.all = al.dataset.oniall || null; renderMain(); return; }
@@ -11810,6 +11895,8 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       if (t.id === 'oniHappy') { oniSet({ happy: t.checked }); return; }
       if (t.id === 'oniMoist') { oniSet({ moist: (+t.value || 0) / 100 }); return; }
       if (t.id === 'oniQ') { ui.oni.q = +t.value || null; renderMain(); return; }
+      if (t.id === 'oniPN') { ui.oni.pn = +t.value || null; renderMain(); return; }
+      if (t.dataset && t.dataset.onigoal != null) { const goals = (cfg.goals || []).map(g => Object.assign({}, g)); if (goals[+t.dataset.onigoal]) goals[+t.dataset.onigoal].q = Math.max(0, +t.value || 0); oniSet({ goals }); return; }
     };
     c.addEventListener('change', e => {
       if (ui.view !== 'oni') return;
@@ -11817,7 +11904,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       if (e.target.matches('select, input[type=checkbox], input[type=number]')) onEdit(e);
     });
     c.addEventListener('input', e => { if (ui.view === 'oni' && e.target.matches('input[type=range]')) onEdit(e); });
-    c.addEventListener('keydown', e => { if (ui.view === 'oni' && e.key === 'Enter' && e.target.id === 'oniLook') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); } });
+    c.addEventListener('keydown', e => { if (ui.view === 'oni' && e.key === 'Enter' && (e.target.id === 'oniGItem' || e.target.id === 'oniGNew')) { e.preventDefault(); const b = $('[data-onigadd]'); if (b) b.click(); return; } if (ui.view === 'oni' && e.key === 'Enter' && e.target.id === 'oniLook') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); } });
     try { new ResizeObserver(() => { if (ui.view === 'oni') oniLinks(); }).observe(c); } catch (e) { }
   }
 

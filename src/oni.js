@@ -91,6 +91,13 @@
       if (info.fert) { eggs += n / (happy ? info.fert : info.fert * 10); }
       if (info.age) { repl += n / info.age; if (info.inc) inc += n / info.age * info.inc / 5; }
     });
+    // Goals: amounts you want a cycle, taken out at the end of the chain
+    (st.goals || []).forEach(g => {
+      const q = +g.q || 0; if (!g.id || q <= 0) return;
+      const key = 'goal:' + g.id, unit = unitOf(d, g.id);
+      add(g.id, q, 0, unit); edges.push([g.id, key]);
+      steps.push({ key, label: 'Goal', kind: 'goal', id: g.id, k: q, unit, ins: [[g.id, q, unit]], outs: [] });
+    });
     const net = id => L[id] ? L[id].m - L[id].u : 0;
     const choices = [];
     Object.entries(st.use || {}).forEach(([id, i]) => choices.push(['use', id, i]));
@@ -100,7 +107,7 @@
       let changed = false;
       for (const [side, id, i] of choices) {
         const key = side + ':' + id; if (done.has(key)) continue;
-        const r = d.r[i]; if (!r) { done.add(key); continue; }
+        const r = i >= 0 ? d.r[i] : null; if (!r) { done.add(key); continue; }
         const have = net(id);
         const qty = side === 'use' ? have : -have;
         if (qty <= 1e-9) continue;
@@ -109,14 +116,39 @@
         const skey = 'r:' + i + ':' + id;
         sc.ins.forEach(x => { if (x[1] == null) return; const iid = side === 'use' && fits(d, id, x[0]) ? id : x[0]; add(iid, x[1], 0, x[2]); edges.push([iid, skey]); });
         sc.outs.forEach(o => { if (o[1] == null) return; add(o[0], 0, o[1], o[2]); edges.push([skey, o[0]]); });
-        steps.push({ key: skey, label: name(d, r.s), kind: d.k[r.s] === 'critter' ? 'critter' : 'building', id: r.s, r: i, side, item: id, k: sc.k, busy: sc.busy, batch: r.m === 'b', ins: sc.ins, outs: sc.outs });
+        steps.push({ key: skey, label: name(d, r.s), kind: ['critter', 'plant', 'geyser'].includes(d.k[r.s]) ? d.k[r.s] : 'building', auto: !(st.src || {})[id] && side === 'src' && unitOf(d, id) === '%', id: r.s, r: i, side, item: id, k: sc.k, busy: sc.busy, batch: r.m === 'b', ins: sc.ins, outs: sc.outs });
       }
+      // Feed farms: a plant critters graze (amount in % of a plant's growth) is grown on its own, unless you said not to
+      if (st.autoFeed !== false) Object.keys(L).forEach(id => {
+        if (L[id].unit !== '%' || net(id) > -1e-9 || (st.src || {})[id] != null || choices.some(c => c[0] === 'src' && c[1] === id)) return;
+        const g = growth(d, id); if (g != null) { choices.push(['src', id, g]); changed = true; }
+      });
       if (!changed) break;
     }
     const ranch = { count, tiles, stables: tiles ? Math.ceil(tiles / 96) : 0, eggs, repl, incubators: count ? Math.max(1, Math.ceil(inc)) : 0 };
     return { L, steps, edges, notes, ranch };
   }
 
+  // The unit an item is counted in (kg, units, % of a plant, kcal), from the first recipe that names it
+  function unitOf(d, id) {
+    const ix = index(d);
+    for (const i of (ix.makes[id] || []).concat(ix.uses[id] || [])) { const r = d.r[i]; const x = r.o.concat(r.i).find(y => y[0] === id); if (x && r.m !== 'h') return x[2]; }
+    return 'kg';
+  }
+  // The recipe for a plant growing (it makes its own % growth), if there is one
+  function growth(d, pid) {
+    const i = (index(d).bySrc[pid] || []).find(i => d.r[i].m === 'c' && d.r[i].o.some(o => o[0] === pid && o[2] === '%'));
+    return i == null ? null : i;
+  }
+  // A plant: its growing conditions, what one plant takes and yields a cycle, and its seed
+  function plantInfo(d, pid) {
+    const rs = (index(d).bySrc[pid] || []).map(i => Object.assign({ idx: i }, d.r[i])).filter(r => r.m === 'c');
+    const yields = rs.filter(r => !r.o.some(o => o[0] === pid && o[2] === '%'));
+    const seedRow = rs.map(r => r.o.find(o => d.k[o[0]] === 'seed' || /_seed$/.test(o[0]))).find(Boolean);
+    let seed = seedRow ? seedRow[0] : null;
+    if (!seed) seed = Object.keys(d.k).find(k => d.k[k] === 'seed' && (d.d || {})[k] === 'The Seed of a ' + name(d, pid) + '.') || null;
+    return { id: pid, name: name(d, pid), info: (d.plant || {})[pid] || {}, yields, growth: growth(d, pid), seed };
+  }
   // Ways to get an item and what it can be turned into, scaled to qty per cycle.
   function explain(d, id, qty) {
     const ix = index(d), q = qty > 0 ? qty : 100;
@@ -158,10 +190,10 @@
   function byKey(d, key) { const ix = index(d); if (!ix.keys) { ix.keys = {}; d.r.forEach((r, i) => { const k = rkey(r); if (ix.keys[k] == null) ix.keys[k] = i; }); } return ix.keys[key]; }
   // st with src/use given as recipe keys → the same with recipe indexes (unknown keys dropped)
   function resolve(d, st) {
-    const m = o => { const x = {}; Object.entries(o || {}).forEach(([id, k]) => { const i = typeof k === 'number' ? k : byKey(d, k); if (i != null) x[id] = i; }); return x; };
+    const m = o => { const x = {}; Object.entries(o || {}).forEach(([id, k]) => { const i = k === 'none' ? -1 : typeof k === 'number' ? k : byKey(d, k); if (i != null) x[id] = i; }); return x; };
     return Object.assign({}, st, { src: m(st.src), use: m(st.use) });
   }
 
-  const api = { rkey, byKey, resolve, CYCLE, MUCIN_MAX, index, name, fits, critter, critters, scale, plan, explain, layout };
+  const api = { unitOf, growth, plantInfo, rkey, byKey, resolve, CYCLE, MUCIN_MAX, index, name, fits, critter, critters, scale, plan, explain, layout };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyOni = api;
 })(typeof window !== 'undefined' ? window : this);
