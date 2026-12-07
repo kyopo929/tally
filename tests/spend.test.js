@@ -1,7 +1,7 @@
 // node tests/spend.test.js — checks reading bank texts and the Spending add box.
 'use strict';
 const assert = require('assert');
-const { parseBank, parseQuick, categorize, parseBofA, bofaMatch } = require('../src/spend.js');
+const { parseBank, parseQuick, categorize, parseBofA, bofaMatch, parseEnbd, enbdMatch, acctLike } = require('../src/spend.js');
 let n = 0;
 const ok = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAIL: ' + name); throw e; } };
 
@@ -98,5 +98,44 @@ ok('BofA line matches an expense typed in by hand, a few cents off', () => {
   assert.strictEqual(bofaMatch(row, items, new Set(['a'])).id, 'b'); // AED 161 ≈ $43.87
   assert.strictEqual(bofaMatch(row, [items[2]]), null);               // too many days before
   assert.strictEqual(bofaMatch({ kind: 'out', amount: 50, day: '2026-12-02' }, [items[0]]), null);
+});
+// Words of a made-up Emirates NBD statement as pdf.js gives them (x, y from the bottom-left; w = width)
+const W = (p, x, y, w, s) => ({ p, x, y, w, s });
+const enbd = [
+  W(1, 291, 559, 47, 'Account No.'), W(1, 367, 559, 58, '1019990001234'),
+  W(1, 58, 473, 188, 'STATEMENT OF ACCOUNT FOR THE PERIOD OF'), W(1, 289, 473, 46, '01 Dec 2026'), W(1, 390, 473, 8, 'to'), W(1, 491, 473, 46, '07 Dec 2026'),
+  W(1, 52, 433, 17, 'Date'), W(1, 167, 432, 44, 'Description'), W(1, 306, 432, 24, 'Debits'), W(1, 390, 434, 28, 'Credits'), W(1, 502, 434, 31, 'Balance'),
+  W(1, 37, 415, 45, '06 Dec 2026'), W(1, 102, 415, 145, 'CARD NO.4439********1111 Bay Avenue'), W(1, 102, 406, 153, 'Dubai:AE 123456 04-12-2026 149.50,AED'), W(1, 307, 415, 23, '-149.5'), W(1, 496, 415, 44, '1000.00 Cr'),
+  W(1, 37, 377, 45, '05 Dec 2026'), W(1, 102, 377, 168, 'CARD NO.443913XXXXXX1111 CARREFOUR'), W(1, 102, 368, 56, 'MARKET BURJ'), W(1, 170, 368, 13, 'DAI'), W(1, 201, 368, 68, 'DX AE 1047**** **-'), W(1, 102, 358, 56, '**-2026 222222'), W(1, 307, 377, 23, '-12.58'), W(1, 496, 377, 44, '1149.50 Cr'),
+  W(1, 37, 218, 45, '03 Dec 2026'), W(1, 102, 218, 140, 'MOBILE BANKING TRANSFER FROM'), W(1, 102, 209, 123, 'A FRIEND'), W(1, 102, 200, 134, 'AE000260000000000000001 RefNo:-'), W(1, 102, 191, 57, 'ABC123DEF456'), W(1, 394, 218, 18, '3000'), W(1, 496, 218, 44, '1162.08 Cr'),
+  W(1, 489, 91, 6, '1'), W(1, 516, 91, 3, '/'), W(1, 540, 91, 6, '2'),
+  W(1, 20, 36, 251, 'This is an electronically generated statement, hence does not require a'),
+  W(2, 52, 646, 17, 'Date'), W(2, 167, 645, 44, 'Description'), W(2, 306, 645, 24, 'Debits'), W(2, 390, 647, 28, 'Credits'), W(2, 502, 647, 31, 'Balance'),
+  W(2, 37, 629, 45, '03 Dec 2026'), W(2, 102, 629, 169, 'CARD NO.443913XXXXXX1111 THE CHEESE'), W(2, 102, 620, 57, 'CAKE FACTOR'), W(2, 168, 620, 30, 'YDUBAI'), W(2, 215, 620, 54, 'AE 0006**** **-'), W(2, 102, 611, 56, '**-2026 333333'), W(2, 310, 629, 16, '-240'), W(2, 496, 629, 44, '-1837.92 Cr'),
+  W(2, 37, 511, 45, '01 Dec 2026'), W(2, 102, 511, 141, 'RMA 202612010006B98111715471850'), W(2, 102, 501, 169, '202612010006B98111 715471850 AED 110.00'), W(2, 310, 511, 16, '-110'), W(2, 496, 511, 44, '2077.92 Cr'),
+  W(2, 37, 471, 45, '01 Dec 2026'), W(2, 102, 471, 168, 'CARD NO.443913XXXXXX1111 MCDONALDS-'), W(2, 102, 462, 33, 'DUBAI MALL 2 DUBAI AE 0050**** **-'), W(2, 102, 453, 56, '**-2026 444444'), W(2, 309, 471, 18, '-58.75'), W(2, 496, 471, 44, '2187.92 Cr'),
+  W(2, 489, 91, 6, '2'), W(2, 516, 91, 3, '/'), W(2, 540, 91, 6, '2')
+];
+ok('Emirates NBD statement PDF', () => {
+  const r = parseEnbd(enbd);
+  assert.strictEqual(r.acctNo, '1019990001234'); assert.strictEqual(r.from, '2026-12-01'); assert.strictEqual(r.to, '2026-12-07');
+  assert.deepStrictEqual(r.rows.map(x => x.name), ['Bay Avenue', 'Carrefour', 'The Cheese Cake Factory', 'Bank transfer', "McDonald's"]);
+  assert.deepStrictEqual(r.rows.map(x => x.amount), [149.5, 12.58, 240, 110, 58.75]);
+  assert.deepStrictEqual(r.rows.map(x => x.cat), ['Other', 'Groceries', 'Dining', 'Transfers', 'Dining']);
+  assert.strictEqual(r.rows[0].day, '2026-12-06'); assert.strictEqual(r.rows[0].txDay, '2026-12-04'); assert.strictEqual(r.rows[0].card, '1111');
+  assert.strictEqual(r.rows[1].ref, 'c1111-222222-1258'); assert.strictEqual(r.rows[1].txDay, null);
+  assert.ok(r.rows.every(x => x.kind === 'out'));
+  assert.strictEqual(r.moneyIn.length, 1); assert.strictEqual(r.moneyIn[0].amount, 3000); // the transfer in isn't spending
+  assert.strictEqual(parseEnbd([W(1, 10, 10, 10, 'hello')]), null);
+});
+ok('Emirates NBD line matches a text or a typed expense', () => {
+  const row = { kind: 'out', amount: 12.58, day: '2026-12-05', txDay: null, card: '1111' };
+  const items = [{ id: 'a', kind: 'out', amt: 12.58, cur: 'AED', day: '2026-12-04', acct: 'card:2222' }, { id: 'b', kind: 'out', amt: 12.58, cur: 'AED', day: '2026-12-04', acct: 'card:1111' }, { id: 'c', kind: 'out', amt: 12.5, cur: 'AED', day: '2026-12-05' }];
+  assert.strictEqual(enbdMatch(row, items).id, 'b');                   // the same card wins
+  assert.strictEqual(enbdMatch(row, items, new Set(['b'])).id, 'a');
+  assert.strictEqual(enbdMatch(row, [items[2]]), null);                // 8 fils off isn't the same purchase
+  assert.strictEqual(enbdMatch({ kind: 'out', amount: 149.5, day: '2026-12-06', txDay: '2026-12-04', card: '1111' }, [{ id: 'd', kind: 'out', amt: 149.5, cur: 'AED', day: '2026-12-01' }]), null); // the shop's date is known: must be within a day
+  assert.strictEqual(enbdMatch({ kind: 'out', amount: 47.67, day: '2026-12-05', card: '1111' }, [{ id: 'e', kind: 'out', amt: 12.99, cur: 'USD', day: '2026-12-03' }]).id, 'e'); // a dollar charge
+  assert.ok(acctLike('101XXX04XXX01', '1012220412301')); assert.ok(!acctLike('101XXX04XXX01', '1012271114701'));
 });
 console.log('spend tests passed: ' + n);

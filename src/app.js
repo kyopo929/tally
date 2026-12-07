@@ -7592,6 +7592,7 @@
         const r = SP.parseBank(m.text); if (!r) continue;
         if (r.kind === 'in' && !/^card:/.test(r.acct)) { skipped.add(key); skip++; continue; } // money into an account (salary…) isn't tracked; a card refund is a credit
         if (cfg.accts[r.acct] === 'work') { skipped.add(key); skip++; continue; }
+        const st = enbdSmsDup(r, D.toISO(new Date(m.at))); if (st) { st.smsKey = key; skipped.add(key); skip++; continue; } // already in from the Emirates NBD statement
         const cat = cfg.cats[r.name.toLowerCase()] || (r.kind === 'in' && (spItems().find(o => o.kind !== 'in' && (o.title || '').toLowerCase() === r.name.toLowerCase()) || {}).cat) || spCatFor(r.cat); // a refund goes back to where the purchase was
         newTask({ id, type: 'spend', title: r.name, amt: r.amount, cur: r.cur, cat, day: D.toISO(new Date(m.at)), kind: r.kind, via: r.acctLabel, acct: r.acct, key, bank: t.name, createdAt: m.at });
         have.add(id); added++;
@@ -7738,7 +7739,7 @@
   function spSetZoom(by, n) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, , hi] = SP_ZR[by]; z[by] = Math.min(hi, Math.max(lo, n)); try { localStorage.setItem(SP_ZOOM, JSON.stringify(z)); } catch (e) { } return z[by]; }
   function renderSpend() {
     const ym = spMonth(), cfg = spCfg(), all = spItems();
-    let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><span class="sp-topbtns"><button type="button" class="chipbtn" data-spimport="1" title="Add a Bank of America card statement (CSV)">Import BofA statement</button><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></span></div>';
+    let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><span class="sp-topbtns"><button type="button" class="chipbtn" data-spimport="1" title="Add a Bank of America card statement (CSV)">Import BofA statement</button><button type="button" class="chipbtn" data-spenbd="1" title="Add an Emirates NBD account statement (PDF)">Import Emirates NBD statement</button><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></span></div>';
     html += spAddHtml();
     // New cards and accounts from the bank: yours or work?
     const ask = [...new Set(all.filter(t => t.acct && !cfg.accts[t.acct]).map(t => t.acct))];
@@ -7834,11 +7835,11 @@
       '<div class="field"><label for="spKind">Type</label><select class="ctl" id="spKind"><option value="out"' + (x.kind !== 'in' ? ' selected' : '') + '>Spent</option><option value="in"' + (x.kind === 'in' ? ' selected' : '') + '>Credit (refund, money back)</option></select></div>' +
       '<div class="field"><label for="spAmt">Amount</label><div style="display:flex;gap:8px"><select class="ctl" id="spCur" style="width:auto">' + ['AED', 'USD'].concat(['AED', 'USD'].includes(x.cur) ? [] : [x.cur]).map(c => '<option' + (c === x.cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="spAmt" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(x.amt) + '"></div></div>' +
       '<div class="field"><label for="spWhat">What or where</label><input class="ctl" id="spWhat" value="' + esc(x.title) + '" placeholder="Lunch, Carrefour…"></div>' +
-      '<div class="field"><label for="spCatSel">Category</label><select class="ctl" id="spCatSel">' + spCats().concat(spCats().includes(x.cat) ? [] : [x.cat || 'Uncategorized']).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' + (t && t.key ? '<span class="hint">Changing it also sorts future ' + (t.bofaRef ? 'statement lines' : 'texts') + ' from ' + esc(x.title) + '.</span>' : '') + '</div>' +
+      '<div class="field"><label for="spCatSel">Category</label><select class="ctl" id="spCatSel">' + spCats().concat(spCats().includes(x.cat) ? [] : [x.cat || 'Uncategorized']).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' + (t && t.key ? '<span class="hint">Changing it also sorts future ' + (t.bofaRef || t.enbdRef ? 'statement lines' : 'texts') + ' from ' + esc(x.title) + '.</span>' : '') + '</div>' +
       '<div class="field"><label for="spDay">Date</label><input class="ctl" id="spDay" type="date" value="' + esc(x.day) + '"></div>' +
       '<div class="field"><label for="spVia">Paid with</label><input class="ctl" id="spVia" list="spVias" value="' + esc(x.via || '') + '"><datalist id="spVias">' + vias.map(v => '<option value="' + esc(v) + '">').join('') + '</datalist></div>' +
       '<div class="field"><label for="spNote">Note</label><input class="ctl" id="spNote" value="' + esc(x.note || '') + '"></div>' +
-      (t && t.bofaRef && t.key ? '<p class="hint">From your BofA statement.</p>' : t && t.key ? '<p class="hint">From a text by ' + esc(t.bank || 'your bank') + '.</p>' : '') +
+      (t && t.bofaRef && t.key ? '<p class="hint">From your BofA statement.</p>' : t && t.enbdRef && /^enbd:/.test(t.key || '') ? '<p class="hint">From your Emirates NBD statement' + (t.smsKey ? ' (and its text)' : '') + '.</p>' : t && t.key ? '<p class="hint">From a text by ' + esc(t.bank || 'your bank') + '.</p>' : '') +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spSave">Save</button>' + (t ? '<button type="button" class="chipbtn danger" id="spDel">Delete</button>' : '') + '</div></div></div>';
     el.hidden = false; setTimeout(() => (t ? $('#spWhat') : $('#spAmt')).focus(), 30);
     $('#spSave').onclick = () => {
@@ -7921,6 +7922,120 @@
         }
         const last = rows.filter(x => x.on).map(x => x.day).sort().pop(); if (last) ui.spMonth = last.slice(0, 7);
         closeSheet(); save(); render(); toast('Added ' + n + ' from your BofA statement', true);
+      };
+    };
+    ask();
+  }
+  /* ---- Import an Emirates NBD account statement (the PDF from online banking or the app) ----
+     The PDF is read on this device (pdf.js, the same one that makes PDF previews); TallySpend.parseEnbd finds the rows.
+     Each line becomes an expense in AED, id 'sp-enbd-<hash of the line's reference>' (card lines: card + approval code + amount),
+     so the same statement twice, or two that overlap, never double up on any device. A line that's already in Spending from a
+     bank text or typed in yourself (TallySpend.enbdMatch: same amount, a few days apart) shows as "Already in", unticked, and is
+     tied to that expense so it's skipped straight away next time. Money into the account isn't spending, so it's left out. */
+  async function pdfWords(file, password) {
+    const lib = await loadPdf();
+    const doc = await lib.getDocument(Object.assign({ data: new Uint8Array(await file.arrayBuffer()) }, password ? { password } : {})).promise;
+    const out = [];
+    for (let p = 1; p <= doc.numPages; p++) { const tc = await (await doc.getPage(p)).getTextContent(); for (const it of tc.items) if (it.str && it.str.trim()) out.push({ p, x: it.transform[4], y: it.transform[5], w: it.width, s: it.str }); }
+    doc.destroy && doc.destroy();
+    return out;
+  }
+  const enbdId = ref => 'sp-enbd-' + spHash(ref);
+  // A bank text for a purchase that's already in from the statement → that expense (the text is then skipped)
+  function enbdSmsDup(r, day) {
+    if (!SP.enbdMatch) return null;
+    for (const o of spItems()) {
+      if (!o.enbdRef || o.smsKey || !/^enbd:/.test(o.key || '')) continue;
+      const card = /^card:(\d{4})$/.exec(o.acct || '');
+      if (SP.enbdMatch({ kind: o.kind === 'in' ? 'in' : 'out', amount: Number(o.amt), day: o.stDay || o.day, txDay: o.txDay ? o.day : null, card: card && card[1] }, [{ id: 'x', kind: r.kind, amt: r.amount, cur: r.cur, day, acct: r.acct }])) return o;
+    }
+    return null;
+  }
+  function enbdPlan(st) {
+    const cfg = spCfg(), all = spItems(), skipped = new Set(cfg.skipped || []);
+    const work = st.acctNo && Object.keys(cfg.accts).some(k => /^acct:/.test(k) && cfg.accts[k] === 'work' && SP.acctLike(k.slice(5), st.acctNo));
+    const have = new Set(all.map(t => t.id).concat(all.filter(t => t.enbdRef).map(t => enbdId(t.enbdRef))));
+    const others = all.filter(t => !t.enbdRef && !t.bofaRef && !/^(cash|bofa visa)$/i.test(t.via || '')), used = new Set();
+    const rows = []; let dup = 0, workCard = 0;
+    for (const x of st.rows) {
+      if (x.card && cfg.accts['card:' + x.card] === 'work') { workCard++; continue; }
+      const id = enbdId(x.ref);
+      if (have.has(id) || skipped.has('enbd:' + x.ref)) { dup++; continue; }
+      have.add(id);
+      const m = SP.enbdMatch(x, others, used); if (m) used.add(m.id);
+      rows.push(Object.assign({}, x, { id, match: m, on: !m, cat: cfg.cats[x.name.toLowerCase()] || spCatFor(x.cat) }));
+    }
+    const cards = [...new Set(st.rows.map(x => x.card).filter(Boolean))];
+    return { rows, dup, workCard, work, moneyIn: st.moneyIn.length, newCards: cards.filter(c => !cfg.accts['card:' + c]), st };
+  }
+  function openEnbdImport() {
+    const el = $('#sheet'); let plan = null, file = null;
+    const head = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="eiTitle"><div class="sheet-head"><h2 id="eiTitle">Import Emirates NBD statement</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">';
+    const ask = (msg, pw) => {
+      el.innerHTML = head + (pw ? '<p class="hint" style="margin-top:0">This statement has a password. Type it to open it (it isn’t kept).</p>' +
+          '<div class="field"><input class="ctl" type="password" id="eiPw" autocomplete="off" aria-label="Statement password"></div>' +
+          (msg ? '<p class="hint" style="color:var(--danger)">' + esc(msg) + '</p>' : '') +
+          '<div class="row-btns"><button type="button" class="chipbtn solid" id="eiOpen">Open</button><button type="button" class="chipbtn" id="eiOther">Another file</button></div></div></div>'
+        : '<p class="hint" style="margin-top:0">In Emirates NBD online banking or the app, open the account, pick the dates under <b>Statement</b> and download it as <b>PDF</b>. Choose the file here or drop it on this box.</p>' +
+          '<label class="ei-drop" id="eiDrop"><input type="file" id="eiFile" accept=".pdf,application/pdf"><span>Choose or drop the PDF</span></label>' +
+          (msg ? '<p class="hint" style="color:var(--danger)">' + esc(msg) + '</p>' : '') +
+          '<p class="hint">The PDF is read here on this device and not kept. Lines already in Spending, from a bank text or typed in by you, are flagged and left unticked. Money coming in isn’t counted.</p></div></div>');
+      el.hidden = false;
+      if (pw) {
+        $('#eiOpen').onclick = () => go(file, $('#eiPw').value); $('#eiPw').onkeydown = e => { if (e.key === 'Enter') go(file, $('#eiPw').value); };
+        $('#eiOther').onclick = () => ask(); setTimeout(() => $('#eiPw').focus(), 30); return;
+      }
+      $('#eiFile').onchange = e => { const f = e.target.files[0]; if (f) go(f); };
+      const dz = $('#eiDrop');
+      dz.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); dz.classList.add('over'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+      dz.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); e.stopPropagation(); go(f); });
+    };
+    const go = async (f, password) => {
+      file = f; const s = el.querySelector('.ei-drop span, #eiOpen'); if (s) s.textContent = 'Reading…';
+      let words;
+      try { words = await pdfWords(f, password); }
+      catch (e) {
+        if (e && e.name === 'PasswordException') return ask(password ? 'That password didn’t open it.' : '', true);
+        return ask('Couldn’t read that file. It should be the statement PDF from Emirates NBD.');
+      }
+      const st = SP.parseEnbd(words);
+      if (!st) return ask(words.length ? 'That doesn’t look like an Emirates NBD account statement: I couldn’t find the Date, Description, Debits, Credits and Balance columns.' : 'There’s no text in that PDF (a scan or a photo?). Download the statement from online banking instead.');
+      plan = enbdPlan(st); show();
+    };
+    const show = () => {
+      const { rows, dup, workCard, work, moneyIn, newCards, st } = plan, nNew = rows.filter(x => !x.match).length, nMatch = rows.length - nNew;
+      const period = st.from && st.to ? spDayLabel(st.from) + ' to ' + spDayLabel(st.to) : '';
+      if (work) {
+        el.innerHTML = head + '<p style="margin-top:0"><b>This is your work account.</b> You marked it work in Spending, so nothing from it is added here.</p><div class="row-btns"><button type="button" class="chipbtn" id="eiBack">Another statement</button></div></div></div>';
+        $('#eiBack').onclick = () => ask(); return;
+      }
+      const sum = () => rows.filter(x => x.on).reduce((a, x) => a + (x.kind === 'in' ? -x.amount : x.amount), 0);
+      const notes = [nNew ? nNew + ' new' : '', nMatch ? nMatch + ' already in Spending' : '', dup ? dup + ' already imported' : '', moneyIn ? moneyIn + ' money in left out' : '', workCard ? workCard + ' on a work card left out' : ''].filter(Boolean).join(' · ');
+      const src = m => m.key && !/^enbd:|^bofa:/.test(m.key) ? 'from a text' : 'you typed it';
+      el.innerHTML = head + (period ? '<p class="hint" style="margin-top:0">Statement ' + esc(period) + (st.acctNo ? ', account …' + esc(st.acctNo.slice(-4)) : '') + '</p>' : '') +
+        '<p class="hint"' + (period ? '' : ' style="margin-top:0"') + '>' + esc(notes || 'No spending on this statement') + (rows.length ? '. Untick anything you don’t want.' : '.') + '</p>' +
+        (newCards.length && rows.length ? '<p class="hint">Card …' + newCards.map(esc).join(', …') + ' will be marked as personal.</p>' : '') +
+        (rows.length ? '<div class="bi-list">' + rows.map((x, i) => '<label class="bi-row' + (x.match ? ' bi-have' : '') + '"><input type="checkbox" data-ei="' + i + '"' + (x.on ? ' checked' : '') + '><span class="sp-what"><b>' + esc(x.name) + '</b><small>' + esc(spDayLabel(x.txDay || x.day)) + ' · ' + esc(x.cat) + (x.kind === 'in' ? ' · Credit' : '') + (x.fx ? ' · ' + esc(x.fx) : '') +
+          '</small>' + (x.match ? '<small class="bi-tag bi-dup">Duplicate? Already in (' + src(x.match) + '): ' + esc(x.match.title) + ', ' + esc(spMoney(x.match.amt, x.match.cur)) + ', ' + esc(spDayLabel(x.match.day)) + '</small>' : '') + '</span><span class="sp-amt' + (x.kind === 'in' ? ' in' : '') + '">' + (x.kind === 'in' ? '+ ' : '') + esc(spMoney(x.amount, 'AED')) + '</span></label>').join('') + '</div>'
+          : '<p><b>Nothing new.</b> Everything on this statement is already in Spending.</p>') +
+        '<div class="row-btns" style="margin-top:12px">' + (rows.length ? '<button type="button" class="chipbtn solid" id="eiAdd"></button>' : '') + '<button type="button" class="chipbtn" id="eiBack">Another statement</button></div></div></div>';
+      const label = () => { const b = $('#eiAdd'); if (!b) return; const n = rows.filter(x => x.on).length; b.textContent = n ? 'Add ' + n + ' (' + spMoney(sum(), 'AED') + ')' : 'Nothing ticked'; b.disabled = !n; };
+      el.querySelectorAll('[data-ei]').forEach(c => c.onchange = () => { rows[Number(c.dataset.ei)].on = c.checked; label(); });
+      label();
+      $('#eiBack').onclick = () => ask();
+      if ($('#eiAdd')) $('#eiAdd').onclick = () => {
+        snapshot(); let n = 0; const cfg = spCfg();
+        for (const x of rows) {
+          if (x.match && !x.match.enbdRef) x.match.enbdRef = x.ref; // the one already in is that line: next time it's skipped straight away
+          if (!x.on) continue;
+          const acct = x.card ? 'card:' + x.card : null;
+          newTask(Object.assign({ id: x.id, type: 'spend', title: x.name, amt: x.amount, cur: 'AED', cat: x.cat, day: x.txDay || x.day, stDay: x.day, txDay: !!x.txDay, kind: x.kind, via: acct ? (cfg.labels[acct] || 'Debit card …' + x.card) : 'Bank transfer', enbdRef: x.ref, key: 'enbd:' + x.ref, bank: 'Emirates NBD', note: x.raw + (x.fx ? ' (' + x.fx + ')' : '') }, acct ? { acct } : {}));
+          n++;
+        }
+        if (n && newCards.length) spSetCfg({ accts: Object.assign({}, cfg.accts, ...newCards.map(c => ({ ['card:' + c]: 'personal' }))), labels: Object.assign({}, ...newCards.map(c => ({ ['card:' + c]: 'Debit card …' + c })), cfg.labels) });
+        const last = rows.filter(x => x.on).map(x => x.txDay || x.day).sort().pop(); if (last) ui.spMonth = last.slice(0, 7);
+        closeSheet(); save(); render(); toast('Added ' + n + ' from your Emirates NBD statement', true);
       };
     };
     ask();
@@ -8106,6 +8221,7 @@
       if (e.target.closest('[data-sanofrom]')) { try { localStorage.removeItem(SP_DRAFT); } catch (x) { } renderMain(); return; }
       if (e.target.closest('[data-spcats]')) { openSpendCats(); return; }
       if (e.target.closest('[data-spimport]')) { openBofaImport(); return; }
+      if (e.target.closest('[data-spenbd]')) { openEnbdImport(); return; }
       const sb = e.target.closest('[data-spby]'); if (sb) { ui.spBy = sb.dataset.spby; renderMain(); return; }
       const go = e.target.closest('[data-spgo]'); if (go) { ui.spMonth = go.dataset.spgo; ui.spCat = null; renderMain(); return; }
     });

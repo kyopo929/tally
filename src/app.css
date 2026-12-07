@@ -1633,6 +1633,10 @@ body.onspend .qamode, body.onspend .qa-wrap { display: none; }
 .bi-row.bi-have { opacity: .7; }
 .bi-row input { flex: none; }
 .bi-tag { color: var(--accent); }
+.sp-what small.bi-dup { white-space: normal; color: var(--accent); }
+.ei-drop { display: flex; flex-direction: column; align-items: center; gap: 8px; border: 2px dashed var(--line); border-radius: 12px; padding: 22px 12px; cursor: pointer; text-align: center; margin-bottom: 8px; }
+.ei-drop.over { border-color: var(--accent); background: var(--surface); }
+.ei-drop span { color: var(--muted, inherit); font-size: 13px; }
 .sc-list { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; }
 .sc-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sc-row .sc-name { flex: 1; min-width: 140px; }
