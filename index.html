@@ -1822,6 +1822,14 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   .oni-node { width: 140px; }
   .oni-chain { gap: 28px; }
 }
+.oni-desc { color: var(--ink); font-size: 13.5px; max-width: 75ch; margin: -2px 0 8px; }
+.oni-desc p { margin: 0 0 6px; }
+.oni-how { font-size: 13px; margin: 6px 0; padding: 7px 10px; border-radius: 8px; background: var(--sun-soft); }
+.oni-varlist { display: grid; gap: 6px; margin-bottom: 8px; }
+.oni-var { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.oni-var small { color: var(--muted); font-size: 12.5px; flex: 1; min-width: 200px; }
+.oni-vars { display: inline-flex; flex-wrap: wrap; gap: 4px; align-items: baseline; margin-left: 6px; }
+.oni-vars .oni-chip { font-size: 12px; padding: 1px 8px; }
 
 </style>
 </head>
@@ -11566,7 +11574,7 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
   function oniLoad() {
     if (ui.oni.data || ui.oni.loading) return;
     ui.oni.loading = true;
-    fetch('oni/data.json?v=1').then(r => { if (!r.ok) throw 0; return r.json(); })
+    fetch('oni/data.json?v=2').then(r => { if (!r.ok) throw 0; return r.json(); })
       .then(j => { ui.oni.data = j; ui.oni.err = false; })
       .catch(() => { ui.oni.err = true; })
       .finally(() => { ui.oni.loading = false; if (ui.view === 'oni') renderMain(); });
@@ -11592,16 +11600,32 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
     if (batch) return oniN(sc.k) + (Math.abs(sc.k - 1) < 1e-9 ? ' run' : ' runs') + ' a cycle · ' + oniN(sc.busy, 2) + ' ' + label + ' busy' + (t ? ' (' + oniN(t) + ' s a run)' : '');
     return oniN(sc.k, 2) + ' ' + label + ' running' + (sc.k > 0 ? ' · build ' + Math.ceil(sc.k - 1e-9) : '');
   }
+  // Critter families: {species: {dlc, base, list: [base first, then variants]}}
+  function oniFams() {
+    const d = ui.oni.data; if (d._fams) return d._fams;
+    const fams = {};
+    ON.critters(d).forEach(c => { const f = (c.info && c.info.fam) || c.id; (fams[f] = fams[f] || { list: [] }).list.push(c); });
+    Object.values(fams).forEach(f => { f.list.sort((a, b) => (a.info.how ? 1 : 0) - (b.info.how ? 1 : 0) || a.name.localeCompare(b.name)); f.base = f.list[0]; f.dlc = f.base.info.dlc || 'Base game'; });
+    Object.defineProperty(d, '_fams', { value: fams, enumerable: false });
+    return fams;
+  }
+  function oniVarChips(cid) {
+    const d = ui.oni.data, c = d.crit[cid]; if (!c) return '';
+    const f = oniFams()[c.fam || cid]; if (!f || f.list.length < 2) return '';
+    return ' <span class="oni-vars">' + (cid === f.base.id ? 'Variants:' : 'Family:') + ' ' + f.list.filter(x => x.id !== cid).map(x => oniChip(x.id)).join(' ') + '</span>';
+  }
+  // The game's own description, split into paragraphs
+  const oniDesc = id => { const t = (ui.oni.data.d || {})[id]; return t ? '<div class="oni-desc">' + t.split(/\n\s*\n/).map(x => '<p>' + esc(x).replace(/\n/g, '<br>') + '</p>').join('') + '</div>' : ''; };
   function renderOni() {
     ui.oni = ui.oni || {};
     const d = ui.oni.data;
     if (!d) { oniLoad(); return { title: 'ONI', sub: 'Oxygen Not Included ranch planner', actions: '', html: ui.oni.err ? empty('Couldn’t load the game data', 'Check the connection and open ONI again.') : '<div class="empty">Loading the game data…</div>' }; }
     const { cfg, p } = oniPlan(), L = p.L;
     const crits = ON.critters(d);
-    const groups = {}; crits.forEach(c => { const g = (c.info && c.info.dlc) || 'Base game'; (groups[g] = groups[g] || []).push(c); });
-    const gOrder = ['Base game', 'Spaced Out!', 'Frosty Planet', 'Bionic Booster', 'Prehistoric Planet', 'Aquatic Planet'];
-    const gNames = Object.keys(groups).sort((a, b) => (gOrder.indexOf(a) + 99) % 99 - (gOrder.indexOf(b) + 99) % 99);
-    const critOpts = sel => gNames.map(g => '<optgroup label="' + esc(g) + '">' + groups[g].map(c => '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</optgroup>').join('');
+    // the critter list: one group per family (the base critter first, then its variants), base game first, then each DLC
+    const fams = oniFams(), gOrder = ['Base game', 'Spaced Out!', 'Frosty Planet', 'Bionic Booster', 'Prehistoric Planet', 'Aquatic Planet'];
+    const famList = Object.values(fams).sort((a, b) => gOrder.indexOf(a.dlc) - gOrder.indexOf(b.dlc) || a.base.name.localeCompare(b.base.name));
+    const critOpts = sel => famList.map(f => '<optgroup label="' + esc(f.base.name + (f.list.length > 1 ? ' and variants' : '') + ' · ' + f.dlc) + '">' + f.list.map(c => '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</optgroup>').join('');
     let h = '<div class="pcards oni-cards">' +
       '<div class="pcard"><small>Critters</small><b>' + p.ranch.count + '</b><em>' + (p.ranch.tiles ? oniN(p.ranch.tiles) + ' tiles of stable space' : '&nbsp;') + '</em></div>' +
       '<div class="pcard"><small>Stables</small><b>' + p.ranch.stables + '</b><em>96 tiles each, 1 feeder and 1 grooming station each</em></div>' +
@@ -11615,7 +11639,8 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       return '<div class="oni-row"><select class="ctl" id="oniC' + i + '" data-onirow="' + i + '" data-onik="c" aria-label="Critter">' + critOpts(r.c) + '</select>' +
         '<input class="ctl oni-n" id="oniN' + i + '" type="number" min="0" max="999" inputmode="numeric" value="' + esc(r.n) + '" data-onirow="' + i + '" data-onik="n" aria-label="How many">' + diets +
         '<button type="button" class="iconbtn" data-onidel="' + i + '" aria-label="Remove">' + I.x + '</button>' +
-        '<span class="hint oni-facts">' + [info.temp ? 'Comfortable ' + info.temp[0] + ' to ' + info.temp[1] + ' °C' : '', info.sp ? info.sp + ' tiles each' : '', info.age ? 'lives ' + info.age + ' cycles' : '', info.fert ? 'egg every ' + oniN(info.fert) + ' cycles groomed' : ''].filter(Boolean).join(' · ') + '</span></div>';
+        '<span class="hint oni-facts">' + [info.temp ? 'Comfortable ' + info.temp[0] + ' to ' + info.temp[1] + ' °C' : '', info.sp ? info.sp + ' tiles each' : '', info.age ? 'lives ' + info.age + ' cycles' : '', info.fert ? 'egg every ' + oniN(info.fert) + ' cycles groomed' : ''].filter(Boolean).join(' · ') +
+        ' <button type="button" class="linkbtn" data-onisel="' + esc(r.c) + '">About</button>' + oniVarChips(r.c) + '</span></div>';
     }).join('');
     const snail = (cfg.rows || []).some(r => r.c === 'slogo' || r.c === 'gildgo');
     h += '<div class="oni-opts"><button type="button" class="chipbtn" data-oniadd="1">' + I.plus + 'Add critter</button>' +
@@ -11649,9 +11674,9 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
     return { title: 'ONI', sub: 'Oxygen Not Included ranch planner', actions: '', html: h };
   }
   function oniPanel(id, p, cfg) {
-    const d = ui.oni.data, x = p.L[id], net = x ? x.m - x.u : 0;
-    const q = ui.oni.q > 0 ? ui.oni.q : x ? (Math.abs(net) > 1e-6 ? Math.abs(net) : x.m || x.u) : 100;
-    const ex = ON.explain(d, id, q), crit = d.crit[id];
+    const d = ui.oni.data, x = p.L[id], net = x ? x.m - x.u : 0, crit = d.crit[id];
+    const q = crit ? 1 : ui.oni.q > 0 ? ui.oni.q : x ? (Math.abs(net) > 1e-6 ? Math.abs(net) : x.m || x.u) : 100;
+    const ex = ON.explain(d, id, q);
     const srcKey = (cfg.src || {})[id], useKey = (cfg.use || {})[id];
     const short = x && net < -1e-6, spare = x && net > 1e-6;
     const optRow = (o, side) => {
@@ -11671,14 +11696,33 @@ a.nurl { color: var(--accent); text-decoration: underline; text-underline-offset
       return shown.map(o => optRow(o, side)).join('') + (xs.length > 8 ? '<button type="button" class="linkbtn" data-oniall="' + (all ? '' : key) + '">' + (all ? 'Show fewer' : 'Show all ' + xs.length) + '</button>' : '');
     };
     const state = x ? '<span class="oni-state">' + [x.m ? 'made ' + oniAmt(x.m, x.unit) : '', x.u ? 'used ' + oniAmt(x.u, x.unit) : '', Math.abs(net) > 1e-6 ? (net > 0 ? oniAmt(net, x.unit) + ' spare' : oniAmt(-net, x.unit) + ' short') : 'balanced'].filter(Boolean).join(' · ') + ' a cycle in your ranch</span>' : '<span class="oni-state">Not in your ranch</span>';
-    const info = crit && crit.sp ? '<p class="hint">' + esc([crit.dlc, 'comfortable ' + crit.temp[0] + ' to ' + crit.temp[1] + ' °C', crit.sp + ' tiles each', 'lives ' + crit.age + ' cycles', crit.fert ? 'egg every ' + crit.fert + ' cycles groomed' : '', crit.inc ? 'hatches in ' + crit.inc + ' cycles (' + crit.inc / 5 + ' with a lullaby)' : ''].filter(Boolean).join(' · ')) + ' <button type="button" class="linkbtn" data-oniaddc="' + esc(id) + '">Add to ranch</button></p>' : '';
+    let info = crit ? '<p class="hint">' + esc([crit.dlc, crit.temp ? 'comfortable ' + crit.temp[0] + ' to ' + crit.temp[1] + ' °C' : '', crit.sp ? crit.sp + ' tiles each' : '', crit.age ? 'lives ' + crit.age + ' cycles' : '', crit.fert ? 'egg every ' + crit.fert + ' cycles groomed' : '', crit.inc ? 'hatches in ' + crit.inc + ' cycles (' + crit.inc / 5 + ' with a lullaby)' : ''].filter(Boolean).join(' · ')) + (ON.critter(d, id).diets.length || ON.critter(d, id).extras.length ? ' <button type="button" class="linkbtn" data-oniaddc="' + esc(id) + '">Add to ranch</button>' : '') + '</p>' : '';
+    if (crit) {
+      const f = oniFams()[crit.fam || id];
+      if (crit.how) info += '<p class="oni-how"><b>How to breed it:</b> ' + esc(crit.how) + '</p>';
+      if (f && f.list.length > 1) info += '<h4>' + (f.base.id === id ? 'Variants' : 'Its family') + '</h4><div class="oni-varlist">' + f.list.filter(x => x.id !== id).map(x => {
+        const diet = [...new Set(x.diets.map(y => y.i.map(z => oniName(z[0])).join(' + ')))].slice(0, 4).join(', ');
+        return '<div class="oni-var">' + oniChip(x.id) + '<small>' + esc(x.info.how || 'The base ' + f.base.name + '; lays the other variants\u2019 eggs too.') + (diet ? ' Eats ' + esc(diet) + '.' : '') + '</small></div>';
+      }).join('') + '</div>';
+    }
+    info = oniDesc(id) + info;
     const tagInfo = ex.members.length ? '<p class="hint">Any of: ' + ex.members.map(m => oniChip(m)).join(' ') + '</p>' : ex.tags.length ? '<p class="hint">Counts as: ' + ex.tags.map(t => esc(oniName(t))).join(', ') + '</p>' : '';
     const heat = xs => xs.filter(o => o.r.m === 'h'), real = xs => xs.filter(o => o.r.m !== 'h');
     const ch = heat(ex.makes).concat(heat(ex.uses));
     return '<div class="oni-card oni-panel" id="oniPanel"><div class="oni-head"><h3>' + esc(ex.name) + '</h3>' + state +
-      '<label class="oni-q">Work it out for <input class="ctl" id="oniQ" type="number" min="0" step="any" value="' + esc(+q.toFixed(3)) + '"> ' + esc((x && x.unit) || 'kg') + ' a cycle</label><button type="button" class="iconbtn" data-oniclose="1" aria-label="Close">' + I.x + '</button></div>' + info + tagInfo +
-      '<div class="oni-cols"><div><h4>How to get it</h4>' + list(real(ex.makes), 'make', 'mk:' + id) + '</div><div><h4>What it turns into</h4>' + list(real(ex.uses), 'use', 'us:' + id) + '</div></div>' +
+      (crit ? '' : '<label class="oni-q">Work it out for <input class="ctl" id="oniQ" type="number" min="0" step="any" value="' + esc(+q.toFixed(3)) + '"> ' + esc((x && x.unit) || 'kg') + ' a cycle</label>') + '<button type="button" class="iconbtn" data-oniclose="1" aria-label="Close">' + I.x + '</button></div>' + info + tagInfo +
+      (crit ? oniCritCols(id, optRow, list, real(ex.uses)) : '<div class="oni-cols"><div><h4>How to get it</h4>' + list(real(ex.makes), 'make', 'mk:' + id) + '</div><div><h4>What it turns into</h4>' + list(real(ex.uses), 'use', 'us:' + id) + '</div></div>') +
       (ch.length ? '<h4>Changes state</h4>' + ch.map(o => optRow(o, 'x')).join('') : '') + '</div>';
+  }
+  // A critter's panel: what one eats and makes a cycle, its egg, and what uses the critter itself (shearing, milking, other critters' diets)
+  function oniCritCols(id, optRow, list, uses) {
+    const d = ui.oni.data, c = ON.critter(d, id);
+    const one = r => ({ i: r.idx, r, src: id, label: c.name, kind: 'critter', note: r.note || '', sc: { k: 1, busy: 1, ins: r.i, outs: r.o } });
+    const rows = c.diets.map(one).concat(c.extras.map(one));
+    const egg = d.k[id + '_egg'] === 'egg' ? id + '_egg' : Object.keys(d.n).find(k => d.k[k] === 'egg' && d.n[k] === c.name + ' Egg');
+    return '<div class="oni-cols"><div><h4>Eats and makes (each, a cycle)</h4>' + (rows.length ? rows.map(o => optRow(o, 'x')).join('') : '<p class="hint">Nothing in the game data.</p>') +
+      (egg ? '<h4>Comes from</h4><div class="oni-flow">' + oniChip(egg) + '<span class="hint">hatch it in an Incubator, or catch a wild one</span></div>' : '') +
+      '</div><div><h4>What uses it</h4>' + list(uses, 'use', 'us:' + id) + '</div></div>';
   }
   function oniLinks() {
     const box = $('#oniChain'), svg = $('#oniLinks'); if (!box || !svg || !ui.oni.data) return;
