@@ -14,6 +14,7 @@ Output (one file, loaded only when the ONI page opens):
         each input/output is [id, amount, unit]; unit kg, u (units), % (of a plant's growth), kcal;
         an output may be [id, null, unit, ratio] = ratio of the mass eaten
   d     id -> the game's own description
+  plant plant id -> {dlc, temp: [°C], grow: cycles, lux (-1 darkness), air (gases, or 'sub:' liquids), kg: pressure range}
   crit  critter id -> {g: game id, dlc, fam: species (variants share it), how: how the variant is bred, sp: space in tiles, age: max age, fert: groomed egg cycles, inc: incubation cycles, temp: [comfortable °C]}
 """
 import json, sys, pathlib
@@ -60,13 +61,33 @@ MORPH = {
   'blum_lumb': 'Lumbs living in Carbon Dioxide lay more Blum Lumb eggs.',
   'gildgo': 'Slogos at 60 to 140 °C body temperature lay more Gildgo eggs.',
 }
+# Growing conditions per plant (game id): [lowest °C, highest °C, cycles to grow, light (lux needed; -1 = needs darkness; 0 = none), air, pressure]
+# air: gases it grows in, or 'sub:' + liquids it must sit in; pressure in kg ('' = any). Game facts, checked against the Oxygen Not Included Wiki (December 2026).
+GROW = {
+  'FlyTrapPlant': [10, 55, 12, 0, '', '0.15-10'], 'FilterPlant': [None, None, None, 0, '', ''], 'Dinofern': [-45, 15, 9, 0, 'Chlorine', '0.5-10'],
+  'DewDripperPlant': [-35, 5, 8, 0, '', '0.25-2'], 'CritterTrapPlant': [-90.15, -0.15, 30, 0, '', 'any'], 'ColdWheat': [-55, 5, 18, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'],
+  'DewPalm': [24, 54, 10, 0, '', '0.15-10'], 'Clam': [25, 45, 8, 0, 'sub:Water, Polluted Water, Brine or Polluted Brine', 'any'],
+  'KelpPlant': [-10, 85, 20, 0, 'sub:Water, Polluted Water, Salt Water, Brine, Phyto Oil, Resin or Fertilizer', 'any'], 'HardSkinBerryPlant': [None, None, 3, 0, '', ''],
+  'ForestTree': [15, 40, 18, 0, '', '0.15-10'], 'GasGrass': [-273.15, 75, 4, 10000, '', ''], 'GardenFoodPlant': [-10, 50, 3, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'],
+  'CarrotPlant': [-55, -14, 9, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'], 'ButterflyPlant': [10, 45, 20, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide, Chlorine', '0.15-10'],
+  'SeaTree': [-25, 125, 3, 0, 'sub:Water, Polluted Water, Salt Water or Brine', '0.15-'], 'BlueGrass': [-80, 0, 2, 0, 'Carbon Dioxide', '0-10'],
+  'BeanPlant': [-25, 0, 21, 0, 'Carbon Dioxide', '0.15-10'], 'BasicSingleHarvestPlant': [10, 30, 3, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'],
+  'BasicFabricPlant': [22, 37, 2, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide', 'any'], 'MushroomPlant': [-45, 125, 7.5, -1, 'Carbon Dioxide', '0.15-10'],
+  'SaltySticksPlant': [10, 40, 16, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'], 'SpiceVine': [35, 85, 8, 0, '', '0.15-10'],
+  'SeaLettuce': [22, 65, 48, 0, 'sub:Water, Salt Water or Brine', ''], 'PrickleFlower': [5, 30, 6, 200, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'],
+  'PlanktonCoral': [0, 100, 4, 0, 'sub:Water, Polluted Water, Salt Water, Brine or Polluted Brine', ''], 'SuperWormPlant': [15, 50, 8, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'],
+  'SpaceTree': [-75, -15, 18, 300, 'Oxygen, Polluted Oxygen, Carbon Dioxide, Snow or vacuum', ''], 'WormPlant': [15, 50, 4, 0, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'],
+  'SaltPlant': [-25, 50, 6, 0, 'Chlorine', ''], 'UrchinPlant': [40, 80, None, 0, 'sub:Brine, Polluted Brine, Salt Water, Polluted Water or Squid Ink', 'any'],
+  'TubeWorm': [50, 110, 8, 0, 'sub:Brine, Polluted Brine or Polluted Water', 'any'], 'SwampLily': [-15, 175, 12, 0, 'Chlorine', '0.15-10'],
+  'SwampHarvestPlant': [10, 30, 26.4, -1, 'Oxygen, Polluted Oxygen, Carbon Dioxide', '0.15-10'],
+}
 DLC = {'EXPANSION1_ID': 'Spaced Out!', 'DLC2_ID': 'Frosty Planet', 'DLC3_ID': 'Bionic Booster', 'DLC4_ID': 'Prehistoric Planet', 'DLC5_ID': 'Aquatic Planet'}
 
 def load(f):
     p = D / (f + '.json')
     return json.loads(p.read_text()) if p.exists() else []
 
-names, kind, tags, crit, desc = {}, {}, {}, {}, {}
+names, kind, tags, crit, desc, plant = {}, {}, {}, {}, {}, {}
 for f, k in [('solids', 'solid'), ('liquids', 'liquid'), ('gases', 'gas'), ('foods', 'food'), ('seeds', 'seed'), ('eggs', 'egg'),
              ('others', 'other'), ('artifacts', 'other'), ('plants', 'plant'), ('buildings', 'building'), ('geysers', 'geyser'),
              ('critters', 'critter'), ('duplicants', 'other'), ('special', 'other')]:
@@ -76,6 +97,17 @@ for f, k in [('solids', 'solid'), ('liquids', 'liquid'), ('gases', 'gas'), ('foo
         if e.get('description') and e['id'] not in desc: desc[e['id']] = e['description'].strip()
         for t in e.get('tags') or []:
             tags.setdefault(t, []).append(e['id'])
+        if k == 'plant':
+            g = GROW.get(e.get('gameId'))
+            dlc = [DLC.get(x, x) for x in e.get('dlc') or []]
+            plant[e['id']] = {'dlc': dlc[0] if dlc else 'Base game'}
+            if g:
+                lo, hi, grow, lux, air, pres = g
+                if lo is not None: plant[e['id']]['temp'] = [lo, hi]
+                if grow: plant[e['id']]['grow'] = grow
+                if lux: plant[e['id']]['lux'] = lux
+                if air: plant[e['id']]['air'] = air
+                if pres: plant[e['id']]['kg'] = pres
         if k == 'critter':
             dlc = [DLC.get(x, x) for x in e.get('dlc') or []]
             r = RANCH.get(e.get('gameId'))
@@ -137,5 +169,5 @@ for e in load('recipes'):
 
 for t in list(tags): tags[t] = sorted(set(tags[t]))
 OUT.parent.mkdir(exist_ok=True)
-OUT.write_text(json.dumps({'v': 1, 'n': names, 'k': kind, 'tags': tags, 'r': R, 'crit': crit, 'd': desc}, separators=(',', ':'), ensure_ascii=False))
+OUT.write_text(json.dumps({'v': 1, 'n': names, 'k': kind, 'tags': tags, 'r': R, 'crit': crit, 'd': desc, 'plant': plant}, separators=(',', ':'), ensure_ascii=False))
 print(OUT, OUT.stat().st_size, 'bytes', len(R), 'recipes', len(crit), 'critters')

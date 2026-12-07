@@ -51,4 +51,23 @@ ok('layout puts brine left of salt left of slogos', () => {
   const { col } = O.layout(p);
   assert.ok(col.brine < col.salt && col.salt < col['c:slogo'] && col['c:slogo'] < col.slogo_molt && col.slogo_molt < col.lime);
 });
+ok('Bammoths: their Plume Squash plants are grown on their own (feed farm)', () => {
+  const p = O.plan(d, { rows: [{ c: 'bammoth', n: 6, d: 1 }] });
+  const farm = p.steps.find(s => s.id === 'plume_squash_plant');
+  assert.ok(farm, 'a Plume Squash farm step'); assert.strictEqual(farm.kind, 'plant'); assert.ok(farm.k > 0);
+  assert.ok(p.L.ethanol && p.L.ethanol.u > 0, 'the farm needs Ethanol');
+  near(p.L.plume_squash_plant.m - p.L.plume_squash_plant.u, 0);
+  const off = O.plan(d, O.resolve(d, { rows: [{ c: 'bammoth', n: 6, d: 1 }], src: { plume_squash_plant: 'none' } }));
+  assert.ok(!off.steps.some(s => s.id === 'plume_squash_plant'));
+});
+ok('a goal: 100 kg of Pearl a cycle from Clampums', () => {
+  const clam = find('clampum', r => r.o[0][0] === 'pearl');
+  const p = O.plan(d, { rows: [], goals: [{ id: 'pearl', q: 100 }], src: { pearl: clam } });
+  const st = p.steps.find(s => s.id === 'clampum'); near(st.k, 100 / 6.25); near(p.L.sand.u, 35 * 100 / 6.25);
+  assert.ok(p.steps.some(s => s.kind === 'goal'));
+});
+ok('plant info: Clampum grows from its seed at 25 to 45 °C', () => {
+  const x = O.plantInfo(d, 'clampum');
+  assert.strictEqual(x.seed, 'clampum_seed'); assert.deepStrictEqual(x.info.temp, [25, 45]); assert.ok(x.yields.length);
+});
 console.log('oni: ' + n + ' passed');
