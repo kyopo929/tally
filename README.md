@@ -19,9 +19,13 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Calendar link: Settings → Show tasks in Outlook or Google. `/feed/<token>.ics` (also `-work`/`-personal`) served by `api/feed.js`; needs `supabase/feed.sql` run once.
 
 ## Copies stay bare bones
-Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending and Korean are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
+Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
 ## December 7, 2026 changes
+- **ONI** under More (original site only, `features: ['oni']` in `api/_cfg.js`, signed in only): an Oxygen Not Included ranch planner. Pick critters (all 61 from the base game and every DLC, grouped by pack), how many, and what they eat. It shows what they eat and make per cycle, stables (96 tiles each), eggs a cycle and replacements, and the production chain as clickable boxes.
+- Click any box, ingredient or building, or type in **Look up anything**: every way to get it (buildings, critters, plants, geysers) and everything it turns into, worked out for the amount your ranch needs or spares (or any amount you type): how many buildings, critters or plants, and what goes in and out. **Use this** adds that step to the chain (e.g. Salt from a Desalinator on Brine, Slogo Molt into Lime at the Rock Crusher), and the new step's own needs show up to follow on.
+- Options: Happy and fed (molts, milk, shearing and groomed eggs need it), and for Slogos/Gildgos the time spent below 100% moisture (Mucin, up to 30 kg a cycle each).
+- The ranch is one synced item (`type:'onicfg'`), so it's the same on every device. Maths in `src/oni.js` (`node tests/oni.test.js`); game data in `oni/data.json`, built by `tools/build_oni.py` from [ONI.guide](https://github.com/robprane/oni-guide)'s export of the game files (MIT License, © 2026 robprane), loaded only when the page opens. To refresh it after a game update: clone that repo and run `python3 tools/build_oni.py path/to/oni-guide/data`.
 - Spending: **Import Emirates NBD statement**, next to Import BofA statement. Choose or drop the account statement PDF from Emirates NBD online banking or the app (a password-protected one asks for its password, which isn't kept). The PDF is read on the device with pdf.js; `TallySpend.parseEnbd` finds the rows by the Date · Description · Debits · Credits · Balance columns on each page.
 - Each line becomes an expense in AED with the shop name tidied ("CARREFOUR MARKET BURJ DAI DX AE" → Carrefour), the shop's own date when the statement shows it, the card (…8938) as Paid with, and id `sp-enbd-<hash>` from the card, approval code and amount, so importing the same or an overlapping statement never doubles up on any device.
 - Duplicates: a line already in Spending from a bank text or typed in by you (`TallySpend.enbdMatch`: same amount, up to 5 days before the bank posted it, same card preferred; cash isn't checked) shows **Duplicate? Already in …**, unticked. A bank text that arrives after its line was imported is skipped too.
@@ -125,6 +129,7 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 `node tests/outlook.test.js` checks reading Outlook's calendar (repeats, exceptions, time zones).
 `node tests/salary.test.js` checks salary history: pay on a given day, raises and last days in the middle of a pay period.
 `node tests/korean.test.js` checks Korean flashcards (reading card lines, scheduling, streaks).
+`node tests/oni.test.js` checks the ONI ranch planner (amounts per cycle, chosen steps, building counts).
 `node tests/spend.test.js` checks reading bank texts and the Spending add box.
 `node tests/msg.test.js` checks reading and sorting texts from the phone (broken JSON, one-time codes, people vs businesses, only SMS accepted).
 
