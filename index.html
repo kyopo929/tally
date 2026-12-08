@@ -3755,7 +3755,7 @@ body.ononi .qa-wrap { display: none; }
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-08T06:09:23Z';
+  const BUILT = '2026-12-08T06:56:36Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -3946,6 +3946,7 @@ body.ononi .qa-wrap { display: none; }
     clearTimeout(STORE.timer); STORE.timer = null;
     const items = [...STORE.queue]; STORE.queue.clear(); if (!items.length) return Promise.resolve();
     let entries; try { entries = items.map(([k, f]) => [k, f()]); } catch (e) { saveFailed(e, items); return Promise.resolve(); }
+    entries.forEach(([k, v]) => { if (k === KEY) STORE.last = { j: v, ver: dataVer, s: S }; }); // Undo reuses this copy instead of making another
     const done = () => { if (STORE.failing) { STORE.failing = false; saveWarn(null); } if (STORE.bc) try { STORE.bc.postMessage({ keys: entries.map(x => x[0]) }); } catch (e) { } };
     if (STORE.off) { // no IndexedDB here: the old way
       try { entries.forEach(([k, v]) => localStorage.setItem(k, v)); done(); } catch (e) { saveFailed(e, items); }
@@ -3983,7 +3984,13 @@ body.ononi .qa-wrap { display: none; }
   let dataVer = 0; // bumped on every save, so caches built from the data know when to rebuild
   function persistLocal() { if (wiping) return; dataVer++; storeLater(KEY, () => JSON.stringify(S)); }
   function save() { persistLocal(); schedulePush(); nativeSchedule(); if (vault.key) reseal(); }
-  function snapshot() { ui.undo = JSON.stringify(S); }
+  // Undo's copy of everything. Copying thousands of items on every tap made the phone lag, so it reuses the copy
+  // that was just saved when nothing has changed since (every change calls save(), which bumps dataVer).
+  function snapshot() {
+    if (STORE.queue.has(KEY)) flushStore();
+    const L = STORE.last;
+    ui.undo = L && L.ver === dataVer && L.s === S ? L.j : JSON.stringify(S);
+  }
 
   /* ---------- model helpers ---------- */
   const listById = id => S.lists.find(l => l.id === id);
@@ -5346,6 +5353,7 @@ body.ononi .qa-wrap { display: none; }
   const lnState = { perm: 'unknown', exact: 'unknown' };
   let lnTimer = null, lnAsked = false, lnOffDone = false, lnTypes = false;
   function lnId(s) { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000 + 1; }
+  let lnSig = { v: null, at: 0 };
   function nativeSchedule() {
     if (!NATIVE_LN) return;
     const off = QUIET && !phoneNotifOn();
@@ -5371,6 +5379,9 @@ body.ononi .qa-wrap { display: none; }
         const keep = list.slice(0, 60), ids = new Set(keep.map(n => n.id));
         // Cancel what's no longer wanted. One whose time has just passed but Android hasn't shown yet (alarms can run
         // a few minutes late) is left alone while its task is still open, so a save on another device can't swallow it.
+        // Same reminders as last time (most saves don't touch them): leave Android's list alone. Rechecked every 10 minutes anyway.
+        const sig = off ? '' : JSON.stringify(keep.map(n => [n.id, +n.schedule.at, n.title, n.body]));
+        if (!off && sig === lnSig.v && now - lnSig.at < 600000) return;
         const pend = await NATIVE_LN.getPending(), drop = [];
         for (const n of (pend && pend.notifications) || []) {
           if (ids.has(n.id)) continue;
@@ -5379,10 +5390,11 @@ body.ononi .qa-wrap { display: none; }
           drop.push({ id: n.id });
         }
         if (drop.length) await NATIVE_LN.cancel({ notifications: drop });
-        if (off) { lnOffDone = true; return; }
+        if (off) { lnOffDone = true; lnSig = { v: null, at: 0 }; return; }
         lnOffDone = false;
         if (keep.length) await NATIVE_LN.schedule({ notifications: keep });
-      } catch (e) { console.warn('native reminders', e); }
+        lnSig = { v: sig, at: now };
+      } catch (e) { lnSig = { v: null, at: 0 }; console.warn('native reminders', e); }
       if (ui.menu && ui.menu.key === 'settings:') renderMenu();
     }, 1500);
   }
@@ -6483,10 +6495,17 @@ body.ononi .qa-wrap { display: none; }
     st.tasks.concat(tr.tasks).forEach(t => m['task:' + t.id] = t);
     return m;
   }
+  // Comparing every item with the account is slow with thousands of items, so once everything matched it isn't redone
+  // until something changes here (dataVer) or the account side changes (pcClean is cleared).
+  let pcClean = null;
+  const pcIsClean = () => !!(pcClean && pcClean.ver === dataVer && pcClean.s === S && pcClean.sh === sync.meta.shadow);
+  const pcMarkClean = () => { pcClean = { ver: dataVer, s: S, sh: sync.meta.shadow }; };
   function pendingChanges() {
+    if (pcIsClean()) return [];
     const cur = itemsOf(S), sh = sync.meta.shadow, out = [];
     for (const k in cur) { const j = ser(cur[k]); if (sh[k] !== j) out.push({ k, j }); }
     for (const k in sh) if (!(k in cur) && sh[k] !== '~') out.push({ k, deleted: true });
+    if (!out.length) pcMarkClean();
     return out;
   }
   function setSync(state, detail) { sync.state = state; sync.detail = detail || ''; if (state === 'synced') setTimeout(uploadPending, 500); const el = $('#syncLine'); if (el) el.innerHTML = syncLineHtml(); }
@@ -6510,8 +6529,10 @@ body.ononi .qa-wrap { display: none; }
     sync.busy = true; setSync('syncing');
     try {
       // First take in anything another device saved meanwhile, so it's merged rather than overwritten
-      applyRemote(await pullRows(sync.meta.lastPull));
-      ch = pendingChanges();
+      const v0 = dataVer, got = await pullRows(sync.meta.lastPull);
+      applyRemote(got);
+      if (got.length || dataVer !== v0) ch = pendingChanges(); // nothing new came in: the list from just now still holds
+      const v1 = dataVer, s1 = S, all = ch.length;
       // A lot deleted at once (more than a quarter of everything) is more likely a problem on this device than a choice: ask first
       const dels = ch.filter(c => c.deleted && !sync.okDel.has(c.k)), total = Object.values(sync.meta.shadow).filter(v => v !== '~').length;
       if (dels.length > 25 && dels.length > total / 4) { ch = ch.filter(c => !dels.includes(c)); if (!sync.asking) setTimeout(() => askBigDelete(dels.map(c => c.k)), 0); }
@@ -6523,6 +6544,7 @@ body.ononi .qa-wrap { display: none; }
         part.forEach(c => { sync.meta.shadow[c.k] = c.deleted ? '~' : c.j; });
         saveSyncMeta();
       }
+      if (ch.length === all && dataVer === v1 && S === s1) pcMarkClean(); // all sent and nothing changed meanwhile
       setSync('synced');
     } catch (err) { setSync(navigator.onLine ? 'error' : 'offline', err.message || String(err)); }
     finally { sync.busy = false; }
@@ -6533,7 +6555,7 @@ body.ononi .qa-wrap { display: none; }
       const choice = await askChoice('Delete ' + keys.length + ' items everywhere?', 'This device is about to delete <b>' + keys.length + '</b> items from your account, and from your other devices. If you didn’t mean to, get them back.',
         [['back', 'Get them back', 'Recommended if you didn’t just delete a lot. Restores them from your account.'], ['yes', 'Yes, delete them everywhere', 'Use this if you just emptied Recently deleted or removed a big list.']]);
       if (choice === 'yes') { keys.forEach(k => sync.okDel.add(k)); schedulePush(); return; }
-      keys.forEach(k => { delete sync.meta.shadow[k]; });
+      keys.forEach(k => { delete sync.meta.shadow[k]; }); pcClean = null;
       sync.meta.lastPull = null; saveSyncMeta();
       applyRemote(await pullRows(null)); toast('Got them back from your account');
     } catch (e) { toast('Couldn’t get them back yet: ' + (e.message || e)); }
@@ -6592,7 +6614,7 @@ body.ononi .qa-wrap { display: none; }
       if (obj) { if (kind === 'task' && prev) obj.remindedFor = prev.remindedFor; const inBin = !!(obj.deletedAt && bin); (inBin ? bin : live).push(obj); (inBin ? m.bin : m.live).set(id, obj); }
       if (kind === 'task' && (!obj || obj.done || obj.deletedAt || (prev && prev.remindedFor && effectiveReminder(prev) === prev.remindedFor && effectiveReminder(obj) !== prev.remindedFor))) { const ai = alarmQueue.indexOf(id); if (ai >= 0) { alarmQueue.splice(ai, 1); setTimeout(renderAlarm, 0); } closeLocalNotif(id); }
       changed = true;
-      sync.meta.shadow[k] = j;
+      sync.meta.shadow[k] = j; pcClean = null;
     }
     if (gone.size) [S.tasks, S.lists, S.groups, S.trash.tasks, S.trash.lists].forEach(a => { if (!a || !a.some(x => gone.has(x))) return; const keep = a.filter(x => !gone.has(x)); a.length = 0; keep.forEach(x => a.push(x)); });
     saveSyncMeta();
@@ -7086,7 +7108,7 @@ body.ononi .qa-wrap { display: none; }
     ui.ko.sort = null; ui.ko.q = q; ui.ko.done = 0; ui.ko.total = q.length; ui.ko.shown = false; ui.ko.tab = 'home';
     renderMain();
   }
-  function koStop() { ui.ko.q = null; ui.ko.sort = null; try { speechSynthesis.cancel(); } catch (e) { } renderSide(); renderMain(); }
+  function koStop() { ui.ko.q = null; ui.ko.sort = null; try { if (NATIVE_TTS) ttsCall('stop'); else speechSynthesis.cancel(); } catch (e) { } renderSide(); renderMain(); }
   const koCur = () => { while (ui.ko.q && ui.ko.q.length && !taskById(ui.ko.q[0].id)) ui.ko.q.shift(); return ui.ko.q && ui.ko.q[0]; };
   function koGrade(g) {
     const cur = koCur(); if (!cur || !ui.ko.shown) return;
@@ -7130,7 +7152,16 @@ body.ononi .qa-wrap { display: none; }
     save(); renderSide(); renderMain(); toast('Marked as known: ' + c.title + '. It won’t come up again', true);
   }
   /* ---- audio: the device's own Korean voices; a male voice when the device has one ---- */
-  const koVoices = () => { try { return speechSynthesis.getVoices().filter(v => /^ko([-_]|$)/i.test(v.lang))  /* ko-KR, not kok (Konkani) */; } catch (e) { return []; } };
+  // In the Android app the in-app browser has no speech, so the app's own TallySpeech plugin speaks (phone's text-to-speech).
+  const IN_APP = (() => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform()); } catch (e) { return false; } })();
+  const NATIVE_TTS = (() => { try { const C = window.Capacitor; return IN_APP && (C.PluginHeaders || []).some(h => h.name === 'TallySpeech'); } catch (e) { return false; } })();
+  function ttsCall(method, opts) { const C = window.Capacitor, P = C.Plugins && C.Plugins.TallySpeech; return P && typeof P[method] === 'function' ? P[method](opts || {}) : C.nativePromise('TallySpeech', method, opts || {}); }
+  const nativeVoices = { list: null, asked: false };
+  function loadNativeVoices() {
+    if (!NATIVE_TTS || nativeVoices.asked) return; nativeVoices.asked = true;
+    ttsCall('voices', { lang: 'ko' }).then(r => { nativeVoices.list = (r && r.voices) || []; if (ui.view === 'korean' && !ui.ko.q) renderMain(); }, () => { nativeVoices.list = []; });
+  }
+  const koVoices = () => { if (IN_APP) { loadNativeVoices(); return nativeVoices.list || []; } try { return speechSynthesis.getVoices().filter(v => /^ko([-_]|$)/i.test(v.lang))  /* ko-KR, not kok (Konkani) */; } catch (e) { return []; } };
   function koVoice() {
     const vs = koVoices(); if (!vs.length) return null;
     let pick = ''; try { pick = localStorage.getItem(KO_VOICE_KEY) || ''; } catch (e) { }
@@ -7150,16 +7181,24 @@ body.ononi .qa-wrap { display: none; }
     return wait;
   }
   function koSpeak(text) {
-    if (!text || !('speechSynthesis' in window)) return;
+    if (!text) return;
+    if (IN_APP) {
+      if (!NATIVE_TTS) { toast('Install the newest Tally app to hear Korean on this phone'); return; }
+      const v = koVoice(); ttsCall('speak', { text, lang: 'ko-KR', voice: v ? v.name : '' }).catch(e => toast(/voice/i.test(e && e.message || '') ? 'No Korean voice on this phone yet. Settings → Text-to-speech → Google (gear) → Install voice data → Korean' : 'Couldn’t play the sound'));
+      return;
+    }
+    if (!('speechSynthesis' in window)) return;
     try {
       speechSynthesis.cancel();
       const go = () => { const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; const v = koVoice(); if (v) u.voice = v; speechSynthesis.speak(u); };
       const wait = koWakeAudio(); clearTimeout(koWake.say); if (wait) koWake.say = setTimeout(go, wait); else go();
     } catch (e) { }
   }
-  const koVoiceLabel = v => v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*-\s*Korean.*$/i, '').replace(/\s*\(Natural\)/, ' (natural)') + (KO_MALE.test(v.name) ? ' · male' : '');
+  const koVoiceLabel = v => IN_APP ? 'Voice ' + v.name.replace(/^ko-kr-x-/i, '').replace(/-(local|network)$/i, '') + (v.network ? ' (needs internet)' : '') : v.name.replace(/^(Microsoft|Google)\s+/, '').replace(/\s*-\s*Korean.*$/i, '').replace(/\s*\(Natural\)/, ' (natural)') + (KO_MALE.test(v.name) ? ' · male' : '');
   function koVoiceHtml() {
     const vs = koVoices(), cur = koVoice();
+    if (IN_APP && !NATIVE_TTS) return '<p class="hint ko-novoice">Install the newest Tally app to hear Korean on this phone.</p>';
+    if (IN_APP && !nativeVoices.list) return '';
     if (!vs.length) return '<p class="hint ko-novoice">This device has no Korean voice, so cards are silent. On a Windows computer, Edge has a male Korean voice built in (InJoon). In Chrome: Windows Settings → Time &amp; language → Speech → Add voices → Korean. On Android: Settings → Text-to-speech → Google → Korean.</p>';
     return '<label class="ko-chk">Voice <select class="ctl" id="koVoice">' + vs.map(v => '<option value="' + esc(v.name) + '"' + (cur && v.name === cur.name ? ' selected' : '') + '>' + esc(koVoiceLabel(v)) + '</option>').join('') + '</select><button type="button" class="linkbtn" data-kosay="안녕하세요, 반가워요.">Test</button></label>' +
       (vs.some(v => KO_MALE.test(v.name)) ? '' : '<span class="hint">' + (IS_ANDROID ? 'For a male voice, pick one in Android’s settings: Settings → search “Text-to-speech” → Google (the gear) → Install voice data → Korean, then choose a voice. Tally then uses it.' : 'No male Korean voice on this device. Open Tally in Microsoft Edge for one (InJoon).') + '</span>');
