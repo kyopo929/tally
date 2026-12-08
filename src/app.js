@@ -3310,8 +3310,18 @@
       // the other direction waits for another day, so the two sides of one card never meet in the same day (Anki's "bury siblings")
       if ((k.rev || cfg.rev) && k.s && k.s.reps && !one) { if (K.isDue(k.s2, T)) due.push({ id: c.id, dir: 2 }); else if (K.isNewCard(k.s2)) fresh.push({ id: c.id, dir: 2 }); }
     }
+    // "New cards from" (cfg.focus, a pack's name): that pack's new cards come first, the rest after it runs out
+    if (cfg.focus) { const srcOf = x => ((taskById(x.id) || {}).ko || {}).src || ''; const a = fresh.filter(x => srcOf(x) === cfg.focus), b = fresh.filter(x => srcOf(x) !== cfg.focus); fresh.length = 0; fresh.push(...a, ...b); }
     const left = Math.max(0, cfg.newPerDay - ((cfg.log[T] || {}).n || 0));
     return { due, fresh: fresh.slice(0, left), freshAll: fresh.length, freshList: fresh };
+  }
+  // Which pack new cards come from: every pack (or source) with cards you haven't seen yet, biggest first
+  function koFocusHtml(cfg) {
+    const n = {}; koCards().forEach(c => { const k = c.ko || {}; if (!k.known && !k.aside && K.isNewCard(k.s)) { const s = k.src || ''; n[s] = (n[s] || 0) + 1; } });
+    const srcs = Object.keys(n).filter(Boolean).sort((a, b) => n[b] - n[a]);
+    if (cfg.focus && !srcs.includes(cfg.focus)) srcs.unshift(cfg.focus);
+    return '<label class="ko-chk">New cards from <select class="ctl" data-kocfg="focus"><option value=""' + (cfg.focus ? '' : ' selected') + '>Everything, in the order added</option>' +
+      srcs.map(s => '<option value="' + esc(s) + '"' + (cfg.focus === s ? ' selected' : '') + '>' + esc(s) + ' (' + (n[s] || 0).toLocaleString() + ' new)</option>').join('') + '</select></label>';
   }
   const koCount = () => { if (!koOn()) return 0; const t = koToday(); return t.due.length + t.fresh.length; };
   function koStart() {
@@ -3526,7 +3536,7 @@
     if (toSort || blank) h += '<div class="ko-tools">' +
       (toSort ? '<div class="ko-tool"><div><b>Quick sort</b><span>' + toSort.toLocaleString() + ' new word' + (toSort === 1 ? '' : 's') + ' you haven’t seen yet. Mark the ones you already know so reviews only hold real gaps. About 2 seconds a word.</span></div><button type="button" class="chipbtn solid" data-kosort="1">Sort words</button></div>' : '') +
       (blank ? '<div class="ko-tool"><div><b>' + blank + ' card' + (blank === 1 ? '' : 's') + ' without a meaning</b><span>Copy them, paste into a chat with Claude, then paste the answer back.</span></div><button type="button" class="chipbtn" data-komeancopy="1">Copy for Claude</button><button type="button" class="chipbtn" data-komeanpaste="1">Paste meanings</button></div>' : '') + '</div>';
-    h += '<div class="ko-opts">' + koVoiceHtml() + '<label class="ko-chk">New cards a day <select class="ctl" data-kocfg="newPerDay">' + [5, 10, 15, 20, 30, 50].map(x => '<option' + (cfg.newPerDay === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><label class="ko-chk">Directions <select class="ctl" data-kocfg="rev"><option value=""' + (cfg.rev ? '' : ' selected') + '>Korean → English</option><option value="1"' + (cfg.rev ? ' selected' : '') + '>Both ways (English → Korean once a card is learned)</option></select></label><button type="button" class="linkbtn ko-reset" data-koreset-all="1">Reset progress…</button></div>';
+    h += '<div class="ko-opts">' + koVoiceHtml() + koFocusHtml(cfg) + '<label class="ko-chk">New cards a day <select class="ctl" data-kocfg="newPerDay">' + [5, 10, 15, 20, 30, 50].map(x => '<option' + (cfg.newPerDay === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><label class="ko-chk">Directions <select class="ctl" data-kocfg="rev"><option value=""' + (cfg.rev ? '' : ' selected') + '>Korean → English</option><option value="1"' + (cfg.rev ? ' selected' : '') + '>Both ways (English → Korean once a card is learned)</option></select></label><button type="button" class="linkbtn ko-reset" data-koreset-all="1">Reset progress…</button></div>';
     if (koPacksLeft(have).length) h += '<div class="section-head">Word packs</div>' + koPackHtml(have);
     h += '<div class="section-head">Your own words</div><div class="ko-tip"><p><b>From YouTube, for free:</b> under a video click <b>…more</b> → <b>Show transcript</b>, select it all and copy, then <button type="button" class="linkbtn" data-kotr="1">paste the transcript</button>. Tap the lines you didn’t understand and they become cards. Subtitle files (.srt, .vtt) work too.</p>' +
       (isPhone() ? '' : '<div class="ko-bm"><p><b>From Netflix, one click:</b> drag this button to your bookmarks bar (Ctrl+Shift+B shows the bar): <a class="ko-bmbtn" href="' + esc(koBookmarklet()) + '" data-kobm="1" title="Drag me to your bookmarks bar">+ Tally</a> <button type="button" class="linkbtn" data-kobmcopy="1">or copy it</button></p>' +
@@ -3957,7 +3967,8 @@
       if (e.target.id === 'koSortSrc') { ui.ko.sortSrc = e.target.value; save(); koSortStart(); return; }
       if (e.target.id === 'koVoice') { try { localStorage.setItem(KO_VOICE_KEY, e.target.value); } catch (x) { } koSpeak('안녕하세요, 반가워요.'); return; }
       const k = e.target.dataset && e.target.dataset.kocfg; if (!k) return;
-      koSetCfg({ [k]: k === 'rev' ? !!e.target.value : Number(e.target.value) }); save(); renderSide(); renderMain();
+      koSetCfg({ [k]: k === 'rev' ? !!e.target.value : k === 'focus' ? e.target.value : Number(e.target.value) }); save(); renderSide(); renderMain();
+      if (k === 'focus') toast(e.target.value ? 'New cards now come from ' + e.target.value + ' first' : 'New cards come in the order you added them');
       if (k === 'rev' && e.target.value) toast('Cards you’ve learned now also come up English → Korean');
     });
     $('#sheet').addEventListener('click', e => {
