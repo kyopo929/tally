@@ -1288,6 +1288,7 @@
     $('#content').innerHTML = html;
     if (keepId) { const n = document.getElementById(keepId); if (n) { n.focus({ preventScroll: true }); if (caret) try { n.setSelectionRange(caret[0], caret[1]); } catch (e) { } } }
     if (v === 'oni' && !ui.search) requestAnimationFrame(oniLinks);
+    if (v === 'invest' && !ui.search && IV_ON) requestAnimationFrame(ivDraw);
     $('#content').classList.toggle('calview', v === 'calendar' && !ui.search);
     const onNotes = (paperView(v) || v === 'journal' || v === 'jlink') && !ui.search; if (v !== 'docs') ui.docSel = null;
     document.body.classList.toggle('onpay', v === 'payments' && !ui.search);
@@ -8316,6 +8317,7 @@
       } catch (e) { }
     }
     iv.loading = false; iv.at = Date.now(); iv.err = !got;
+    if (got) ivRecord();
     if (ui.view === 'invest') renderMain();
   }
   function renderInvest() {
@@ -8335,18 +8337,116 @@
       '<div class="pcard"><small>Unrealized gain/loss</small><b class="' + ivCls(v.gain).trim() + '">' + esc(ivMoney(v.gain, true)) + '</b><em class="' + ivCls(v.gain).trim() + '">' + esc(ivPct(v.gainPct)) + (v.cost ? ' on ' + esc(ivMoney(v.cost)) + ' cost' : '') + '</em></div>' +
       '<div class="pcard"><small>Today</small><b class="' + ivCls(v.day).trim() + '">' + (v.day == null ? '–' : esc(ivMoney(v.day, true))) + '</b><em class="' + ivCls(v.day).trim() + '">' + (v.day == null ? (iv.loading ? 'getting prices…' : iv.err ? 'couldn’t get prices' : '&nbsp;') : esc(ivPct(v.dayPct))) + '</em></div></div>';
     const rows = v.rows.slice().sort((x, y) => (y.val || 0) - (x.val || 0));
+    h += ivChartsHtml(a, v, rows);
     h += '<div class="sp-day"><div class="sp-dayhead"><span>Holdings (' + rows.length + ')</span><span>Value · gain/loss</span></div>' +
       rows.map(r => '<button type="button" class="sp-row iv-row" data-ivedit="' + esc(r.sym) + '"><span class="iv-sym">' + esc(r.sym) + '</span><span class="sp-what"><b>' + esc(r.desc || r.sym) + '</b><small>' + esc(ivQty(r.qty)) + ' share' + (r.qty === 1 ? '' : 's') + (r.price != null ? ' × ' + esc(ivMoney(r.price)) : '') + (r.weight != null ? ' · ' + r.weight.toFixed(1) + '%' : '') +
         (r.day != null ? ' · <span class="' + ivCls(r.day).trim() + '">today ' + esc(ivMoney(r.day, true)) + '</span>' : r.price == null ? ' · no price yet' : r.stale && iv.at ? ' · price from the file' : '') + '</small></span>' +
         '<span class="sp-amt iv-amt">' + esc(ivMoney(r.val)) + '<small class="' + ivCls(r.gain).trim() + '">' + (r.gain == null ? (r.val == null ? '' : 'no cost basis') : esc(ivMoney(r.gain, true)) + ' (' + esc(ivPct(r.gainPct)) + ')') + '</small></span></button>').join('') +
       (v.cash ? '<div class="sp-row iv-row iv-cash"><span class="iv-sym">$</span><span class="sp-what"><b>Cash</b><small>Cash & money market</small></span><span class="sp-amt iv-amt">' + esc(ivMoney(v.cash)) + '</span></div>' : '') + '</div>';
     h += '<div class="sp-addrow iv-addrow"><input class="ctl" id="ivSym" placeholder="Ticker" autocomplete="off" autocapitalize="characters"><input class="ctl" id="ivQty" type="number" inputmode="decimal" step="any" min="0" placeholder="Shares"><input class="ctl" id="ivCost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cost basis, total ($)"><button type="button" class="chipbtn solid" data-ivadd="1">' + I.plus + 'Add</button></div>';
-    const hist = (a.hist || []).slice(-6);
     h += '<p class="hint iv-foot">' + (a.asOf ? 'Shares and cost basis from Schwab, ' + esc(ivDay(a.asOf)) + '. ' : '') + 'After you buy or sell, export Positions again and import it; it replaces this account’s holdings. ' +
       'Prices are public quotes, about 15 minutes behind' + (state ? ' (' + esc(state) + ')' : '') + '. Gain/loss doesn’t include dividends you took as cash.</p>';
-    if (hist.length > 1) h += '<div class="sp-day"><div class="sp-dayhead"><span>At each import</span><span>Value · gain/loss</span></div>' + hist.slice().reverse().map(x => '<div class="sp-row iv-hist"><span class="sp-what"><b>' + esc(ivDay(x.d)) + '</b></span><span class="sp-amt iv-amt">' + esc(ivMoney(x.total)) + (x.cost ? '<small class="' + ivCls(x.total - (x.cash || 0) - x.cost).trim() + '">' + esc(ivMoney(x.total - (x.cash || 0) - x.cost, true)) + '</small>' : '') + '</span></div>').join('') + '</div>';
     if (!iv.at && !iv.loading) setTimeout(() => ivPrices(), 0);
     return { title: 'Investments', sub: a.title, actions: '', html: h };
+  }
+
+  /* ---- Charts: value over time, allocation, gain/loss by holding ----
+     Value over time = today's shares × each day's closing price (+ today's cash), from /api/stocks?h=<range>.
+     Tally also records the real value once a day while prices load (a.hist, synced), shown as dots: real history that builds up. */
+  const IV_RANGES = [['1mo', '1M'], ['3mo', '3M'], ['6mo', '6M'], ['ytd', 'YTD'], ['1y', '1Y'], ['5y', '5Y']];
+  function ivRecord() { // today's value for each account whose prices are all live; at most one write an hour
+    const T = todayISO(); let ch = false;
+    ivAccts().forEach(a => {
+      if (!(a.positions || []).length) return;
+      const v = IV.value(a.positions, (ui.iv || {}).quotes, a.cash || 0); if (!v.allLive) return;
+      const hist = (a.hist || []).slice(), i = hist.findIndex(x => x.d === T), row = { d: T, total: Math.round(v.total * 100) / 100, cost: Math.round(v.cost * 100) / 100, cash: a.cash || 0 };
+      if (i >= 0 && (Math.abs(hist[i].total - row.total) < 1 || Date.now() - (a.histAt || 0) < 3600000)) return;
+      if (i >= 0) hist[i] = row; else hist.push(row);
+      a.hist = hist.sort((x, y) => x.d.localeCompare(y.d)).slice(-2000); a.histAt = Date.now(); ch = true;
+    });
+    if (ch) save();
+  }
+  async function ivLoadHist(range) {
+    const iv = ui.iv || (ui.iv = { quotes: {}, at: 0 }); iv.hist = iv.hist || {};
+    const a = ivCur(); if (!a) return;
+    const syms = (a.positions || []).map(p => p.sym).filter(x => /^[A-Z0-9.^=-]{1,12}$/.test(x)), key = range + ':' + syms.slice().sort().join(',');
+    if (!syms.length || iv.hist[key]) return;
+    iv.hist[key] = { loading: true };
+    const out = {};
+    for (let i = 0; i < syms.length; i += 12) {
+      try { const r = await fetch('/api/stocks?h=' + range + '&s=' + encodeURIComponent(syms.slice(i, i + 12).join(',')), { cache: 'no-store' }); const j = r.ok ? await r.json() : null; if (j && j.hist) Object.assign(out, j.hist); } catch (e) { }
+    }
+    iv.hist[key] = { data: out, err: !Object.keys(out).length };
+    if (ui.view === 'invest') ivDraw();
+  }
+  function ivChartsHtml(a, v, rows) {
+    const range = ui.ivRange || '1y';
+    let h = '<div class="iv-card"><div class="iv-chead"><b>Value over time</b><span class="iv-ranges" role="group" aria-label="Time range">' + IV_RANGES.map(([k, l]) => '<button type="button" class="iv-rng" data-ivrange="' + k + '" aria-pressed="' + (k === range) + '">' + l + '</button>').join('') + '</span></div>' +
+      '<div id="ivChart" class="iv-chart" aria-label="Value over time"></div>' +
+      '<p class="iv-cap">The line is what today’s shares were worth each day. Shares you bought or sold along the way aren’t in it. Dots are values Tally recorded on days you opened this page.</p></div>';
+    const held = rows.filter(r => (r.val || 0) > 0), total = v.total || 1;
+    // Allocation: one 100% bar, holdings biggest first in the fixed color order; past 7, the rest fold into Other
+    let parts = held.slice(0, held.length > 8 ? 7 : 8).map((r, i) => ({ name: r.sym, val: r.val, c: i + 1 }));
+    if (held.length > 8) parts.push({ name: 'Other', val: held.slice(7).reduce((x, r) => x + r.val, 0), c: 0 });
+    if (v.cash > 0.005) parts.push({ name: 'Cash', val: v.cash, c: 0, cash: true });
+    const pct = x => x / total * 100;
+    h += '<div class="iv-two"><div class="iv-card"><div class="iv-chead"><b>Allocation</b></div><div class="iv-alloc">' +
+      parts.map(p => '<span class="iv-seg" style="flex-basis:' + pct(p.val).toFixed(3) + '%;background:' + (p.c ? 'var(--iv-c' + p.c + ')' : 'var(--iv-other)') + '" title="' + esc(p.name + ': ' + ivMoney(p.val) + ' (' + pct(p.val).toFixed(1) + '%)') + '"></span>').join('') + '</div>' +
+      '<div class="iv-legend">' + parts.map(p => '<div class="iv-leg"><i style="background:' + (p.c ? 'var(--iv-c' + p.c + ')' : 'var(--iv-other)') + '"></i><span>' + esc(p.name) + '</span><b>' + pct(p.val).toFixed(1) + '%</b><em>' + esc(ivMoney(p.val)) + '</em></div>').join('') + '</div></div>';
+    // Gain/loss by holding: bars from a zero line, gains right (blue), losses left (red), each labeled with its sign
+    const gl = rows.filter(r => r.gain != null).sort((x, y) => y.gain - x.gain), mx = Math.max(1, ...gl.map(r => Math.abs(r.gain)));
+    h += '<div class="iv-card"><div class="iv-chead"><b>Gain/loss by holding</b><span class="iv-sub">unrealized</span></div>' + (gl.length ? '<div class="iv-gl">' + gl.map(r => {
+      const w = Math.abs(r.gain) / mx * 50, up = r.gain >= 0;
+      return '<div class="iv-glrow" title="' + esc(r.sym + ': ' + ivMoney(r.gain, true) + ' (' + ivPct(r.gainPct) + ') on ' + ivMoney(r.cost) + ' cost') + '"><span class="iv-glsym">' + esc(r.sym) + '</span><span class="iv-gltrack"><span class="iv-glbar ' + (up ? 'up' : 'down') + '" style="' + (up ? 'left:50%' : 'right:50%') + ';width:' + w.toFixed(2) + '%"></span></span><span class="iv-glval">' + esc(ivMoney(r.gain, true)) + '<small>' + esc(ivPct(r.gainPct)) + '</small></span></div>';
+    }).join('') + '</div>' : '<p class="hint">Add cost basis to see gain/loss.</p>') + '</div></div>';
+    return h;
+  }
+  // Draws the value chart at the box's real width (so the text stays readable on a phone), with a crosshair and tooltip
+  function ivDraw() {
+    const box = $('#ivChart'), a = ivCur(); if (!box || !a) return;
+    const range = ui.ivRange || '1y', iv = ui.iv || {}, syms = (a.positions || []).map(p => p.sym).sort().join(','), got = (iv.hist || {})[range + ':' + syms];
+    if (!got) { box.innerHTML = '<div class="iv-cmsg">Getting prices…</div>'; ivLoadHist(range); return; }
+    if (got.loading) { box.innerHTML = '<div class="iv-cmsg">Getting prices…</div>'; return; }
+    if (got.err) { box.innerHTML = '<div class="iv-cmsg">Couldn’t get past prices. <button type="button" class="linkbtn" data-ivhretry="1">Try again</button></div>'; return; }
+    const { points, missing } = IV.series(a.positions, a.cash || 0, got.data);
+    if (points.length < 2) { box.innerHTML = '<div class="iv-cmsg">Not enough price history for this range.</div>'; return; }
+    // Today's live value as the last point, so the line ends where the cards are
+    const v = IV.value(a.positions.filter(p => !missing.includes(p.sym)), iv.quotes, a.cash || 0), T = todayISO();
+    if (v.allLive) { if (points[points.length - 1].d === T) points[points.length - 1].v = v.total; else points.push({ d: T, v: v.total }); }
+    const first = points[0].d, rec = (a.hist || []).filter(x => x.d >= first && x.d <= T && !missing.length);
+    const cost = missing.length ? null : v.cost + (a.cash || 0);
+    const W = Math.max(280, box.clientWidth), H = W < 500 ? 200 : 240, padL = 8, padR = W < 500 ? 8 : 12, padT = 14, padB = 26;
+    const vals = points.map(p => p.v).concat(rec.map(x => x.total), cost != null ? [cost] : []);
+    const k = IV.ticks(Math.min(...vals), Math.max(...vals), 4), lo = k.lo, hi = k.hi;
+    const fmtAx = x => '$' + (hi >= 1e6 ? (x / 1e6).toFixed(x % 1e6 ? 1 : 0) + 'M' : hi >= 1e4 ? Math.round(x / 1000) + 'k' : x.toLocaleString('en-US'));
+    const axW = Math.max(...k.ticks.map(t => fmtAx(t).length)) * 7 + 6, x0 = padL + axW, x1 = W - padR, y0 = padT, y1 = H - padB;
+    const t0 = Date.parse(first), tN = Date.parse(points[points.length - 1].d), X = d => x0 + (tN > t0 ? (Date.parse(d) - t0) / (tN - t0) : 0) * (x1 - x0), Y = val => y1 - (val - lo) / (hi - lo) * (y1 - y0);
+    const path = points.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(p.v).toFixed(1)).join('');
+    // x labels: about one every 110px, at month (or year) starts
+    const nX = Math.max(2, Math.floor((x1 - x0) / 110)), spanDays = (tN - t0) / 864e5, xl = [];
+    const fmtX = d => { const t = new Date(d + 'T12:00:00'); return spanDays > 400 ? String(t.getFullYear()) : spanDays > 70 ? t.toLocaleDateString('en-US', { month: 'short' }) + (t.getMonth() === 0 ? ' ' + t.getFullYear() : '') : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
+    for (let i = 0; i < nX; i++) { const p = points[Math.round(i / (nX - 1) * (points.length - 1))]; if (!xl.some(q => q.d === p.d)) xl.push(p); }
+    let svg = '<svg style="width:' + W + 'px;height:' + H + 'px" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Value from ' + esc(ivDay(first)) + ' to today">';
+    k.ticks.forEach(t => { const y = Y(t).toFixed(1); svg += '<line class="iv-grid" x1="' + x0 + '" x2="' + x1 + '" y1="' + y + '" y2="' + y + '"/><text class="iv-ax" x="' + (x0 - 6) + '" y="' + y + '" text-anchor="end" dominant-baseline="middle">' + fmtAx(t) + '</text>'; });
+    xl.forEach((p, i) => { svg += '<text class="iv-ax" x="' + X(p.d).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (i === 0 ? 'start' : i === xl.length - 1 ? 'end' : 'middle') + '">' + esc(fmtX(p.d)) + '</text>'; });
+    if (cost != null && cost >= lo && cost <= hi) svg += '<line class="iv-cost" x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(cost).toFixed(1) + '" y2="' + Y(cost).toFixed(1) + '"/><text class="iv-costlbl" x="' + (x0 + 4) + '" y="' + (Y(cost) - 5).toFixed(1) + '">What you paid ' + esc(ivMoney(cost)) + '</text>';
+    svg += '<path class="iv-line" d="' + path + '"/>';
+    rec.forEach(x => { svg += '<circle class="iv-dot" cx="' + X(x.d).toFixed(1) + '" cy="' + Y(x.total).toFixed(1) + '" r="4"/>'; });
+    svg += '<line class="iv-xh" id="ivXh" x1="0" x2="0" y1="' + y0 + '" y2="' + y1 + '" visibility="hidden"/><circle class="iv-xdot" id="ivXd" r="4" visibility="hidden"/>';
+    svg += '<rect x="' + x0 + '" y="0" width="' + (x1 - x0) + '" height="' + H + '" fill="transparent" id="ivHit"/></svg>';
+    const chg = points[points.length - 1].v - points[0].v, chgPct = points[0].v ? chg / points[0].v * 100 : null;
+    box.innerHTML = '<div class="iv-csum"><span class="' + ivCls(chg).trim() + '">' + esc(ivMoney(chg, true)) + ' (' + esc(ivPct(chgPct)) + ')</span> since ' + esc(ivDay(first)) + (missing.length ? ' · leaves out ' + esc(missing.join(', ')) + ' (no price history)' : '') + '</div>' + svg + '<div class="iv-tip" id="ivTip" hidden></div>';
+    const hit = $('#ivHit'), tip = $('#ivTip'), xh = $('#ivXh'), xd = $('#ivXd');
+    const show = e => {
+      const r = hit.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * (x1 - x0) + x0;
+      let best = 0, bd = 1e9; points.forEach((p, i) => { const dd = Math.abs(X(p.d) - px); if (dd < bd) { bd = dd; best = i; } });
+      const p = points[best], cx = X(p.d), cy = Y(p.v), r2 = rec.find(x => x.d === p.d);
+      xh.setAttribute('x1', cx); xh.setAttribute('x2', cx); xh.setAttribute('visibility', 'visible'); xd.setAttribute('cx', cx); xd.setAttribute('cy', cy); xd.setAttribute('visibility', 'visible');
+      tip.innerHTML = '<b>' + esc(new Date(p.d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</b><span>Value <b>' + esc(ivMoney(p.v)) + '</b></span>' + (cost != null ? '<span>Gain/loss <b>' + esc(ivMoney(p.v - cost, true)) + '</b></span>' : '') + (r2 ? '<span>Recorded <b>' + esc(ivMoney(r2.total)) + '</b></span>' : '');
+      tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.min(Math.max(0, cx - tw / 2), W - tw) + 'px'; tip.style.top = Math.max(0, cy - tip.offsetHeight - 14 + 22) + 'px';
+    };
+    const hide = () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); xd.setAttribute('visibility', 'hidden'); };
+    hit.addEventListener('pointermove', show); hit.addEventListener('pointerdown', show); hit.addEventListener('pointerleave', hide);
   }
   function ivEnsure() { return ivCur() || newTask({ type: 'invacct', title: 'Schwab', key: '', positions: [], cash: 0, hist: [] }); }
   function ivAdd() {
@@ -8430,7 +8530,7 @@
           const a = p.into || newTask({ type: 'invacct', title: p.x.name, key: p.x.name, positions: [], cash: 0, hist: [] });
           a.key = p.x.name; a.positions = p.x.positions; a.cash = p.x.cash; a.asOf = p.x.asOf || todayISO(); a.updatedAt = Date.now();
           const hist = (a.hist || []).filter(x => x.d !== a.asOf).concat([{ d: a.asOf, total: Math.round(p.v.total * 100) / 100, cost: Math.round(p.v.cost * 100) / 100, cash: p.x.cash }]).sort((x, y) => x.d.localeCompare(y.d));
-          a.hist = hist.slice(-60); last = a;
+          a.hist = hist.slice(-2000); last = a;
         });
         if (last) ui.ivAcct = last.id;
         closeSheet(); save(); render(); ivPrices(true); toast(plan.some(p => p.into) ? 'Updated from Schwab' : 'Added from Schwab', true);
@@ -8446,11 +8546,14 @@
       const ed = e.target.closest('[data-ivedit]'); if (ed) { openIvEdit(ed.dataset.ivedit); return; }
       if (e.target.closest('[data-ivimport]')) { openIvImport(); return; }
       if (e.target.closest('[data-ivrefresh]')) { ivPrices(true); return; }
+      const rg = e.target.closest('[data-ivrange]'); if (rg) { ui.ivRange = rg.dataset.ivrange; renderMain(); return; }
+      if (e.target.closest('[data-ivhretry]')) { const iv = ui.iv || {}; iv.hist = {}; ivDraw(); return; }
       if (e.target.closest('[data-ivacctedit]')) { openIvAcct(); return; }
       if (e.target.closest('[data-ivadd]')) { ivAdd(); return; }
       if (e.target.closest('[data-ivnew]')) { ivEnsure(); save(); renderMain(); setTimeout(() => { const f = $('#ivSym'); if (f) f.focus(); }, 30); return; }
     });
     c.addEventListener('keydown', e => { if (ui.view === 'invest' && e.key === 'Enter' && e.target.closest('.iv-addrow')) { e.preventDefault(); ivAdd(); } });
+    try { let w = 0; new ResizeObserver(() => { const b = $('#ivChart'); if (ui.view === 'invest' && b && Math.abs(b.clientWidth - w) > 4) { w = b.clientWidth; ivDraw(); } }).observe(c); } catch (e) { }
     // Prices again every 5 minutes while the page is open and the window is in front
     setInterval(() => { if (ui.view === 'invest' && !document.hidden) ivPrices(); }, 300000);
   }
