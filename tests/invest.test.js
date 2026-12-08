@@ -81,4 +81,18 @@ t('a holding typed in by hand without cost basis', () => {
   assert.strictEqual(v.rows[0].val, 30); assert.strictEqual(v.rows[0].gain, null);
   assert.strictEqual(v.cost, 0); assert.strictEqual(v.gainPct, null);
 });
+t('value over time: carries a missing day forward, starts when every ticker has a price', () => {
+  const D = s => Date.parse(s + 'T20:00:00Z') / 1000;
+  const r = IV.series([{ sym: 'AAA', qty: 2 }, { sym: 'BBB', qty: 10 }, { sym: 'ZZZ', qty: 1 }], 5, {
+    AAA: [[D('2026-01-02'), 10], [D('2026-01-05'), 11], [D('2026-01-06'), 12]],
+    BBB: [[D('2026-01-05'), 1], [D('2026-01-07'), 2]]
+  });
+  assert.deepStrictEqual(r.missing, ['ZZZ']);
+  assert.deepStrictEqual(r.points, [{ d: '2026-01-05', v: 2 * 11 + 10 + 5 }, { d: '2026-01-06', v: 24 + 10 + 5 }, { d: '2026-01-07', v: 24 + 20 + 5 }]);
+  assert.deepStrictEqual(IV.series([], 0, {}).points, []);
+});
+t('axis ticks are round numbers', () => {
+  const k = IV.ticks(101234, 117890, 4);
+  assert.strictEqual(k.step, 5000); assert.deepStrictEqual(k.ticks, [100000, 105000, 110000, 115000, 120000]); assert.strictEqual(k.lo, 100000); assert.strictEqual(k.hi, 120000);
+});
 console.log('invest: ' + n + ' passed');

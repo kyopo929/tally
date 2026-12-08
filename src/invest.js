@@ -91,6 +91,33 @@
     return { rows, invested, cash: cash || 0, total, cost, gain, gainPct: cost ? gain / cost * 100 : null, day: dayRows.length ? day : null, dayPct: dayRows.length && dayBase ? day / dayBase * 100 : null, live: rows.some(r => r.live), allLive: rows.length > 0 && rows.every(r => r.live) };
   }
 
-  const api = { parseSchwab, value, num, cells, isoDay };
+  /* series(positions, cash, hist) → [{ d: 'YYYY-MM-DD', v }]: what today's shares (plus today's cash) were worth on each trading day.
+     hist: { SYM: [[unix seconds, close], …] } from /api/stocks?h=…. A day a ticker didn't trade keeps its last close; the line starts
+     once every ticker has a price. Holdings with no history are left out (missing lists them). */
+  function series(positions, cash, hist) {
+    hist = hist || {};
+    const ps = (positions || []).filter(p => hist[p.sym] && hist[p.sym].length), missing = (positions || []).filter(p => !(hist[p.sym] && hist[p.sym].length)).map(p => p.sym);
+    if (!ps.length) return { points: [], missing };
+    const day = t => new Date(t * 1000).toISOString().slice(0, 10);
+    const per = ps.map(p => { const m = new Map(); hist[p.sym].forEach(([t, c]) => m.set(day(t), c)); return m; });
+    const days = [...new Set(per.flatMap(m => [...m.keys()]))].sort();
+    const last = ps.map(() => null), points = [];
+    days.forEach(d => {
+      per.forEach((m, i) => { if (m.has(d)) last[i] = m.get(d); });
+      if (last.some(x => x == null)) return;
+      points.push({ d, v: Math.round((ps.reduce((a, p, i) => a + p.qty * last[i], 0) + (cash || 0)) * 100) / 100 });
+    });
+    return { points, missing };
+  }
+  // Round numbers for a y axis: about n steps from lo to hi
+  function ticks(lo, hi, n) {
+    if (!(hi > lo)) { hi = lo + 1; }
+    const raw = (hi - lo) / (n || 4), mag = Math.pow(10, Math.floor(Math.log10(raw))), step = [1, 2, 2.5, 5, 10].map(x => x * mag).find(x => x >= raw);
+    const a = Math.floor(lo / step) * step, b = Math.ceil(hi / step) * step, out = [];
+    for (let v = a; v <= b + step * 1e-6; v += step) out.push(Math.round(v * 1e6) / 1e6);
+    return { step, ticks: out, lo: a, hi: b };
+  }
+
+  const api = { parseSchwab, value, series, ticks, num, cells, isoDay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyInvest = api;
 })(typeof window !== 'undefined' ? window : globalThis);
