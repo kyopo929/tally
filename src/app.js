@@ -8422,15 +8422,13 @@
     const axW = Math.max(...k.ticks.map(t => fmtAx(t).length)) * 7 + 6, x0 = padL + axW, x1 = W - padR, y0 = padT, y1 = H - padB;
     const t0 = Date.parse(first), tN = Date.parse(points[points.length - 1].d), X = d => x0 + (tN > t0 ? (Date.parse(d) - t0) / (tN - t0) : 0) * (x1 - x0), Y = val => y1 - (val - lo) / (hi - lo) * (y1 - y0);
     const path = points.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(p.v).toFixed(1)).join('');
-    // x labels: about one every 110px, at month (or year) starts
-    const nX = Math.max(2, Math.floor((x1 - x0) / 110)), spanDays = (tN - t0) / 864e5, xl = [];
-    const fmtX = d => { const t = new Date(d + 'T12:00:00'); return spanDays > 400 ? String(t.getFullYear()) : spanDays > 70 ? t.toLocaleDateString('en-US', { month: 'short' }) + (t.getMonth() === 0 ? ' ' + t.getFullYear() : '') : t.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
-    for (let i = 0; i < nX; i++) { const p = points[Math.round(i / (nX - 1) * (points.length - 1))]; if (!xl.some(q => q.d === p.d)) xl.push(p); }
+    // x labels on real boundaries (each year, month or Monday), thinned to fit; tick marks show exactly where each starts
+    const xl = IV.xTicks(first, points[points.length - 1].d, x1 - x0);
     let svg = '<svg style="width:' + W + 'px;height:' + H + 'px" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Value from ' + esc(ivDay(first)) + ' to today">';
     k.ticks.forEach(t => { const y = Y(t).toFixed(1); svg += '<line class="iv-grid" x1="' + x0 + '" x2="' + x1 + '" y1="' + y + '" y2="' + y + '"/><text class="iv-ax" x="' + (x0 - 6) + '" y="' + y + '" text-anchor="end" dominant-baseline="middle">' + fmtAx(t) + '</text>'; });
-    xl.forEach((p, i) => { svg += '<text class="iv-ax" x="' + X(p.d).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (i === 0 ? 'start' : i === xl.length - 1 ? 'end' : 'middle') + '">' + esc(fmtX(p.d)) + '</text>'; });
-    if (cost != null && cost >= lo && cost <= hi) svg += '<line class="iv-cost" x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(cost).toFixed(1) + '" y2="' + Y(cost).toFixed(1) + '"/><text class="iv-costlbl" x="' + (x0 + 4) + '" y="' + (Y(cost) - 5).toFixed(1) + '">What you paid ' + esc(ivMoney(cost)) + '</text>';
+    xl.forEach(p => { const x = X(p.d); svg += '<line class="iv-grid" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + y1 + '" y2="' + (y1 + 4) + '"/><text class="iv-ax" x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (x - x0 < 24 ? 'start' : x1 - x < 24 ? 'end' : 'middle') + '">' + esc(p.label) + '</text>'; });
     svg += '<path class="iv-line" d="' + path + '"/>';
+    if (cost != null && cost >= lo && cost <= hi) svg += '<line class="iv-cost" x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(cost).toFixed(1) + '" y2="' + Y(cost).toFixed(1) + '"/><text class="iv-costlbl" x="' + (x0 + 4) + '" y="' + (Y(cost) - 5).toFixed(1) + '">What you paid ' + esc(ivMoney(cost)) + '</text>';
     rec.forEach(x => { svg += '<circle class="iv-dot" cx="' + X(x.d).toFixed(1) + '" cy="' + Y(x.total).toFixed(1) + '" r="4"/>'; });
     svg += '<line class="iv-xh" id="ivXh" x1="0" x2="0" y1="' + y0 + '" y2="' + y1 + '" visibility="hidden"/><circle class="iv-xdot" id="ivXd" r="4" visibility="hidden"/>';
     svg += '<rect x="' + x0 + '" y="0" width="' + (x1 - x0) + '" height="' + H + '" fill="transparent" id="ivHit"/></svg>';

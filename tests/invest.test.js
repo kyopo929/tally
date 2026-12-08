@@ -95,4 +95,13 @@ t('axis ticks are round numbers', () => {
   const k = IV.ticks(101234, 117890, 4);
   assert.strictEqual(k.step, 5000); assert.deepStrictEqual(k.ticks, [100000, 105000, 110000, 115000, 120000]); assert.strictEqual(k.lo, 100000); assert.strictEqual(k.hi, 120000);
 });
+t('date labels sit on real boundaries and never repeat', () => {
+  const L = (a, b, w) => IV.xTicks(a, b, w).map(x => x.label);
+  assert.deepStrictEqual(L('2021-12-06', '2026-12-08', 1400), ['2022', '2023', '2024', '2025', '2026']);
+  assert.deepStrictEqual(L('2025-12-08', '2026-12-08', 1400), ['Jan 2026', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']);
+  assert.deepStrictEqual(L('2025-12-08', '2026-12-08', 250), ['Jan 2026', 'Apr', 'Jul', 'Oct']);
+  assert.deepStrictEqual(L('2026-11-08', '2026-12-08', 1400), ['Nov 9', 'Nov 16', 'Nov 23', 'Nov 30', 'Dec 7']);
+  for (const [a, b] of [['2021-12-06', '2026-12-08'], ['2025-12-08', '2026-12-08'], ['2026-06-08', '2026-12-08'], ['2026-09-08', '2026-12-08'], ['2026-01-02', '2026-12-08'], ['2026-11-08', '2026-12-08']])
+    for (const w of [300, 700, 1400]) { const ls = L(a, b, w); assert.strictEqual(new Set(ls).size, ls.length, a + ' ' + w + ': ' + ls); assert.ok(ls.length >= 1 && ls.length <= Math.max(2, Math.floor(w / 60)), a + ' ' + w + ': ' + ls); }
+});
 console.log('invest: ' + n + ' passed');
