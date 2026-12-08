@@ -1134,14 +1134,14 @@
       const over = sortTasks(od.filter(t => t.due && t.due < T));
       const today = sortTasks(od.filter(t => t.due === T));
       const added = sortTasks(od.filter(t => (t.myDay === T || t.start === T) && !(t.due && t.due <= T)));
-      const di = dayItems(T);
+      const di = dayItems(T); // a canceled date of a repeating event stays off My Day (it still shows crossed out on the Calendar)
+      di.singles = di.singles.filter(ev => !evOff(ev, T)); di.spans = di.spans.filter(sp => !evOff(sp.t, sp.s));
       html = msgSections('people') + section('Follow up', sortTasks(o.filter(nudgeDue)), { showList: true }) + section('Today\u2019s events', di.singles, { day: T, spans: di.spans }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true });
-      const doneToday = S.tasks.filter(t => t.done && taskInScope(t) && t.doneAt && D.toISO(new Date(t.doneAt)) === T);
       const in3 = D.toISO(D.addDays(new Date(), 3));
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
       html += insMyDay() + msgSections('biz');
-      html += section('Completed today', doneToday, { key: 'myday', showList: true });
+      // Completed tasks leave My Day right away (they're still under All tasks > Completed)
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', 'Tap the sun on any task to add it here, or type "today" in the box above.') + html;
     } else if (v === 'upcoming') {
       title = 'Upcoming'; sub = 'Next two weeks';
