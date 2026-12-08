@@ -419,7 +419,16 @@
   /* ---------- model helpers ---------- */
   const listById = id => S.lists.find(l => l.id === id);
   const groupById = id => S.groups.find(g => g.id === id);
-  const taskById = id => S.tasks.find(t => t.id === id);
+  // Finding an item by id: an index instead of searching all of them each time (thousands of items made loops crawl).
+  // The index is checked on every use (the item must still be at that place with that id), so it can never give a wrong one.
+  let tIdx = { arr: null, pos: new Map() };
+  function taskById(id) {
+    const a = S.tasks;
+    if (tIdx.arr === a) { const i = tIdx.pos.get(id); if (i !== undefined && a[i] && a[i].id === id) return a[i]; }
+    const pos = new Map(); for (let i = a.length - 1; i >= 0; i--) pos.set(a[i].id, i); // the first one wins, like find()
+    tIdx = { arr: a, pos };
+    const i = pos.get(id); return i === undefined ? undefined : a[i];
+  }
   function areaOfList(l) { const g = l && l.groupId && groupById(l.groupId); return g ? g.area : null; }
   function listInScope(l) { const sc = S.settings.scope; return sc === 'all' || areaOfList(l) === null || areaOfList(l) === sc; }
   function taskInScope(t) { return listInScope(listById(t.listId) || listById('inbox')); }
@@ -3496,13 +3505,13 @@
     for (const c of cs) {
       const k = c.ko || {};
       const one = K.isDue(k.s, T) || K.isNewCard(k.s) || (k.s && k.s.last === T); // Korean → English is on today, or was done today
-      if (K.isDue(k.s, T)) due.push({ id: c.id, dir: 1 }); else if (K.isNewCard(k.s)) fresh.push({ id: c.id, dir: 1 });
+      if (K.isDue(k.s, T)) due.push({ id: c.id, dir: 1 }); else if (K.isNewCard(k.s)) fresh.push({ id: c.id, dir: 1, src: k.src || '' });
       // the other direction waits for another day, so the two sides of one card never meet in the same day (Anki's "bury siblings")
       // English → Korean removed (Dec 8, 2026): Korean → English only
       if (false && (k.rev || cfg.rev) && k.s && k.s.reps && !one) { if (K.isDue(k.s2, T)) due.push({ id: c.id, dir: 2 }); else if (K.isNewCard(k.s2)) fresh.push({ id: c.id, dir: 2 }); }
     }
     // "New cards from" (cfg.focus, a pack's name): that pack's new cards come first, the rest after it runs out
-    if (cfg.focus) { const srcOf = x => ((taskById(x.id) || {}).ko || {}).src || ''; const a = fresh.filter(x => srcOf(x) === cfg.focus), b = fresh.filter(x => srcOf(x) !== cfg.focus); fresh.length = 0; fresh.push(...a, ...b); }
+    if (cfg.focus) { const srcOf = x => x.src; /* kept on each entry: looking 9,000 cards up one by one froze the phone for seconds on every tap */ const a = fresh.filter(x => srcOf(x) === cfg.focus), b = fresh.filter(x => srcOf(x) !== cfg.focus); fresh.length = 0; fresh.push(...a, ...b); }
     const left = Math.max(0, cfg.newPerDay - ((cfg.log[T] || {}).n || 0));
     return { due, fresh: fresh.slice(0, left), freshAll: fresh.length, freshList: fresh };
   }
