@@ -1,0 +1,150 @@
+# Feelings and moods
+기분 좋아|I'm in a good mood|
+기분 최고야|I feel great|
+기분 짱이야|I feel awesome|
+기분이 별로야|I'm not in a great mood|
+기분이 꿀꿀해|I feel blah, a bit down|
+기분이 좀 그래|I feel kind of off|
+기분 나빠|that's offensive; I feel bad|
+기분 상했어|my feelings got hurt|
+기분 풀어|cheer up, don't be upset|
+기분 전환하자|let's get a change of mood|
+신나|I'm excited|
+신난다|this is fun!|
+설레|I'm excited, butterflies|
+설레서 잠이 안 와|so excited I can't sleep|
+떨려|I'm nervous|
+긴장돼|I'm nervous, tense|
+너무 떨린다|I'm so nervous|
+걱정돼|I'm worried|
+걱정 마|don't worry|
+걱정하지 마|don't worry|
+불안해|I feel uneasy|
+무서워|I'm scared|
+무서워 죽겠어|I'm scared to death|
+겁나|I'm scared; super (slang intensifier)|겁나 맛있어.
+쫄았어|I got scared (slang)|
+쫄지 마|don't chicken out|
+심심해|I'm bored|
+심심해 죽겠어|I'm bored to death|
+지루해|it's boring|
+귀찮아|I can't be bothered|
+귀찮게 하지 마|don't bother me|
+만사가 귀찮아|everything is a hassle|
+피곤해|I'm tired|
+피곤해 죽겠어|I'm dead tired|
+지쳤어|I'm worn out|
+힘들어|it's hard; I'm struggling|
+힘들어 죽겠어|it's killing me|
+너무 힘들다|this is so hard|
+멘탈 나갔어|I lost it mentally|
+멘붕 왔어|I'm having a meltdown|
+정신이 없어|I'm all over the place, swamped|
+정신 차려|get a grip, snap out of it|
+정신 좀 차려|pull yourself together|
+속상해|I'm upset, hurt|
+속상하다|it's upsetting|
+서운해|I'm hurt (you let me down)|
+섭섭하다|I feel left out, disappointed|
+실망이야|I'm disappointed|
+너한테 실망했어|I'm disappointed in you|
+억울해|it's unfair (I was wronged)|
+억울하다|it's so unfair|
+짜증나|it's annoying|
+짜증 나 죽겠어|I'm so annoyed|
+열받아|I'm mad|
+열받네|that makes me mad|
+빡쳐|I'm pissed (slang, rude)|
+빡치네|that pisses me off|
+화났어?|are you mad?|
+화 안 났어|I'm not mad|
+화났거든|I am mad, okay?|
+화 풀어|don't be mad anymore|
+삐졌어?|are you sulking?|
+삐졌네|you're sulking|
+안 삐졌거든|I'm not sulking|
+질투 나|I'm jealous|
+질투해?|are you jealous?|
+부러워|I'm jealous, I envy you|
+부럽다|lucky you|
+배 아파|my stomach hurts; also: I'm jealous|
+샘나|I'm envious|
+뿌듯해|I'm proud (of myself)|
+자랑스러워|I'm proud of you|
+고마워|thanks|
+진짜 고마워|thank you so much|
+미안해|I'm sorry|
+진짜 미안해|I'm really sorry|
+미안하다고 했잖아|I said I was sorry|
+죄송해요|I'm sorry (polite)|
+괜히 미안하네|I feel bad for no reason|
+마음이 아파|it breaks my heart|
+가슴이 아파|my heart aches|
+마음이 무거워|I have a heavy heart|
+마음이 놓여|I feel relieved|
+마음이 편해|I feel at ease|
+마음이 불편해|I feel uncomfortable about it|
+마음에 걸려|it's bothering me, weighing on me|
+신경 쓰여|it bothers me, I keep thinking about it|
+찝찝해|I feel uneasy, it doesn't sit right|
+찜찜하다|something feels off|
+허전해|I feel empty, something's missing|
+외로워|I'm lonely|
+쓸쓸하다|it feels lonely, desolate|
+그리워|I miss it/you|
+보고 싶어|I miss you|
+보고 싶다|I miss (them)|
+우울해|I'm depressed, down|
+슬퍼|I'm sad|
+눈물 나|I'm tearing up|
+울 것 같아|I'm about to cry|
+울지 마|don't cry|
+행복해|I'm happy|
+너무 행복하다|I'm so happy|
+좋아 죽겠어|I love it so much|
+설렘 폭발|heart racing, so excited (slang)|
+기대돼|I'm looking forward to it|
+기대된다|can't wait|
+기대 안 해|I'm not expecting much|
+기대했는데|I had high hopes, but|
+궁금해|I'm curious|
+헷갈려|I'm confused|
+헷갈리게 하지 마|don't confuse me|
+당황했어|I was flustered|
+당황스럽다|it's baffling|
+어색해|it's awkward|
+어색하다|this is awkward|
+뻘쭘해|I feel awkward (left hanging)|
+민망해|I'm embarrassed|
+자존심 상해|it hurts my pride|
+자신 있어|I'm confident|
+자신 없어|I'm not confident|
+후회돼|I regret it|
+후회할 거야|you'll regret it|
+후회 안 해|I don't regret it|
+아쉬운 마음|a sense of regret, wistful feeling|
+만족해|I'm satisfied|
+대만족|totally satisfied|
+감사해요|thank you (polite)|
+설마 나 때문이야?|is it because of me?|
+나 때문에 그래?|is this because of me?|
+내 탓이야|it's my fault|
+네 탓 아니야|it's not your fault|
+너 때문에 미치겠다|you're driving me crazy|
+미치겠네|this is driving me nuts|
+돌아버리겠네|I'm going to lose it|
+환장하겠네|I'm going crazy (exasperated)|
+속 터져|I'm so frustrated|
+속이 시원해|I feel relieved, satisfying|
+후련하다|I feel relieved (after letting it out)|
+기운 없어|I have no energy|
+기운 내|cheer up|
+의욕이 없어|I have no motivation|
+현타 왔어|reality hit me (slang)|
+번아웃 왔어|I'm burned out|
+멍해|I'm in a daze|
+얼떨떨해|I'm stunned|
+실감이 안 나|it doesn't feel real|
+꿈만 같아|it's like a dream|
+꿈인가 생시인가|is this a dream or real?|
+믿기지가 않아|I can't believe it|

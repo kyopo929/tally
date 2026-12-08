@@ -504,6 +504,7 @@
   // Big packs from NIKL's learners' dictionary (한국어기초사전, 국립국어원, CC BY-SA 2.0 KR), most common first.
   // Built by tools/build_ko_packs.py into korean/*.json ([Korean, English, example]); loaded only when you add one.
   const BIG = [
+    { id: 'talk', name: 'Everyday phrases', about: 'How people really talk on YouTube, in dramas and in texts: reactions, comebacks, dating, food, work and established slang (written for Tally)', count: 2231 },
     { id: 'intermediate', name: 'Intermediate words', about: 'Everyday TOPIK II level words, most common first, with dictionary meanings and example sentences', count: 3278 },
     { id: 'idioms', name: 'Idioms', about: 'Everyday expressions like 눈이 높다 and 발이 넓다', count: 1689 },
     { id: 'advanced', name: 'Common advanced words', about: 'Advanced words that still come up often', count: 291 },
