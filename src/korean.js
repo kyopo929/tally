@@ -34,6 +34,57 @@
   function parseBulk(text) {
     return String(text || '').split(/\r?\n/).map(parseLine).filter(c => c && !/^(korean|front|word|한국어)$/i.test(c.front));
   }
+
+  /* Kindle highlights → "Korean = English" lines for the word-list box. Reads:
+     the web notebook (read.amazon.com/notebook, select all and copy), the Kindle app's emailed notebook (HTML or its text),
+     and a Kindle's "My Clippings.txt". Headings, locations, notes and bookmarks are dropped; romanization
+     (lowercase with hyphens, or lowercase in brackets) is left out. English on its own line goes with the Korean next to it.
+     → { lines: ['감사합니다 = Thank you', …], book: 'Title' or '' } */
+  const HANGUL = /[ㄱ-ㆎ가-힣]/;
+  function parseKindle(text) {
+    let t = String(text || '').replace(/^﻿/, '');
+    if (/<(div|h\d|p|br)\b/i.test(t)) t = t.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    const raw = t.split(/\r?\n/).map(x => x.replace(/\s+/g, ' ').trim());
+    let book = '', skipNext = false, prevWasTitle = false;
+    const keep = [];
+    for (let i = 0; i < raw.length; i++) {
+      const l = raw[i];
+      if (!l) { continue; }
+      if (/^={5,}$/.test(l)) { skipNext = false; if (raw[i + 1]) { const b = raw[i + 1]; if (!book && !HANGUL.test(b)) book = b.replace(/\s*\([^)]*\)\s*$/, ''); i++; } continue; } // clippings: the line after ===== is the book
+      if (/^-?\s*your (highlight|note|bookmark)/i.test(l)) { skipNext = !/highlight/i.test(l); continue; }
+      if (skipNext) { skipNext = false; continue; } // a note's or bookmark's text
+      if (/^your kindle notes for:?$/i.test(l)) { prevWasTitle = true; continue; }
+      if (prevWasTitle) { prevWasTitle = false; if (!book) book = l; continue; }
+      if (/^(yellow|blue|pink|orange|purple)?\s*highlight\b.*(page|location|loc)/i.test(l) || /^highlight\s*\(/i.test(l) || /^(yellow|blue|pink|orange|purple) highlight\b/i.test(l)) continue;
+      if (/^note\s*[-:]/i.test(l) || /^options$/i.test(l) || /^(page|location|loc\.?)\s*:?\s*[\d,–-]+$/i.test(l) || /^\d+\s+highlights?\b/i.test(l) || /^last accessed/i.test(l) || /^notebook export$/i.test(l) || /^citation\b/i.test(l)) continue;
+      if (/^(by|author:?)\s/i.test(l) && !HANGUL.test(l)) continue;
+      // clippings files start with the book line, without ===== before it
+      if (!keep.length && !book && raw[i + 1] && /^-?\s*your (highlight|note|bookmark)/i.test(raw[i + 1])) { book = l.replace(/\s*\([^)]*\)\s*$/, ''); continue; }
+      keep.push(l);
+    }
+    const isRoman = s => { const x = s.replace(/^[(\[]|[)\]]$/g, '').trim(); return !!x && /^[a-z'’\-\s.?!,~]+$/.test(x) && (/-/.test(x) || /^[(\[]/.test(s)); };
+    const english = s => s.replace(/[(\[][a-z'’\-\s.?!,~]+[)\]]/g, ' ').split(/\s{2,}|\s[\/|]\s/).filter(x => !isRoman(x.trim())).join(' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:=,;.]+|[\s\-–—:=,;]+$/g, '').trim();
+    const pairs = []; let pending = '';
+    keep.forEach(l => {
+      if (!HANGUL.test(l)) {
+        if (isRoman(l)) return;
+        const en = english(l); if (!en || !/[A-Za-z]/.test(en)) return;
+        const last = pairs[pairs.length - 1];
+        if (last && !last.en) last.en = en; else pending = en;
+        return;
+      }
+      // the Korean is the stretch from the first to the last Hangul letter, with its end punctuation
+      const chars = [...l]; let a = chars.findIndex(c => HANGUL.test(c)), b = chars.length - 1;
+      while (b > a && !HANGUL.test(chars[b])) b--;
+      while (b + 1 < chars.length && /[?!.~…]/.test(chars[b + 1])) b++;
+      const ko = chars.slice(a, b + 1).join('').trim();
+      const rest = english(chars.slice(0, a).join('') + '  ' + chars.slice(b + 1).join(''));
+      pairs.push({ ko, en: rest || pending }); pending = '';
+    });
+    const seen = new Set(), lines = [];
+    pairs.forEach(p => { const k = p.ko.replace(/\s+/g, ''); if (!k || seen.has(k)) return; seen.add(k); lines.push(p.en ? p.ko + ' = ' + p.en : p.ko); });
+    return { lines, book };
+  }
   const norm = s => String(s || '').replace(/[\s.,!?~…"'“”‘’()]/g, '').toLowerCase();
   const sameFront = (a, b) => norm(a) === norm(b);
 
@@ -78,7 +129,6 @@
 
   /* A pasted YouTube transcript or a subtitle file (.srt / .vtt) → the Korean lines, in order, without timestamps,
      cue numbers, sound tags like [음악] or repeats (auto-generated captions repeat lines). */
-  const HANGUL = /[\uAC00-\uD7A3]/;
   function parseTranscript(text) {
     const out = [];
     for (let l of String(text || '').replace(/\r/g, '').split('\n')) {
@@ -128,6 +178,6 @@
     return out;
   }
 
-  const api = { stems, parseLine, parseBulk, parseTranscript, sameFront, fresh, grade, ivlLabel, isDue, isNewCard, streak, addDaysISO, diffDays };
+  const api = { stems, parseLine, parseBulk, parseTranscript, parseKindle, sameFront, fresh, grade, ivlLabel, isDue, isNewCard, streak, addDaysISO, diffDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyKo = api;
 })(typeof window !== 'undefined' ? window : globalThis);

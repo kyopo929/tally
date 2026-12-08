@@ -1859,6 +1859,30 @@ body.ononi .qa-wrap { display: none; }
 .oni-panel .oni-chainwrap { margin-bottom: 8px; }
 .oni-feed { margin: 0 2px 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, #3d8b37 10%, var(--surface)); }
 
+/* Investments */
+.ico-iv { color: #1a8f4c; }
+.iv-up { color: #1a8f4c; } .iv-down { color: var(--danger); }
+.iv-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.iv-row { cursor: pointer; }
+.iv-row.iv-cash, .iv-hist { cursor: default; }
+.iv-row.iv-cash:hover, .iv-hist:hover { background: var(--surface); }
+.iv-sym { min-width: 54px; font: 700 13px var(--font-display); letter-spacing: .02em; }
+.iv-amt { display: flex; flex-direction: column; align-items: flex-end; }
+.iv-amt small { font-size: 12px; font-weight: 600; }
+.iv-amt small.iv-up, .sp-what small .iv-up { color: #1a8f4c; } .iv-amt small.iv-down, .sp-what small .iv-down { color: var(--danger); }
+.iv-addrow { grid-template-columns: 110px 1fr 1.3fr auto; margin-top: 14px; }
+.iv-foot { max-width: var(--payw); margin: 6px auto 14px; }
+.iv-plan { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.iv-plan small { color: var(--muted); }
+.pcard b.iv-up, .pcard em.iv-up { color: #1a8f4c; } .pcard b.iv-down, .pcard em.iv-down { color: var(--danger); }
+@media (max-width: 600px) { .iv-addrow { grid-template-columns: 1fr 1fr; } .iv-addrow #ivCost { grid-column: 1 / -1; } .iv-sym { min-width: 44px; } }
+
+
+/* One date of a repeating event, canceled */
+.task.evoff .ttitle, .cchip.evoff { text-decoration: line-through; opacity: .6; }
+.evoff-tag { color: var(--danger); font-weight: 600; }
+.toggle-row.evoff-on { color: var(--danger); }
+
 </style>
 </head>
 <body>
@@ -2255,6 +2279,57 @@ body.ononi .qa-wrap { display: none; }
   function parseBulk(text) {
     return String(text || '').split(/\r?\n/).map(parseLine).filter(c => c && !/^(korean|front|word|한국어)$/i.test(c.front));
   }
+
+  /* Kindle highlights → "Korean = English" lines for the word-list box. Reads:
+     the web notebook (read.amazon.com/notebook, select all and copy), the Kindle app's emailed notebook (HTML or its text),
+     and a Kindle's "My Clippings.txt". Headings, locations, notes and bookmarks are dropped; romanization
+     (lowercase with hyphens, or lowercase in brackets) is left out. English on its own line goes with the Korean next to it.
+     → { lines: ['감사합니다 = Thank you', …], book: 'Title' or '' } */
+  const HANGUL = /[ㄱ-ㆎ가-힣]/;
+  function parseKindle(text) {
+    let t = String(text || '').replace(/^﻿/, '');
+    if (/<(div|h\d|p|br)\b/i.test(t)) t = t.replace(/<br\s*\/?>/gi, '\n').replace(/<\/(div|p|h\d|li)>/gi, '\n').replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+    const raw = t.split(/\r?\n/).map(x => x.replace(/\s+/g, ' ').trim());
+    let book = '', skipNext = false, prevWasTitle = false;
+    const keep = [];
+    for (let i = 0; i < raw.length; i++) {
+      const l = raw[i];
+      if (!l) { continue; }
+      if (/^={5,}$/.test(l)) { skipNext = false; if (raw[i + 1]) { const b = raw[i + 1]; if (!book && !HANGUL.test(b)) book = b.replace(/\s*\([^)]*\)\s*$/, ''); i++; } continue; } // clippings: the line after ===== is the book
+      if (/^-?\s*your (highlight|note|bookmark)/i.test(l)) { skipNext = !/highlight/i.test(l); continue; }
+      if (skipNext) { skipNext = false; continue; } // a note's or bookmark's text
+      if (/^your kindle notes for:?$/i.test(l)) { prevWasTitle = true; continue; }
+      if (prevWasTitle) { prevWasTitle = false; if (!book) book = l; continue; }
+      if (/^(yellow|blue|pink|orange|purple)?\s*highlight\b.*(page|location|loc)/i.test(l) || /^highlight\s*\(/i.test(l) || /^(yellow|blue|pink|orange|purple) highlight\b/i.test(l)) continue;
+      if (/^note\s*[-:]/i.test(l) || /^options$/i.test(l) || /^(page|location|loc\.?)\s*:?\s*[\d,–-]+$/i.test(l) || /^\d+\s+highlights?\b/i.test(l) || /^last accessed/i.test(l) || /^notebook export$/i.test(l) || /^citation\b/i.test(l)) continue;
+      if (/^(by|author:?)\s/i.test(l) && !HANGUL.test(l)) continue;
+      // clippings files start with the book line, without ===== before it
+      if (!keep.length && !book && raw[i + 1] && /^-?\s*your (highlight|note|bookmark)/i.test(raw[i + 1])) { book = l.replace(/\s*\([^)]*\)\s*$/, ''); continue; }
+      keep.push(l);
+    }
+    const isRoman = s => { const x = s.replace(/^[(\[]|[)\]]$/g, '').trim(); return !!x && /^[a-z'’\-\s.?!,~]+$/.test(x) && (/-/.test(x) || /^[(\[]/.test(s)); };
+    const english = s => s.replace(/[(\[][a-z'’\-\s.?!,~]+[)\]]/g, ' ').split(/\s{2,}|\s[\/|]\s/).filter(x => !isRoman(x.trim())).join(' ').replace(/\s+/g, ' ').replace(/^[\s\-–—:=,;.]+|[\s\-–—:=,;]+$/g, '').trim();
+    const pairs = []; let pending = '';
+    keep.forEach(l => {
+      if (!HANGUL.test(l)) {
+        if (isRoman(l)) return;
+        const en = english(l); if (!en || !/[A-Za-z]/.test(en)) return;
+        const last = pairs[pairs.length - 1];
+        if (last && !last.en) last.en = en; else pending = en;
+        return;
+      }
+      // the Korean is the stretch from the first to the last Hangul letter, with its end punctuation
+      const chars = [...l]; let a = chars.findIndex(c => HANGUL.test(c)), b = chars.length - 1;
+      while (b > a && !HANGUL.test(chars[b])) b--;
+      while (b + 1 < chars.length && /[?!.~…]/.test(chars[b + 1])) b++;
+      const ko = chars.slice(a, b + 1).join('').trim();
+      const rest = english(chars.slice(0, a).join('') + '  ' + chars.slice(b + 1).join(''));
+      pairs.push({ ko, en: rest || pending }); pending = '';
+    });
+    const seen = new Set(), lines = [];
+    pairs.forEach(p => { const k = p.ko.replace(/\s+/g, ''); if (!k || seen.has(k)) return; seen.add(k); lines.push(p.en ? p.ko + ' = ' + p.en : p.ko); });
+    return { lines, book };
+  }
   const norm = s => String(s || '').replace(/[\s.,!?~…"'“”‘’()]/g, '').toLowerCase();
   const sameFront = (a, b) => norm(a) === norm(b);
 
@@ -2299,7 +2374,6 @@ body.ononi .qa-wrap { display: none; }
 
   /* A pasted YouTube transcript or a subtitle file (.srt / .vtt) → the Korean lines, in order, without timestamps,
      cue numbers, sound tags like [음악] or repeats (auto-generated captions repeat lines). */
-  const HANGUL = /[\uAC00-\uD7A3]/;
   function parseTranscript(text) {
     const out = [];
     for (let l of String(text || '').replace(/\r/g, '').split('\n')) {
@@ -2349,7 +2423,7 @@ body.ononi .qa-wrap { display: none; }
     return out;
   }
 
-  const api = { stems, parseLine, parseBulk, parseTranscript, sameFront, fresh, grade, ivlLabel, isDue, isNewCard, streak, addDaysISO, diffDays };
+  const api = { stems, parseLine, parseBulk, parseTranscript, parseKindle, sameFront, fresh, grade, ivlLabel, isDue, isNewCard, streak, addDaysISO, diffDays };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyKo = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -3433,6 +3507,103 @@ body.ononi .qa-wrap { display: none; }
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyOni = api;
 })(typeof window !== 'undefined' ? window : this);
 
+/* Investments: reading a Schwab "Positions" export (CSV) and working out value and gain/loss. Pure functions, no DOM.
+   Shown where /config.js lists features: ['invest'] (api/_cfg.js: the original site only). Tally never signs in to Schwab:
+   you export the CSV from the Positions page and Tally reads it. Live prices come from /api/stocks (public quotes by ticker). */
+(function (root) {
+  // One CSV line → cells. Handles "quoted, cells" and "" inside quotes.
+  function cells(line) {
+    const out = []; let cur = '', q = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (q) { if (ch === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += ch; }
+      else if (ch === '"') q = true;
+      else if (ch === ',') { out.push(cur); cur = ''; }
+      else cur += ch;
+    }
+    out.push(cur);
+    return out.map(s => s.trim());
+  }
+  // "$1,234.56" → 1234.56; "-$28.70" → -28.7; "($5.00)" → -5; "--", "N/A", "" → null
+  function num(s) {
+    let t = String(s == null ? '' : s).trim(); if (!t || /^(--|n\/a)$/i.test(t)) return null;
+    let neg = false; if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
+    t = t.replace(/[$,%\s]/g, ''); if (t[0] === '-') { neg = !neg; t = t.slice(1); } else if (t[0] === '+') t = t.slice(1);
+    const n = Number(t); return t && isFinite(n) ? (neg ? -n : n) : null;
+  }
+  // "2026/12/07" or "12/07/2026" → "2026-12-07"
+  function isoDay(s) {
+    let m = String(s || '').match(/(\d{4})[\/-](\d{1,2})[\/-](\d{1,2})/); if (m) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+    m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/); if (m) return m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
+    return null;
+  }
+  // Find the column whose header starts with one of the names ("Qty (Quantity)" → qty)
+  function col(head, ...names) { const h = head.map(x => x.toLowerCase()); for (const n of names) { const i = h.findIndex(x => x === n || x.startsWith(n + ' ') || x.startsWith(n + ' (')); if (i >= 0) return i; } return -1; }
+
+  /* parseSchwab(text) → { accounts: [{ name, asOf, positions: [{ sym, desc, qty, price, value, cost, type }], cash, total }] } or null.
+     Works with one account ("Positions for account Individual ...123 as of 11:00 PM ET, 2026/12/07") and the All-Accounts export,
+     where each account's table has its name on the line above its header row. */
+  function parseSchwab(text) {
+    const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/);
+    let asOf = null, title = null;
+    const first = lines.find(l => l.trim());
+    if (first) {
+      const c = cells(first)[0] || '';
+      const m = c.match(/positions for (?:account )?(.+?)\s+as of\s+(.+)$/i);
+      if (m) { title = m[1].trim(); asOf = isoDay(m[2]); }
+      else if (/as of/i.test(c)) asOf = isoDay(c);
+    }
+    const accounts = []; let acct = null, head = null, ix = null;
+    for (let i = 0; i < lines.length; i++) {
+      const raw = lines[i]; if (!raw.trim()) continue;
+      const row = cells(raw); while (row.length && row[row.length - 1] === '') row.pop();
+      if (row[0] && /^symbol$/i.test(row[0]) && row.length > 3) {
+        head = row;
+        ix = { sym: 0, desc: col(head, 'description'), qty: col(head, 'qty', 'quantity'), price: col(head, 'price'), value: col(head, 'mkt val', 'market value'), cost: col(head, 'cost basis'), type: col(head, 'asset type', 'security type') };
+        // The name is the nearest single-cell line above (All-Accounts export); otherwise the title line
+        let name = null;
+        for (let k = i - 1; k >= 0; k--) { const c = cells(lines[k]).filter(Boolean); if (!c.length) continue; if (c.length === 1 && !/positions for/i.test(c[0])) name = c[0]; break; }
+        acct = { name: name || title || 'Schwab', asOf, positions: [], cash: 0, total: null };
+        accounts.push(acct); continue;
+      }
+      if (!acct || !ix) continue;
+      const sym = row[0] || '';
+      if (/^cash\b/i.test(sym)) { acct.cash += num(row[ix.value]) || 0; continue; }
+      if (/total/i.test(sym)) { acct.total = num(row[ix.value]); continue; }
+      if (row.length < 3) { acct = null; continue; } // a new section's name line; the next header starts it
+      const qty = num(row[ix.qty]); if (!sym || qty == null) continue;
+      acct.positions.push({ sym: sym.toUpperCase(), desc: ix.desc >= 0 ? row[ix.desc] : '', qty, price: ix.price >= 0 ? num(row[ix.price]) : null, value: ix.value >= 0 ? num(row[ix.value]) : null, cost: ix.cost >= 0 ? num(row[ix.cost]) : null, type: ix.type >= 0 ? row[ix.type] : '' });
+    }
+    const got = accounts.filter(a => a.positions.length || a.cash);
+    return got.length ? { accounts: got } : null;
+  }
+
+  /* value(positions, quotes, cash) → rows with live value and gain/loss, plus totals.
+     quotes: { SYM: { price, prev } } from /api/stocks. A holding without a live quote uses the price from the CSV (stale: true). */
+  function value(positions, quotes, cash) {
+    quotes = quotes || {};
+    const rows = (positions || []).map(p => {
+      const q = quotes[p.sym], live = q && typeof q.price === 'number';
+      const price = live ? q.price : p.price != null ? p.price : (p.value != null && p.qty ? p.value / p.qty : null);
+      const val = price != null ? price * p.qty : null;
+      const cost = p.cost != null ? p.cost : null;
+      const gain = val != null && cost != null ? val - cost : null;
+      const day = live && q.prev ? (q.price - q.prev) * p.qty : null;
+      return Object.assign({}, p, { live, stale: !live, price, val, gain, gainPct: gain != null && cost ? gain / cost * 100 : null, day, dayPct: live && q.prev ? (q.price - q.prev) / q.prev * 100 : null });
+    });
+    const sum = f => rows.reduce((a, r) => a + (r[f] || 0), 0);
+    const invested = sum('val'), withCost = rows.filter(r => r.cost != null && r.val != null);
+    const cost = withCost.reduce((a, r) => a + r.cost, 0), gain = withCost.reduce((a, r) => a + r.gain, 0);
+    const dayRows = rows.filter(r => r.day != null), day = dayRows.reduce((a, r) => a + r.day, 0), dayBase = dayRows.reduce((a, r) => a + (r.val - r.day), 0);
+    const total = invested + (cash || 0);
+    rows.forEach(r => { r.weight = total ? (r.val || 0) / total * 100 : null; });
+    return { rows, invested, cash: cash || 0, total, cost, gain, gainPct: cost ? gain / cost * 100 : null, day: dayRows.length ? day : null, dayPct: dayRows.length && dayBase ? day / dayBase * 100 : null, live: rows.some(r => r.live), allLive: rows.length > 0 && rows.every(r => r.live) };
+  }
+
+  const api = { parseSchwab, value, num, cells, isoDay };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyInvest = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
 </script>
 <script>
 (function () {
@@ -3447,7 +3618,7 @@ body.ononi .qa-wrap { display: none; }
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'oni'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'oni', 'invest'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -3463,10 +3634,11 @@ body.ononi .qa-wrap { display: none; }
   const QUIET = (((window.TALLY_CONFIG || {}).features) || []).includes('nopopups'); // no reminder pop-ups or notifications (Dec 2, 2026): reminders are seen in My Day
   const INS_ON = feat('insurance'); // Insurance (staff health insurance) under More: original site only (api/_cfg.js)
   const isIns = t => !!t && t.type === 'ins';
+  const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-07T07:04:35Z';
+  const BUILT = '2026-12-08T04:20:24Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -3522,6 +3694,7 @@ body.ononi .qa-wrap { display: none; }
     chat: '<svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-4.5 3.5V5.5z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
     snail: '<svg viewBox="0 0 24 24"><path d="M3 18.5h12.5a5.5 5.5 0 10-5.5-5.5 3 3 0 006 0 1.2 1.2 0 00-1.2-1.2"/><path d="M3 18.5c0-2.4.8-4.2 2.4-5.3M5.4 13.2L4.3 9.4M7.3 12.6l.2-3.9"/></svg>',
     shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6l7-3z"/><path d="M12 9v6M9 12h6"/></svg>',
+    trend: '<svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg>',
     wallet: '<svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><rect x="4" y="7.5" width="16" height="12" rx="2.5"/><path d="M16 13.5h.01"/></svg>',
     folder: '<svg viewBox="0 0 24 24"><path d="M3.5 7.5a2 2 0 012-2h4l2 2h7a2 2 0 012 2v8a2 2 0 01-2 2h-13a2 2 0 01-2-2z"/></svg>'
   };
@@ -3865,6 +4038,18 @@ body.ononi .qa-wrap { display: none; }
   const events = () => S.tasks.filter(t => isEvent(t) && taskInScope(t)).concat(holidayEvents(), outlookEvents());
   const extHidden = (t, hide) => !!(t.holiday && (t.outlook ? hide.outlook : hide.hol)); // holidays and Outlook meetings can each be hidden from the legend
   // Dates (YYYY-MM-DD) on which an event happens between a and b, following its repeat.
+  // One date of a repeating event canceled: t.off = { 'YYYY-MM-DD': true }. The date stays on the calendar, crossed out, with no reminder.
+  const evOff = (t, iso) => !!(t && t.off && iso && t.off[iso]);
+  // Which date "Cancel this one" means: the one you clicked, or else the next one from today
+  function evOccFor(t, occ) { if (occ) return occ; if (!t.due) return null; let d = t.due, n = 0; while (d < todayISO() && t.recur && n++ < 800) d = D.nextOccurrence(d, t.recur); return d; }
+  function evToggleOff(t, oc) {
+    const off = Object.assign({}, t.off), was = !!off[oc], old = D.toISO(D.addDays(new Date(), -400));
+    if (was) delete off[oc]; else off[oc] = true;
+    Object.keys(off).forEach(d => { if (d < old) delete off[d]; }); // forget ones over a year old
+    if (Object.keys(off).length) t.off = off; else delete t.off;
+    t.updatedAt = Date.now();
+    toast(was ? D.dueLabel(oc) + ' is back on' : 'Canceled ' + D.dueLabel(oc) + ' only. The rest of the series stays.', true);
+  }
   function occursIn(t, a, b) {
     const out = []; if (!t.due) return out;
     let d = t.due, n = 0;
@@ -4076,6 +4261,7 @@ body.ononi .qa-wrap { display: none; }
     spend: { title: 'Spending', icon: I.wallet, cls: 'ico-spend' },
     texts: { title: 'Texts', icon: I.chat, cls: 'ico-texts' },
     insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
+    invest: { title: 'Investments', icon: I.trend, cls: 'ico-iv' },
     oni: { title: 'ONI', icon: I.snail, cls: 'ico-oni' },
     korean: { title: 'Korean', icon: '<span class="ko-glyph" lang="ko">한</span>', cls: 'ico-ko' }
   };
@@ -4423,7 +4609,7 @@ body.ononi .qa-wrap { display: none; }
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Payments, Spending and Korean sit folded under More, out of sight until you open it
-    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], ONI_ON ? ['oni'] : [], koOn() ? ['korean'] : []));
+    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], ONI_ON ? ['oni'] : [], koOn() ? ['korean'] : []));
     if (more.length) {
       const openMore = moreOpen() || (!ui.search && more.includes(ui.view));
       h += '<button type="button" class="nav-item quiet nav-more" data-moretoggle="1" aria-expanded="' + openMore + '"><span class="ico-all">' + I.dots + '</span><span class="label">More</span><span class="more-chev">' + I.chev + '</span></button>';
@@ -4462,8 +4648,9 @@ body.ononi .qa-wrap { display: none; }
     if (t.recur) meta.push('<span>' + I.repeat + esc(D.recurText(t.recur)) + '</span>');
     if (t.reminder) meta.push('<span>' + I.bell + esc(D.reminderLabel(t.reminder)) + '</span>');
     if (t.notes) meta.push('<span>' + I.note + 'Note</span>');
+    if (evOff(t, occ)) meta.unshift('<span class="evoff-tag">Canceled</span>');
     if (t.holiday) return '<div class="task event holiday"><span class="evicon" style="color:' + eventColor(t) + '">' + I.star + '</span><div class="tbody" data-dayopen="' + (opts.occ || t.due) + '" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(t.title)) + '</div><div class="tmeta">' + meta.join('') + '</div></div></div>';
-    return '<div class="task event' + (ui.selected === t.id ? ' sel' : '') + '" data-id="' + t.id + '"' + (occ ? ' data-occ="' + occ + '"' : '') + ' draggable="false">' +
+    return '<div class="task event' + (ui.selected === t.id ? ' sel' : '') + (evOff(t, occ) ? ' evoff' : '') + '" data-id="' + t.id + '"' + (occ ? ' data-occ="' + occ + '"' : '') + ' draggable="false">' +
       '<span class="evicon" title="Event" style="color:' + eventColor(t) + '">' + I.star + '</span>' +
       '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(t.title)) + (ageLabel(t, occ) ? ' <span class="age">' + esc(ageLabel(t, occ)) + '</span>' : '') + '</div><div class="tmeta">' + meta.join('') + '</div></div>' +
       '<button type="button" class="iconbtn morebtn" data-act="more" aria-label="More actions">' + I.dots + '</button></div>';
@@ -4540,7 +4727,7 @@ body.ononi .qa-wrap { display: none; }
     if (ui.search) {
       const q = ui.search.toLowerCase();
       const tq = q.replace(/^@/, '');
-      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'onicfg' && t.type !== 'sidecfg' && t.type !== 'appcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
+      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'onicfg' && t.type !== 'invacct' && t.type !== 'sidecfg' && t.type !== 'appcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
       const found = sortTasks(S.tasks.filter(t => !t.done && hit(t)));
       const doneFound = S.tasks.filter(t => t.done && hit(t)).sort((a, b) => b.doneAt - a.doneAt);
       title = 'Search'; sub = '\u201c' + ui.search + '\u201d';
@@ -4638,6 +4825,9 @@ body.ononi .qa-wrap { display: none; }
     } else if (v === 'insure') {
       if (!INS_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderInsurance());
+    } else if (v === 'invest') {
+      if (!IV_ON) { ui.view = 'myday'; return renderMain(); }
+      ({ title, sub, html, actions } = renderInvest());
     } else if (v === 'oni') {
       if (!ONI_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderOni());
@@ -4711,7 +4901,7 @@ body.ononi .qa-wrap { display: none; }
     document.body.classList.toggle('onpay', v === 'payments' && !ui.search);
     document.body.classList.toggle('ononi', v === 'oni' && !ui.search);
     const onKo = v === 'korean' && !ui.search; document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure') && !ui.search; document.body.classList.toggle('onspend', onSp);
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || IV_ON && v === 'invest') && !ui.search; document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
@@ -4778,7 +4968,7 @@ body.ononi .qa-wrap { display: none; }
               const ls = noteLines(t), MAXL = 5, show = ls.length > MAXL ? ls.slice(0, MAXL - 1) : ls;
               return show.map(l => '<button type="button" class="cchip notechip" data-dayopen="' + iso + '" title="' + esc(t.notes || '') + '">' + I.note + esc(l) + '</button>').join('') + (ls.length > MAXL ? '<button type="button" class="cchip notechip more" data-dayopen="' + iso + '">+' + (ls.length - show.length) + ' more</button>' : '');
             }
-            if (kind === 'event') return '<button type="button" class="cchip evchip" ' + (t.holiday ? 'data-dayopen="' + iso + '"' : 'data-open="' + t.id + '" draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' style="--c:' + eventColor(t) + '" title="' + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' (' + esc(ageLabel(t, iso)) + ')' : '') + '">' + (t.time ? D.fmtTime(t.time) + ' ' : '') + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' \u00b7 ' + esc(ageLabel(t, iso).replace('turns ', '')) : '') + (items.some(x => x.kind === 'note' && x.t.evId === t.id) ? '<span class="evmeet" title="Has meeting notes">' + I.meet + '</span>' : '') + '</button>';
+            if (kind === 'event') return '<button type="button" class="cchip evchip' + (evOff(t, iso) ? ' evoff' : '') + '" ' + (t.holiday ? 'data-dayopen="' + iso + '"' : 'data-open="' + t.id + '" draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' style="--c:' + eventColor(t) + '" title="' + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' (' + esc(ageLabel(t, iso)) + ')' : '') + '">' + (t.time ? D.fmtTime(t.time) + ' ' : '') + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' \u00b7 ' + esc(ageLabel(t, iso).replace('turns ', '')) : '') + (items.some(x => x.kind === 'note' && x.t.evId === t.id) ? '<span class="evmeet" title="Has meeting notes">' + I.meet + '</span>' : '') + '</button>';
             return '<button type="button" class="cchip taskchip' + (ghost ? ' ghost' : '') + (t.done ? ' done' : '') + (!ghost && !t.done && iso < T ? ' over' : '') + '" data-open="' + t.id + '"' + (ghost ? '' : ' draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' title="' + esc(plainLinks(t.title)) + (ghost ? ' (repeats)' : '') + '"><span class="ring"></span><span class="ctext">' + (t.time ? '<b>' + D.fmtTime(t.time) + '</b> ' : '') + esc(plainLinks(t.title)) + '</span></button>';
           }).join('') + '</div></div>';
       }
@@ -4925,7 +5115,7 @@ body.ononi .qa-wrap { display: none; }
       repeatField(t) +
       (isYearly(t) ? '<div class="field"><label for="dSince">' + (BDAY_WORDS.test(t.title) ? 'Year born' : 'Since (year)') + ' <span class="hint">(optional)</span></label><input type="number" class="ctl" id="dSince" min="1900" max="' + new Date().getFullYear() + '" placeholder="e.g. 1985" value="' + (t.since || '') + '"><span class="hint">' + (ageLabel(t, t.due) ? 'Shows \u201c' + esc(ageLabel(t, t.due)) + '\u201d on ' + esc(D.dueLabel(t.due)) + '.' : 'Add it to see the age or number of years.') + '</span></div>' : '') +
       (spanLen(t) && overlapsWith(t).length ? '<div class="evnote">Also away during this time: ' + overlapsWith(t).map(o => esc(unbr(o.title)) + ' (' + esc(D.dueLabel(o.due)) + ' \u2013 ' + esc(D.dueLabel(o.end)) + ')').join(', ') + '</div>' : '') +
-      reminderField(t) + meetField(t) +
+      reminderField(t) + offField(t) + meetField(t) +
       '<div class="field"><label for="dNotes">Notes</label><textarea class="ctl" id="dNotes" placeholder="Add a note. Links you paste become clickable below.">' + esc(t.notes) + '</textarea><div class="links" id="dLinks">' + linksHtml(t) + '</div></div>' + attField(t) +
       '</div><div class="d-foot"><span>Event</span><span class="spacer"></span><button type="button" class="danger-btn" data-dact="del">Delete</button></div>';
   }
@@ -4935,6 +5125,13 @@ body.ononi .qa-wrap { display: none; }
     if (ui.evOcc && (ui.evOcc === t.due || (t.recur && occursIn(t, ui.evOcc, ui.evOcc).length))) return ui.evOcc;
     if (t.recur && occursIn(t, T, T).length) return T;
     return t.due || T;
+  }
+  // A repeating event: cancel just the date you clicked (it stays on the calendar, crossed out, with no reminder)
+  function offField(t) {
+    if (!isEvent(t) || !t.recur || !t.due || t.holiday) return '';
+    const day = evOccDay(t), d = D.fromISO(day), lbl = D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate(), on = evOff(t, day);
+    return '<div class="field"><span class="field-label">This date</span><button type="button" class="toggle-row' + (on ? ' evoff-on' : '') + '" data-dact="evoff" data-day="' + day + '">' + (on ? I.restore + lbl + ' is canceled. Put it back' : I.x + 'Cancel ' + lbl + ' only') + '</button>' +
+      '<span class="hint">' + (on ? 'Crossed out on the calendar, no reminder.' : 'The rest of the series stays. It stays on the calendar, crossed out.') + '</span></div>';
   }
   function meetField(t) {
     if (!t.due || t.holiday) return '';
@@ -5014,6 +5211,7 @@ body.ononi .qa-wrap { display: none; }
   /* ---------- reminders engine ---------- */
   function effectiveReminder(t) {
     if (t.done) return null;
+    if (t.due && t.off && t.off[t.due]) return null; // that date of a repeating event is canceled
     if (t.reminder) return t.reminder;
     if (t.renewFor && t.due) return t.due + AM; // renewal/expiry tasks: a heads-up that morning, no time on the task
     if (isEvent(t) && isYearly(t) && !t.holiday && S.settings.bdayRemind !== false && t.due) return D.toISO(D.addDays(D.fromISO(t.due), -1)) + AM;
@@ -5278,7 +5476,8 @@ body.ononi .qa-wrap { display: none; }
       const t = taskById(id); if (!t) { ui.menu = null; el.hidden = true; return; }
       const md = t.myDay === todayISO();
       if (isEvent(t)) {
-        h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div><button type="button" data-tact="totask">' + I.check + 'Make it a task</button><button type="button" data-tact="dup">' + I.steps + 'Duplicate</button><button type="button" class="danger" data-tact="del">' + I.trash + 'Delete event</button>';
+        const oc = t.recur ? evOccFor(t, ui.menu.occ) : null;
+        h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div>' + (oc ? '<button type="button" data-tact="evoff" data-occ="' + oc + '">' + (evOff(t, oc) ? I.restore + 'It’s on after all (' + esc(D.dueLabel(oc)) + ')' : I.x + 'Cancel this one (' + esc(D.dueLabel(oc)) + ')') + '</button>' : '') + '<button type="button" data-tact="totask">' + I.check + 'Make it a task</button><button type="button" data-tact="dup">' + I.steps + 'Duplicate</button><button type="button" class="danger" data-tact="del">' + I.trash + 'Delete event</button>';
       } else
       h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div>' +
         '<button type="button" data-tact="today">' + I.sun + 'Due today</button><button type="button" data-tact="tomorrow">' + I.cal + 'Due tomorrow</button>' +
@@ -5487,7 +5686,7 @@ body.ononi .qa-wrap { display: none; }
     toast({ complete: 'Completed ', today: 'Moved to today: ', tomorrow: 'Moved to tomorrow: ', nextweek: 'Moved to next week: ', nodate: 'Dates removed: ', myday: 'Added to My Day: ', move: 'Moved: ', delete: 'Moved to Recently deleted: ' }[k] + n + ' task' + (n === 1 ? '' : 's'), true);
   }
   function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-target').forEach(x => x.classList.remove('drop-before', 'drop-target')); }
-  function openTaskMenu(id, rect) { ui.menu = { key: 'task:' + id, rect }; renderMenu(); }
+  function openTaskMenu(id, rect, occ) { ui.menu = { key: 'task:' + id, rect, occ: occ || null }; renderMenu(); }
   function setView(v) { if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); }
 
   function bind() {
@@ -5570,7 +5769,7 @@ body.ononi .qa-wrap { display: none; }
       const sc = e.target.closest('[data-scope]'); if (sc) { S.settings.scope = sc.dataset.scope; save(); if (ui.view.startsWith('list:') && !listInScope(listById(ui.view.slice(5)))) ui.view = 'myday'; render(); return; }
       const mb = e.target.closest('[data-menu]'); if (mb) { e.stopPropagation(); ui.menu = ui.menu && ui.menu.key === mb.dataset.menu ? null : { key: mb.dataset.menu, rect: mb.getBoundingClientRect() }; renderMenu(); return; }
       const gt = e.target.closest('[data-gtoggle]'); if (gt) { ui.collapsed[gt.dataset.gtoggle] = !ui.collapsed[gt.dataset.gtoggle]; renderSide(); return; }
-      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'texts', 'insure', 'oni', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
+      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'texts', 'insure', 'invest', 'oni', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
       const nl = e.target.closest('[data-newlist]'); if (nl) { ui.editing = { type: 'newlist', groupId: nl.dataset.newlist || null }; if (nl.dataset.newlist) ui.collapsed[nl.dataset.newlist] = false; renderSide(); return; }
       if (e.target.closest('#newGroup')) { ui.editing = { type: 'newgroup' }; renderSide(); return; }
       if (e.target.closest('#syncSignIn')) { openSignIn(); return; }
@@ -5638,6 +5837,7 @@ body.ononi .qa-wrap { display: none; }
         if (k === 'myday') t.myDay = t.myDay === todayISO() ? null : todayISO();
         if (k === 'totask') { delete t.type; toast('Now a task', true); }
         if (k === 'skip') { ui.menu = null; renderMenu(); skipTask(t); return; }
+        if (k === 'evoff') evToggleOff(t, ta.dataset.occ);
         if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(t)); c2.id = uid(); c2.createdAt = Date.now(); c2.order = (t.order ?? t.createdAt) + 0.5; c2.steps.forEach(x => x.id = uid()); c2.remindedFor = null; S.tasks.push(c2); toast('Duplicated', true); }
         if (k === 'del') { trashTask(t); toast('Moved to Recently deleted', true); }
         ui.menu = null; save(); render(); return;
@@ -5700,7 +5900,7 @@ body.ononi .qa-wrap { display: none; }
       if (e.target.closest('[data-resched]')) { snapshot(); const T = todayISO(); let n = 0; open().forEach(t => { if (t.due && t.due < T) { t.due = T; n++; } }); save(); render(); toast(n + ' task' + (n === 1 ? '' : 's') + ' moved to today', true); return; }
       const row = e.target.closest('.task'); if (!row) return;
       const t = taskById(row.dataset.id); const act = e.target.closest('[data-act]'); if (!act) return;
-      if (act.dataset.act === 'more') { e.stopPropagation(); openTaskMenu(t.id, act.getBoundingClientRect()); return; }
+      if (act.dataset.act === 'more') { e.stopPropagation(); openTaskMenu(t.id, act.getBoundingClientRect(), row.dataset.occ); return; }
       if (act.dataset.act === 'toggle') completeTask(t);
       else if (act.dataset.act === 'skip') skipTask(t);
       else if (act.dataset.act === 'followed') { snapshot(); followedUp(t); save(); render(); toast(t.waiting.nudge ? 'Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.' : 'Noted.', true); }
@@ -5733,7 +5933,7 @@ body.ononi .qa-wrap { display: none; }
     }, { passive: false });
     content.addEventListener('contextmenu', e => {
       const row = e.target.closest('.task'); if (!row) return;
-      e.preventDefault(); openTaskMenu(row.dataset.id, { left: e.clientX, bottom: e.clientY });
+      e.preventDefault(); openTaskMenu(row.dataset.id, { left: e.clientX, bottom: e.clientY }, row.dataset.occ);
     });
     // drag and drop: onto a sidebar list to move, or within an undated list section to reorder
     // Calendar: drag a chip or bar to another day; drag a bar's right edge to change its end date
@@ -5859,6 +6059,7 @@ body.ononi .qa-wrap { display: none; }
         if (k === 'toevent') { snapshot(); t.type = 'event'; t.listId = 'inbox'; t.start = null; t.myDay = null; if (!t.due) t.due = todayISO(); save(); render(); toast('Now an event', true); }
         if (k === 'totask') { snapshot(); delete t.type; save(); render(); toast('Now a task', true); }
         if (k === 'meetnotes') { openMeetNotes(t, a.dataset.day); return; }
+        if (k === 'evoff') { snapshot(); evToggleOff(t, a.dataset.day); save(); render(); return; }
         if (k === 'toggle') completeTask(t);
         if (k === 'myday') { t.myDay = t.myDay === todayISO() ? null : todayISO(); save(); render(); }
         if (k === 'cleardue') { t.due = null; t.time = null; t.recur = null; save(); render(); }
@@ -6938,7 +7139,7 @@ body.ononi .qa-wrap { display: none; }
       (isPhone() ? '' : '<div class="ko-bm"><p><b>From Netflix, one click:</b> drag this button to your bookmarks bar (Ctrl+Shift+B shows the bar): <a class="ko-bmbtn" href="' + esc(koBookmarklet()) + '" data-kobm="1" title="Drag me to your bookmarks bar">+ Tally</a> <button type="button" class="linkbtn" data-kobmcopy="1">or copy it</button></p>' +
       '<p class="hint">Watch with Korean subtitles on. When you hear something you didn’t catch, pause, press Esc to leave full screen and click <b>+ Tally</b>. Tally opens with the line and the show filled in. It works on YouTube too, and on any page if you select some text first. Browser only, not the Netflix app or a phone.</p></div>') +
       '<p><b>While watching anything:</b> fill in the boxes at the top. Only the Korean is needed, and Enter adds it. A word you already have gets a tally mark instead. From another page of Tally you can also type <code lang="ko">ko: 어차피 = anyway | 어차피 늦었으니까 천천히 가자 #Squid Game</code> in the main add box.</p>' +
-      '<div class="ko-row"><button type="button" class="chipbtn" data-kotr="1">Paste a transcript…</button><button type="button" class="chipbtn" data-kobulk="1">Paste a word list…</button></div></div>';
+      '<div class="ko-row"><button type="button" class="chipbtn" data-kotr="1">Paste a transcript…</button><button type="button" class="chipbtn" data-kobulk="1">Paste a word list…</button><button type="button" class="chipbtn" data-kokindle="1">Kindle highlights…</button></div></div>';
     const recent = cs.filter(c => (c.ko || {}).src && !KO_PACKS.some(p => p.name === c.ko.src)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
     if (recent.length) h += '<div class="section-head">Recently added</div>' + koListHtml(recent, true);
     h += '</div>';
@@ -7046,6 +7247,35 @@ body.ononi .qa-wrap { display: none; }
       '<textarea class="ctl" id="koBulk" rows="10" lang="ko" placeholder="어쩐지 = no wonder&#10;괜히 = for no reason&#10;막상"></textarea><p class="hint" id="koBulkMsg"></p>' +
       '<div class="ko-row"><span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-kobulkgo="1">Add cards</button></div></div></div>';
     $('#sheet').hidden = false; $('#koBulk').focus();
+  }
+  /* ---- Kindle highlights (a phrase book you own): highlight phrases while reading, copy them from the Kindle notebook, paste here.
+     TallyKorean.parseKindle turns them into "Korean = English" lines you can fix before they become cards. ---- */
+  function koKindleForm() {
+    const head = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="kkTitle"><div class="sheet-head"><h2 id="kkTitle">Kindle highlights</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body ko-form">';
+    $('#sheet').innerHTML = head +
+      '<p><b>1.</b> In the book, highlight the phrases you want (press and hold, or drag over them).</p>' +
+      '<p><b>2.</b> On a computer, open <a href="https://read.amazon.com/notebook" target="_blank" rel="noopener noreferrer">read.amazon.com/notebook</a>, pick the book, click in the highlights, press <b>Ctrl+A</b> then <b>Ctrl+C</b>, and paste below. A Kindle app’s emailed notebook (Export notebook) or a Kindle’s <i>My Clippings.txt</i> works too.</p>' +
+      '<p class="hint">Amazon lets you export only part of a book (often about 10%), so pick the phrases you’ll really use. Pages and romanization are left out.</p>' +
+      '<label class="field"><span class="field-label">Book</span><input class="ctl" id="kkSrc" placeholder="Filled in from the highlights if it can"></label>' +
+      '<textarea class="ctl" id="kkText" rows="9" lang="ko" placeholder="Yellow highlight | Location: 312&#10;Thank you. 감사합니다. gam-sa-ham-ni-da"></textarea>' +
+      '<div class="ko-row"><label class="chipbtn ko-file">Choose a file<input type="file" id="kkFile" accept=".txt,.html,.htm,.csv,text/plain,text/html" hidden></label><span class="hint" id="kkMsg"></span><span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-kkread="1">Read them</button></div></div></div>';
+    $('#sheet').hidden = false; $('#kkText').focus();
+    const read = text => {
+      const r = K.parseKindle(text);
+      if (!r.lines.length) { $('#kkMsg').textContent = 'No Korean found in that. Paste the highlights themselves.'; return; }
+      const src = $('#kkSrc').value.trim() || r.book || 'Kindle';
+      $('#sheet').innerHTML = head + '<p class="hint">' + r.lines.length + ' phrase' + (r.lines.length === 1 ? '' : 's') + '. Fix anything that came out wrong: Korean on the left, meaning after the =. Ones without a meaning can get one later (Copy for Claude).</p>' +
+        '<label class="field"><span class="field-label">Book</span><input class="ctl" id="kkSrc2" value="' + esc(src) + '"></label>' +
+        '<textarea class="ctl" id="kkLines" rows="12" lang="ko">' + esc(r.lines.join('\n')) + '</textarea><p class="hint" id="kkMsg2"></p>' +
+        '<div class="ko-row"><button type="button" class="chipbtn" data-kokindle="1">Back</button><span class="spacer"></span><button type="button" class="chipbtn solid" id="kkAdd">Add cards</button></div></div></div>';
+      $('#kkAdd').onclick = () => {
+        const book = $('#kkSrc2').value.trim(), list = K.parseBulk($('#kkLines').value).map(p => Object.assign(p, { src: p.src || book }));
+        if (!list.length) { $('#kkMsg2').textContent = 'Nothing to add.'; return; }
+        closeSheet(); koAddMany(list, book || 'Kindle');
+      };
+    };
+    $('#kkFile').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(read); };
+    $('#sheet').querySelector('[data-kkread]').onclick = () => read($('#kkText').value);
   }
   /* ---- a YouTube transcript or subtitle file: tap the lines you didn't catch ---- */
   function koTrForm() {
@@ -7288,6 +7518,7 @@ body.ononi .qa-wrap { display: none; }
     ui.ko = ui.ko || { tab: 'home', q: null };
     try { speechSynthesis.onvoiceschanged = () => { if (ui.view === 'korean' && !ui.ko.q) renderMain(); }; } catch (e) { }
     $('#content').addEventListener('click', e => {
+      if (ui.view === 'korean' && e.target.closest('[data-kokindle]')) { koKindleForm(); return; }
       const go = e.target.closest('[data-kogo]'); if (go) { setView('korean'); koStart(); return; }
       if (e.target.closest('[data-kaadd]')) { koAddFromRow(); return; }
       if (e.target.closest('[data-kapre]')) { ui.ko.pre = null; renderMain(); return; }
@@ -7344,6 +7575,7 @@ body.ononi .qa-wrap { display: none; }
       const af = e.target.closest('[data-koasidef]'); if (af) { const c = taskById(af.dataset.koasidef); if (!c) return; closeSheet(); koAside(c.id, !(c.ko || {}).aside); return; }
       const del = e.target.closest('[data-kodel]'); if (del) { const c = taskById(del.dataset.kodel); if (!c) return; snapshot(); trashTask(c); save(); closeSheet(); render(); toast('Card moved to Recently deleted', true); return; }
       const rs = e.target.closest('[data-koreset]'); if (rs) { const c = taskById(rs.dataset.koreset); if (!c) return; snapshot(); c.ko = Object.assign({}, c.ko, { s: null, s2: null, known: false }); save(); closeSheet(); render(); toast('Card starts over as new', true); return; }
+      if (e.target.closest('[data-kokindle]')) { koKindleForm(); return; }
       if (e.target.closest('[data-kobulkgo]')) {
         const list = K.parseBulk($('#koBulk').value);
         if (!list.length) { $('#koBulkMsg').textContent = 'Nothing to add yet. Put one word per line.'; return; }
@@ -11664,6 +11896,173 @@ body.ononi .qa-wrap { display: none; }
       closeSheet(); save(); render(); toast('Added ' + r.length + ' ' + (r.length === 1 ? 'person' : 'people'), true);
     };
   }
+  /* ---------- Investments (personal; original site only, api/_cfg.js features 'invest') ----------
+     Tally never signs in to Schwab. You export the Positions page as a CSV and import it here (TallyInvest.parseSchwab);
+     re-importing the same account replaces its holdings. Live prices come from /api/stocks (public quotes by ticker, about 15 minutes delayed).
+     One item type:'invacct' per account: { title, key (the account name in Schwab's file), asOf, positions [{sym, desc, qty, cost, price, value, type}], cash, hist [{d, total, cost}] }. */
+  const IV = window.TallyInvest;
+  const ivAccts = () => S.tasks.filter(t => t.type === 'invacct').sort((a, b) => a.createdAt - b.createdAt);
+  function ivCur() { const xs = ivAccts(); return xs.find(t => t.id === ui.ivAcct) || xs[0] || null; }
+  const ivMoney = (x, sign) => x == null || !isFinite(x) ? '–' : (sign && x > 0.005 ? '+' : x < -0.005 ? '−' : '') + '$' + Math.abs(x).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const ivPct = x => x == null || !isFinite(x) ? '' : (x > 0.005 ? '+' : x < -0.005 ? '−' : '') + Math.abs(x).toFixed(2) + '%';
+  const ivCls = x => x == null ? '' : x > 0.005 ? ' iv-up' : x < -0.005 ? ' iv-down' : '';
+  const ivQty = q => Number(q).toLocaleString('en-US', { maximumFractionDigits: 4 });
+  const ivDay = d => { if (!d) return ''; const t = new Date(d + 'T12:00:00'); return t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: t.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };
+  // Live prices for every holding in every account, 12 tickers per request (what /api/stocks takes). Kept for 2 minutes.
+  async function ivPrices(force) {
+    const iv = ui.iv || (ui.iv = { quotes: {}, at: 0 });
+    if (iv.loading || (!force && Date.now() - iv.at < 120000)) return;
+    const syms = [...new Set(ivAccts().flatMap(a => (a.positions || []).map(p => p.sym)))].filter(s => /^[A-Z0-9.^=-]{1,12}$/.test(s));
+    if (!syms.length) return;
+    iv.loading = true; if (force && ui.view === 'invest') renderMain();
+    let got = 0;
+    for (let i = 0; i < syms.length; i += 12) {
+      try {
+        const r = await fetch('/api/stocks?s=' + encodeURIComponent(syms.slice(i, i + 12).join(',')), { cache: 'no-store' });
+        const j = r.ok ? await r.json() : null;
+        if (j && j.quotes) { Object.assign(iv.quotes, j.quotes); got += Object.keys(j.quotes).length; }
+      } catch (e) { }
+    }
+    iv.loading = false; iv.at = Date.now(); iv.err = !got;
+    if (ui.view === 'invest') renderMain();
+  }
+  function renderInvest() {
+    const accts = ivAccts(), a = ivCur(), iv = ui.iv || { quotes: {} };
+    let h = '<div class="sp-top"><span class="iv-tabs">' + (accts.length > 1 ? accts.map(x => '<button type="button" class="chipbtn' + (a && x.id === a.id ? ' solid' : '') + '" data-ivacct="' + esc(x.id) + '">' + esc(x.title) + '</button>').join('') : '') + '</span>' +
+      '<span class="sp-topbtns"><button type="button" class="chipbtn" data-ivimport="1" title="Read the Positions export from Schwab (CSV)">Import Schwab positions</button>' +
+      (a ? '<button type="button" class="chipbtn" data-ivrefresh="1"' + (iv.loading ? ' disabled' : '') + '>' + I.restore + (iv.loading ? 'Getting prices…' : 'Refresh prices') + '</button><button type="button" class="chipbtn" data-ivacctedit="1">' + I.edit + 'Account</button>' : '') + '</span></div>';
+    if (!a) {
+      h += empty('No investments yet', 'In Schwab, open Accounts → Positions and click Export to download a CSV. Then click Import Schwab positions above. Tally reads the file; it never signs in to Schwab.');
+      h += '<div class="row-btns" style="justify-content:center"><button type="button" class="chipbtn" data-ivnew="1">' + I.plus + 'Or type holdings in by hand</button></div>';
+      return { title: 'Investments', sub: '', actions: '', html: h };
+    }
+    const v = IV.value(a.positions || [], iv.quotes, a.cash || 0);
+    const state = (v.rows.map(r => iv.quotes[r.sym]).find(Boolean) || {}).state;
+    h += '<div class="pcards sp-pcards">' +
+      '<div class="pcard"><small>Value</small><b>' + esc(ivMoney(v.total)) + '</b><em>' + (v.cash ? esc(ivMoney(v.cash)) + ' cash · ' : '') + (v.allLive ? 'live prices' : v.live ? 'some prices from the file' : 'prices from the file') + '</em></div>' +
+      '<div class="pcard"><small>Unrealized gain/loss</small><b class="' + ivCls(v.gain).trim() + '">' + esc(ivMoney(v.gain, true)) + '</b><em class="' + ivCls(v.gain).trim() + '">' + esc(ivPct(v.gainPct)) + (v.cost ? ' on ' + esc(ivMoney(v.cost)) + ' cost' : '') + '</em></div>' +
+      '<div class="pcard"><small>Today</small><b class="' + ivCls(v.day).trim() + '">' + (v.day == null ? '–' : esc(ivMoney(v.day, true))) + '</b><em class="' + ivCls(v.day).trim() + '">' + (v.day == null ? (iv.loading ? 'getting prices…' : iv.err ? 'couldn’t get prices' : '&nbsp;') : esc(ivPct(v.dayPct))) + '</em></div></div>';
+    const rows = v.rows.slice().sort((x, y) => (y.val || 0) - (x.val || 0));
+    h += '<div class="sp-day"><div class="sp-dayhead"><span>Holdings (' + rows.length + ')</span><span>Value · gain/loss</span></div>' +
+      rows.map(r => '<button type="button" class="sp-row iv-row" data-ivedit="' + esc(r.sym) + '"><span class="iv-sym">' + esc(r.sym) + '</span><span class="sp-what"><b>' + esc(r.desc || r.sym) + '</b><small>' + esc(ivQty(r.qty)) + ' share' + (r.qty === 1 ? '' : 's') + (r.price != null ? ' × ' + esc(ivMoney(r.price)) : '') + (r.weight != null ? ' · ' + r.weight.toFixed(1) + '%' : '') +
+        (r.day != null ? ' · <span class="' + ivCls(r.day).trim() + '">today ' + esc(ivMoney(r.day, true)) + '</span>' : r.price == null ? ' · no price yet' : r.stale && iv.at ? ' · price from the file' : '') + '</small></span>' +
+        '<span class="sp-amt iv-amt">' + esc(ivMoney(r.val)) + '<small class="' + ivCls(r.gain).trim() + '">' + (r.gain == null ? (r.val == null ? '' : 'no cost basis') : esc(ivMoney(r.gain, true)) + ' (' + esc(ivPct(r.gainPct)) + ')') + '</small></span></button>').join('') +
+      (v.cash ? '<div class="sp-row iv-row iv-cash"><span class="iv-sym">$</span><span class="sp-what"><b>Cash</b><small>Cash & money market</small></span><span class="sp-amt iv-amt">' + esc(ivMoney(v.cash)) + '</span></div>' : '') + '</div>';
+    h += '<div class="sp-addrow iv-addrow"><input class="ctl" id="ivSym" placeholder="Ticker" autocomplete="off" autocapitalize="characters"><input class="ctl" id="ivQty" type="number" inputmode="decimal" step="any" min="0" placeholder="Shares"><input class="ctl" id="ivCost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cost basis, total ($)"><button type="button" class="chipbtn solid" data-ivadd="1">' + I.plus + 'Add</button></div>';
+    const hist = (a.hist || []).slice(-6);
+    h += '<p class="hint iv-foot">' + (a.asOf ? 'Shares and cost basis from Schwab, ' + esc(ivDay(a.asOf)) + '. ' : '') + 'After you buy or sell, export Positions again and import it; it replaces this account’s holdings. ' +
+      'Prices are public quotes, about 15 minutes behind' + (state ? ' (' + esc(state) + ')' : '') + '. Gain/loss doesn’t include dividends you took as cash.</p>';
+    if (hist.length > 1) h += '<div class="sp-day"><div class="sp-dayhead"><span>At each import</span><span>Value · gain/loss</span></div>' + hist.slice().reverse().map(x => '<div class="sp-row iv-hist"><span class="sp-what"><b>' + esc(ivDay(x.d)) + '</b></span><span class="sp-amt iv-amt">' + esc(ivMoney(x.total)) + (x.cost ? '<small class="' + ivCls(x.total - (x.cash || 0) - x.cost).trim() + '">' + esc(ivMoney(x.total - (x.cash || 0) - x.cost, true)) + '</small>' : '') + '</span></div>').join('') + '</div>';
+    if (!iv.at && !iv.loading) setTimeout(() => ivPrices(), 0);
+    return { title: 'Investments', sub: a.title, actions: '', html: h };
+  }
+  function ivEnsure() { return ivCur() || newTask({ type: 'invacct', title: 'Schwab', key: '', positions: [], cash: 0, hist: [] }); }
+  function ivAdd() {
+    const sym = ($('#ivSym').value || '').trim().toUpperCase(), qty = Number($('#ivQty').value), cost = $('#ivCost').value === '' ? null : Number($('#ivCost').value);
+    if (!/^[A-Z0-9.^=-]{1,12}$/.test(sym)) { toast('Type a ticker, like VOO'); $('#ivSym').focus(); return; }
+    if (!(qty > 0)) { toast('How many shares?'); $('#ivQty').focus(); return; }
+    snapshot(); const a = ivEnsure(); a.positions = (a.positions || []).slice();
+    const p = a.positions.find(x => x.sym === sym);
+    if (p) { p.qty += qty; p.cost = p.cost != null || cost != null ? (p.cost || 0) + (cost || 0) : null; p.price = null; p.value = null; }
+    else a.positions.push({ sym, desc: '', qty, cost, price: null, value: null, type: '' });
+    a.updatedAt = Date.now(); ui.ivAcct = a.id; save(); renderMain(); ivPrices(true); toast((p ? 'Added to ' : 'Added ') + sym, true);
+  }
+  function openIvEdit(sym) {
+    const a = ivCur(); if (!a) return; const p = (a.positions || []).find(x => x.sym === sym); if (!p) return;
+    const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="ivTitle"><div class="sheet-head"><h2 id="ivTitle">' + esc(sym) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      (p.desc ? '<p class="hint" style="margin-top:0">' + esc(p.desc) + '</p>' : '') +
+      '<div class="field"><label for="ieQty">Shares</label><input class="ctl" id="ieQty" type="number" inputmode="decimal" step="any" min="0" value="' + esc(p.qty) + '"></div>' +
+      '<div class="field"><label for="ieCost">Cost basis, total ($)</label><input class="ctl" id="ieCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(p.cost != null ? p.cost : '') + '"><span class="hint">What you paid for all the shares together. Schwab shows it on the Positions page.</span></div>' +
+      '<p class="hint"><a href="https://finance.yahoo.com/quote/' + encodeURIComponent(sym) + '" target="_blank" rel="noopener noreferrer">' + esc(sym) + ' on Yahoo Finance</a></p>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="ieSave">Save</button><button type="button" class="chipbtn danger" id="ieDel">Remove</button></div></div></div>';
+    el.hidden = false; setTimeout(() => $('#ieQty').focus(), 30);
+    $('#ieSave').onclick = () => {
+      const qty = Number($('#ieQty').value), cost = $('#ieCost').value === '' ? null : Number($('#ieCost').value);
+      if (!(qty > 0)) { toast('Shares must be more than 0'); return; }
+      snapshot(); a.positions = a.positions.map(x => x.sym === sym ? Object.assign({}, x, { qty, cost, value: x.qty === qty ? x.value : null }) : x); a.updatedAt = Date.now();
+      closeSheet(); save(); renderMain(); toast('Saved ' + sym, true);
+    };
+    $('#ieDel').onclick = () => { snapshot(); a.positions = a.positions.filter(x => x.sym !== sym); a.updatedAt = Date.now(); closeSheet(); save(); renderMain(); toast('Removed ' + sym, true); };
+  }
+  function openIvAcct() {
+    const a = ivCur(); if (!a) return; const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="iaTitle"><div class="sheet-head"><h2 id="iaTitle">Account</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<div class="field"><label for="iaNm">Name</label><input class="ctl" id="iaNm" value="' + esc(a.title) + '"></div>' +
+      (a.key ? '<p class="hint">Imports from Schwab’s “' + esc(a.key) + '” update this account.</p>' : '<p class="hint">Typed in by hand. Importing a Schwab file adds it as its own account.</p>') +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="iaSave">Save</button><button type="button" class="chipbtn" id="iaNew">' + I.plus + 'New account</button><button type="button" class="chipbtn danger" id="iaDel">Delete account</button></div></div></div>';
+    el.hidden = false;
+    $('#iaSave').onclick = () => { const n = $('#iaNm').value.trim(); if (!n) return; a.title = n; a.updatedAt = Date.now(); closeSheet(); save(); render(); };
+    $('#iaNew').onclick = () => { const n = prompt('Name for the new account (for example, my son’s custodial account):'); if (!n || !n.trim()) return; const x = newTask({ type: 'invacct', title: n.trim(), key: '', positions: [], cash: 0, hist: [] }); ui.ivAcct = x.id; closeSheet(); save(); render(); };
+    $('#iaDel').onclick = () => { if (!confirm('Delete ' + a.title + ' and its ' + (a.positions || []).length + ' holdings from Tally? Nothing changes at Schwab.')) return; snapshot(); S.tasks = S.tasks.filter(t => t !== a); ui.ivAcct = null; closeSheet(); save(); render(); toast('Deleted ' + a.title, true); };
+  }
+  // What a re-import changes for one account: new, sold, and share changes
+  function ivDiff(old, neu) {
+    const o = new Map((old || []).map(p => [p.sym, p])), n = new Map(neu.map(p => [p.sym, p])), out = [];
+    neu.forEach(p => { const q = o.get(p.sym); if (!q) out.push('new ' + p.sym); else if (Math.abs(q.qty - p.qty) > 1e-9) out.push(p.sym + ' ' + ivQty(q.qty) + ' → ' + ivQty(p.qty) + ' shares'); });
+    (old || []).forEach(p => { if (!n.has(p.sym)) out.push(p.sym + ' gone'); });
+    return out;
+  }
+  function openIvImport() {
+    const el = $('#sheet'); let found = null;
+    const head = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="iiTitle"><div class="sheet-head"><h2 id="iiTitle">Import Schwab positions</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">';
+    const ask = msg => {
+      el.innerHTML = head + '<p class="hint" style="margin-top:0">On schwab.com, open <b>Accounts → Positions</b> and click <b>Export</b> (top right) to download a CSV. Choose the file here, drop it on this box, or open it in Notepad and paste it all.</p>' +
+        '<div class="field"><input type="file" id="iiFile" accept=".csv,text/csv,text/plain"></div>' +
+        '<textarea class="ctl" id="iiText" rows="8" placeholder="&quot;Positions for account …&quot;" style="font:12px ui-monospace,Consolas,monospace"></textarea>' +
+        (msg ? '<p class="hint" style="color:var(--danger)">' + esc(msg) + '</p>' : '') +
+        '<div class="row-btns"><button type="button" class="chipbtn solid" id="iiGo">Check it</button></div></div></div>';
+      el.hidden = false;
+      const go = text => { found = IV.parseSchwab(text); if (!found) return ask('That doesn’t look like Schwab’s Positions export. It should start with “Positions for account …” and have a Symbol column.'); show(); };
+      $('#iiGo').onclick = () => go($('#iiText').value);
+      $('#iiFile').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(go); };
+      const ta = $('#iiText');
+      ta.addEventListener('dragover', e => { e.preventDefault(); e.stopPropagation(); });
+      ta.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (!f) return; e.preventDefault(); e.stopPropagation(); f.text().then(go); });
+      setTimeout(() => ta.focus(), 30);
+    };
+    const show = () => {
+      const have = ivAccts(), plan = found.accounts.map(x => {
+        const into = have.find(t => t.key && t.key === x.name) || (have.length === 1 && !have[0].key ? have[0] : null);
+        const v = IV.value(x.positions, {}, x.cash);
+        return { x, into, v, diff: into ? ivDiff(into.positions, x.positions) : [], older: into && into.asOf && x.asOf && x.asOf < into.asOf };
+      });
+      el.innerHTML = head + plan.map(p => '<div class="iv-plan"><b>' + esc(p.into ? p.into.title : p.x.name) + '</b><small>' + p.x.positions.length + ' holding' + (p.x.positions.length === 1 ? '' : 's') + ' · ' + esc(ivMoney(p.v.total)) + (p.x.asOf ? ' on ' + esc(ivDay(p.x.asOf)) : '') + ' · gain/loss ' + esc(ivMoney(p.v.gain, true)) + '</small>' +
+        '<small>' + (p.into ? (p.diff.length ? 'Updates it: ' + esc(p.diff.join(', ')) : 'Updates it (same shares as before)') : 'New account in Tally') + '</small>' +
+        (p.older ? '<small style="color:var(--danger)">This file is older than what’s in Tally (' + esc(ivDay(p.into.asOf)) + ').</small>' : '') + '</div>').join('') +
+        '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="iiAdd">' + (plan.some(p => p.into) ? 'Update' : 'Add') + '</button><button type="button" class="chipbtn" id="iiBack">Another file</button></div></div></div>';
+      $('#iiBack').onclick = () => ask();
+      $('#iiAdd').onclick = () => {
+        snapshot(); let last = null;
+        plan.forEach(p => {
+          const a = p.into || newTask({ type: 'invacct', title: p.x.name, key: p.x.name, positions: [], cash: 0, hist: [] });
+          a.key = p.x.name; a.positions = p.x.positions; a.cash = p.x.cash; a.asOf = p.x.asOf || todayISO(); a.updatedAt = Date.now();
+          const hist = (a.hist || []).filter(x => x.d !== a.asOf).concat([{ d: a.asOf, total: Math.round(p.v.total * 100) / 100, cost: Math.round(p.v.cost * 100) / 100, cash: p.x.cash }]).sort((x, y) => x.d.localeCompare(y.d));
+          a.hist = hist.slice(-60); last = a;
+        });
+        if (last) ui.ivAcct = last.id;
+        closeSheet(); save(); render(); ivPrices(true); toast(plan.some(p => p.into) ? 'Updated from Schwab' : 'Added from Schwab', true);
+      };
+    };
+    ask();
+  }
+  function bindInvest() {
+    const c = $('#content');
+    c.addEventListener('click', e => {
+      if (ui.view !== 'invest') return;
+      const ac = e.target.closest('[data-ivacct]'); if (ac) { ui.ivAcct = ac.dataset.ivacct; renderMain(); return; }
+      const ed = e.target.closest('[data-ivedit]'); if (ed) { openIvEdit(ed.dataset.ivedit); return; }
+      if (e.target.closest('[data-ivimport]')) { openIvImport(); return; }
+      if (e.target.closest('[data-ivrefresh]')) { ivPrices(true); return; }
+      if (e.target.closest('[data-ivacctedit]')) { openIvAcct(); return; }
+      if (e.target.closest('[data-ivadd]')) { ivAdd(); return; }
+      if (e.target.closest('[data-ivnew]')) { ivEnsure(); save(); renderMain(); setTimeout(() => { const f = $('#ivSym'); if (f) f.focus(); }, 30); return; }
+    });
+    c.addEventListener('keydown', e => { if (ui.view === 'invest' && e.key === 'Enter' && e.target.closest('.iv-addrow')) { e.preventDefault(); ivAdd(); } });
+    // Prices again every 5 minutes while the page is open and the window is in front
+    setInterval(() => { if (ui.view === 'invest' && !document.hidden) ivPrices(); }, 300000);
+  }
+
   /* ---------- ONI: Oxygen Not Included ranch planner (personal; original site only, api/_cfg.js features 'oni') ----------
      Pick critters and how many; it works out what they eat and make per cycle, and the chain around them.
      Click any box (or look anything up) to see every way to get it and what it turns into, worked out for the amount you need;
@@ -12266,7 +12665,7 @@ body.ononi .qa-wrap { display: none; }
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (ONI_ON) bindOni(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (ONI_ON) bindOni(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }

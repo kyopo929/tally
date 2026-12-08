@@ -1845,3 +1845,27 @@ body.ononi .qa-wrap { display: none; }
 .oni-part:first-of-type { margin-top: 0; }
 .oni-panel .oni-chainwrap { margin-bottom: 8px; }
 .oni-feed { margin: 0 2px 8px; padding: 7px 10px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, #3d8b37 10%, var(--surface)); }
+
+/* Investments */
+.ico-iv { color: #1a8f4c; }
+.iv-up { color: #1a8f4c; } .iv-down { color: var(--danger); }
+.iv-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+.iv-row { cursor: pointer; }
+.iv-row.iv-cash, .iv-hist { cursor: default; }
+.iv-row.iv-cash:hover, .iv-hist:hover { background: var(--surface); }
+.iv-sym { min-width: 54px; font: 700 13px var(--font-display); letter-spacing: .02em; }
+.iv-amt { display: flex; flex-direction: column; align-items: flex-end; }
+.iv-amt small { font-size: 12px; font-weight: 600; }
+.iv-amt small.iv-up, .sp-what small .iv-up { color: #1a8f4c; } .iv-amt small.iv-down, .sp-what small .iv-down { color: var(--danger); }
+.iv-addrow { grid-template-columns: 110px 1fr 1.3fr auto; margin-top: 14px; }
+.iv-foot { max-width: var(--payw); margin: 6px auto 14px; }
+.iv-plan { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; }
+.iv-plan small { color: var(--muted); }
+.pcard b.iv-up, .pcard em.iv-up { color: #1a8f4c; } .pcard b.iv-down, .pcard em.iv-down { color: var(--danger); }
+@media (max-width: 600px) { .iv-addrow { grid-template-columns: 1fr 1fr; } .iv-addrow #ivCost { grid-column: 1 / -1; } .iv-sym { min-width: 44px; } }
+
+
+/* One date of a repeating event, canceled */
+.task.evoff .ttitle, .cchip.evoff { text-decoration: line-through; opacity: .6; }
+.evoff-tag { color: var(--danger); font-weight: 600; }
+.toggle-row.evoff-on { color: var(--danger); }
