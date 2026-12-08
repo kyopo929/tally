@@ -3315,6 +3315,24 @@
     const left = Math.max(0, cfg.newPerDay - ((cfg.log[T] || {}).n || 0));
     return { due, fresh: fresh.slice(0, left), freshAll: fresh.length, freshList: fresh };
   }
+  /* ---- Packs tab: every pack, the ones you've added (with how far along you are) and the ones you haven't ---- */
+  function koPacksPage(cs, cfg) {
+    const by = {}; cs.forEach(c => { const k = c.ko || {}, s = k.src || ''; const b = by[s] || (by[s] = { all: 0, known: 0, learning: 0, fresh: 0, aside: 0 }); b.all++; if (k.known) b.known++; else if (k.aside) b.aside++; else if (K.isNewCard(k.s)) b.fresh++; else b.learning++; });
+    const names = new Set(KO_PACKS.map(p => p.name)), have = new Set(cs.map(c => koKey(c.title)));
+    const added = KO_PACKS.filter(p => by[p.name]), left = koPacksLeft(have).filter(p => !by[p.name]);
+    const own = Object.keys(by).filter(s => !names.has(s)).reduce((a, s) => { const b = by[s]; Object.keys(b).forEach(k => a[k] = (a[k] || 0) + b[k]); return a; }, {});
+    const bar = b => { const w = x => (x / b.all * 100).toFixed(2) + '%'; return '<div class="ko-pbar" title="' + b.known + ' known · ' + b.learning + ' learning · ' + b.fresh + ' new' + (b.aside ? ' · ' + b.aside + ' set aside' : '') + '"><i class="k" style="width:' + w(b.known) + '"></i><i class="l" style="width:' + w(b.learning) + '"></i></div>'; };
+    const nums = b => '<span class="ko-pnums"><b>' + b.known.toLocaleString() + '</b> known · <b>' + b.learning.toLocaleString() + '</b> learning · <b>' + b.fresh.toLocaleString() + '</b> new' + (b.aside ? ' · ' + b.aside + ' set aside' : '') + '</span>';
+    let h = '<p class="hint ko-phint">Each card remembers which pack it came from. Pick a pack for <b>New cards from</b> to learn it next; reviews of everything you’ve learned carry on either way.</p>';
+    h += '<div class="section-head">Your packs <span class="n">' + added.length + '</span></div><div class="ko-plist">' + added.map(p => {
+      const b = by[p.name], on = cfg.focus === p.name;
+      return '<div class="ko-prow' + (on ? ' on' : '') + '"><div class="ko-pmain"><div class="ko-ptitle"><b>' + esc(p.name) + '</b><span>' + b.all.toLocaleString() + ' cards</span>' + (on ? '<em>New cards come from here</em>' : '') + '</div><span class="ko-pabout">' + esc(p.about) + '</span>' + bar(b) + nums(b) + '</div>' +
+        '<div class="ko-pbtns"><button type="button" class="chipbtn" data-kopsee="' + esc(p.name) + '">See cards</button>' + (b.fresh ? '<button type="button" class="chipbtn" data-kopsort="' + esc(p.name) + '">Quick sort</button>' : '') +
+        (b.fresh ? (on ? '<button type="button" class="chipbtn" data-kopfocus="">Back to normal order</button>' : '<button type="button" class="chipbtn solid" data-kopfocus="' + esc(p.name) + '">Learn next</button>') : '') + '</div></div>';
+    }).join('') + (own.all ? '<div class="ko-prow"><div class="ko-pmain"><div class="ko-ptitle"><b>Your own words</b><span>' + own.all.toLocaleString() + ' cards</span></div><span class="ko-pabout">Added by you: the boxes, transcripts, Netflix, Kindle highlights</span>' + bar(own) + nums(own) + '</div></div>' : '') + '</div>';
+    if (left.length) h += '<div class="section-head">More packs <span class="n">' + left.length + '</span></div>' + koPackHtml(have);
+    return h;
+  }
   // Which pack new cards come from: every pack (or source) with cards you haven't seen yet, biggest first
   function koFocusHtml(cfg) {
     const n = {}; koCards().forEach(c => { const k = c.ko || {}; if (!k.known && !k.aside && K.isNewCard(k.s)) { const s = k.src || ''; n[s] = (n[s] || 0) + 1; } });
@@ -3514,11 +3532,12 @@
   function renderKorean() {
     ui.ko = ui.ko || { tab: 'home', q: null };
     const cfg = koCfg(), cs = koCards(), T = todayISO();
-    const tabs = '<div class="seg ko-tabs" role="group" aria-label="Korean"><button type="button" data-kotab="home" aria-pressed="' + (ui.ko.tab !== 'cards') + '">Review</button><button type="button" data-kotab="cards" aria-pressed="' + (ui.ko.tab === 'cards') + '">Cards <span class="n">' + cs.length + '</span></button></div>';
+    const tabs = '<div class="seg ko-tabs" role="group" aria-label="Korean"><button type="button" data-kotab="home" aria-pressed="' + (ui.ko.tab !== 'cards' && ui.ko.tab !== 'packs') + '">Review</button><button type="button" data-kotab="cards" aria-pressed="' + (ui.ko.tab === 'cards') + '">Cards <span class="n">' + cs.length + '</span></button><button type="button" data-kotab="packs" aria-pressed="' + (ui.ko.tab === 'packs') + '">Packs</button></div>';
     const actions = '';
     if (ui.ko.q) return { title: 'Korean', sub: 'Review', html: koReviewHtml(), actions: '' };
     if (ui.ko.sort) return { title: 'Korean', sub: 'Quick sort', html: koSortHtml(), actions: '' };
     if (ui.ko.tab === 'cards') return { title: 'Korean', sub: cs.length + ' card' + (cs.length === 1 ? '' : 's'), html: tabs + koAddHtml() + koListHtml(cs), actions };
+    if (ui.ko.tab === 'packs') return { title: 'Korean', sub: 'Packs', html: tabs + koPacksPage(cs, cfg), actions };
     const td = koToday(), n = td.due.length + td.fresh.length, st = K.streak(cfg.log, T), heard = cs.reduce((a, c) => a + ((c.ko || {}).hits || 0), 0);
     const known = cs.filter(c => (c.ko || {}).known).length, doneToday = (cfg.log[T] || {}).r || 0, have = new Set(cs.map(c => koKey(c.title)));
     let h = tabs + koAddHtml() + '<div class="ko-home">';
@@ -3928,7 +3947,7 @@
       const bm = e.target.closest('[data-kobm]'); if (bm) { e.preventDefault(); toast('Drag this button up to your bookmarks bar. Clicking it here does nothing.'); return; }
       if (e.target.closest('[data-kobmcopy]')) { try { navigator.clipboard.writeText(koBookmarklet()).then(() => toast('Copied. Make a new bookmark and paste this as its address.'), () => toast('Your browser blocked the clipboard here')); } catch (x) { toast('Your browser blocked the clipboard here'); } return; }
       if (ui.view !== 'korean') return;
-      const b = e.target.closest('[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kolater],[data-koaside],[data-koback],[data-koasideall],[data-koasideshow],[data-kog],[data-kosay],[data-koedit],[data-kotrretry],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
+      const b = e.target.closest('[data-kopsee],[data-kopsort],[data-kopfocus],[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kolater],[data-koaside],[data-koback],[data-koasideall],[data-koasideshow],[data-kog],[data-kosay],[data-koedit],[data-kotrretry],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
       const d = b.dataset;
       if (d.kosort) return koSortStart();
       if (d.kosortgo) return koSortMark(d.kosortgo);
@@ -3942,6 +3961,9 @@
       if (d.kotrim) return koTrim(b);
       if (d.koword) return koWordCard(b);
       if (d.kotab) { ui.ko.tab = d.kotab; ui.ko.only = null; renderMain(); return; }
+      if (d.kopsee) { ui.ko.tab = 'cards'; ui.ko.only = null; ui.ko.find = d.kopsee; renderMain(); return; }
+      if (d.kopsort) { ui.ko.sortSrc = d.kopsort; return koSortStart(); }
+      if (d.kopfocus != null) { koSetCfg({ focus: d.kopfocus }); save(); renderSide(); renderMain(); toast(d.kopfocus ? 'New cards now come from ' + d.kopfocus + ' first' : 'New cards come in the order you added them'); return; }
       if (d.kostart) return koStart();
       if (d.kostartrev) return koStartRev();
       if (d.kostop) return koStop();
