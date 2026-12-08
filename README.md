@@ -21,6 +21,11 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 ## Copies stay bare bones
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
+## December 8, 2026 changes
+- Texts: **Ignore from now on** on every text (people and businesses), for spam or texts you never need. That text and every later one from the same sender skip My Day and go straight to **Cleared in the last 30 days** (marked "Ignored"), so nothing is lost. Undo is in the toast. The list is kept in the synced `appcfg` item (`cfg.msgIgnore`); `ignoreScan` runs when texts sync in, before Spending reads bank texts.
+- Texts page: **Ignored senders** (folded) with **Stop ignoring**. Bringing back an ignored text also stops ignoring its sender.
+- Korean: Quick sort no longer has the **All known** button (too easy to hit by mistake). Words are marked known one at a time.
+
 ## December 7, 2026 changes
 - Lock screen: on a computer that asks for the passphrase, Tally now covers itself from the first moment (`#preLock` in `src/shell.html`, remembered with `tally-applock-seen`), so the empty calendar no longer shows for a few seconds before the passphrase box.
 - ONI feed farms: the chart goes farm → critters directly, and a line says it in words ("8 Mealwood plants keep 8 Glossy Dreckos fed. Each eats 33% of a plant's growth a cycle and a Mealwood regrows 33% a cycle…").

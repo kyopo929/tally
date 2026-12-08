@@ -2884,6 +2884,7 @@
     return out;
   }
   function refreshAfterRemote() {
+    setTimeout(ignoreScan, 0); // before Spending reads the bank texts: an ignored sender’s texts go nowhere but Cleared
     if (SP_ON) setTimeout(spendScan, 0);
     setTimeout(lowBalScan, 0);
     rollEvents();
@@ -3835,7 +3836,7 @@
     const pick = '<select class="ctl ko-sortsrc" id="koSortSrc" aria-label="Which words"><option value="">All new words</option>' + srcs.map(x => '<option' + (ui.ko.sortSrc === x ? ' selected' : '') + '>' + esc(x) + '</option>').join('') + '</select>';
     while (st.i < st.ids.length && !taskById(st.ids[st.i])) st.i++;
     const c = st.i < st.ids.length && taskById(st.ids[st.i]);
-    const bar = '<div class="ko-bar"><span>' + (c ? (st.ids.length - st.i).toLocaleString() + ' left' : 'Done') + ' · ' + st.known + ' known · ' + st.learn + ' to learn' + (st.later ? ' · ' + st.later + ' not now' : '') + '</span><span class="spacer"></span>' + pick + (ui.ko.sortSrc && c ? '<button type="button" class="linkbtn ko-allknown" data-kosortall="1" title="Mark every word left in this pack as known">All known</button>' : '') + '<button type="button" class="linkbtn" data-kosortstop="1">Done</button></div><div class="ko-prog"><i style="width:' + Math.round(100 * st.i / Math.max(1, st.ids.length)) + '%"></i></div>';
+    const bar = '<div class="ko-bar"><span>' + (c ? (st.ids.length - st.i).toLocaleString() + ' left' : 'Done') + ' · ' + st.known + ' known · ' + st.learn + ' to learn' + (st.later ? ' · ' + st.later + ' not now' : '') + '</span><span class="spacer"></span>' + pick + '<button type="button" class="linkbtn" data-kosortstop="1">Done</button></div><div class="ko-prog"><i style="width:' + Math.round(100 * st.i / Math.max(1, st.ids.length)) + '%"></i></div>';
     if (!c) return '<div class="ko-review">' + bar + '<div class="ko-done"><strong>All sorted</strong><p>' + st.known + ' marked as known, ' + st.learn + ' to learn. The ones to learn come up as new cards, ' + koCfg().newPerDay + ' a day.</p><button type="button" class="chipbtn solid" data-kosortstop="1">Back to Korean</button></div></div>';
     const k = c.ko || {};
     return '<div class="ko-review">' + bar + '<div class="ko-card ko-sortcard"><div class="ko-front" lang="ko">' + esc(c.title) + '<button type="button" class="ko-play" data-kosay="' + esc(c.title) + '" aria-label="Say it">' + I.ko + '</button></div>' +
@@ -3947,14 +3948,13 @@
       const bm = e.target.closest('[data-kobm]'); if (bm) { e.preventDefault(); toast('Drag this button up to your bookmarks bar. Clicking it here does nothing.'); return; }
       if (e.target.closest('[data-kobmcopy]')) { try { navigator.clipboard.writeText(koBookmarklet()).then(() => toast('Copied. Make a new bookmark and paste this as its address.'), () => toast('Your browser blocked the clipboard here')); } catch (x) { toast('Your browser blocked the clipboard here'); } return; }
       if (ui.view !== 'korean') return;
-      const b = e.target.closest('[data-kopsee],[data-kopsort],[data-kopfocus],[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kolater],[data-koaside],[data-koback],[data-koasideall],[data-koasideshow],[data-kog],[data-kosay],[data-koedit],[data-kotrretry],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-kosortall],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
+      const b = e.target.closest('[data-kopsee],[data-kopsort],[data-kopfocus],[data-kotab],[data-kostart],[data-kostartrev],[data-kostop],[data-koshow],[data-koknow],[data-kolater],[data-koaside],[data-koback],[data-koasideall],[data-koasideshow],[data-kog],[data-kosay],[data-koedit],[data-kotrretry],[data-kobulk],[data-kotr],[data-kopack],[data-komore],[data-kosort],[data-kosortgo],[data-kosortpeek],[data-kosortback],[data-kosortstop],[data-komeancopy],[data-komeanpaste],[data-koreset-all],[data-koword],[data-kotrim]'); if (!b) return;
       const d = b.dataset;
       if (d.kosort) return koSortStart();
       if (d.kosortgo) return koSortMark(d.kosortgo);
       if (d.kosortpeek) { ui.ko.sort.peek = true; renderMain(); return; }
       if (d.kosortback) return koSortBack();
       if (d.kosortstop) return koSortStop();
-      if (d.kosortall) { const st = ui.ko.sort, left = st.ids.slice(st.i).map(taskById).filter(Boolean); snapshot(); left.forEach(c => { c.ko = Object.assign({}, c.ko, { known: true }); }); st.known += left.length; st.i = st.ids.length; save(); renderSide(); renderMain(); toast(left.length.toLocaleString() + ' words from ' + ui.ko.sortSrc + ' marked as known', true); return; }
       if (d.komeancopy) return koMeanCopy();
       if (d.komeanpaste) return koMeanForm();
       if (d.koresetAll) return koResetForm();
@@ -7470,6 +7470,7 @@
     const ms = t.msgs || [], open = ui.msgOpen === t.id, shown = open ? ms : ms.slice(-1);
     const num = t.src === 'sms' && t.person && /^[\d\s+()-]{8,}$/.test(t.from || '') ? t.from.replace(/[^\d+]/g, '') : '';
     const spBtn = SP_ON ? '<button type="button" class="chipbtn" data-msgact="spend" title="Open Spending with this filled in, as money spent or a credit">' + I.wallet + 'Add to spending</button>' : '';
+    const ignBtn = '<button type="button" class="chipbtn msg-ign" data-msgact="ignore" title="Spam or not needed: texts from ' + esc(t.name || t.title) + ' skip My Day from now on and go straight to Cleared (kept ' + MSG_KEEP_DAYS + ' days). Undo any time.">' + I.x + 'Ignore from now on</button>';
     const payBtn = SP_ON && !t.person ? '<button type="button" class="chipbtn" data-msgact="pay" title="Work money: send it to Payments (Company account texts, on the computer)">' + I.pay + 'To Payments</button>' : '';
     return '<div class="msg' + (t.person ? '' : ' biz') + '" data-msg="' + esc(t.id) + '">' +
       '<div class="msg-head">' + I.chat + '<b>' + esc(t.title) + '</b><span class="msg-when">' + esc(msgSrc(t)) + ' · ' + esc(msgWhen(t.last || (ms[ms.length - 1] || {}).at || Date.now())) + (ms.length > 1 ? ' · ' + ms.length + ' messages' : '') + '</span>' +
@@ -7478,7 +7479,7 @@
       (ms.length > 1 ? '<button type="button" class="linkbtn msg-more" data-msgact="more">' + (open ? 'Show only the latest' : 'Show all ' + ms.length) + '</button>' : '') +
       (t.person ? '<div class="msg-btns"><button type="button" class="chipbtn solid" data-msgact="replied">' + I.check + 'Replied</button>' +
         (num && IS_ANDROID ? '<a class="chipbtn" href="sms:' + esc(num) + '">Text back</a>' : '') +
-        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + '</div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + payBtn + '</div>') +
+        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + ignBtn + '</div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + payBtn + ignBtn + '</div>') +
       '</div>';
   }
   // Message text with web links clickable, nothing else interpreted
@@ -7504,7 +7505,7 @@
   // More → Texts: every text still waiting, in one place, to decide what each one becomes
   function renderTexts() {
     const html = msgSections('all', true), old = renderOldMsgs();
-    return { title: 'Texts', sub: 'Make a task, add to spending or payments, or clear', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old };
+    return { title: 'Texts', sub: 'Make a task, add to spending or payments, or clear', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old + renderIgnored() };
   }
   // A text → the Spending add row, filled in from the text (amount, shop, money in or out, date). Adding it clears the text.
   function msgToSpend(t) {
@@ -7537,6 +7538,34 @@
     const key = o.msgId + ':' + o.at;
     if (SP_ON) { const cfg = spCfg(); if ((cfg.skipped || []).includes(key) || (cfg.toPay || []).some(x => x.k === key)) spSetCfg({ skipped: (cfg.skipped || []).filter(k => k !== key), toPay: (cfg.toPay || []).filter(x => x.k !== key) }); }
     S.tasks = S.tasks.filter(x => x !== o);
+  }
+  /* Ignored senders (spam, or texts you never need): kept in the synced 'appcfg' item as cfg.msgIgnore [{id, name, at}].
+     Their texts never wait in My Day: ignoreScan moves each one straight to "Cleared in the last 30 days" (why 'Ignored'),
+     so nothing is lost. Texts → Ignored senders → Stop ignoring; bringing back an ignored text also stops ignoring its sender. */
+  function msgIgnored() { return (((appCfgItem() || {}).cfg || {}).msgIgnore || []); }
+  function setMsgIgnored(xs) { const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { msgIgnore: xs }); }
+  function ignoreMsg(t) {
+    if (!t) return;
+    snapshot(); clearReminder(t);
+    if (!msgIgnored().some(x => x.id === t.id)) setMsgIgnored(msgIgnored().concat([{ id: t.id, name: t.name || t.title || 'Text', at: Date.now() }]));
+    archiveMsgs(t, null, 'Ignored');
+    S.tasks = S.tasks.filter(x => x !== t);
+    if (ui.msgOpen === t.id) ui.msgOpen = null;
+    save(); render(); toast('Ignoring ' + (t.name || t.title) + ' from now on. Their texts go straight to Cleared (Texts page).', true);
+  }
+  function unignoreMsg(id) { setMsgIgnored(msgIgnored().filter(x => x.id !== id)); }
+  function ignoreScan() {
+    const ids = new Set(msgIgnored().map(x => x.id)); if (!ids.size) return;
+    const xs = S.tasks.filter(t => isMsg(t) && ids.has(t.id)); if (!xs.length) return;
+    xs.forEach(t => { clearReminder(t); archiveMsgs(t, null, 'Ignored'); });
+    S.tasks = S.tasks.filter(t => !xs.includes(t)); save();
+    if (ui.view === 'myday' || ui.view === 'texts') renderMain(); renderSide();
+  }
+  function renderIgnored() {
+    const xs = msgIgnored(); if (!xs.length) return '';
+    const shown = !!ui.showDone.msgign;
+    return '<div class="section"><div class="section-head"><button type="button" data-done-toggle="msgign" aria-expanded="' + shown + '">' + I.chev + 'Ignored senders <span class="n">' + xs.length + '</span></button></div>' +
+      (shown ? '<div class="msgs">' + xs.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map(x => '<div class="msg biz"><div class="msg-head">' + I.chat + '<b>' + esc(x.name) + '</b><span class="msg-when">Ignored since ' + esc(shortDate(D.toISO(new Date(x.at || Date.now())))) + '</span></div><div class="msg-btns"><button type="button" class="chipbtn" data-msgunign="' + esc(x.id) + '">' + I.restore + 'Stop ignoring</button></div></div>').join('') + '</div>' : '') + '</div>';
   }
   function renderOldMsgs() {
     const xs = S.tasks.filter(t => t.type === 'msgold').sort((a, b) => (b.gone || 0) - (a.gone || 0) || b.at - a.at); if (!xs.length) return '';
@@ -7677,13 +7706,15 @@
   function bindMsgs() {
     $('#content').addEventListener('click', e => {
       if (e.target.closest('[data-msgclear]')) { const xs = S.tasks.filter(t => isMsg(t) && !t.person); snapshot(); xs.forEach(clearReminder); xs.forEach(t => archiveMsgs(t, null, 'Cleared')); S.tasks = S.tasks.filter(t => !xs.includes(t)); save(); render(); toast('Cleared ' + xs.length + ' text' + (xs.length === 1 ? '' : 's'), true); return; }
-      const bb = e.target.closest('[data-msgback]'); if (bb) { const o = taskById(bb.dataset.msgback); if (o) { snapshot(); msgBack(o); save(); render(); toast('Text brought back', true); } return; }
+      const bb = e.target.closest('[data-msgback]'); if (bb) { const o = taskById(bb.dataset.msgback); if (o) { snapshot(); const ign = msgIgnored().some(x => x.id === o.msgId); if (ign) unignoreMsg(o.msgId); msgBack(o); save(); render(); toast(ign ? 'Text brought back. No longer ignoring ' + (o.name || o.title) : 'Text brought back', true); } return; }
+      const ub = e.target.closest('[data-msgunign]'); if (ub) { const x = msgIgnored().find(y => y.id === ub.dataset.msgunign); snapshot(); unignoreMsg(ub.dataset.msgunign); save(); render(); toast('No longer ignoring ' + (x ? x.name : 'them') + '. Their old texts are still under Cleared if you want any back.', true); return; }
       const b = e.target.closest('[data-msgact]'); if (!b) return;
       const t = taskById(b.closest('[data-msg]').dataset.msg); if (!t) return;
       const a = b.dataset.msgact;
       if (a === 'more') { ui.msgOpen = ui.msgOpen === t.id ? null : t.id; renderMain(); return; }
       if (a === 'replied') dropMsg(t, 'Marked as replied');
       else if (a === 'drop') dropMsg(t, 'Removed');
+      else if (a === 'ignore') ignoreMsg(t);
       else if (a === 'task') msgToTask(t);
       else if (a === 'spend') msgToSpend(t);
       else if (a === 'pay') msgToPay(t);
@@ -7691,6 +7722,7 @@
     $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="msgs"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openMsgSetup(); } }, true);
     setTimeout(tidyMsgs, 5000); setInterval(tidyMsgs, 3600000);
     setTimeout(lowBalScan, 2500); setInterval(lowBalScan, 60000);
+    setTimeout(ignoreScan, 1500); setInterval(ignoreScan, 60000);
   }
 
   /* ---------- Spending (personal; original site only, api/_cfg.js features 'spending') ----------

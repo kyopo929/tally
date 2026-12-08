@@ -1427,6 +1427,7 @@ details.bcok { margin-top: 14px; } details summary { cursor: pointer; }
 .msg-btns { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0 24px; }
 .msg-btns .chipbtn { display: inline-flex; align-items: center; gap: 5px; text-decoration: none; }
 .msg-btns .chipbtn svg { width: 13px; height: 13px; }
+.msg-btns .msg-ign { margin-left: auto; color: var(--muted, inherit); opacity: .85; }
 @media (max-width: 600px) { .msg-text, .msg-btns, .msg-more { margin-left: 0; } .msg-btns .chipbtn { padding: 7px 12px; font-size: 13px; } }
 .msg-text a { color: var(--accent); }
 
@@ -1562,7 +1563,6 @@ body.onko .qa-wrap { display: none; }
 .ko-sortsrc { width: auto; max-width: 210px; padding: 3px 6px; margin-right: 10px; font-size: 12.5px; }
 .ko-sortcard { min-height: 220px; }
 .ko-sortacts .chipbtn { min-width: 150px; justify-content: center; }
-.ko-allknown { margin-right: 12px; }
 
 /* Spending */
 .ico-spend { color: #2a9d8f; }
