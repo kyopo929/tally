@@ -1487,6 +1487,9 @@ body.onko .qa-wrap { display: none; }
 .ko-play.big svg { width: 34px; height: 34px; }
 .ko-listen { display: grid; justify-items: center; gap: 12px; }
 .ko-acts { display: flex; justify-content: center; }
+.ko-knowrow { display: flex; justify-content: flex-start; margin: 2px 0 10px; }
+.ko-knowrow .chipbtn { font-size: 13px; padding: 6px 12px; gap: 6px; color: var(--muted); }
+.ko-knowrow .chipbtn svg { width: 14px; height: 14px; }
 .ko-acts.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .ko-acts.grades.two { grid-template-columns: 1fr 1fr; }
 .ko-acts.grades.two .ko-g { padding: 14px 6px; }
