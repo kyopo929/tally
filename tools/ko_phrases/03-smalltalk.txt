@@ -1,0 +1,142 @@
+# Questions and small talk
+밥 먹었어?|did you eat? (a casual 'how are you')|
+밥은 먹고 다니냐?|are you eating properly? (caring)|
+뭐 해?|what are you doing?|
+뭐 하고 있었어?|what were you up to?|
+지금 뭐 해?|what are you doing now?|
+어디야?|where are you?|
+어디 가?|where are you going?|
+어디 갔다 왔어?|where have you been?|
+언제 와?|when are you coming?|
+몇 시에 와?|what time are you coming?|
+언제 끝나?|when do you finish?|
+요즘 어때?|how are things lately?|
+요즘 뭐 하고 지내?|what have you been up to lately?|
+잘 지냈어?|have you been well?|
+잘 지내지?|you're doing well, right?|
+별일 없어?|anything new?|
+오랜만이다|long time no see|
+진짜 오랜만이다|it's been forever|
+얼굴 까먹겠다|I'm going to forget your face (it's been so long)|
+살 빠졌네?|you lost weight?|
+얼굴 좋아 보인다|you look well|
+얼굴이 왜 그래?|what's with your face? (you look off)|
+피곤해 보여|you look tired|
+무슨 일 있었어?|did something happen?|
+괜찮아?|are you okay?|
+진짜 괜찮아?|are you really okay?|
+어디 아파?|are you sick?|
+기분 좋아 보이네|you seem happy|
+좋은 일 있어?|did something good happen?|
+왜 이렇게 늦었어?|why are you so late?|
+왜 이렇게 일찍 왔어?|why are you so early?|
+언제 왔어?|when did you get here?|
+기다렸어?|were you waiting long?|
+오래 기다렸지?|you waited a long time, huh?|
+나 왔어|I'm here / I'm home|
+다녀왔습니다|I'm back (polite, coming home)|
+다녀올게|I'll be back (heading out)|
+잘 다녀와|have a good trip / see you later|
+어서 와|welcome; come on in|
+들어와|come in|
+앉아|sit down|
+편하게 있어|make yourself comfortable|
+뭐 마실래?|what do you want to drink?|
+뭐 먹을래?|what do you want to eat?|
+아무거나|anything|
+아무거나 괜찮아|anything is fine|
+너 먹고 싶은 거|whatever you want to eat|
+글쎄 뭐 먹지?|hmm, what should we eat?|
+배고파?|are you hungry?|
+졸려?|are you sleepy?|
+추워?|are you cold?|
+더워 죽겠다|I'm dying of heat|
+날씨 미쳤다|the weather is crazy|
+비 온대|they say it's going to rain|
+우산 챙겨|take an umbrella|
+주말에 뭐 해?|what are you doing this weekend?|
+주말 잘 보냈어?|did you have a good weekend?|
+휴가 언제야?|when is your vacation?|
+어디 놀러 가?|going anywhere fun?|
+시간 있어?|do you have time?|
+잠깐 시간 돼?|got a minute?|
+지금 통화 돼?|can you talk right now?|
+나중에 전화할게|I'll call you later|
+이따 봐|see you later (today)|
+내일 봐|see you tomorrow|
+다음에 봐|see you next time|
+또 봐|see you again|
+조심히 가|get home safe|
+도착하면 연락해|text me when you get there|
+잘 들어갔어?|did you get home okay?|
+잘 자|good night|
+좋은 꿈 꿔|sweet dreams|
+푹 자|sleep well|
+잘 잤어?|did you sleep well?|
+일어났어?|are you up?|
+아직 안 잤어?|you're still up?|
+왜 안 자?|why aren't you sleeping?|
+너 몇 살이야?|how old are you?|
+나이가 어떻게 되세요?|how old are you? (polite)|
+몇 년생이야?|what year were you born?|
+말 편하게 해|speak casually with me (drop the polite speech)|
+말 놓아도 돼요?|can we talk casually?|
+우리 말 놓을까?|shall we drop the formalities?|
+형이라고 불러|call me hyung (older brother)|
+언니라고 불러도 돼|you can call me unni|
+어디 살아?|where do you live?|
+고향이 어디야?|where are you from?|
+무슨 일 해?|what do you do?|
+학생이야?|are you a student?|
+몇 학년이야?|what grade are you in?|
+취미가 뭐야?|what are your hobbies?|
+요즘 뭐 봐?|what are you watching these days?|
+그거 봤어?|did you see that?|
+그 드라마 봤어?|did you watch that drama?|
+아직 안 봤어|I haven't seen it yet|
+스포 하지 마|no spoilers|
+스포 주의|spoiler alert|
+뭐가 제일 좋아?|what do you like best?|
+어떤 스타일 좋아해?|what's your type?|
+이상형이 뭐야?|what's your ideal type?|
+애인 있어?|are you seeing someone?|
+여친 있어?|do you have a girlfriend?|
+남친 있어?|do you have a boyfriend?|
+결혼했어?|are you married?|
+애는 몇 살이야?|how old is your kid?|
+누구 닮았어?|who do you take after?|
+아빠 닮았네|you look like your dad|
+뭐 좀 물어봐도 돼?|can I ask you something?|
+하나만 물어볼게|let me ask you one thing|
+솔직하게 말해 줘|tell me honestly|
+그게 무슨 뜻이야?|what does that mean?|
+다시 말해 줄래?|could you say that again?|
+천천히 말해 줘|speak slowly|
+못 들었어|I didn't catch that|
+뭐라고?|what did you say?|
+뭐라고 했어?|what did you say?|
+잘 안 들려|I can't hear you well|
+크게 말해|speak up|
+이거 어떻게 해?|how do you do this?|
+이거 어디서 샀어?|where did you buy this?|
+이거 얼마야?|how much is this?|
+얼마 줬어?|how much did you pay?|
+몇 시야?|what time is it?|
+벌써 시간이 이렇게 됐네|look at the time already|
+시간 진짜 빠르다|time flies|
+오늘 무슨 요일이지?|what day is it today?|
+오늘 며칠이야?|what's the date today?|
+어떻게 알았어?|how did you know?|
+누가 그랬어?|who did it? / who said so?|
+왜?|why?|
+왜 물어봐?|why do you ask?|
+그냥 궁금해서|just curious|
+궁금해 죽겠어|I'm dying to know|
+알려 줘|tell me|
+뭔데?|what is it? (tell me)|
+뭔데 그래?|what is it?|
+무슨 얘기야?|what are you talking about?|
+누구 얘기야?|who are you talking about?|
+무슨 생각해?|what are you thinking about?|
+딴생각했어|my mind was elsewhere|
+멍때렸어|I spaced out|

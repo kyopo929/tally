@@ -1,0 +1,118 @@
+# Out and about: transport, travel, errands, everyday actions
+택시 잡자|let's get a taxi|
+택시 불렀어|I called a taxi|
+카카오택시 불러|call a Kakao Taxi|
+기사님 여기서 세워 주세요|driver, please stop here|
+여기서 내려 주세요|drop me off here|
+저 여기서 내려요|I'm getting off here|
+이 버스 강남 가요?|does this bus go to Gangnam?|
+몇 번 버스 타?|which bus number do you take?|
+지하철 타고 가|take the subway|
+몇 호선이야?|which line is it?|
+갈아타야 돼|I have to transfer|
+환승|transfer|
+막차 끊겼어|I missed the last train/bus|
+첫차 타고 갈게|I'll take the first train|
+차 막혀|traffic is bad|
+길 막혀서 늦었어|I'm late because of traffic|
+출퇴근 시간|rush hour|
+지옥철|hellish packed subway (slang)|
+길 잃었어|I'm lost|
+여기 어디야?|where is this?|
+길 좀 물어볼게요|can I ask for directions?|
+여기서 멀어요?|is it far from here?|
+걸어갈 수 있어요?|can I walk there?|
+쭉 가세요|go straight|
+오른쪽으로 꺾어|turn right|
+왼쪽으로 돌아|turn left|
+건너편|across the street|
+바로 앞이야|it's right in front|
+근처야|it's nearby|
+지도 보내 줘|send me the map|
+위치 보내 줘|send me your location|
+내비 찍어|put it in the GPS|
+주차할 데 있어?|is there parking?|
+주차 어디 해?|where do I park?|
+운전해?|do you drive?|
+면허 있어?|do you have a license?|
+초보 운전|beginner driver (sign)|
+기름 넣어야 돼|I need to get gas|
+과속하지 마|don't speed|
+천천히 가|drive slowly|
+안전벨트 매|put your seatbelt on|
+멀미 나|I'm carsick|
+공항 가는 길이야|I'm on my way to the airport|
+비행기 놓쳤어|I missed my flight|
+비행기 연착됐어|the flight is delayed|
+짐 쌌어?|did you pack?|
+짐 많아?|do you have a lot of luggage?|
+여권 챙겼어?|did you bring your passport?|
+환전했어?|did you exchange money?|
+시차 적응 중이야|I'm adjusting to the time difference|
+시차 때문에 죽겠어|the jet lag is killing me|
+숙소 어디야?|where are you staying?|
+체크인 몇 시예요?|what time is check-in?|
+방 바꿔 주세요|please change my room|
+경치 좋다|great view|
+뷰 맛집|place with an amazing view|
+사진 좀 찍어 주실래요?|could you take a picture for us?|
+한 장만 더요|just one more, please|
+기념품 사자|let's buy souvenirs|
+관광객이 너무 많아|there are too many tourists|
+현지인 맛집|a place locals love|
+여행 가고 싶다|I want to travel|
+떠나고 싶다|I want to get away|
+제주도 가자|let's go to Jeju|
+바다 보러 가자|let's go see the ocean|
+캠핑 가자|let's go camping|
+차박|sleeping in your car (car camping)|
+은행 가야 돼|I have to go to the bank|
+마트 갔다 올게|I'm going to the grocery store|
+장 보러 가|I'm going grocery shopping|
+편의점 들렀다 갈게|I'll stop by the convenience store|
+약국 문 열었어?|is the pharmacy open?|
+몇 시까지 해요?|what time do you close?|
+오늘 영업해요?|are you open today?|
+문 닫았어|it's closed|
+줄 서야 돼|we have to line up|
+번호표 뽑아|take a number|
+예약했어요|I have a reservation|
+예약 안 했는데요|I don't have a reservation|
+몇 분이세요?|how many people?|
+두 명이요|two people|
+자리 있어요?|are there seats?|
+여기 자리 있어요?|is this seat taken?|
+화장실 어디예요?|where's the restroom?|
+화장실 좀 다녀올게|I'll be back, going to the restroom|
+급해|I really need to go|
+머리 하러 가|I'm going to get my hair done|
+머리 잘랐어|I got a haircut|
+조금만 다듬어 주세요|just a trim, please|
+파마했어|I got a perm|
+염색했어|I dyed my hair|
+네일 받았어|I got my nails done|
+세탁소 맡겼어|I dropped it at the dry cleaner|
+택배 보내야 돼|I have to send a package|
+우체국 가야 돼|I have to go to the post office|
+휴대폰 고장 났어|my phone broke|
+액정 깨졌어|my screen cracked|
+와이파이 비번 뭐예요?|what's the Wi-Fi password?|
+충전 좀 해도 돼요?|can I charge my phone?|
+날씨 좋다|the weather is nice|
+날씨 완전 좋다|the weather is perfect|
+비 온다|it's raining|
+비 쏟아진다|it's pouring|
+눈 온다|it's snowing|
+첫눈 왔어|first snow of the year|
+미세먼지 심해|the fine dust is bad|
+마스크 써|wear a mask|
+너무 덥다|it's so hot|
+쪄 죽겠어|I'm boiling|
+너무 춥다|it's so cold|
+얼어 죽겠어|I'm freezing to death|
+손이 꽁꽁 얼었어|my hands are frozen|
+장마야|it's monsoon season|
+습해|it's humid|
+꿉꿉해|it's muggy and damp|
+햇빛 쨍쨍해|the sun is blazing|
+선크림 발라|put on sunscreen|

@@ -1,0 +1,91 @@
+# Health, body, tiredness
+아파|it hurts; I'm sick|
+어디가 아파?|where does it hurt?|
+머리 아파|I have a headache|
+머리가 지끈지끈해|my head is throbbing|
+배 아파|my stomach hurts|
+속이 안 좋아|my stomach is upset|
+속이 메스꺼워|I feel nauseous|
+토할 것 같아|I feel like I'm going to throw up|
+체했어|I have indigestion|
+열나|I have a fever|
+열 있어?|do you have a fever?|
+감기 걸렸어|I caught a cold|
+감기 기운 있어|I feel a cold coming on|
+목이 아파|my throat hurts|
+목이 칼칼해|my throat is scratchy|
+콧물 나|my nose is running|
+코 막혔어|my nose is stuffed|
+기침이 안 멈춰|I can't stop coughing|
+몸살 났어|I'm aching all over|
+몸이 안 좋아|I'm not feeling well|
+컨디션이 별로야|I'm not in great shape today|
+컨디션 좋아|I'm feeling good|
+허리 아파|my back hurts|
+어깨 결려|my shoulders are stiff|
+목 결렸어|I have a crick in my neck|
+다리 쥐 났어|I have a cramp in my leg|
+발 저려|my foot fell asleep|
+삐었어|I sprained it|
+발목 삐었어|I sprained my ankle|
+다쳤어|I got hurt|
+다치지 마|don't get hurt|
+조심해|be careful|
+피 나|it's bleeding|
+멍 들었어|I got a bruise|
+약 먹었어?|did you take medicine?|
+약 먹어|take your medicine|
+병원 가 봐|go see a doctor|
+병원 갔다 왔어|I went to the hospital/clinic|
+주사 맞았어|I got a shot|
+입원했어|I was hospitalized|
+퇴원했어|I got discharged|
+건강 챙겨|take care of your health|
+몸 챙겨|look after yourself|
+푹 쉬어|get plenty of rest|
+쉬엄쉬엄 해|take it easy, pace yourself|
+무리하지 마|don't overdo it|
+빨리 나아|get well soon|
+얼른 나아|get better soon|
+잠을 못 잤어|I couldn't sleep|
+한숨도 못 잤어|I didn't sleep a wink|
+잠이 안 와|I can't fall asleep|
+졸려 죽겠어|I'm so sleepy|
+눈이 감겨|my eyes are closing|
+꾸벅꾸벅 졸았어|I kept nodding off|
+늦잠 잤어|I overslept|
+알람 못 들었어|I didn't hear the alarm|
+낮잠 잘래|I'm going to take a nap|
+기절할 것 같아|I feel like I'm going to pass out|
+녹초가 됐어|I'm completely exhausted|
+뻗었어|I crashed (fell asleep exhausted)|
+다리 아파 죽겠다|my legs are killing me|
+숨차|I'm out of breath|
+땀 뻘뻘 흘렸어|I was dripping with sweat|
+살쪘어|I gained weight|
+살 빠졌어|I lost weight|
+살 빼야 돼|I need to lose weight|
+운동해야 되는데|I should work out|
+운동 가?|going to work out?|
+헬스장 가|I'm going to the gym|
+헬창|gym rat (slang)|
+작심삼일|resolutions that last three days|
+오운완|today's workout done (slang, 오늘 운동 완료)|
+몸매 좋다|nice figure|
+몸 좋다|you're in good shape|
+배 나왔어|I've got a belly now|
+피부 좋다|you have nice skin|
+피부가 뒤집어졌어|my skin broke out|
+여드름 났어|I got a pimple|
+다크서클 봐|look at my dark circles|
+얼굴 부었어|my face is puffy|
+라면 먹고 자서 부었어|I'm puffy from eating ramen before bed|
+눈이 침침해|my eyes are blurry|
+귀가 먹먹해|my ears feel blocked|
+늙었나 봐|I must be getting old|
+나이는 못 속여|you can't hide your age|
+몸이 예전 같지 않아|my body isn't what it used to be|
+건강이 최고야|health is everything|
+스트레스 받아|I'm stressed|
+스트레스 풀어|relieve some stress|
+스트레스 때문에 머리 빠지겠어|I'm going to lose my hair from stress|

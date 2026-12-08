@@ -1,0 +1,138 @@
+# Food, eating out, cafes
+배고파 죽겠어|I'm starving|
+배불러|I'm full|
+배 터지겠어|I'm about to burst|
+배가 안 고파|I'm not hungry|
+입맛이 없어|I have no appetite|
+땡긴다|I'm craving it|오늘 매운 거 땡긴다.
+뭐 땡겨?|what are you craving?|
+야식 먹을래?|want a late-night snack?|
+치맥 콜?|fried chicken and beer, you in?|
+배달시킬까?|shall we order delivery?|
+배달 시켜 먹자|let's get delivery|
+배민으로 시켜|order on Baemin|
+포장해 갈게요|I'll take it to go|
+여기서 먹고 갈게요|I'll eat here|
+먹고 가요|eating in|
+메뉴판 주세요|menu, please|
+뭐가 맛있어요?|what's good here?|
+추천해 주세요|recommend something|
+이거 하나 주세요|one of these, please|
+이거 두 개요|two of these|
+같은 걸로 주세요|I'll have the same|
+덜 맵게 해 주세요|make it less spicy|
+안 맵게 해 주세요|not spicy, please|
+맵게 해 주세요|make it spicy|
+고수 빼 주세요|no cilantro, please|
+얼음 빼 주세요|no ice, please|
+물 좀 주세요|water, please|
+여기요|excuse me (calling a server)|
+저기요 주문할게요|excuse me, we'd like to order|
+반찬 더 주세요|more side dishes, please|
+리필 돼요?|are refills free?|
+계산할게요|I'll pay now|
+계산서 주세요|the check, please|
+따로 계산해 주세요|separate checks, please|
+같이 계산해 주세요|one check, please|
+카드 돼요?|do you take cards?|
+영수증 드릴까요?|would you like a receipt?|
+영수증 버려 주세요|you can toss the receipt|
+맛있다|it's delicious|
+진짜 맛있다|so good|
+존맛|super delicious (slang, crude)|
+존맛탱|insanely tasty (slang)|
+JMT|super tasty (texting, 존맛탱)|
+꿀맛|delicious (lit. honey taste)|
+맛집|great restaurant, a must-go place|
+여기 맛집이다|this place is legit|
+맛집 탐방|restaurant hopping|
+웨이팅 길다|the line is long|
+웨이팅 있어요?|is there a wait?|
+줄 서서 먹는 집|a place people line up for|
+노맛|tasteless, not good (slang)|
+맛없어|it doesn't taste good|
+간이 딱 맞아|perfectly seasoned|
+싱거워|bland, needs salt|
+짜|salty|
+너무 짜다|too salty|
+달아|sweet|
+너무 달다|too sweet|
+느끼해|greasy, rich|
+담백하다|light and clean (taste)|
+매워|spicy|
+매워 죽겠어|so spicy I'm dying|
+입에서 불나|my mouth is on fire|
+쫄깃쫄깃하다|chewy|
+바삭바삭하다|crispy|
+촉촉하다|moist|
+고소하다|nutty, savory|
+시원하다|refreshing (also for hot soup that hits the spot)|
+국물이 끝내줘|the broth is amazing|
+해장하러 가자|let's go cure our hangovers|
+해장국|hangover soup|
+속 풀러 가자|let's go settle our stomachs|
+한 입만|just one bite|
+한 입만 줘|give me one bite|
+맛 좀 볼래?|want a taste?|
+먹어 봐|try it|
+먹어 볼래?|want to try?|
+다 먹어|eat it all|
+천천히 먹어|eat slowly|
+체하겠다|you'll get indigestion|
+많이 먹어|eat a lot|
+더 먹어|have more|
+그만 먹어|stop eating|
+다이어트 중이야|I'm on a diet|
+다이어트는 내일부터|diet starts tomorrow|
+먹방|eating show|
+먹방 찍어?|filming a mukbang?|
+먹부림|eating spree|
+폭식했어|I binged|
+식후 커피|after-meal coffee|
+아아|iced Americano (아이스 아메리카노)|
+아아 한 잔|one iced Americano|
+얼죽아|iced coffee even if I freeze to death (slang)|
+뜨아|hot Americano|
+라떼|latte|
+디저트 배는 따로 있어|I have a separate stomach for dessert|
+빵지순례|bakery pilgrimage (slang)|
+편의점 가자|let's go to the convenience store|
+컵라면 먹을래?|want a cup ramen?|
+라면 먹고 갈래?|want to come in for ramen? (famous flirty line)|
+떡볶이 먹으러 가자|let's go eat tteokbokki|
+삼겹살에 소주|pork belly and soju|
+소맥|soju mixed with beer|
+소맥 말아 줄게|I'll mix you a somaek|
+원샷|bottoms up|
+건배|cheers|
+짠|cheers (clink)|
+위하여|cheers (lit. to ...!)|
+한 잔 더|one more drink|
+취했어|I'm drunk|
+안 취했어|I'm not drunk|
+필름 끊겼어|I blacked out|
+술 깨|sober up|
+술이 세다|can hold liquor|
+술이 약해|lightweight|
+주량이 어떻게 돼?|how much can you drink?|
+술 못 마셔|I can't drink|
+술버릇|drinking habits (how someone acts drunk)|
+숙취|hangover|
+머리 깨질 것 같아|my head is splitting|
+요리 잘해?|are you a good cook?|
+요리 못해|I can't cook|
+내가 해 줄게|I'll make it for you|
+간 좀 봐 줘|taste it for seasoning|
+불 좀 줄여|turn the heat down|
+다 탔어|it's all burned|
+덜 익었어|it's undercooked|
+잘 익었다|it's cooked well|
+식기 전에 먹어|eat before it gets cold|
+다 식었어|it's gone cold|
+데워 줄까?|want me to heat it up?|
+전자레인지에 돌려|microwave it|
+냉장고에 넣어|put it in the fridge|
+유통기한 지났어|it's past the expiration date|
+상했어|it's gone bad|
+남은 거 싸 가|take the leftovers|
+싸 주세요|wrap it up for me|

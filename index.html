@@ -2983,6 +2983,7 @@ body.ononi .qa-wrap { display: none; }
   // Big packs from NIKL's learners' dictionary (한국어기초사전, 국립국어원, CC BY-SA 2.0 KR), most common first.
   // Built by tools/build_ko_packs.py into korean/*.json ([Korean, English, example]); loaded only when you add one.
   const BIG = [
+    { id: 'talk', name: 'Everyday phrases', about: 'How people really talk on YouTube, in dramas and in texts: reactions, comebacks, dating, food, work and established slang (written for Tally)', count: 2231 },
     { id: 'intermediate', name: 'Intermediate words', about: 'Everyday TOPIK II level words, most common first, with dictionary meanings and example sentences', count: 3278 },
     { id: 'idioms', name: 'Idioms', about: 'Everyday expressions like 눈이 높다 and 발이 넓다', count: 1689 },
     { id: 'advanced', name: 'Common advanced words', about: 'Advanced words that still come up often', count: 291 },
@@ -3733,7 +3734,7 @@ body.ononi .qa-wrap { display: none; }
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-08T04:53:32Z';
+  const BUILT = '2026-12-08T05:09:06Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
