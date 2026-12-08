@@ -1500,6 +1500,9 @@ body.onko .qa-wrap { display: none; }
 .ko-play.big svg { width: 34px; height: 34px; }
 .ko-listen { display: grid; justify-items: center; gap: 12px; }
 .ko-acts { display: flex; justify-content: center; }
+.ko-knowrow { display: flex; justify-content: flex-start; margin: 2px 0 10px; }
+.ko-knowrow .chipbtn { font-size: 13px; padding: 6px 12px; gap: 6px; color: var(--muted); }
+.ko-knowrow .chipbtn svg { width: 14px; height: 14px; }
 .ko-acts.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
 .ko-acts.grades.two { grid-template-columns: 1fr 1fr; }
 .ko-acts.grades.two .ko-g { padding: 14px 6px; }
@@ -3755,7 +3758,7 @@ body.ononi .qa-wrap { display: none; }
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-08T06:56:36Z';
+  const BUILT = '2026-12-08T07:16:46Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -3909,10 +3912,12 @@ body.ononi .qa-wrap { display: none; }
     s.groups = [];
     if (s.settings) s.settings.scope = 'all';
   }
+  function fromObj(s) {
+    if (s && s.version === 1) { s.trash = s.trash || { tasks: [], lists: [] }; simplify(s); s.settings = Object.assign({ scope: 'all', theme: 'sage', mode: 'system', autoRemind: true }, s.settings); return s; }
+    return null;
+  }
   function fromRaw(raw) {
-    try {
-      if (raw) { const s = JSON.parse(raw); if (s && s.version === 1) { s.trash = s.trash || { tasks: [], lists: [] }; simplify(s); s.settings = Object.assign({ scope: 'all', theme: 'sage', mode: 'system', autoRemind: true }, s.settings); return s; } }
-    } catch (e) { }
+    try { if (raw) { const s = fromObj(JSON.parse(raw)); if (s) return s; } } catch (e) { }
     return seed();
   }
 
@@ -3936,9 +3941,134 @@ body.ononi .qa-wrap { display: none; }
   function dbPut(entries) {
     return dbOpen().then(db => new Promise((res, rej) => {
       const tx = db.transaction('kv', 'readwrite'), st = tx.objectStore('kv');
-      entries.forEach(([k, v]) => st.put(v, k));
+      entries.forEach(([k, v]) => { if (v === undefined) st.delete(k); else st.put(v, k); });
       tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new Error('Not enough space on this device'));
     }));
+  }
+  // Every record whose key starts with prefix: [keys, values]
+  function dbRange(prefix) {
+    return dbOpen().then(db => new Promise((res, rej) => {
+      const st = db.transaction('kv').objectStore('kv'), r = IDBKeyRange.bound(prefix, prefix + '\uffff'), qk = st.getAllKeys(r), qv = st.getAll(r);
+      qv.onsuccess = () => res([qk.result, qv.result]); qv.onerror = () => rej(qv.error); qk.onerror = () => rej(qk.error);
+    }));
+  }
+
+  /* ---- Saving item by item (Dec 8, 2026) ----
+     With thousands of items (Korean cards, payments, spending…), writing everything as one piece on every tap made phones lag.
+     In IndexedDB each item is now its own record (V2 + kind + ':' + id) plus V2REST (settings and the order of everything),
+     and a save writes only the records that changed. The sync bookkeeping (the shadow) is stored the same way (V2S + key).
+     The old single copy (KEY, tally.v1) is still written now and then: a backup, and what an old copy of the app reads offline.
+     Without IndexedDB (STORE.off) everything works the old way, in localStorage. */
+  const V2 = 'v2d:', V2REST = 'v2d:rest', V2S = 'v2s:', V2SYNC = 'v2s:meta', V2MARK = 'tally.v2', V2SMARK = 'tally.sync.v2';
+  const LOC = { disk: null, cur: null, fullAt: 0, force: false };
+  const SYNCD = { full: true, keys: new Set() }; // sync: items changed since the last check (full: check everything) // disk: { map, rest } as stored; cur: the latest pass { map, rest, bySync, ver, s }
+  const SHD = { disk: null }; // the shadow as stored: Map key → string
+  // [record kind, the array, its sync key prefix]. Order matters: like itemsOf, a trashed copy wins over a live one with the same id.
+  const ARRS = [['t', st => st.tasks, 'task:'], ['l', st => st.lists, 'list:'], ['g', st => st.groups, 'group:'], ['tt', st => st.trash.tasks, 'task:'], ['tl', st => st.trash.lists, 'list:']];
+  // Which items changed, without turning all of them into text: each item's values are compared with a list kept from last
+  // time, three levels deep (task → steps → a step's done; card → ko → s.due). Anything deeper is caught by the full check
+  // (force) every 5 minutes and when Tally is put away.
+  const SIGC = new WeakMap(); // item → { sig, j }
+  function sigPush(v, d, a) {
+    if (v === null || typeof v !== 'object' || d >= 3) { a.push(v); return; }
+    a.push(v);
+    if (Array.isArray(v)) { a.push(v.length); for (let i = 0; i < v.length; i++) sigPush(v[i], d + 1, a); }
+    else for (const k in v) { a.push(k); sigPush(v[k], d + 1, a); }
+  }
+  function sigEq(v, d, s, i) { // the next position in s, or -1 when something differs
+    if (v === null || typeof v !== 'object' || d >= 3) return s[i] === v ? i + 1 : -1;
+    if (s[i] !== v) return -1; i++;
+    if (Array.isArray(v)) { if (s[i] !== v.length) return -1; i++; for (let j = 0; j < v.length; j++) { i = sigEq(v[j], d + 1, s, i); if (i < 0) return -1; } return i; }
+    for (const k in v) { if (s[i] !== k) return -1; i = sigEq(v[k], d + 1, s, i + 1); if (i < 0) return -1; }
+    return i;
+  }
+  function itemJson(x, force) {
+    const c = SIGC.get(x);
+    if (!force && c && sigEq(x, 0, c.sig, 0) === c.sig.length) return c.j;
+    const j = JSON.stringify(x), sig = []; sigPush(x, 0, sig); SIGC.set(x, { sig, j });
+    return j;
+  }
+  let restCache = null;
+  function stateParts(st, force) {
+    st.trash = st.trash || { tasks: [], lists: [] };
+    const map = new Map(), bySync = new Map(), objBy = new Map(), order = {}, items = {};
+    for (const [p, get, sk] of ARRS) {
+      const keys = order[p] = [], arr = get(st) || []; items[p] = arr.slice();
+      for (const x of arr) {
+        let k = V2 + p + ':' + x.id;
+        if (map.has(k)) { let n = 2; while (map.has(k + '#' + n)) n++; k += '#' + n; } // same id twice: keep both
+        const j = itemJson(x, force); map.set(k, j); keys.push(k); bySync.set(sk + x.id, j); objBy.set(sk + x.id, x);
+      }
+    }
+    const head = JSON.stringify(Object.assign({}, st, { tasks: [], lists: [], groups: [], trash: Object.assign({}, st.trash, { tasks: [], lists: [] }) }));
+    const same = restCache && restCache.head === head && ARRS.every(([p]) => { const a = restCache.order[p], b = order[p]; if (a.length !== b.length) return false; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false; return true; });
+    if (!same) restCache = { head, order, rest: head.slice(0, -1) + (head.length > 2 ? ',' : '') + '"v2order":' + JSON.stringify(order) + '}' };
+    return { map, rest: restCache.rest, bySync, objBy, items, order };
+  }
+  // The quick pass: nothing added, removed or moved since last time, so only items whose values changed are converted
+  function quickParts(st, c) {
+    for (const [p, get] of ARRS) { const a = get(st) || [], b = c.items[p]; if (!b || a.length !== b.length) return null; for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return null; }
+    const head = JSON.stringify(Object.assign({}, st, { tasks: [], lists: [], groups: [], trash: Object.assign({}, st.trash, { tasks: [], lists: [] }) }));
+    if (!restCache || restCache.head !== head) return null;
+    const changed = [];
+    for (const [p, get, sk] of ARRS) {
+      const a = get(st) || [], keys = c.order[p];
+      for (let i = 0; i < a.length; i++) {
+        const x = a[i], m = SIGC.get(x);
+        if (m && sigEq(x, 0, m.sig, 0) === m.sig.length) continue;
+        changed.push([keys[i], itemJson(x, true), sk + x.id, x]);
+      }
+    }
+    let map = c.map;
+    if (changed.length) { map = new Map(map); changed.forEach(([k, j, sk, x]) => { map.set(k, j); c.bySync.set(sk, j); c.objBy.set(sk, x); }); }
+    return { map, rest: c.rest, bySync: c.bySync, objBy: c.objBy, items: c.items, order: c.order, changed };
+  }
+  function stateFrom(rest, get) {
+    const st = JSON.parse(rest), order = st.v2order || {}; delete st.v2order;
+    const arr = p => (order[p] || []).map(k => { const j = get(k); return j == null ? null : JSON.parse(j); }).filter(Boolean);
+    st.tasks = arr('t'); st.lists = arr('l'); st.groups = arr('g'); st.trash = Object.assign({}, st.trash, { tasks: arr('tt'), lists: arr('tl') });
+    return st;
+  }
+  // Everything as saved item by item, or null when it isn't stored that way yet
+  async function readStateV2() {
+    const rest = await dbGet(V2REST); if (rest == null) return null;
+    const [ks, vs] = await dbRange(V2), m = new Map();
+    ks.forEach((k, i) => { if (k !== V2REST) m.set(k, vs[i]); });
+    const st = fromObj(stateFrom(rest, k => m.get(k)));
+    return st ? { st, map: m, rest } : null;
+  }
+  // The changed records since what's stored; commit() once they're written
+  function v2Entries() {
+    const force = LOC.force; LOC.force = false;
+    const before = force && LOC.cur && LOC.cur.s === S ? LOC.cur.map : null;
+    const d = LOC.disk || { map: new Map(), rest: null }, out = [];
+    let quick = false;
+    let p = !force && LOC.cur && LOC.cur.s === S && LOC.cur.items && !LOC.failed ? quickParts(S, LOC.cur) : null;
+    if (p) { quick = true; // only what changed (an earlier write still on its way lands first: IndexedDB keeps the order)
+      p.changed.forEach(([k, j, sk]) => { out.push([k, j]); SYNCD.keys.add(sk); });
+    } else {
+      p = stateParts(S, force); SYNCD.full = true;
+      for (const [k, j] of p.map) if (d.map.get(k) !== j) out.push([k, j]);
+      for (const k of d.map.keys()) if (!p.map.has(k)) out.push([k, undefined]);
+    }
+    // the full check found a change the quick one missed: count it as a change, so sync sends it too
+    if (before) { let missed = false; for (const [k, j] of p.map) if (before.get(k) !== undefined && before.get(k) !== j) { missed = true; break; } if (missed) { dataVer++; setTimeout(schedulePush, 0); } }
+    if (p.rest !== d.rest) out.push([V2REST, p.rest]);
+    LOC.cur = { map: p.map, rest: p.rest, bySync: p.bySync, objBy: p.objBy, items: p.items, order: p.order, ver: dataVer, s: S };
+    return { out, commit: () => { LOC.disk = { map: p.map, rest: p.rest }; if (!quick) LOC.failed = false; } };
+  }
+  function v2ShadowEntries() {
+    const sh = sync.meta.shadow || {}, d = SHD.disk || new Map(), out = [], now = new Map();
+    for (const k in sh) { const v = sh[k]; now.set(k, v); if (d.get(k) !== v) out.push([V2S + k, v]); }
+    for (const k of d.keys()) if (!now.has(k)) out.push([V2S + k, undefined]);
+    out.push([V2SYNC, JSON.stringify(Object.assign({}, sync.meta, { shadow: null }))]);
+    return { out, commit: () => { SHD.disk = now; } };
+  }
+  async function readSyncV2() {
+    const raw = await dbGet(V2SYNC); if (raw == null) return null;
+    const m = JSON.parse(raw), [ks, vs] = await dbRange(V2S), sh = {}, disk = new Map();
+    ks.forEach((k, i) => { if (k !== V2SYNC) { const sk = k.slice(V2S.length); sh[sk] = vs[i]; disk.set(sk, vs[i]); } });
+    m.shadow = sh; return { m, disk };
   }
   // value: a function that returns the string to store (called at write time, so a burst of saves serializes once)
   function storeLater(k, value) { STORE.queue.set(k, value); if (!STORE.timer) STORE.timer = setTimeout(flushStore, 0); }
@@ -3946,15 +4076,17 @@ body.ononi .qa-wrap { display: none; }
     clearTimeout(STORE.timer); STORE.timer = null;
     const items = [...STORE.queue]; STORE.queue.clear(); if (!items.length) return Promise.resolve();
     let entries; try { entries = items.map(([k, f]) => [k, f()]); } catch (e) { saveFailed(e, items); return Promise.resolve(); }
-    entries.forEach(([k, v]) => { if (k === KEY) STORE.last = { j: v, ver: dataVer, s: S }; }); // Undo reuses this copy instead of making another
-    const done = () => { if (STORE.failing) { STORE.failing = false; saveWarn(null); } if (STORE.bc) try { STORE.bc.postMessage({ keys: entries.map(x => x[0]) }); } catch (e) { } };
+    const commits = [], keys = entries.map(x => x[0]), flat = [];
+    entries.forEach(([k, v]) => { if (k === V2MARK || k === V2SMARK) { flat.push(...v.out); commits.push(v.commit); } else flat.push([k, v]); });
+    const done = () => { commits.forEach(c => c()); if (STORE.failing) { STORE.failing = false; saveWarn(null); } if (STORE.bc) try { STORE.bc.postMessage({ keys }); } catch (e) { } };
     if (STORE.off) { // no IndexedDB here: the old way
       try { entries.forEach(([k, v]) => localStorage.setItem(k, v)); done(); } catch (e) { saveFailed(e, items); }
       return Promise.resolve();
     }
-    return dbPut(entries).then(done, e => saveFailed(e, items));
+    return dbPut(flat).then(done, e => saveFailed(e, items));
   }
   function saveFailed(err, items) {
+    if (items.some(([k]) => k === V2MARK)) LOC.failed = true; // the next save compares everything with what's really stored
     items.forEach(([k, f]) => { if (!STORE.queue.has(k)) STORE.queue.set(k, f); }); // try again with the newest data
     STORE.failing = true; saveWarn(err);
     clearTimeout(STORE.timer); STORE.timer = setTimeout(flushStore, 30000);
@@ -3965,31 +4097,51 @@ body.ononi .qa-wrap { display: none; }
     if (!el) { el = document.createElement('div'); el.id = 'saveWarn'; el.setAttribute('role', 'alert'); el.style.cssText = 'position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:9999;max-width:min(560px,92vw);background:#c4372c;color:#fff;padding:10px 14px;border-radius:10px;font:14px/1.4 var(--font-body);box-shadow:0 6px 20px rgba(0,0,0,.25)'; document.body.appendChild(el); }
     el.textContent = 'Tally couldn’t save your latest changes on this device (' + ((err && (err.message || err.name)) || 'storage problem') + '). Keep Tally open: it tries again every 30 seconds.' + (sync.user ? ' Changes that synced are safe in your account.' : '');
   }
-  window.addEventListener('pagehide', () => { if (STORE.queue.size) flushStore(); });
-  document.addEventListener('visibilitychange', () => { if (document.hidden && STORE.queue.size) flushStore(); });
+  // The full single copy (backup, and for an old copy of the app opened offline): when Tally is put away, at most every 10 minutes
+  function fullCopyLater() { if (STORE.off || wiping || Date.now() - LOC.fullAt < 600000) return; LOC.fullAt = Date.now(); storeLater(KEY, () => JSON.stringify(S)); }
+  // The full check: every item turned into text again (catches a change deeper than the quick check looks)
+  let fullCheckAt = Date.now();
+  function fullCheck() { if (STORE.off || wiping) return; fullCheckAt = Date.now(); LOC.force = true; storeLater(V2MARK, v2Entries); }
+  setInterval(() => { if (Date.now() - fullCheckAt >= 300000 && !document.hidden) (window.requestIdleCallback || setTimeout)(() => { fullCheck(); flushStore(); }); }, 60000);
+  window.addEventListener('pagehide', () => { fullCheck(); fullCopyLater(); if (STORE.queue.size) flushStore(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { fullCheck(); fullCopyLater(); } if (document.hidden && STORE.queue.size) flushStore(); });
   // Start-up: read from IndexedDB; the first time, move the data over from localStorage (and free that space once it's safely copied)
   async function loadStored() {
-    let raw = null, meta = null, fromLS = false;
-    try { [raw, meta] = await Promise.all([dbGet(KEY), dbGet(SYNC_KEY)]); } catch (e) { STORE.off = true; }
-    if (raw == null) { try { raw = localStorage.getItem(KEY); meta = localStorage.getItem(SYNC_KEY); fromLS = raw != null; } catch (e) { } }
-    S = fromRaw(raw);
-    try { const m = JSON.parse(meta || 'null'); if (m && m.shadow) sync.meta = m; } catch (e) { }
+    let raw = null, meta = null, fromLS = false, v2 = null, v2s = null;
+    try { [v2, v2s] = await Promise.all([readStateV2(), readSyncV2()]); } catch (e) { v2 = v2s = null; }
+    if (v2) { S = v2.st; LOC.disk = { map: v2.map, rest: v2.rest }; LOC.fullAt = Date.now() - 300000; }
+    else {
+      try { [raw, meta] = await Promise.all([dbGet(KEY), dbGet(SYNC_KEY)]); } catch (e) { STORE.off = true; }
+      if (raw == null) { try { raw = localStorage.getItem(KEY); meta = localStorage.getItem(SYNC_KEY); fromLS = raw != null; } catch (e) { } }
+      S = fromRaw(raw);
+    }
+    if (v2s) { sync.meta = v2s.m; SHD.disk = v2s.disk; }
+    else {
+      if (meta == null && v2) try { meta = await dbGet(SYNC_KEY); } catch (e) { }
+      try { const m = JSON.parse(meta || 'null'); if (m && m.shadow) sync.meta = m; } catch (e) { }
+      if (sync.meta.uid && !STORE.off) saveSyncMeta(); // move it to item-by-item storage
+    }
     if (fromLS && !STORE.off) {
       try { await dbPut([[KEY, raw]].concat(meta ? [[SYNC_KEY, meta]] : [])); localStorage.removeItem(KEY); localStorage.removeItem(SYNC_KEY); } catch (e) { STORE.off = true; }
     }
     // Ask the browser to keep Tally's storage even when the device runs low on space
     try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => { }); } catch (e) { }
   }
+  // Everything as stored on this device (item by item, or the old single copy)
+  async function readState() {
+    if (!STORE.off) { try { const v = await readStateV2(); if (v) { LOC.disk = { map: v.map, rest: v.rest }; LOC.cur = null; return v.st; } } catch (e) { } }
+    const raw = await readStored(KEY); return raw ? fromRaw(raw) : null;
+  }
   async function readStored(k) { if (STORE.off) { try { return localStorage.getItem(k); } catch (e) { return null; } } try { return await dbGet(k); } catch (e) { return null; } }
   let dataVer = 0; // bumped on every save, so caches built from the data know when to rebuild
-  function persistLocal() { if (wiping) return; dataVer++; storeLater(KEY, () => JSON.stringify(S)); }
+  function persistLocal() { if (wiping) return; dataVer++; if (STORE.off) storeLater(KEY, () => JSON.stringify(S)); else storeLater(V2MARK, v2Entries); }
+  const locFresh = () => !!(LOC.cur && LOC.cur.ver === dataVer && LOC.cur.s === S);
   function save() { persistLocal(); schedulePush(); nativeSchedule(); if (vault.key) reseal(); }
   // Undo's copy of everything. Copying thousands of items on every tap made the phone lag, so it reuses the copy
   // that was just saved when nothing has changed since (every change calls save(), which bumps dataVer).
   function snapshot() {
-    if (STORE.queue.has(KEY)) flushStore();
-    const L = STORE.last;
-    ui.undo = L && L.ver === dataVer && L.s === S ? L.j : JSON.stringify(S);
+    if (STORE.queue.has(V2MARK)) flushStore();
+    ui.undo = locFresh() ? { map: LOC.cur.map, rest: LOC.cur.rest } : JSON.stringify(S); // the maps are never changed after they're made
   }
 
   /* ---------- model helpers ---------- */
@@ -6310,8 +6462,9 @@ body.ononi .qa-wrap { display: none; }
     window.addEventListener('focus', () => { render(); checkReminders(); });
     if (STORE.bc) STORE.bc.onmessage = async e => { // another Tally window on this device saved
       const keys = (e.data && e.data.keys) || [];
-      if (keys.includes(KEY) && !STORE.queue.has(KEY)) { const raw = await readStored(KEY); if (raw) { try { S = fromRaw(raw); dataVer++; refreshAfterRemote(); } catch (err) { } } }
-      if (keys.includes(SYNC_KEY) && !STORE.queue.has(SYNC_KEY)) loadSyncMeta();
+      if (keys.includes(V2MARK) && !STORE.queue.has(V2MARK)) { try { const st = await readState(); if (st) { S = st; dataVer++; refreshAfterRemote(); } } catch (err) { } }
+      else if (keys.includes(KEY) && STORE.off && !STORE.queue.has(KEY)) { const raw = await readStored(KEY); if (raw) { try { S = fromRaw(raw); dataVer++; refreshAfterRemote(); } catch (err) { } } }
+      if ((keys.includes(V2SMARK) && !STORE.queue.has(V2SMARK)) || (keys.includes(SYNC_KEY) && !STORE.queue.has(SYNC_KEY))) loadSyncMeta();
     };
     window.addEventListener('storage', e => { if (e.key === KEY && e.newValue && STORE.off) { try { S = JSON.parse(e.newValue); refreshAfterRemote(); } catch (err) { } } if (e.key === SYNC_KEY && STORE.off) loadSyncMeta(); });
 
@@ -6354,7 +6507,7 @@ body.ononi .qa-wrap { display: none; }
     new MutationObserver(() => applyTheme()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
-  function doUndo() { S = JSON.parse(ui.undo); ui.undo = null; if (ui.selected && !taskById(ui.selected)) ui.selected = null; save(); applyTheme(); render(); toast('Undone'); }
+  function doUndo() { const u = ui.undo; S = typeof u === 'string' ? JSON.parse(u) : fromObj(stateFrom(u.rest, k => u.map.get(k))); ui.undo = null; if (ui.selected && !taskById(ui.selected)) ui.selected = null; save(); applyTheme(); render(); toast('Undone'); }
   // New list from All tasks: a small box, then the new list opens
   function openNewList() {
     const el = $('#sheet');
@@ -6485,9 +6638,13 @@ body.ononi .qa-wrap { display: none; }
   const SYNC_KEY = 'tally.sync.v1';
   const sync = { client: null, user: null, state: 'off', detail: '', channel: null, timer: null, busy: false, okDel: new Set(), asking: false, meta: { uid: null, shadow: {}, lastPull: null } };
   function syncAvailable() { return !!(window.supabase && window.supabase.createClient && CFG.supabaseUrl && CFG.supabaseKey && !/claude/.test(location.hostname)); }
-  async function loadSyncMeta() { try { const m = JSON.parse((await readStored(SYNC_KEY)) || 'null'); if (m && m.shadow) sync.meta = m; } catch (e) { } }
-  function saveSyncMeta() { storeLater(SYNC_KEY, () => JSON.stringify(sync.meta)); }
-  const ser = o => JSON.stringify(o, (k, v) => k === 'remindedFor' ? undefined : v);
+  async function loadSyncMeta() {
+    if (!STORE.off) { try { const v = await readSyncV2(); if (v) { sync.meta = v.m; SHD.disk = v.disk; return; } } catch (e) { } }
+    try { const m = JSON.parse((await readStored(SYNC_KEY)) || 'null'); if (m && m.shadow) sync.meta = m; } catch (e) { }
+  }
+  function saveSyncMeta() { if (STORE.off) storeLater(SYNC_KEY, () => JSON.stringify(sync.meta)); else storeLater(V2SMARK, v2ShadowEntries); }
+  // An item as it's synced: everything but remindedFor (per device). Same text as before, without the slow replacer.
+  const ser = o => { if (!o || typeof o !== 'object' || Array.isArray(o) || !('remindedFor' in o)) return JSON.stringify(o, (k, v) => k === 'remindedFor' ? undefined : v); const { remindedFor, ...r } = o; return JSON.stringify(r); }; // remindedFor is only ever on the item itself
   function itemsOf(st) {
     const m = {}, tr = st.trash || { tasks: [], lists: [] };
     st.groups.forEach(g => m['group:' + g.id] = g);
@@ -6500,11 +6657,24 @@ body.ononi .qa-wrap { display: none; }
   let pcClean = null;
   const pcIsClean = () => !!(pcClean && pcClean.ver === dataVer && pcClean.s === S && pcClean.sh === sync.meta.shadow);
   const pcMarkClean = () => { pcClean = { ver: dataVer, s: S, sh: sync.meta.shadow }; };
+  // Items unchanged since the last check reuse their synced text instead of being converted again (the local save
+  // already converted every item: LOC.cur.bySync).
+  const serCache = new Map();
   function pendingChanges() {
     if (pcIsClean()) return [];
-    const cur = itemsOf(S), sh = sync.meta.shadow, out = [];
-    for (const k in cur) { const j = ser(cur[k]); if (sh[k] !== j) out.push({ k, j }); }
+    if (STORE.queue.has(V2MARK)) flushStore();
+    const sh = sync.meta.shadow, out = [], fresh = locFresh(), by = fresh ? LOC.cur.bySync : null;
+    const serOf = (k, o) => { const lj = by && by.get(k), c = lj !== undefined && serCache.get(k); if (c && c.lj === lj) return c.sj; const j = ser(o); if (lj !== undefined) serCache.set(k, { lj, sj: j }); return j; };
+    if (fresh && !SYNCD.full && sh === SYNCD.sh) { // only items changed since the last full check
+      const still = new Set();
+      for (const k of SYNCD.keys) { const o = LOC.cur.objBy.get(k); if (!o) { SYNCD.full = true; break; } const j = serOf(k, o); if (sh[k] !== j) { out.push({ k, j }); still.add(k); } }
+      if (!SYNCD.full) { SYNCD.keys = still; if (!out.length) pcMarkClean(); return out; }
+      out.length = 0;
+    }
+    const cur = itemsOf(S);
+    for (const k in cur) { const j = serOf(k, cur[k]); if (sh[k] !== j) out.push({ k, j }); }
     for (const k in sh) if (!(k in cur) && sh[k] !== '~') out.push({ k, deleted: true });
+    if (fresh) { SYNCD.full = false; SYNCD.sh = sh; SYNCD.keys = new Set(out.filter(c => !c.deleted).map(c => c.k)); if (out.some(c => c.deleted)) SYNCD.full = true; }
     if (!out.length) pcMarkClean();
     return out;
   }
@@ -6555,7 +6725,7 @@ body.ononi .qa-wrap { display: none; }
       const choice = await askChoice('Delete ' + keys.length + ' items everywhere?', 'This device is about to delete <b>' + keys.length + '</b> items from your account, and from your other devices. If you didn’t mean to, get them back.',
         [['back', 'Get them back', 'Recommended if you didn’t just delete a lot. Restores them from your account.'], ['yes', 'Yes, delete them everywhere', 'Use this if you just emptied Recently deleted or removed a big list.']]);
       if (choice === 'yes') { keys.forEach(k => sync.okDel.add(k)); schedulePush(); return; }
-      keys.forEach(k => { delete sync.meta.shadow[k]; }); pcClean = null;
+      keys.forEach(k => { delete sync.meta.shadow[k]; }); pcClean = null; SYNCD.full = true;
       sync.meta.lastPull = null; saveSyncMeta();
       applyRemote(await pullRows(null)); toast('Got them back from your account');
     } catch (e) { toast('Couldn’t get them back yet: ' + (e.message || e)); }
@@ -6614,7 +6784,7 @@ body.ononi .qa-wrap { display: none; }
       if (obj) { if (kind === 'task' && prev) obj.remindedFor = prev.remindedFor; const inBin = !!(obj.deletedAt && bin); (inBin ? bin : live).push(obj); (inBin ? m.bin : m.live).set(id, obj); }
       if (kind === 'task' && (!obj || obj.done || obj.deletedAt || (prev && prev.remindedFor && effectiveReminder(prev) === prev.remindedFor && effectiveReminder(obj) !== prev.remindedFor))) { const ai = alarmQueue.indexOf(id); if (ai >= 0) { alarmQueue.splice(ai, 1); setTimeout(renderAlarm, 0); } closeLocalNotif(id); }
       changed = true;
-      sync.meta.shadow[k] = j; pcClean = null;
+      sync.meta.shadow[k] = j; pcClean = null; SYNCD.keys.add(k);
     }
     if (gone.size) [S.tasks, S.lists, S.groups, S.trash.tasks, S.trash.lists].forEach(a => { if (!a || !a.some(x => gone.has(x))) return; const keep = a.filter(x => !gone.has(x)); a.length = 0; keep.forEach(x => a.push(x)); });
     saveSyncMeta();
@@ -6672,7 +6842,7 @@ body.ononi .qa-wrap { display: none; }
           [['upload', 'Upload this computer’s tasks', 'Use this if you’ve been adding real tasks here.'], ['empty', 'Start with an empty list', 'Clears the sample tasks. Good for a fresh start.']]);
         await loadSyncMeta();
         if (sync.meta.uid === user.id) { // another Tally window on this computer already finished setup
-          try { const raw = await readStored(KEY); if (raw) S = fromRaw(raw); } catch (e) { }
+          try { const st = await readState(); if (st) S = st; } catch (e) { }
           lockIfSynced(); refreshAfterRemote(); await refreshPull(); subscribeLive(); setSync('synced'); return;
         }
         snapshot();
@@ -7144,7 +7314,7 @@ body.ononi .qa-wrap { display: none; }
     if (!on && K.isNewCard((c.ko || {}).s)) c.ko.later = koEndOfLine(); // a new word you bring back joins the end of the line
     save(); renderSide(); renderMain(); toast((on ? 'Set aside: ' : 'Back in your reviews: ') + c.title, true);
   }
-  function koKnow() { // a new card you already know: never shown again (undo in the toast, or untick it in the card)
+  function koKnow() { // a card you already know: never shown again (undo in the toast, or untick it in the card)
     const cur = koCur(); if (!cur) return;
     const c = taskById(cur.id); snapshot();
     c.ko = Object.assign({}, c.ko, { known: true });
@@ -7357,7 +7527,9 @@ body.ononi .qa-wrap { display: none; }
     }
     h += '<div class="ko-meta">' + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span class="spacer"></span>' + (isNew && shown ? '<button type="button" class="linkbtn" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="linkbtn" data-koedit="' + c.id + '">Edit</button></div></div>';
     if (shown) koFillCard(c);
-    if (!shown) h += '<div class="ko-acts">' + (isNew && !rev ? '<button type="button" class="chipbtn big" data-koknow="1">I know this <kbd>K</kbd></button>' : '') + (isNew ? '<button type="button" class="chipbtn big" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="chipbtn solid big" data-koshow="1">Show answer <kbd>Space</kbd></button></div>';
+    // I know this: on every card, before and after the answer, off on the left so a right thumb doesn't hit it by mistake
+    h += '<div class="ko-knowrow"><button type="button" class="chipbtn" data-koknow="1" title="Never show this card again">' + I.check + 'I know this <kbd>K</kbd></button></div>';
+    if (!shown) h += '<div class="ko-acts">' + (isNew ? '<button type="button" class="chipbtn big" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="chipbtn solid big" data-koshow="1">Show answer <kbd>Space</kbd></button></div>';
     else {
       const t = todayISO(), lbl = g => K.ivlLabel(K.grade(sched, g, t).ivl);
       h += '<div class="ko-acts grades two">' + [[1, 'Didn’t get it', 1], [3, 'Got it', 2]].map(([g, n, key]) => '<button type="button" class="ko-g g' + g + '" data-kog="' + g + '"><b>' + n + '</b><small>' + (g === 1 ? 'see it again today' : 'next ' + lbl(g)) + '</small><kbd>' + key + '</kbd></button>').join('') + '</div>';
@@ -7815,7 +7987,7 @@ body.ononi .qa-wrap { display: none; }
       if ((e.key === ' ' || e.key === 'Enter') && !ui.ko.shown) { ui.ko.shown = true; renderMain(); }
       else if (e.key === ' ' && ui.ko.shown) koGrade(3);
       else if (/^[1-4]$/.test(e.key) && ui.ko.shown) koGrade(e.key === '1' ? 1 : 3); // two buttons: 1 didn't get it, 2 (or 3, 4) got it
-      else if ((e.key === 'k' || e.key === 'K') && !ui.ko.shown && cur.dir === 1 && K.isNewCard((taskById(cur.id).ko || {}).s)) koKnow();
+      else if (e.key === 'k' || e.key === 'K') koKnow();
       else if ((e.key === 'n' || e.key === 'N') && K.isNewCard((taskById(cur.id).ko || {})[cur.dir === 2 ? 's2' : 's'])) koLater();
       else if (e.key === 'r' || e.key === 'R') koSpeak(taskById(cur.id).title);
       else if (e.key === 'Escape') koStop();
