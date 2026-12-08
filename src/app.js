@@ -3309,7 +3309,8 @@
       const one = K.isDue(k.s, T) || K.isNewCard(k.s) || (k.s && k.s.last === T); // Korean → English is on today, or was done today
       if (K.isDue(k.s, T)) due.push({ id: c.id, dir: 1 }); else if (K.isNewCard(k.s)) fresh.push({ id: c.id, dir: 1 });
       // the other direction waits for another day, so the two sides of one card never meet in the same day (Anki's "bury siblings")
-      if ((k.rev || cfg.rev) && k.s && k.s.reps && !one) { if (K.isDue(k.s2, T)) due.push({ id: c.id, dir: 2 }); else if (K.isNewCard(k.s2)) fresh.push({ id: c.id, dir: 2 }); }
+      // English → Korean removed (Dec 8, 2026): Korean → English only
+      if (false && (k.rev || cfg.rev) && k.s && k.s.reps && !one) { if (K.isDue(k.s2, T)) due.push({ id: c.id, dir: 2 }); else if (K.isNewCard(k.s2)) fresh.push({ id: c.id, dir: 2 }); }
     }
     // "New cards from" (cfg.focus, a pack's name): that pack's new cards come first, the rest after it runs out
     if (cfg.focus) { const srcOf = x => ((taskById(x.id) || {}).ko || {}).src || ''; const a = fresh.filter(x => srcOf(x) === cfg.focus), b = fresh.filter(x => srcOf(x) !== cfg.focus); fresh.length = 0; fresh.push(...a, ...b); }
@@ -3545,8 +3546,8 @@
     h += '<div class="ko-stats"><div class="pcard"><small>To review</small><b>' + td.due.length + '</b><em>' + td.fresh.length + ' new</em></div><div class="pcard"><small>Streak</small><b>' + st + '</b><em>day' + (st === 1 ? '' : 's') + (doneToday ? ' · ' + doneToday + ' today' : '') + '</em></div><div class="pcard"><small>Cards</small><b>' + cs.length + '</b><em>' + (known ? known + ' known · ' : '') + heard + ' tally mark' + (heard === 1 ? '' : 's') + '</em></div></div>';
     if (!cs.length) h += '<div class="ko-go"><p><b>No cards yet.</b> Start with a word pack below, paste a YouTube transcript, or add a word you didn’t catch in the boxes above.</p></div>';
     const nRev = cs.filter(c => { const k = c.ko || {}; return !k.known && !k.aside && k.back && k.s && k.s.reps; }).length;
-    const revBtn = nRev ? '<button type="button" class="chipbtn big" data-kostartrev="1" title="Shows the English, you say the Korean">English → Korean</button>' : '';
-    if (cs.length && n) h += '<div class="ko-go"><button type="button" class="chipbtn solid big" data-kostart="1">Review ' + n + ' card' + (n === 1 ? '' : 's') + '</button>' + revBtn + '<span class="hint">About ' + Math.max(1, Math.round(n * 8 / 60)) + ' min' + (isPhone() ? '' : ' · Space shows the answer, 1–4 rate it, K if you already know a new word, N for not now') + '</span></div>';
+    const revBtn = '';
+    if (cs.length && n) h += '<div class="ko-go"><button type="button" class="chipbtn solid big" data-kostart="1">Review ' + n + ' card' + (n === 1 ? '' : 's') + '</button>' + revBtn + '<span class="hint">About ' + Math.max(1, Math.round(n * 8 / 60)) + ' min' + (isPhone() ? '' : ' · Space shows the answer, 1 didn’t get it, 2 got it, K if you already know a new word, N for not now') + '</span></div>';
     else if (cs.length) h += '<div class="ko-go"><p><b>All caught up for today.</b> ' + (td.freshAll ? td.freshAll + ' new card' + (td.freshAll === 1 ? '' : 's') + ' waiting, ' + cfg.newPerDay + ' a day. ' : '') + 'Add the words you didn’t catch tonight and they’ll show up tomorrow.</p>' + (td.freshAll ? '<button type="button" class="chipbtn" data-komore="1">Learn 10 more now</button>' : '') + revBtn + '</div>';
     const aside = cs.filter(c => (c.ko || {}).aside).length;
     const toSort = koSortList().length, blank = cs.filter(c => !(c.ko || {}).back && !(c.ko || {}).known).length;
@@ -3556,7 +3557,7 @@
     if (toSort || blank) h += '<div class="ko-tools">' +
       (toSort ? '<div class="ko-tool"><div><b>Quick sort</b><span>' + toSort.toLocaleString() + ' new word' + (toSort === 1 ? '' : 's') + ' you haven’t seen yet. Mark the ones you already know so reviews only hold real gaps. About 2 seconds a word.</span></div><button type="button" class="chipbtn solid" data-kosort="1">Sort words</button></div>' : '') +
       (blank ? '<div class="ko-tool"><div><b>' + blank + ' card' + (blank === 1 ? '' : 's') + ' without a meaning</b><span>Copy them, paste into a chat with Claude, then paste the answer back.</span></div><button type="button" class="chipbtn" data-komeancopy="1">Copy for Claude</button><button type="button" class="chipbtn" data-komeanpaste="1">Paste meanings</button></div>' : '') + '</div>';
-    h += '<div class="ko-opts">' + koVoiceHtml() + koFocusHtml(cfg) + '<label class="ko-chk">New cards a day <select class="ctl" data-kocfg="newPerDay">' + [5, 10, 15, 20, 30, 50].map(x => '<option' + (cfg.newPerDay === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><label class="ko-chk">Directions <select class="ctl" data-kocfg="rev"><option value=""' + (cfg.rev ? '' : ' selected') + '>Korean → English</option><option value="1"' + (cfg.rev ? ' selected' : '') + '>Both ways (English → Korean once a card is learned)</option></select></label><button type="button" class="linkbtn ko-reset" data-koreset-all="1">Reset progress…</button></div>';
+    h += '<div class="ko-opts">' + koVoiceHtml() + koFocusHtml(cfg) + '<label class="ko-chk">New cards a day <select class="ctl" data-kocfg="newPerDay">' + [5, 10, 15, 20, 30, 50].map(x => '<option' + (cfg.newPerDay === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><button type="button" class="linkbtn ko-reset" data-koreset-all="1">Reset progress…</button></div>';
     if (koPacksLeft(have).length) h += '<div class="section-head">Word packs</div>' + koPackHtml(have);
     h += '<div class="section-head">Your own words</div><div class="ko-tip"><p><b>From YouTube, for free:</b> under a video click <b>…more</b> → <b>Show transcript</b>, select it all and copy, then <button type="button" class="linkbtn" data-kotr="1">paste the transcript</button>. Tap the lines you didn’t understand and they become cards. Subtitle files (.srt, .vtt) work too.</p>' +
       (isPhone() ? '' : '<div class="ko-bm"><p><b>From Netflix, one click:</b> drag this button to your bookmarks bar (Ctrl+Shift+B shows the bar): <a class="ko-bmbtn" href="' + esc(koBookmarklet()) + '" data-kobm="1" title="Drag me to your bookmarks bar">+ Tally</a> <button type="button" class="linkbtn" data-kobmcopy="1">or copy it</button></p>' +
@@ -3595,7 +3596,7 @@
     if (!shown) h += '<div class="ko-acts">' + (isNew && !rev ? '<button type="button" class="chipbtn big" data-koknow="1">I know this <kbd>K</kbd></button>' : '') + (isNew ? '<button type="button" class="chipbtn big" data-kolater="1" title="Back of the line: it comes up again after your other new words">Not now <kbd>N</kbd></button>' : '') + '<button type="button" class="chipbtn solid big" data-koshow="1">Show answer <kbd>Space</kbd></button></div>';
     else {
       const t = todayISO(), lbl = g => K.ivlLabel(K.grade(sched, g, t).ivl);
-      h += '<div class="ko-acts grades">' + [[1, 'Again'], [2, 'Hard'], [3, 'Good'], [4, 'Easy']].map(([g, n]) => '<button type="button" class="ko-g g' + g + '" data-kog="' + g + '"><b>' + n + '</b><small>' + lbl(g) + '</small><kbd>' + g + '</kbd></button>').join('') + '</div>';
+      h += '<div class="ko-acts grades two">' + [[1, 'Didn’t get it', 1], [3, 'Got it', 2]].map(([g, n, key]) => '<button type="button" class="ko-g g' + g + '" data-kog="' + g + '"><b>' + n + '</b><small>' + (g === 1 ? 'see it again today' : 'next ' + lbl(g)) + '</small><kbd>' + key + '</kbd></button>').join('') + '</div>';
     }
     return h + '</div>';
   }
@@ -3650,7 +3651,7 @@
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="koTitle"><div class="sheet-head"><h2 id="koTitle">' + (c ? 'Edit card' : 'New Korean card') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body ko-form">' +
       f('Korean', 'front', c ? c.title : pre && pre.front, 'e.g. 어차피', true) + f('Meaning', 'back', k.back, 'e.g. anyway, in any case') + '<p class="hint" id="ko_look" style="margin:-6px 0 6px"></p>' + f('The line you heard (optional)', 'ex', k.ex, 'e.g. 어차피 늦었으니까 천천히 가자', true) + (k.exEn ? '<p class="hint" style="margin:-6px 0 6px">' + esc(k.exEn) + '</p>' : '') + f('Where (optional)', 'src', k.src, 'e.g. Squid Game ep 2, a YouTube vlog') +
       '<label class="field"><span class="field-label">Note (optional)</span><textarea class="ctl" id="ko_note" rows="2" placeholder="How it’s used, a nuance, a related word">' + esc(k.note || '') + '</textarea></label>' +
-      '<label class="ko-chk"><input type="checkbox" id="ko_rev"' + (k.rev ? ' checked' : '') + '> Also practice English → Korean <span class="hint">for words you want to start using</span></label>' +
+      '<input type="checkbox" id="ko_rev" hidden' + (k.rev ? ' checked' : '') + '>' +
       '<label class="ko-chk"><input type="checkbox" id="ko_known"' + (k.known ? ' checked' : '') + '> I know this <span class="hint">never comes up in reviews</span></label>' +
       (c ? koChips(c, true) : '') + (c ? '<p class="hint">' + (k.s && k.s.due ? 'Next review: ' + esc(D.dueLabel(k.s.due)) + ' · reviewed ' + (k.s.reps || 0) + '× · forgot ' + (k.s.lapses || 0) + '×' : 'Not reviewed yet') + '</p>' : '') +
       '<div class="ko-row">' + (c ? '<button type="button" class="danger-btn" data-kodel="' + c.id + '">Delete card</button>' + (k.s && k.s.due ? '<button type="button" class="chipbtn" data-koreset="' + c.id + '" title="Start this card over as new">Start over</button>' : '') + '<button type="button" class="chipbtn" data-koasidef="' + c.id + '">' + (k.aside ? 'Bring back' : 'Set aside') + '</button>' : '') + '<span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-kosave="' + (c ? c.id : '') + '">Save</button></div></div></div>';
@@ -4028,7 +4029,7 @@
     $('#content').addEventListener('input', e => { if (ui.view === 'korean' && e.target.closest && e.target.closest('.ko-addrow') && !ui.ko.pre) { const d = {}; ['kaFront', 'kaBack', 'kaEx', 'kaSrc'].forEach(id => { const n = $('#' + id); if (n) d[id] = n.value; }); ui.ko.draft = d; } });
     $('#sheet').addEventListener('change', e => { if (e.target.id === 'ko_front' && $('#ko_back') && !$('#ko_back').value.trim() && e.target.value.trim()) koFormLookup(e.target.value.trim()); });
     $('#sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches('.ko-form input.ctl')) { e.preventDefault(); const s = $('[data-kosave]'); if (s) koSave(s.dataset.kosave); } });
-    // Review keys: Space or Enter shows the answer (then Space = Good), 1–4 rate it, K = I know this (new cards), R plays it again
+    // Review keys: Space or Enter shows the answer (then Space = Got it), 1 didn’t get it, 2 got it, K = I know this (new cards), R plays it again
     document.addEventListener('keydown', e => {
       if (ui.view !== 'korean' || !(ui.ko.q || ui.ko.sort) || !$('#sheet').hidden || ui.search || e.ctrlKey || e.metaKey || e.altKey) return;
       if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
@@ -4049,7 +4050,7 @@
       let hit = true;
       if ((e.key === ' ' || e.key === 'Enter') && !ui.ko.shown) { ui.ko.shown = true; renderMain(); }
       else if (e.key === ' ' && ui.ko.shown) koGrade(3);
-      else if (/^[1-4]$/.test(e.key) && ui.ko.shown) koGrade(Number(e.key));
+      else if (/^[1-4]$/.test(e.key) && ui.ko.shown) koGrade(e.key === '1' ? 1 : 3); // two buttons: 1 didn't get it, 2 (or 3, 4) got it
       else if ((e.key === 'k' || e.key === 'K') && !ui.ko.shown && cur.dir === 1 && K.isNewCard((taskById(cur.id).ko || {}).s)) koKnow();
       else if ((e.key === 'n' || e.key === 'N') && K.isNewCard((taskById(cur.id).ko || {})[cur.dir === 2 ? 's2' : 's'])) koLater();
       else if (e.key === 'r' || e.key === 'R') koSpeak(taskById(cur.id).title);

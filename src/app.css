@@ -1488,6 +1488,8 @@ body.onko .qa-wrap { display: none; }
 .ko-listen { display: grid; justify-items: center; gap: 12px; }
 .ko-acts { display: flex; justify-content: center; }
 .ko-acts.grades { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.ko-acts.grades.two { grid-template-columns: 1fr 1fr; }
+.ko-acts.grades.two .ko-g { padding: 14px 6px; }
 .ko-g { display: grid; justify-items: center; gap: 1px; padding: 10px 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
 .ko-g b { font-weight: 600; }
 .ko-g small { font-size: 11.5px; color: var(--muted); }
