@@ -17,10 +17,10 @@ const one = [
 ].join('\r\n');
 
 t('numbers', () => {
-  assert.strictEqual(IV.num('$63,434.61'), 63434.61);
+  assert.strictEqual(IV.num('$12,345.67'), 12345.67);
   assert.strictEqual(IV.num('-$28.70'), -28.7);
   assert.strictEqual(IV.num('($5.00)'), -5);
-  assert.strictEqual(IV.num('2,281'), 2281);
+  assert.strictEqual(IV.num('1,500'), 1500);
   assert.strictEqual(IV.num('-18.05%'), -18.05);
   assert.strictEqual(IV.num('--'), null);
   assert.strictEqual(IV.num('N/A'), null);

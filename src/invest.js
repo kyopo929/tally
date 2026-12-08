@@ -32,7 +32,7 @@
   function col(head, ...names) { const h = head.map(x => x.toLowerCase()); for (const n of names) { const i = h.findIndex(x => x === n || x.startsWith(n + ' ') || x.startsWith(n + ' (')); if (i >= 0) return i; } return -1; }
 
   /* parseSchwab(text) → { accounts: [{ name, asOf, positions: [{ sym, desc, qty, price, value, cost, type }], cash, total }] } or null.
-     Works with one account ("Positions for account Individual ...807 as of 11:00 PM ET, 2026/12/07") and the All-Accounts export,
+     Works with one account ("Positions for account Individual ...123 as of 11:00 PM ET, 2026/12/07") and the All-Accounts export,
      where each account's table has its name on the line above its header row. */
   function parseSchwab(text) {
     const lines = String(text || '').replace(/^﻿/, '').split(/\r?\n/);
