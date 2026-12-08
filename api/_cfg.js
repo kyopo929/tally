@@ -16,7 +16,8 @@ function holidaysFor(req) {
 // 'texts': the Texts page under More. 'nopopups': reminders never pop up inside Tally and computers get no notifications; they're seen in My Day. The Android app still shows them as phone notifications (switch in Settings).
 // 'insurance': staff health insurance tracker under More.
 // 'oni': Oxygen Not Included ranch planner under More (signed in only).
-const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'oni'];
+// 'invest': Investments under More (Schwab positions read from its CSV export; signed in only).
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'oni', 'invest'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();

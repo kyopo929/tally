@@ -1,7 +1,7 @@
 // Builds an iCalendar (.ics) feed from Tally tasks. Pure function, no network.
 'use strict';
 // Never in a calendar: locked items, and the private sections' items (they could only show up here if they ever got a due date)
-const PRIVATE = new Set(['payment', 'paycfg', 'spend', 'spendcfg', 'kocard', 'kocfg', 'ins', 'msg', 'msgold', 'page', 'appcfg', 'sidecfg']);
+const PRIVATE = new Set(['payment', 'paycfg', 'spend', 'spendcfg', 'kocard', 'kocfg', 'ins', 'msg', 'msgold', 'page', 'appcfg', 'sidecfg', 'invacct']);
 
 const pad = n => String(n).padStart(2, '0');
 

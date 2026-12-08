@@ -1,4 +1,5 @@
 // Tests for the Korean flashcards: reading card lines and scheduling. Run: node tests/korean.test.js
+const assert = require('assert');
 const K = require('../src/korean.js');
 let fail = 0;
 const eq = (name, got, want) => { const g = JSON.stringify(got), w = JSON.stringify(want); if (g !== w) { fail++; console.log('FAIL', name, '\n  got ', g, '\n  want', w); } };
@@ -71,5 +72,23 @@ eq('contracted 가다', first('갔어', ['가다']), '가다');
 eq('보다', first('봤어', ['보다']), '보다');
 eq('no cutting below half', K.stems('새로운').includes('사다'), false);
 
+// Kindle highlights (web notebook, emailed notebook HTML, My Clippings.txt) → "Korean = English" lines
+{
+  const web = ['Your Kindle Notes For:', 'Korean Phrasebook', 'Lonely Planet', 'Last accessed on Monday December 7, 2026', '12 Highlight(s) | 0 Note(s)',
+    'Yellow highlight | Location: 312', 'Thank you. 감사합니다. gam-sa-ham-ni-da', 'Options', 'Yellow highlight | Location: 318', 'How much is this? 이거 얼마예요? (igeo eolmayeyo?)',
+    'Note: useful at markets', 'Blue highlight | Page: 45', 'Excuse me', '저기요', 'jeo-gi-yo', 'Yellow highlight | Location: 400', '괜찮아요 - It\'s okay', 'Yellow highlight | Location: 401', '감사합니다.'].join('\n');
+  const r = K.parseKindle(web);
+  assert.strictEqual(r.book, 'Korean Phrasebook');
+  assert.deepStrictEqual(r.lines, ['감사합니다. = Thank you.', '이거 얼마예요? = How much is this?', '저기요 = Excuse me', "괜찮아요 = It's okay"]);
+  const clip = '﻿Korean Phrasebook (Lonely Planet)\n- Your Highlight on page 12 | Location 170-171 | Added on Monday\n\n어디예요? Where is it?\n==========\nKorean Phrasebook (Lonely Planet)\n- Your Note on page 12 | Location 171\n\nremember this\n==========\nKorean Phrasebook (Lonely Planet)\n- Your Highlight on page 13 | Location 180\n\n잠깐만요 (jamkkanmanyo) Just a moment\n==========';
+  const c = K.parseKindle(clip);
+  assert.strictEqual(c.book, 'Korean Phrasebook');
+  assert.deepStrictEqual(c.lines, ['어디예요? = Where is it?', '잠깐만요 = Just a moment']);
+  const html = "<div class='noteHeading'>Highlight (<span class='highlight_yellow'>yellow</span>) - Page 5 · Location 70</div><div class='noteText'>Hello 안녕하세요 an-nyeong-ha-se-yo</div>";
+  assert.deepStrictEqual(K.parseKindle(html).lines, ['안녕하세요 = Hello']);
+  assert.deepStrictEqual(K.parseKindle('just english here').lines, []);
+}
+
 console.log(fail ? fail + ' failed' : 'All Korean tests passed');
+
 process.exit(fail ? 1 : 0);
