@@ -7265,7 +7265,7 @@
   // ---- [[ suggestions (journal lines, notes, task notes) and a Link button for phone keyboards
   function linkNames() {
     const c = {};
-    const add = (x, w) => { x = (x || '').trim(); if (x) c[x] = (c[x] || 0) + w; };
+    const add = (x, w) => { x = (x || '').trim(); if (x && !/\[\[|\]\]/.test(x)) c[x] = (c[x] || 0) + w; }; // never a half-typed name with brackets in it
     S.tasks.forEach(t => {
       if (isNote(t) || isPage(t) || isPaper(t) || !t.type) linksIn(isPaper(t) ? E(t).body : t.notes).forEach(x => add(x, 2));
       if (isPage(t)) add(t.title, 3);
@@ -7363,7 +7363,7 @@
     if (!m && inp.matches('.jmeet-in')) { meetSuggest(inp); return; }
     if (!m) { hideSuggest(); return; }
     if (!m[1].trim()) { hideSuggest(); return; } // wait for a letter after [[
-    const q = m[1].trim().toLowerCase(), names = linkNames();
+    const own = inp.matches('.jmeet-in') && taskById(inp.dataset.jmeetname), q = m[1].trim().toLowerCase(), names = linkNames().filter(x => !own || x !== mName(own)); // a meeting's own name is never offered inside itself
     const items = names.filter(x => x.toLowerCase().includes(q)).sort((a, b) => (b.toLowerCase().startsWith(q) ? 1 : 0) - (a.toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 5);
     if (q && !names.some(x => x.toLowerCase() === q)) items.push({ create: m[1].trim() });
     if (!items.length) {
