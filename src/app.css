@@ -1695,6 +1695,7 @@ body.applocked .app, body.applocked > *:not(#applock):not(script):not(style) { v
 .hl-on::selection { color: transparent; background: color-mix(in srgb, var(--accent) 25%, transparent); }
 .hl-link { color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border-radius: 3px; text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent); text-underline-offset: 2px; }
 .hl-br { color: var(--muted); opacity: .55; }
+.nview:not([hidden]) ~ .hl-back { display: none; }
 .sp-avg .sp-zoomhint { float: right; opacity: .75; }
 .ko-item .ko-backbtn { align-self: center; margin-right: 4px; }
 

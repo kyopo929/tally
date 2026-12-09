@@ -1244,7 +1244,7 @@
       (!t.done && t.recur && t.due && t.due < todayISO() ? '<button type="button" class="skipbtn" data-act="skip" title="Didn\u2019t do it? Skip to the next one (' + esc(D.dueLabel(D.nextOccurrence(t.due, t.recur))) + ')">Skip</button>' : ''); // on the phone they sit under the task, so the title keeps its width
     return '<div class="task' + (t.done ? ' done' : '') + (ui.selected === t.id ? ' sel' : '') + (ui.multi.has(t.id) ? ' msel' : '') + (notStarted(t) && !t.done ? ' later' : '') + '" data-id="' + t.id + '" draggable="' + !t.done + '">' +
       '<button type="button" class="check" data-act="toggle" aria-label="' + (t.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(t.title)) + '">' + I.check + '</button>' +
-      '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div>' + (meta.length ? '<div class="tmeta">' + meta.join('') + '</div>' : '') + (!t.done && t.steps.length && !t.fold ? '<div class="isteps">' + t.steps.map(st => '<div class="istep' + (st.done ? ' done' : '') + '"><button type="button" class="check small" data-stepdone="' + t.id + ':' + st.id + '" aria-label="' + (st.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(st.title)) + '">' + I.check + '</button><span>' + esc(unbr(st.title)) + '</span></div>').join('') + '</div>' : '') + (isPhone() && skipBtns ? '<div class="tbtns">' + skipBtns + '</div>' : '') + '</div>' +
+      '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div>' + (meta.length ? '<div class="tmeta">' + meta.join('') + '</div>' : '') + (!t.done && t.steps.length && !t.fold ? '<div class="isteps">' + t.steps.map(st => '<div class="istep' + (st.done ? ' done' : '') + '"><button type="button" class="check small" data-stepdone="' + t.id + ':' + st.id + '" aria-label="' + (st.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(st.title)) + '">' + I.check + '</button><span>' + linkify(st.title) + '</span></div>').join('') + '</div>' : '') + (isPhone() && skipBtns ? '<div class="tbtns">' + skipBtns + '</div>' : '') + '</div>' +
       (isPhone() ? '' : skipBtns) +
       (t.done ? '' : '<button type="button" class="iconbtn sunbtn' + (t.myDay === todayISO() ? ' on' : '') + '" data-act="myday" aria-label="' + (t.myDay === todayISO() ? 'Remove from My Day' : 'Add to My Day') + '" title="' + (t.myDay === todayISO() ? 'Remove from My Day' : 'Add to My Day') + '">' + I.sun + '</button>') +
       '<button type="button" class="iconbtn morebtn" data-act="more" aria-label="More actions" title="More actions (or right-click)">' + I.dots + '</button></div>';
@@ -1644,7 +1644,7 @@
     el.innerHTML = '<div class="d-scroll">' +
       '<div class="d-title"><button type="button" class="check" data-dact="toggle" aria-label="Complete">' + I.check + '</button><textarea id="dTitle" rows="1" aria-label="Task title">' + esc(t.title) + '</textarea><button type="button" class="iconbtn" data-dact="close" aria-label="Close details">' + I.x + '</button></div>' +
       (t.expFor && taskById(t.expFor) && isPaper(taskById(t.expFor)) ? '<button type="button" class="toggle-row" data-expdoc="' + t.expFor + '">' + I.idcard + 'Open ' + (isDoc(taskById(t.expFor)) ? 'document' : 'note') + ': ' + esc(trunc(noteTitle(taskById(t.expFor)), 40)) + '</button>' : '') +
-      '<div class="card steps">' + t.steps.map(s => '<div class="step' + (s.done ? ' done' : '') + '" data-step="' + s.id + '"><button type="button" class="check" data-sact="toggle" aria-label="Complete step">' + I.check + '</button><input class="stepin" data-stepedit="' + s.id + '" value="' + esc(unbr(s.title)) + '" aria-label="Edit step"><button type="button" class="iconbtn" data-sact="del" aria-label="Delete step">' + I.x + '</button></div>').join('') +
+      '<div class="card steps">' + t.steps.map(s => '<div class="step' + (s.done ? ' done' : '') + '" data-step="' + s.id + '"><button type="button" class="check" data-sact="toggle" aria-label="Complete step">' + I.check + '</button><input class="stepin" data-stepedit="' + s.id + '" value="' + esc(s.title) + '" aria-label="Edit step"><button type="button" class="iconbtn" data-sact="del" aria-label="Delete step">' + I.x + '</button></div>').join('') +
       '<input id="dStep" placeholder="+ Add step" aria-label="Add step"></div>' +
       '<button type="button" class="toggle-row' + (t.myDay === T ? ' on' : '') + '" data-dact="myday">' + I.sun + (t.myDay === T ? 'Added to My Day' : 'Add to My Day') + '</button>' +
       '<div class="field"><span class="field-label">Due</span><div class="row2"><input type="date" class="ctl" id="dDue" value="' + (t.due || '') + '" aria-label="Due date"><input type="time" class="ctl" id="dTime" value="' + (t.time || '') + '" aria-label="Time"' + (t.due ? '' : ' disabled') + '></div>' +
@@ -2676,6 +2676,7 @@
     });
     det.addEventListener('keydown', e => {
       const t = taskById(ui.selected); if (!t) return;
+      if (sug && sug.inp === e.target && (e.key === 'Escape' || (sug.sel >= 0 && (e.key === 'Enter' || e.key === 'Tab')))) return; // the [[ list takes the keys
       if (e.target.id === 'dTitle' && e.key === 'Enter' && !(sug && sug.inp === e.target)) { e.preventDefault(); e.target.blur(); }
       if (e.target.dataset.stepedit && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); if (e.key === 'Escape') { const s = t.steps.find(x => x.id === e.target.dataset.stepedit); if (s) e.target.value = s.title; } e.target.blur(); return; }
       if (e.target.id === 'dStep' && e.key === 'Enter' && e.target.value.trim()) { t.steps.push({ id: uid(), title: e.target.value.trim(), done: false }); save(); render(); $('#dStep').focus(); }
@@ -6255,7 +6256,7 @@
     if (shut(raw)) return lockedPanel(raw);
     const n = E(raw), items = n.items || [];
     const open_ = items.filter(i => !i.done), done_ = items.filter(i => i.done), lv = new Map(); [open_, done_].forEach(xs => showLvls(xs).forEach((l, k) => lv.set(xs[k].id, l)));
-    const itemRow = i => '<div class="nitem' + (i.done ? ' done' : '') + '" style="--ind:' + (lv.get(i.id) || 0) + '" data-nitemrow="' + i.id + '"><button type="button" class="check small" data-nitemdone="' + i.id + '" aria-label="' + (i.done ? 'Uncheck' : 'Check') + '">' + I.check + '</button>' + (/\[\[|https?:\/\//.test(i.text) ? '<div class="nitext nview" data-nitemedit="' + i.id + '" title="Click to edit">' + linkify(i.text) + '</div>' : '') + '<input class="nitext" data-nitem="' + i.id + '" value="' + esc(i.text) + '" aria-label="List item" title="Tab: move under the item above · Shift+Tab: move back out"' + (/\[\[|https?:\/\//.test(i.text) ? ' hidden' : '') + '><button type="button" class="iconbtn" data-nitemdel="' + i.id + '" aria-label="Delete item">' + I.x + '</button></div>';
+    const itemRow = i => '<div class="nitem' + (i.done ? ' done' : '') + '" style="--ind:' + (lv.get(i.id) || 0) + '" data-nitemrow="' + i.id + '"><button type="button" class="check small" data-nitemdone="' + i.id + '" aria-label="' + (i.done ? 'Uncheck' : 'Check') + '">' + I.check + '</button>' + (linkish(i.text) ? '<div class="nitext nview" data-nitemedit="' + i.id + '" title="Click to edit">' + linkify(i.text) + '</div>' : '') + '<input class="nitext" data-nitem="' + i.id + '" value="' + esc(i.text) + '" aria-label="List item" title="Tab: move under the item above · Shift+Tab: move back out"' + (linkish(i.text) ? ' hidden' : '') + '><button type="button" class="iconbtn" data-nitemdel="' + i.id + '" aria-label="Delete item">' + I.x + '</button></div>';
     return '<div class="d-scroll noteedit" data-notepanel="' + n.id + '">' +
       '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Title" value="' + esc(n.title || '') + '" aria-label="Note title"><button type="button" class="iconbtn' + (n.pinned ? ' on' : '') + '" data-ndact="pin" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button><button type="button" class="iconbtn" data-ndact="close" aria-label="Close">' + I.x + '</button></div>' +
       (raw.locked ? '<div class="lockednote">' + I.lock + 'Locked · scrambled before it syncs</div>' : '') +
@@ -6700,7 +6701,7 @@
         if (a === 'copynum') copyText(n.number || '', 'Number copied');
         return;
       }
-      const ne = e.target.closest('[data-nitemedit]'); if (ne && !e.target.closest('[data-jlink], a')) { const inp = ne.nextElementSibling; ne.hidden = true; inp.hidden = false; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); return; }
+      const ne = e.target.closest('[data-nitemedit]'); if (ne && !e.target.closest('[data-jlink], a')) { const inp = ne.parentElement.querySelector('input[data-nitem]'); ne.hidden = true; inp.hidden = false; hlAll(); inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); return; }
       const it = e.target.closest('[data-nitemdone]'); if (it) { const ix = n.items.findIndex(i => i.id === it.dataset.nitemdone), x = n.items[ix], to = !x.done; x.done = to; kidsOf(n.items, ix).forEach(k => { k.done = to; }); touchNote(raw); save(); renderDetail(); renderMain(); return; }
       const idl = e.target.closest('[data-nitemdel]'); if (idl) { n.items = n.items.filter(i => i.id !== idl.dataset.nitemdel); touchNote(raw); save(); renderDetail(); renderMain(); return; }
     });
@@ -6710,11 +6711,11 @@
       if (e.target.id === 'nBody') { n.body = e.target.value; touchNote(raw); save(); renderMain(); autosize(e.target); const l = $('#dLinks'); if (l) l.innerHTML = linksHtml({ notes: n.body, title: raw.title }); }
       if (e.target.id === 'dHolder') { if (raw.holderAuto && raw.holder) ui.autoHolder = { id: raw.id, name: raw.holder.trim() }; if (!e.target.value.trim() && ui.autoHolder && ui.autoHolder.id === raw.id) { const m = S.settings.meNames || (S.settings.meNames = []); if (!isMe(ui.autoHolder.name)) m.push(ui.autoHolder.name); ui.autoHolder = null; } raw.holder = e.target.value; raw.holderAuto = false; retitleTasks(raw); touchNote(raw); save(); }
       if (e.target.id === 'dNumber') { n.number = e.target.value; touchNote(raw); save(); }
-      if (e.target.dataset.nitem) { const x = n.items.find(i => i.id === e.target.dataset.nitem); if (x) { x.text = e.target.value; touchNote(raw); save(); renderMain(); } }
+      if (e.target.dataset.nitem) { const x = n.items.find(i => i.id === e.target.dataset.nitem); if (x) { x.text = e.target.value; touchNote(raw); save(); renderMain(); const l = $('#dLinks'); if (l) l.innerHTML = linksHtml({ title: raw.title, notes: n.items.map(i => i.text).join(' ') }); } }
     });
     det.addEventListener('focusout', e => { // done editing an item with links: show the links again
-      const inp = e.target.dataset && e.target.dataset.nitem && e.target, v = inp && inp.previousElementSibling; if (!inp) return;
-      if (/\[\[|https?:\/\//.test(inp.value)) { if (v && v.dataset.nitemedit) { v.innerHTML = linkify(inp.value); v.hidden = false; inp.hidden = true; } }
+      const inp = e.target.dataset && e.target.dataset.nitem && e.target, v = inp && inp.parentElement.querySelector('[data-nitemedit]'); if (!inp) return;
+      if (linkish(inp.value)) { let w = v; if (!w) { w = document.createElement('div'); w.className = 'nitext nview'; w.dataset.nitemedit = inp.dataset.nitem; w.title = 'Click to edit'; inp.parentElement.insertBefore(w, inp.parentElement.querySelector('.hl-back') || inp); } w.innerHTML = linkify(inp.value); w.hidden = false; inp.hidden = true; }
     });
     det.addEventListener('change', e => {
       const raw = selRaw(); if (!raw || !isPaper(raw)) return;
@@ -6724,6 +6725,7 @@
     });
     det.addEventListener('keydown', e => {
       const raw = selRaw(); if (!raw || !isPaper(raw)) return; const n = E(raw);
+      if (sug && sug.inp === e.target && sug.sel >= 0 && (e.key === 'Enter' || e.key === 'Tab')) return; // the [[ list takes the keys
       if (e.target.id === 'nNewItem' && e.key === 'Enter' && e.target.value.trim()) { n.items = (n.items || []).concat([{ id: uid(), text: e.target.value.trim(), done: false }]); touchNote(raw); save(); renderDetail(); renderMain(); $('#nNewItem').focus(); }
       if (e.target.dataset.nitem && e.key === 'Enter') { e.preventDefault(); const idx = n.items.findIndex(i => i.id === e.target.dataset.nitem); const ni = { id: uid(), text: '', done: false, lvl: ilvl(n.items[idx]) }; n.items.splice(idx + 1, 0, ni); save(); renderDetail(); const inp = det.querySelector('[data-nitem="' + ni.id + '"]'); inp && inp.focus(); }
       if (e.target.dataset.nitem && e.key === 'Tab') { // under the item above (one level at most), or back out
@@ -6960,7 +6962,7 @@
     const add = x => { x = (x || '').trim(); if (x && x.length >= 2 && /^[A-Z0-9]/.test(x) && /[A-Za-z]/.test(x) && !seen.has(x.toLowerCase())) seen.set(x.toLowerCase(), x); };
     S.tasks.forEach(t => {
       if (isPage(t)) { if (t.noAuto) off.add(t.title.trim().toLowerCase()); else add(t.title); }
-      [t.title, t.notes, t.meet, isPaper(t) && !shut(t) ? E(t).body : ''].forEach(v => { if (v && v.includes('[[')) linksIn(v).forEach(add); });
+      [t.title, t.notes, t.meet, isPaper(t) && !shut(t) ? [E(t).body || ''].concat((E(t).items || []).map(i => i.text)).join('\n') : ''].concat((t.steps || []).map(st => st.title)).forEach(v => { if (v && v.includes('[[')) linksIn(v).forEach(add); });
     });
     let names = [...seen.values()].filter(x => !off.has(x.toLowerCase()));
     names = names.filter(x => x.includes(' ') || names.filter(y => y.startsWith(x + ' ')).length < 2);
@@ -6975,6 +6977,8 @@
     while ((m = re.exec(t))) { const at = m.index + m[1].length; out += esc(t.slice(last, at)) + jlinkBtn(m[2]); last = at + m[2].length; }
     return out + esc(t.slice(last));
   }
+  const autoHit = t => { const re = autoLinkRe(); if (!re || !t) return false; re.lastIndex = 0; const r = re.test(t); re.lastIndex = 0; return r; };
+  const linkish = t => /\[\[|https?:\/\//.test(t || '') || autoHit(t); // something in it shows as a link
   // urls: true makes web addresses real links (used in notes); elsewhere they stay plain text inside clickable rows
   const urlLink = u => { const tail = (u.match(/[.,;:!?)\]'"]+$/) || [''])[0], core = u.slice(0, u.length - tail.length), href = /^https?:/i.test(core) ? core : 'https://' + core; return '<a class="nurl" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(core) + '</a>' + esc(tail); };
   const linkify = (s, urls) => {
@@ -7265,6 +7269,8 @@
       if (isNote(t) || isPage(t) || isPaper(t) || !t.type) linksIn(isPaper(t) ? E(t).body : t.notes).forEach(x => add(x, 2));
       if (isPage(t)) add(t.title, 3);
       if (!isNote(t) && !isPage(t) && !isPaper(t)) linksIn(t.title).forEach(x => add(x, 2)); // [[Name]] in a task or event title
+      (t.steps || []).forEach(st => linksIn(st.title).forEach(x => add(x, 2)));
+      if (isPaper(t)) (E(t).items || []).forEach(i => linksIn(i.text).forEach(x => add(x, 2)));
       if (isMeet(t)) { add(mName(t), 3); linksIn(t.meet).forEach(x => add(x, 2)); }
       if (isDoc(t)) { add(t.holder, 1); add(noteTitle(t), 1); }
       if (isKNote(t) && t.title) add(t.title, 0.5);
@@ -7272,15 +7278,15 @@
     return Object.keys(c).sort((a, b) => c[b] - c[a] || a.localeCompare(b));
   }
   let sug = null;
-  const SUG_FIELDS = '.ol-in, #nBody, #dNotes, .jmeet-in, #qa, #dTitle, #nTitle';
+  const SUG_FIELDS = '.ol-in, #nBody, #dNotes, .jmeet-in, #qa, #dTitle, #nTitle, .nitext, .stepin, #dStep';
   function hideSuggest() { sug = null; const b = $('#jsug'); if (b) b.hidden = true; }
   // [[links]] in journal lines, meeting names, task and note titles and notes show in the link color while you write, and clicking one opens its page.
   // The box's own text turns see-through and a copy behind it, with the links colored, shows through (same font, so they line up).
-  const HL_FIELDS = '.ol-in, .jmeet-in, #dTitle, #nTitle, #dNotes, #nBody';
+  const HL_FIELDS = '.ol-in, .jmeet-in, #dTitle, #nTitle, #dNotes, #nBody, input.nitext, .stepin, #dStep';
   const growMeet = el => { if (!el.matches('.jmeet-in') || !el.isConnected) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }; // the meeting name wraps onto more lines instead of running off the edge
   function hlSync(el) {
     growMeet(el);
-    const has = /\[\[[^\[\]\n]{1,60}\]\]/.test(el.value), host = el.parentElement; let bk = el._hl;
+    const has = /\[\[[^\[\]\n]{1,60}\]\]/.test(el.value) || autoHit(el.value), host = el.parentElement; let bk = el._hl;
     if (!has) { if (bk) { bk.remove(); el._hl = null; el.classList.remove('hl-on'); } return; }
     if (!bk || !bk.isConnected) {
       if (!el._hlInk) { const cs = getComputedStyle(el); el._hlInk = { color: cs.color, deco: cs.textDecorationLine, bg: cs.backgroundColor }; }
@@ -7290,10 +7296,21 @@
       Object.assign(bk.style, { background: el._hlInk.bg, borderRadius: cs.borderRadius, color: el._hlInk.color, textDecorationLine: el._hlInk.deco, whiteSpace: el.tagName === 'TEXTAREA' ? 'pre-wrap' : 'pre', overflowWrap: el.tagName === 'TEXTAREA' ? 'anywhere' : 'normal' });
       el.classList.add('hl-on');
     }
-    bk.innerHTML = esc(el.value).replace(/\[\[([^\[\]\n]{1,60})\]\]/g, (m, x) => '<span class="hl-br">[[</span><span class="hl-link" data-hl="' + x.trim() + '">' + x + '</span><span class="hl-br">]]</span>') + '​';
+    bk.innerHTML = hlHtml(el.value) + '​';
     const cs2 = getComputedStyle(el), sb = el.offsetWidth - el.clientWidth - (parseFloat(cs2.borderLeftWidth) || 0) - (parseFloat(cs2.borderRightWidth) || 0); // room a scrollbar takes
     Object.assign(bk.style, { left: el.offsetLeft + 'px', top: el.offsetTop + 'px', width: el.offsetWidth + 'px', height: el.offsetHeight + 'px', paddingRight: ((parseFloat(cs2.paddingRight) || 0) + Math.max(0, sb)) + 'px' });
     bk.scrollLeft = el.scrollLeft; bk.scrollTop = el.scrollTop;
+  }
+  // [[Name]] with faint brackets; names linked before (written plain) colored the same, so you see they're links
+  function hlHtml(v) {
+    const re = autoLinkRe(), auto = s => {
+      if (!re) return esc(s); let o = '', l = 0, m; re.lastIndex = 0;
+      while ((m = re.exec(s))) { const at = m.index + m[1].length; o += esc(s.slice(l, at)) + '<span class="hl-link" data-hl="' + esc(m[2]) + '">' + esc(m[2]) + '</span>'; l = at + m[2].length; }
+      return o + esc(s.slice(l));
+    };
+    const br = /\[\[([^\[\]\n]{1,60})\]\]/g; let out = '', last = 0, m;
+    while ((m = br.exec(v))) { out += auto(v.slice(last, m.index)) + '<span class="hl-br">[[</span><span class="hl-link" data-hl="' + esc(m[1].trim()) + '">' + esc(m[1]) + '</span><span class="hl-br">]]</span>'; last = m.index + m[0].length; }
+    return out + auto(v.slice(last));
   }
   let hlPending = false;
   const hlAll = () => { if (hlPending) return; hlPending = true; requestAnimationFrame(() => { hlPending = false; document.querySelectorAll(HL_FIELDS).forEach(hlSync); }); };
@@ -7312,7 +7329,7 @@
   // Select some words and type "[": they become a [[link]] (no list pops up)
   document.addEventListener('keydown', e => {
     const el = e.target;
-    if (e.key !== '[' || e.ctrlKey || e.metaKey || e.altKey || !el.matches || !el.matches('#nBody, #dNotes, #dTitle, #nTitle, #qa, .ol-in')) return;
+    if (e.key !== '[' || e.ctrlKey || e.metaKey || e.altKey || !el.matches || !el.matches('#nBody, #dNotes, #dTitle, #nTitle, #qa, .ol-in, .nitext, .stepin, #dStep')) return;
     const a = el.selectionStart, b = el.selectionEnd; if (a === b) return;
     const sel = el.value.slice(a, b), lead = sel.match(/^\s*/)[0], trail = sel.match(/\s*$/)[0], word = sel.trim();
     if (!word || word.includes('\n') || word.length > 60 || /[\[\]]/.test(word)) return;
@@ -7523,7 +7540,7 @@
     });
     document.addEventListener('input', e => {
       if (e.target.id === 'jumpIn') { ui.jump.sel = e.target.value.trim() ? 0 : -1; drawJump(e.target.value); return; }
-      if (e.target.matches && e.target.matches('#nBody, #dNotes, #qa, #dTitle, #nTitle')) { updateSuggest(e.target); return; }
+      if (e.target.matches && e.target.matches('#nBody, #dNotes, #qa, #dTitle, #nTitle, .nitext, .stepin, #dStep')) { updateSuggest(e.target); return; }
       if (e.target.matches && e.target.matches('.jmeet-in')) { if (/\n/.test(e.target.value)) { const c = e.target.selectionStart; e.target.value = e.target.value.replace(/\r?\n/g, ' '); e.target.setSelectionRange(c, c); } growMeet(e.target); const n = taskById(e.target.dataset.jmeetname); if (n) { n.meet = e.target.value; n.title = mName(n) || entryTitle(parseOutline(n.notes)); save(); renderSide(); updateSuggest(e.target); refreshLinksRow(e.target.closest('.jentry'));
         const hd = e.target.closest('.jmeet'), nm = mName(n); let all = hd.querySelector('.jmeet-all');
         if (!nm) { if (all) all.remove(); } else { if (!all) { all = document.createElement('button'); all.type = 'button'; all.className = 'jlink jmeet-all'; all.textContent = 'All'; hd.appendChild(all); } all.dataset.jlink = nm; all.title = 'Every ' + nm + ' meeting'; } if (ui.view === 'calendar' && e.target.closest('#detail')) renderMain(); } return; }
