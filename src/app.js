@@ -6951,15 +6951,16 @@
   const pageFor = name => S.tasks.find(t => isPage(t) && t.title.toLowerCase() === name.trim().toLowerCase());
   const LINK_RE = /\[\[([^\[\]\n]{1,60})\]\]/g;
   const linksIn = text => [...new Set([...(text || '').matchAll(LINK_RE)].map(m => m[1].trim()).filter(Boolean))];
-  const jlinkBtn = x => '<button type="button" class="jlink" data-jlink="' + esc(x) + '">' + esc(x) + '</button>';
+  const jlinkBtn = (x, label) => '<button type="button" class="jlink" data-jlink="' + esc(x) + '">' + esc(label || x) + '</button>';
   // Auto-links: a name you've put in [[ ]] once (or that has a page) shows as a link wherever it's written later.
-  // Only capitalized whole words ("Will", never "will"); a lone first name is skipped when two linked names share it
+  // Whole words. A capitalized name matches only as written ("Will", never "will"); a name you linked in lowercase
+  // ([[timecode]]) is a plain word, so it matches however it's capitalized ("Timecode" too); a lone first name is skipped when two linked names share it
   // ("Tim" when there's [[Tim Khan]] and [[Tim Ross]]); each page can turn it off (page.noAuto).
   let autoCache = { ver: -1, re: null, names: null };
   function autoLinkRe() {
     if (autoCache.ver === dataVer && autoCache.names) return autoCache.re;
     const seen = new Map(), off = new Set();
-    const add = x => { x = (x || '').trim(); if (x && x.length >= 2 && /^[A-Z0-9]/.test(x) && /[A-Za-z]/.test(x) && !seen.has(x.toLowerCase())) seen.set(x.toLowerCase(), x); };
+    const add = x => { x = (x || '').trim(); if (x && x.length >= 2 && /[A-Za-z]/.test(x) && !seen.has(x.toLowerCase())) seen.set(x.toLowerCase(), x); };
     S.tasks.forEach(t => {
       if (isPage(t)) { if (t.noAuto) off.add(t.title.trim().toLowerCase()); else add(t.title); }
       [t.title, t.notes, t.meet, isPaper(t) && !shut(t) ? [E(t).body || ''].concat((E(t).items || []).map(i => i.text)).join('\n') : ''].concat((t.steps || []).map(st => st.title)).forEach(v => { if (v && v.includes('[[')) linksIn(v).forEach(add); });
@@ -6967,14 +6968,14 @@
     let names = [...seen.values()].filter(x => !off.has(x.toLowerCase()));
     names = names.filter(x => x.includes(' ') || names.filter(y => y.startsWith(x + ' ')).length < 2);
     names.sort((a, b) => b.length - a.length);
-    const re = names.length ? new RegExp('(^|[^A-Za-z0-9_])(' + names.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?![A-Za-z0-9_])', 'g') : null;
-    autoCache = { ver: dataVer, re, names };
+    const re = names.length ? new RegExp('(^|[^A-Za-z0-9_])(' + names.map(x => { const q = x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return /^[a-z]/.test(x) ? q.replace(/[a-z]/gi, c => '[' + c.toLowerCase() + c.toUpperCase() + ']') : q; }).join('|') + ')(?![A-Za-z0-9_])', 'g') : null;
+    autoCache = { ver: dataVer, re, names, canon: new Map(names.map(x => [x.toLowerCase(), x])) };
     return re;
   }
   function autoLinkText(t) { // t: plain (not escaped) text without [[ ]]
     const re = autoLinkRe(); if (!re) return esc(t);
     let out = '', last = 0, m; re.lastIndex = 0;
-    while ((m = re.exec(t))) { const at = m.index + m[1].length; out += esc(t.slice(last, at)) + jlinkBtn(m[2]); last = at + m[2].length; }
+    while ((m = re.exec(t))) { const at = m.index + m[1].length; out += esc(t.slice(last, at)) + jlinkBtn(autoCache.canon.get(m[2].toLowerCase()) || m[2], m[2]); last = at + m[2].length; }
     return out + esc(t.slice(last));
   }
   const autoHit = t => { const re = autoLinkRe(); if (!re || !t) return false; re.lastIndex = 0; const r = re.test(t); re.lastIndex = 0; return r; };
