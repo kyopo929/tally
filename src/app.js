@@ -2960,13 +2960,14 @@
     if (!out.length) pcMarkClean();
     return out;
   }
-  function setSync(state, detail) { sync.state = state; sync.detail = detail || ''; if (state === 'synced') setTimeout(uploadPending, 500); const el = $('#syncLine'); if (el) el.innerHTML = syncLineHtml(); }
+  function setSync(state, detail) { if (state === 'synced') sync.authTries = 0; sync.state = state; sync.detail = detail || ''; if (state === 'synced') setTimeout(uploadPending, 500); const el = $('#syncLine'); if (el) el.innerHTML = syncLineHtml(); }
   function syncLineHtml() {
     if (!syncAvailable()) return '<span class="sdot off"></span>' + (/claude/.test(location.hostname) ? 'Preview copy. Sync works in the installed app.' : 'Sync isn’t set up yet. Tasks stay on this computer.');
     if (!sync.user) return '<span class="sdot off"></span>Not syncing. <button type="button" class="linkbtn" id="syncSignIn">Turn on sync</button>';
     const who = esc(sync.user.email || 'you');
     if (sync.state === 'syncing') return '<span class="sdot busy"></span>Syncing…';
     if (sync.state === 'offline') return '<span class="sdot warn"></span>Offline. Changes will sync when you’re back online.';
+    if (sync.state === 'signedout') return '<span class="sdot err"></span>Signed out on this ' + (IS_ANDROID ? 'phone' : 'computer') + ', so it isn’t syncing. <button type="button" class="linkbtn" id="syncSignIn">Sign in again</button>';
     if (sync.state === 'error') return '<span class="sdot err"></span>Sync problem: ' + esc(sync.detail) + ' <button type="button" class="linkbtn" id="syncRetry">Retry</button>';
     return '<span class="sdot ok"></span>Synced as ' + who;
   }
@@ -2998,7 +2999,7 @@
       }
       if (ch.length === all && dataVer === v1 && S === s1) pcMarkClean(); // all sent and nothing changed meanwhile
       setSync('synced');
-    } catch (err) { setSync(navigator.onLine ? 'error' : 'offline', err.message || String(err)); }
+    } catch (err) { if (!(await authLost(err))) setSync(navigator.onLine ? 'error' : 'offline', err.message || String(err)); }
     finally { sync.busy = false; }
   }
   async function askBigDelete(keys) {
@@ -3096,7 +3097,20 @@
   async function refreshPull() {
     if (!syncReady() || sync.busy) return;
     try { applyRemote(await pullRows(sync.meta.lastPull)); await push(); }
-    catch (err) { setSync(navigator.onLine ? 'error' : 'offline', err.message || String(err)); }
+    catch (err) { if (!(await authLost(err))) setSync(navigator.onLine ? 'error' : 'offline', err.message || String(err)); }
+  }
+  // "permission denied for table items" means the account asked without a valid sign-in: the sign-in ran out on this
+  // device (a phone that slept through the token refresh). Renew it and try again; if it can't be renewed, ask to sign in.
+  async function authLost(err) {
+    const msg = ((err && err.code) || '') + ' ' + ((err && err.message) || '');
+    if (!/42501|permission denied|JWT|not authenticated/i.test(msg) || !sync.client) return false;
+    if (sync.state === 'signedout') return true; // already asking to sign in again
+    if ((sync.authTries = (sync.authTries || 0) + 1) > 2) return false; // renewed and still refused: show the real problem
+    try {
+      const { data } = await sync.client.auth.refreshSession();
+      if (data && data.session) { sync.user = data.session.user; setTimeout(refreshPull, 300); return true; }
+    } catch (e) { }
+    setSync('signedout'); return true;
   }
   function askChoice(title, body, options) {
     return new Promise(resolve => {
@@ -3109,7 +3123,7 @@
     });
   }
   async function onSignedIn(user) {
-    if (sync.user && sync.user.id === user.id) return;
+    if (sync.user && sync.user.id === user.id) { if (sync.state === 'signedout') { sync.authTries = 0; setSync('syncing'); refreshPull(); } return; } // signed back in after it ran out
     sync.user = user; setSync('syncing'); renderSide();
     try {
       if (sync.meta.uid !== user.id) {
