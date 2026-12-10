@@ -4674,6 +4674,7 @@
     } else if (k === 'status') { if (v === 'paid' && !isPaid(p)) { p.was = p.date || ''; p.date = todayISO(); } else if (v !== 'paid' && isPaid(p) && p.was !== undefined) { p.date = p.was; delete p.was; } if (v === 'sched' && !p.date) p.date = D.toISO(D.addDays(new Date(), 1)); p.status = v; } // paid today
     else p[{ date: 'date', payee: 'payee', check: 'check', site: 'site', what: 'what', note: 'note' }[k]] = v;
     save();
+    if (/^(payee|dep|chk|date)$/.test(k)) { const d = payDup(p, t.id); if (d) toast('Possible duplicate: ' + unbr(d.payee) + ', AED ' + money(+d.amount) + (d.date ? ', ' + payDate(d.date) : '') + ' is already there.'); }
   }
 
   /* ---- Payroll tab: totals, what's next, roster, history ---- */
@@ -5384,9 +5385,17 @@
   const xlDated = p => isPaid(p) || isSched(p);
   const xlPend = xs => { const p = xs.filter(x => !xlDated(x.p)); return payOrder(p.filter(x => x.p.date)).concat(payOrder(p.filter(x => !x.p.date))); }; // pending: due-dated first, then no date
   const xlOrder = xs => payOrder(xs.filter(x => xlDated(x.p))).concat(xlPend(xs));
+  // Copied twice over: plain text, plus a table that tells Excel to wrap text and center everything vertically
+  function xlHtml(rows) {
+    const cell = 'white-space:normal;vertical-align:middle;mso-vertical-align:middle';
+    const td = v => /^=/.test(v) ? '<td style="' + cell + '" x:fmla="' + esc(v) + '">' + esc(v) + '</td>' : '<td style="' + cell + '">' + esc(v) + '</td>';
+    return '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table>' + rows.map(r => '<tr>' + r.split('\t').map(td).join('') + '</tr>').join('') + '</table></body></html>';
+  }
   function xlClip(rows, msg, then) {
     if (!(navigator.clipboard && navigator.clipboard.writeText)) { toast('Copying isn’t available here.'); return; }
-    navigator.clipboard.writeText(rows.join('\r\n')).then(() => { if (then) then(); toast(msg); }, () => toast('Couldn’t copy. Try again.'));
+    const text = rows.join('\r\n'), done = () => { if (then) then(); toast(msg); }, plain = () => navigator.clipboard.writeText(text).then(done, () => toast('Couldn’t copy. Try again.'));
+    if (window.ClipboardItem && navigator.clipboard.write) navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([xlHtml(rows)], { type: 'text/html' }) })]).then(done, plain);
+    else plain();
   }
   function payCopy(xs) {
     const rows = xlOrder(xs).map(x => payXlRow(x.p));
@@ -5502,6 +5511,13 @@
     };
     $('#pfCatAdd').onclick = addCat; $('#pf_catname').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
   }
+  // Another payment with the same vendor, amount and date (or both with no date yet)
+  function payDup(f, selfId) {
+    const who = (f.payee || '').trim().toLowerCase(); if (!who || !(f.amount > 0)) return null;
+    const hit = pays().find(x => x.t.id !== selfId && (x.p.payee || '').trim().toLowerCase() === who && Math.abs((+x.p.amount || 0) - f.amount) < 0.005 && (x.p.date || '') === (f.date || ''));
+    return hit ? hit.p : null;
+  }
+  const dupLine = d => esc(d.payee) + ', AED ' + money(+d.amount) + (d.date ? ', ' + esc(payDate(d.date)) : ', no date');
   async function savePayForm() {
     const form = $('.pform'); if (!form) return;
     const v = k => $('#pf_' + k).value.trim(), usd = toNum(v('usd')), amt = isFinite(usd) && usd > 0 && !v('amount') ? usdToAed(usd, rateOf()) : amtIn(v('amount'));
@@ -5510,6 +5526,8 @@
     if (!(await needVault())) return;
     if (v('status') === 'sched' && !v('date')) { $('#pfMsg').textContent = 'Pick the date it goes out.'; return; }
     const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: v('check'), site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: v('receipt'), note: v('note'), cat: $('#pf_cat').value === '+new' ? '' : $('#pf_cat').value, usd: isFinite(usd) && usd > 0 && Math.abs(usdToAed(usd, rateOf()) - amt) < 0.005 ? usd : null }; // the USD it came from, while the AED still matches
+    const dup = payDup(fields, form.dataset.payid), dupKey = [fields.payee.toLowerCase(), fields.amount, fields.date].join('|');
+    if (dup && form.dataset.dupok !== dupKey) { form.dataset.dupok = dupKey; $('#pfMsg').innerHTML = '<b>Possible duplicate:</b> ' + dupLine(dup) + ' is already there. Press Save again to keep both.'; $('[data-paysave]').textContent = 'Save anyway'; return; }
     if (!form.dataset.payid) Object.assign(fields, { failed: false, redone: false, chase: '' }); // these left the form (Dec 2026); an existing payment keeps what it had
     await unhideName('hidePayees', fields.payee); await unhideName('hideSites', fields.site);
     snapshot();
@@ -6478,8 +6496,35 @@
     if (!u) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
     const atts = (n.attachments || []).filter(isMedia), i = atts.indexOf(a);
     el.innerHTML = '<div class="lb-bar"><span>' + esc(a.name) + '</span><span class="spacer"></span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + '<a class="chipbtn" href="' + u + '" download="' + esc(a.name) + '">Download</a><button type="button" class="iconbtn" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
-      '<div class="lb-body" data-lbclose="1">' + (a.mime === 'application/pdf' ? '<iframe src="' + u + '" title="' + esc(a.name) + '"></iframe>' : '<img src="' + u + '" alt="' + esc(a.name) + '">') + '</div>';
+      (a.mime === 'application/pdf' && drawPdf ? '<div class="lb-body lb-pages"><div class="lb-load">Opening ' + esc(a.name) + '…</div></div>' :
+      '<div class="lb-body" data-lbclose="1">' + (a.mime === 'application/pdf' ? '<iframe src="' + u + '" title="' + esc(a.name) + '"></iframe>' : '<img src="' + u + '" alt="' + esc(a.name) + '">') + '</div>');
     el.hidden = false; el.dataset.note = n.id;
+    if (a.mime === 'application/pdf' && drawPdf) showPdfPages(el, a);
+  }
+  // The phone app (and phone browsers) can't show a PDF inside the page, so it hung on a blank white sheet.
+  // There Tally draws the pages itself, one under the other, sharp enough to zoom.
+  const drawPdf = IN_APP || navigator.pdfViewerEnabled === false;
+  let pdfShowing = 0;
+  async function showPdfPages(el, a) {
+    const me = ++pdfShowing, box = $('.lb-pages', el), live = () => me === pdfShowing && !el.hidden && box.isConnected;
+    try {
+      const b = await blobFor(a, false); if (!b) throw new Error('no file');
+      const lib = await loadPdf();
+      const doc = await lib.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise;
+      if (!live()) { doc.destroy && doc.destroy(); return; }
+      box.innerHTML = '';
+      const cssW = Math.min(1000, box.clientWidth - 8 || 360), dpr = Math.min(3, window.devicePixelRatio || 1);
+      for (let n = 1; n <= doc.numPages; n++) {
+        if (!live()) break;
+        const page = await doc.getPage(n), vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: cssW * dpr / vp0.width });
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); c.style.width = cssW + 'px';
+        c.setAttribute('aria-label', 'Page ' + n + ' of ' + doc.numPages);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        box.appendChild(c);
+        await page.render({ canvasContext: g, viewport: vp }).promise;
+      }
+      doc.destroy && doc.destroy();
+    } catch (e) { if (live()) box.innerHTML = '<div class="lb-load">Couldn’t show this PDF here. Use Download to open it in another app.</div>'; }
   }
 
   // ---- Keep-style staggered columns: each card goes into the shortest column, in order
@@ -6962,7 +7007,7 @@
       e.preventDefault(); addFilesUI(n, files);
     });
     $('#lightbox').addEventListener('click', e => {
-      if (e.target.closest('[data-lbclose]') && !e.target.closest('img, iframe')) { $('#lightbox').hidden = true; return; }
+      if (e.target.closest('[data-lbclose]') && !e.target.closest('img, iframe')) { $('#lightbox').hidden = true; pdfShowing++; return; }
       const nx = e.target.closest('[data-lb]'); if (nx) { const n = taskById($('#lightbox').dataset.note); openLightbox(n, n.attachments.filter(isMedia)[Number(nx.dataset.lb)]); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lightbox').hidden) { e.stopPropagation(); $('#lightbox').hidden = true; } }, true);
