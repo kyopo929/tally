@@ -1259,7 +1259,7 @@
   }
   function noteRow(t) {
     return '<div class="task note" data-id="' + t.id + '" draggable="false"><span class="evicon" style="color:' + tc('note') + '">' + (isMeet(t) ? I.meet : I.note) + '</span>' +
-      '<div class="tbody" data-jopen="' + t.due + '" role="button" tabindex="0"><div class="ttitle">' + esc(t.title.replace(/\[\[|\]\]/g, '')) + '</div><div class="tmeta"><span>' + (isMeet(t) ? 'Meeting' : 'Journal') + ' \u00b7 ' + esc(D.dueLabel(t.due)) + '</span></div></div></div>';
+      '<div class="tbody" data-jopen="' + t.due + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span>' + (isMeet(t) ? 'Meeting' : 'Journal') + ' \u00b7 ' + esc(D.dueLabel(t.due)) + '</span></div></div></div>';
   }
   function spanPills(spans) {
     if (!spans || !spans.length) return '';
@@ -1641,7 +1641,7 @@
     const ov = sp => list.filter(o => o !== sp && o.s <= sp.e && o.e >= sp.s).map(o => o.t.title);
     return '<div class="d-scroll"><div class="d-title"><div class="daytitle">Who’s away in ' + D.MON_SHORT[base.getMonth()] + ' ' + base.getFullYear() + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
       (list.length ? '<div class="tasks">' + list.map(sp => { const o = ov(sp); const n = D.diffDays(D.fromISO(sp.e), D.fromISO(sp.s)) + 1;
-        return '<div class="task awayrow" data-id="' + sp.t.id + '"><span class="dot" style="background:' + eventColor(sp.t) + ';margin-top:6px"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(sp.t.title)) + '</div><div class="tmeta"><span>' + esc(D.dueLabel(sp.s)) + ' – ' + esc(D.dueLabel(sp.e)) + ' · ' + n + ' day' + (n === 1 ? '' : 's') + '</span>' + (o.length ? '<span class="ovl">Overlaps ' + esc(o.join(', ')) + '</span>' : '') + '</div></div></div>'; }).join('') + '</div>'
+        return '<div class="task awayrow" data-id="' + sp.t.id + '"><span class="dot" style="background:' + eventColor(sp.t) + ';margin-top:6px"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(sp.t.title) + '</div><div class="tmeta"><span>' + esc(D.dueLabel(sp.s)) + ' – ' + esc(D.dueLabel(sp.e)) + ' · ' + n + ' day' + (n === 1 ? '' : 's') + '</span>' + (o.length ? '<span class="ovl">Overlaps ' + esc(o.join(', ')) + '</span>' : '') + '</div></div></div>'; }).join('') + '</div>'
         : '<p class="hint">No multi-day events this month.</p>') +
       '<p class="hint">Add time off by typing a range, e.g. “Ali vacation dec 20 - dec 31”.</p></div>';
   }
@@ -1717,7 +1717,7 @@
       Object.entries(EVCOLORS).map(([k, c]) => '<button type="button" class="swatch-btn' + (t.color === k ? ' on' : '') + '" data-evcolor="' + k + '" style="background:' + c + '" aria-label="' + k + '" title="' + k[0].toUpperCase() + k.slice(1) + '"></button>').join('') + '</div><span class="hint">Auto uses your colors from Settings (yearly, multi-day, events).</span></div>' +
       repeatField(t) +
       (isYearly(t) ? '<div class="field"><label for="dSince">' + (BDAY_WORDS.test(t.title) ? 'Year born' : 'Since (year)') + ' <span class="hint">(optional)</span></label><input type="number" class="ctl" id="dSince" min="1900" max="' + new Date().getFullYear() + '" placeholder="e.g. 1985" value="' + (t.since || '') + '"><span class="hint">' + (ageLabel(t, t.due) ? 'Shows \u201c' + esc(ageLabel(t, t.due)) + '\u201d on ' + esc(D.dueLabel(t.due)) + '.' : 'Add it to see the age or number of years.') + '</span></div>' : '') +
-      (spanLen(t) && overlapsWith(t).length ? '<div class="evnote">Also away during this time: ' + overlapsWith(t).map(o => esc(unbr(o.title)) + ' (' + esc(D.dueLabel(o.due)) + ' \u2013 ' + esc(D.dueLabel(o.end)) + ')').join(', ') + '</div>' : '') +
+      (spanLen(t) && overlapsWith(t).length ? '<div class="evnote">Also away during this time: ' + overlapsWith(t).map(o => linkify(o.title) + ' (' + esc(D.dueLabel(o.due)) + ' \u2013 ' + esc(D.dueLabel(o.end)) + ')').join(', ') + '</div>' : '') +
       reminderField(t) + offField(t) + meetField(t) +
       '<div class="field"><label for="dNotes">Notes</label><textarea class="ctl" id="dNotes" placeholder="Add a note. Links you paste become clickable below.">' + esc(t.notes) + '</textarea><div class="links" id="dLinks">' + linksHtml(t) + '</div></div>' + attField(t) +
       '</div><div class="d-foot"><span>Event</span><span class="spacer"></span><button type="button" class="danger-btn" data-dact="del">Delete</button></div>';
@@ -6276,9 +6276,9 @@
     return '<div class="ncard' + (n.pinned ? ' pinned' : '') + (ui.selected === n.id ? ' sel' : '') + '" data-note="' + n.id + '" tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
       collage(raw) +
       ((n.title || n.body || items.length || s) ? '<div class="nbody">' +
-        (n.title ? '<div class="ntitle">' + esc(unbr(n.title)) + '</div>' : '') +
+        (n.title ? '<div class="ntitle">' + linkify(n.title) + '</div>' : '') +
         (s ? '<div class="nlockline">' + I.lock + 'Locked</div>'
-          : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span>' + esc(plainLinks(i.text)) + '</li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
+          : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span>' + linkify(i.text) + '</li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
             : (n.body ? (hasRich(n.body) ? richBody(n.body.split('\n').slice(0, 14).join('\n'), n.id) : '<div class="ntext">' + linkify(n.body.slice(0, 400), true) + '</div>') : '')) +
         (n.expires ? '<div class="expbadge ' + expInfo(n.expires).cls + '">' + esc(expInfo(n.expires).text) + '</div>' : '') + '</div>' : '') +
       '<button type="button" class="npin" data-npin="' + n.id + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin') + '" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>';
@@ -6287,7 +6287,7 @@
     const d = E(raw), x = expInfo(d.expires), sel = ui.docSel && ui.docSel.has(d.id);
     return '<div class="ncard dcard' + (ui.selected === d.id ? ' sel' : '') + (sel ? ' picked' : '') + '" data-note="' + d.id + '" tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
       ((d.attachments || []).some(a => !a.arch) ? collage(raw) : '<div class="dempty">' + I.idcard + '</div>') +
-      '<div class="nbody"><div class="ntitle">' + (raw.locked ? '<span class="lockmini">' + I.lock + '</span>' : '') + esc(noteTitle(raw)) + '</div>' +
+      '<div class="nbody"><div class="ntitle">' + (raw.locked ? '<span class="lockmini">' + I.lock + '</span>' : '') + linkify(noteTitle(raw)) + '</div>' +
       (d.holder ? '<div class="dholder">' + esc(d.holder) + '</div>' : '') +
       (x ? '<div class="expbadge ' + x.cls + '">' + esc(x.text) + '</div>' : '') + '</div>' +
       (ui.docSel ? '<span class="dpick" aria-hidden="true">' + I.check + '</span>' : ((raw.attachments || []).some(x => !x.arch) ? '<button type="button" class="npin dshare ddown" data-ddown="' + d.id + '" aria-label="Download ' + esc(noteTitle(raw)) + '" title="Download">' + I.download + '</button>' : '') + '<button type="button" class="npin dshare" data-dshare="' + d.id + '" aria-label="Share ' + esc(noteTitle(raw)) + '" title="Share">' + I.share + '</button>') + '</div>';
@@ -6350,7 +6350,7 @@
   }
   function noteRowForSearch(raw) {
     const n = E(raw);
-    return '<div class="task knote" data-id="' + n.id + '"><span class="evicon">' + (isDoc(raw) ? I.idcard : I.note) + '</span><div class="tbody" data-opennote="' + n.id + '" role="button" tabindex="0"><div class="ttitle">' + esc(noteTitle(raw)) + '</div><div class="tmeta"><span>' + (isDoc(raw) ? 'Important document' : 'Note') + (n.archived ? ' (archived)' : '') + '</span>' + ((n.attachments || []).length ? '<span>' + I.image + (n.attachments.length) + '</span>' : '') + '</div></div></div>';
+    return '<div class="task knote" data-id="' + n.id + '"><span class="evicon">' + (isDoc(raw) ? I.idcard : I.note) + '</span><div class="tbody" data-opennote="' + n.id + '" role="button" tabindex="0"><div class="ttitle">' + linkify(noteTitle(raw)) + '</div><div class="tmeta"><span>' + (isDoc(raw) ? 'Important document' : 'Note') + (n.archived ? ' (archived)' : '') + '</span>' + ((n.attachments || []).length ? '<span>' + I.image + (n.attachments.length) + '</span>' : '') + '</div></div></div>';
   }
 
   // ---- editors (right panel)
