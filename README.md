@@ -25,6 +25,7 @@ Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Cale
 - **Undo and Redo, many steps**: Ctrl+Z goes back one change at a time (up to 30), Ctrl+Y or Ctrl+Shift+Z goes forward again. The message after a change has **Undo**; after undoing it says what was undone ("Undone: Moved to Wed, Dec 9") and has **Redo**. A new change clears Redo. If another device changed an item in the meantime, undo keeps that device's version of it.
 - **Calendar drag keeps everything but the date**: time, length, reminder (same lead time), notes and color stay as they were.
 - Repeating **events**: dragging one date moves just that date. It's left out of the series (`t.skip`, not shown at all, unlike a canceled date) and a one-time copy goes on the new day. The message offers **Move all of them** to shift the whole series instead (the old behavior). The calendar link leaves moved dates out too (EXDATE).
+- Finished tasks (crossed out) sit on the day you ticked them off, so dragging one changes that day (same time of day); its due date stays.
 - Repeating **tasks**: dragging one keeps its repeat rule, so a monthly bill on the 10th moved to the 9th is still due on the 10th next month ("Later repeats stay on schedule"). Repeats counted from the last date (every 3 days…) follow from the new date, and the message says so.
 
 ## December 8, 2026 changes

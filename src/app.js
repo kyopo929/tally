@@ -2572,6 +2572,12 @@
         save(); render(); if (!overlapToast(t)) toast(t.end ? t.title + ': now until ' + D.dueLabel(t.end) : t.title + ': now one day', true); return;
       }
       const from = cd.from || t.due, delta = D.diffDays(D.fromISO(iso), D.fromISO(from)); if (!delta) { render(); return; }
+      // A finished task sits on the day it was ticked off (Dec 10 fix): dragging it changes that day, same time of day; the due date stays
+      if (t.done && !isEvent(t)) {
+        const d = new Date(t.doneAt || D.parseLocalDT(from + 'T12:00')); d.setDate(d.getDate() + delta);
+        t.doneAt = d.getTime(); t.updatedAt = Date.now();
+        save(); render(); toast('Marked done on ' + D.dueLabel(iso), true); return;
+      }
       // Only the date changes: time, length, reminder (same time before), notes, color and everything else stay.
       // A repeating event: just the date you dragged moves (Dec 2026); the toast offers to move the whole series instead.
       if (isEvent(t) && t.recur) {
