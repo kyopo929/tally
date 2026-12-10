@@ -1,6 +1,7 @@
 // GET /feed/<token>.ics  →  your dated Tally tasks as a calendar Outlook/Google can subscribe to.
 'use strict';
 const { buildIcs } = require('./_ics');
+const { upcoming } = require('./_reminders');
 
 // Public project settings (same as in the app). Access is limited by the secret token.
 const { supabaseFor } = require('./_cfg');
@@ -25,6 +26,15 @@ module.exports = async function handler(req, res) {
     const rows = Array.isArray(body) ? body : [];
     if (!rows.length || !rows.some(x => x.kind === 'meta')) { res.statusCode = 404; return res.end('This calendar link was reset or doesn\u2019t exist'); }
     const meta = rows.find(x => x.kind === 'meta').data || {};
+    // /api/feed?t=TOKEN&fmt=rem&auto=1&bday=1 → the next 14 days of reminders as JSON, for the Android app's background check
+    if (url.searchParams.get('fmt') === 'rem') {
+      const prefs = { autoRemind: url.searchParams.get('auto') !== '0', bdayRemind: url.searchParams.get('bday') !== '0' };
+      const list = upcoming(rows.filter(x => x.kind === 'task').map(x => x.data || {}), prefs, meta.tz || 'UTC', Date.now());
+      res.setHeader('Content-Type', 'application/json');
+      res.setHeader('Cache-Control', 'no-store');
+      res.statusCode = 200;
+      return res.end(JSON.stringify({ reminders: list }));
+    }
     const name = scope === 'all' ? 'Tally tasks' : scope === 'work' ? 'Tally work tasks' : 'Tally personal tasks';
     const ics = buildIcs(rows, { tz: meta.tz || 'UTC', scope, name });
     res.setHeader('Content-Type', 'text/calendar; charset=utf-8');

@@ -110,4 +110,26 @@ function expText(iso, today) {
 }
 function validTz(tz) { try { new Intl.DateTimeFormat('en-US', { timeZone: tz }); return !!tz; } catch (e) { return false; } }
 
-module.exports = { dueNow, clearTargets, effectiveReminder, localToUtc, dayLabel, fmtTime, addDaysISO, WINDOW_MS };
+// The Android app's background check (android-app/.../ReminderWorker.java), Dec 2026: the next 14 days of reminders,
+// built exactly like nativeSchedule() in src/app.js (same ids, so the app and the background check replace each other's, never doubling up)
+const lnId = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return Math.abs(h) % 2000000000 + 1; };
+function upcoming(rows, prefs, tz, now) {
+  tz = validTz(tz) ? tz : 'UTC';
+  const today = todayIn(now, tz), until = now + 14 * 86400000, out = [];
+  for (const t of rows) {
+    const r = effectiveReminder(t, prefs);
+    if (!r || t.remindedFor === r) continue;
+    const at = localToUtc(r, tz);
+    if (!(at > now && at < until)) continue;
+    out.push({
+      id: lnId(t.id + '|' + r), at, task: t.id,
+      title: String(t.title || '').replace(/\[\[([^\[\]\n]*)\]\]/g, '$1') || 'Tally',
+      body: t.waiting && t.waiting.who ? 'Waiting on ' + t.waiting.who + '. Time to follow up.' : t.due ? dayLabel(t.due, today) + (t.time ? ', ' + fmtTime(t.time) : '') : 'Reminder',
+      other: t.type === 'event' || !!t.type
+    });
+  }
+  out.sort((a, b) => a.at - b.at);
+  return out.slice(0, 60);
+}
+
+module.exports = { dueNow, clearTargets, effectiveReminder, localToUtc, dayLabel, fmtTime, addDaysISO, WINDOW_MS, upcoming, lnId };

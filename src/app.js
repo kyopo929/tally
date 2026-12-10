@@ -1869,10 +1869,11 @@
           drop.push({ id: n.id });
         }
         if (drop.length) await NATIVE_LN.cancel({ notifications: drop });
-        if (off) { lnOffDone = true; lnSig = { v: null, at: 0 }; return; }
+        if (off) { lnOffDone = true; lnSig = { v: null, at: 0 }; nativeBgRefresh(); return; }
         lnOffDone = false;
         if (keep.length) await NATIVE_LN.schedule({ notifications: keep });
         lnSig = { v: sig, at: now };
+        if (bgSig !== null) nativeBgRefresh(); // settings may have changed (due-time or birthday reminders)
       } catch (e) { lnSig = { v: null, at: 0 }; console.warn('native reminders', e); }
       if (ui.menu && ui.menu.key === 'settings:') renderMenu();
     }, 1500);
@@ -1882,7 +1883,7 @@
     if (QUIET && !phoneNotifOn()) return 'Phone notifications: off (reminders only in My Day)';
     if (lnState.perm === 'denied') return 'Phone notifications are blocked: how to fix';
     if (lnState.perm !== 'granted') return 'Turn on phone notifications';
-    return 'Phone notifications: on, even when Tally is closed';
+    return 'Phone notifications: on, even when Tally is closed' + (bgSig && bgSig.startsWith('true') ? '; new ones from other devices arrive within about 15 min' : nativeBgOk() ? '' : ' (update the app to get ones added on other devices without opening Tally)');
   }
   async function phoneNotifTap() {
     if (QUIET && !phoneNotifOn()) { try { localStorage.removeItem(PHONE_NOTIF); } catch (e) { } lnAsked = false; lnOffDone = false; nativeSchedule(); toast('Phone notifications on'); renderMenu(); return; }
@@ -1988,15 +1989,18 @@
       const r = effectiveReminder(t);
       if (!r || t.remindedFor === r || r > nowDT) continue;
       t.remindedFor = r; changed = true; if (t.expFor && t.due) t.reminder = expTaskStages(t).find(s => s > r) || null;
-      if (QUIET || r < oldest || pushedLog.has(t.id + '|' + r)) continue; // QUIET: no pop-ups, it's in My Day
+      if (r < oldest || pushedLog.has(t.id + '|' + r)) continue;
+      // QUIET: no pop-ups or chime inside Tally (it's in My Day). The Windows program still shows a Windows notification (Dec 10, 2026).
+      if (QUIET) { if (DESK) DESK.invoke('notify', { title: plainLinks(t.title), body: reminderBody(t) }).catch(() => { }); continue; }
       alarmQueue.push(t.id); fireNotification(t);
     }
     if (changed) { save(); renderAlarm(); }
   }
+  const reminderBody = t => isMsg(t) ? (t.src === 'wa' ? 'WhatsApp: ' : t.src === 'kt' ? 'KakaoTalk: ' : 'Text: ') + msgLast(t).slice(0, 160) : isWaiting(t) && nudgeRem(t) ? 'Waiting on ' + t.waiting.who + ' since ' + shortDate(t.waiting.since) + '. Time to follow up.' : t.expFor && t.due ? (t.due === todayISO() ? 'Expires today' : 'Expires ' + D.dueLabel(t.due) + ' (' + D.diffDays(D.fromISO(t.due), D.fromISO(todayISO())) + ' days)') : (t.due ? (isEvent(t) ? '' : 'Due ') + D.dueLabel(t.due) + (t.time ? ' ' + D.fmtTime(t.time) : '') : 'Reminder') + (S.lists.length > 1 ? ' · ' + ((listById(t.listId) || {}).name || '') : '');
   function fireNotification(t) {
     try {
       if (DESK || (notifSupported() && Notification.permission === 'granted')) {
-        const body = isMsg(t) ? (t.src === 'wa' ? 'WhatsApp: ' : t.src === 'kt' ? 'KakaoTalk: ' : 'Text: ') + msgLast(t).slice(0, 160) : isWaiting(t) && nudgeRem(t) ? 'Waiting on ' + t.waiting.who + ' since ' + shortDate(t.waiting.since) + '. Time to follow up.' : t.expFor && t.due ? (t.due === todayISO() ? 'Expires today' : 'Expires ' + D.dueLabel(t.due) + ' (' + D.diffDays(D.fromISO(t.due), D.fromISO(todayISO())) + ' days)') : (t.due ? (isEvent(t) ? '' : 'Due ') + D.dueLabel(t.due) + (t.time ? ' ' + D.fmtTime(t.time) : '') : 'Reminder') + (S.lists.length > 1 ? ' · ' + ((listById(t.listId) || {}).name || '') : '');
+        const body = reminderBody(t);
         const plain = () => { if (DESK) { DESK.invoke('notify', { title: plainLinks(t.title), body }).catch(() => { }); return; } const n = new Notification(plainLinks(t.title), { body, tag: t.id }); n.onclick = () => { window.focus(); if (isMsg(t)) showMsg(t); else { ui.selected = t.id; render(); } }; };
         // Phones only allow notifications through the service worker; the same tag means a push for this reminder is replaced, not doubled
         if (!DESK && pushSupported() && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then(reg => reg.showNotification(plainLinks(t.title), { body, tag: t.id, icon: 'icons/icon-192.png?v=2', badge: 'icons/badge-96.png', data: { id: t.id, at: t.remindedFor || null }, actions: (isMsg(t) ? [{ action: 'done', title: 'Replied' }] : isEvent(t) || t.type ? [] : [{ action: 'done', title: 'Done' }]).concat([{ action: 'snooze', title: 'Snooze 1 hour' }]) })).catch(() => { try { plain(); } catch (e) { } });
@@ -3246,7 +3250,7 @@
       subscribeLive();
       setSync('synced');
       pushRefresh(true);
-      setTimeout(nativeSmsRefresh, 3000);
+      setTimeout(nativeSmsRefresh, 3000); setTimeout(nativeBgRefresh, 3500);
     } catch (err) { setSync('error', err.message || String(err)); }
   }
   function subscribeLive() {
@@ -7976,6 +7980,22 @@
   }
   const msgLinkFor = token => location.origin + '/api/msg?t=' + token;
   // Each time Tally opens: hand the app the current link (it changes if you make a new one)
+  // Android app, Dec 2026: about every 15 minutes the phone fetches the next 14 days of reminders by itself (TallyBgPlugin.java),
+  // so one added on the laptop rings on the phone even if Tally wasn't opened there. Uses the private calendar-link token.
+  let bgSig = null, bgTok = null;
+  function nativeBgOk() { try { const C = window.Capacitor; return !!(NATIVE_LN && C && ((C.Plugins && C.Plugins.TallyBg) || (C.PluginHeaders || []).some(h => h.name === 'TallyBg'))); } catch (e) { return false; } }
+  async function nativeBgRefresh() {
+    if (!nativeBgOk() || !syncReady()) return;
+    try {
+      const on = !(QUIET && !phoneNotifOn());
+      if (on && !bgTok) bgTok = await getFeedToken(false);
+      const url = on ? location.origin + '/api/feed?t=' + bgTok + '&fmt=rem&auto=' + (S.settings.autoRemind ? 1 : 0) + '&bday=' + (S.settings.bdayRemind !== false ? 1 : 0) : '';
+      const sig = on + '|' + url; if (sig === bgSig) return;
+      const C = window.Capacitor, P = C.Plugins && C.Plugins.TallyBg;
+      await (P && P.configure ? P.configure({ url, on }) : C.nativePromise('TallyBg', 'configure', { url, on }));
+      bgSig = sig;
+    } catch (e) { console.warn('background reminders', e); } // no calendar-link table yet, or an older app: the app still schedules when it opens
+  }
   async function nativeSmsRefresh() {
     if (!nativeSmsOk() || !syncReady()) return;
     try { const st = await nativeSms('getStatus'); if (!st.on) return; await nativeSms('setLink', { url: msgLinkFor(await getMsgToken(false)) }); } catch (e) { }
