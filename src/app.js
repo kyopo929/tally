@@ -6278,7 +6278,7 @@
       ((n.title || n.body || items.length || s) ? '<div class="nbody">' +
         (n.title ? '<div class="ntitle">' + linkify(n.title) + '</div>' : '') +
         (s ? '<div class="nlockline">' + I.lock + 'Locked</div>'
-          : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span>' + linkify(i.text) + '</li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
+          : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span><span>' + linkify(i.text) + '</span></li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
             : (n.body ? (hasRich(n.body) ? richBody(n.body.split('\n').slice(0, 14).join('\n'), n.id) : '<div class="ntext">' + linkify(n.body.slice(0, 400), true) + '</div>') : '')) +
         (n.expires ? '<div class="expbadge ' + expInfo(n.expires).cls + '">' + esc(expInfo(n.expires).text) + '</div>' : '') + '</div>' : '') +
       '<button type="button" class="npin" data-npin="' + n.id + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin') + '" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>';
