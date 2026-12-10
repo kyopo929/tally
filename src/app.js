@@ -4406,6 +4406,11 @@
   const money = n => (Number(n) || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const money0 = n => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
   const toNum = s => { const n = parseFloat(String(s == null ? '' : s).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? r2(n) : NaN; };
+  // Dollars to dirhams, rounded half up to the fil like the books do (worked in whole cents, so no 1.005 surprises)
+  const usdToAed = (usd, rate) => { const n = Number(usd); if (!isFinite(n)) return NaN; const c = Math.round(Math.abs(n) * 100), r = Math.round((rate || 3.67) * 100); return (n < 0 ? -1 : 1) * Math.round(c * r / 100) / 100; };
+  const isUsd = s => /\$|\busd\b/i.test(String(s || ''));
+  // An amount box: "500" is dirhams; "$500" or "500 usd" is dollars, turned into dirhams at the payroll rate (3.67)
+  const amtIn = s => { const n = toNum(s); return isFinite(n) && isUsd(s) ? usdToAed(n, rateOf()) : n; };
   const isAmt = s => /^\(?-?(AED\s*|\$\s*)?[\d,]+(\.\d+)?\)?$/i.test(String(s || '').trim());
   const MON3 = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
   const monIx = s => MON3.indexOf(String(s || '').slice(0, 3).toLowerCase());
@@ -4567,6 +4572,7 @@
     const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (SP_ON ? '<button type="button" class="chipbtn" data-banktexts="1" title="Texts from the company account, matched to your payments">Company account texts' + (bankTodo ? ' <span class="cnt">' + bankTodo + '</span>' : '') + '</button>' : '') + (extra || '') + '<span class="spacer"></span>' +
       (ui.paySel.size ? '<span class="psel">' + selTotal() + '</span><button type="button" class="chipbtn" data-paystatus="req">Mark pending</button><button type="button" class="danger-btn" data-paydelsel="1">Delete</button><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button>' : '') +
       '<button type="button" class="chipbtn" data-paycopy="' + (ui.paySel.size ? 'sel' : tab) + '" title="Copies rows in your sheet’s columns: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes">Copy for Excel' + (ui.paySel.size ? ' (' + ui.paySel.size + ')' : '') + '</button>' +
+      (tab === 'all' || tab === 'sheet' ? '<button type="button" class="chipbtn" data-paybottom="1" title="Jump to the bottom, where new entries go">↓ Bottom</button>' : '') +
       (ui.paySel.size ? '' : (() => { const set = !!payCfg().xlDone, n = set ? xlNew().length : 0, up = set && xlUpTo(); return '<button type="button" class="chipbtn" data-paycopynew="1" title="Only the paid rows your shared Excel doesn’t have yet, then the Pending rows">Copy new' + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>' + (up ? '<button type="button" class="linkbtn xlupto" data-payxlupto="1" title="Change where your Excel is up to">Excel has up to ' + esc(xlDate(up)) + '</button>' : ''); })()) + '</div>';
     const selOnly = ui.paySel.size ? '<div class="paybar"><span class="psel">' + selTotal() + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paycopy="sel">Copy for Excel</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button></div>' : '';
     html = '<div class="pstick">' + html + (tab === 'runs' || tab === 'fc' || tab === 'spend' ? selOnly : bar()) + '</div>'; // frozen on top while you scroll
@@ -4660,7 +4666,7 @@
     const k = [...inp.classList].find(c => c.startsWith('s-')).slice(2), v = inp.value.trim();
     snapshot();
     if (k === 'dep' || k === 'chk') {
-      const dep = toNum($('.s-dep', tr).value), chk = toNum($('.s-chk', tr).value), d = dep > 0 ? dep : 0, c = chk > 0 ? chk : 0;
+      const dep = amtIn($('.s-dep', tr).value), chk = amtIn($('.s-chk', tr).value), d = dep > 0 ? dep : 0, c = chk > 0 ? chk : 0;
       if (!d && !c) { toast('Type an amount in Deposit or Check'); renderMain(); return; }
       if (d && c && Math.abs(d - c) < 0.01) { p.amount = c; p.dir = 'out'; if (!p.failed) p.twice = true; }
       else if (d && c) { p.amount = r2(Math.abs(c - d)); p.dir = c > d ? 'out' : 'in'; p.twice = false; p.failed = false; }
@@ -5411,12 +5417,16 @@
     $('#sheet').hidden = false;
     $('#xlSet').onclick = async () => { const d = $('#xlUpTo').value; await setPayCfg({ xlDone: pays().filter(x => xlDated(x.p) && d && x.p.date <= d).map(x => x.t.id) }); closeSheet(); renderMain(); toast('Saved. Copy new now copies what’s dated after ' + (d ? xlDate(d) : 'nothing') + '.'); };
   }
-  const siteList = () => [...new Set(pays().map(x => x.p.site).filter(Boolean).concat(payCfg().roster.map(r => r.site).filter(Boolean), payCfg().projects || []))].sort();
+  // Names you removed with the little × stay out of the suggestions (old payments keep them); using one again brings it back
+  const hidOf = k => new Set((payCfg()[k] || []).map(v => v.toLowerCase()));
+  const siteList = () => { const h = hidOf('hideSites'); return [...new Set(pays().map(x => x.p.site).filter(Boolean).concat(payCfg().roster.map(r => r.site).filter(Boolean), payCfg().projects || []))].filter(v => !h.has(v.toLowerCase())).sort(); };
+  async function hideName(k, v) { const cfg = payCfg(), lo = v.toLowerCase(); await setPayCfg({ [k]: [...new Set((cfg[k] || []).concat([v]))], ...(k === 'hideSites' ? { projects: (cfg.projects || []).filter(x => x.toLowerCase() !== lo) } : {}) }); toast('Removed from suggestions: ' + v); }
+  async function unhideName(k, v) { const cfg = payCfg(), lo = (v || '').toLowerCase(); if (lo && (cfg[k] || []).some(x => x.toLowerCase() === lo)) await setPayCfg({ [k]: cfg[k].filter(x => x.toLowerCase() !== lo) }); }
   // Past vendors, most used first (for type-ahead)
-  function payeeList() { const c = new Map(); pays().forEach(x => { const n = (x.p.payee || '').trim(); if (n) c.set(n, (c.get(n) || 0) + 1); }); return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]); }
+  function payeeList() { const c = new Map(), h = hidOf('hidePayees'); pays().filter(x => !h.has((x.p.payee || '').trim().toLowerCase())).forEach(x => { const n = (x.p.payee || '').trim(); if (n) c.set(n, (c.get(n) || 0) + 1); }); return [...c].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(e => e[0]); }
   /* Type-ahead: a list under the box of past entries that start with what you've typed ("N", then "Ne"…).
      ↑ ↓ to move, Enter or Tab to pick, Esc to close. extra(q) can add a last row like "Add a new project". */
-  function typeAhead(inp, listFn, onPick, extra) {
+  function typeAhead(inp, listFn, onPick, extra, onRemove) {
     if (!inp) return;
     inp.removeAttribute('list');
     let box = null, items = [], at = -1;
@@ -5432,9 +5442,9 @@
       const ex = extra && extra(inp.value.trim(), all); if (ex) items.push(ex);
       if (!items.length) return;
       box = document.createElement('div'); box.className = 'tabox'; box.setAttribute('role', 'listbox');
-      box.innerHTML = items.map((it, i) => '<div class="taopt' + (it.act ? ' new' : '') + '" role="option" data-i="' + i + '">' + (it.act ? esc(it.label) : it.v.toLowerCase().startsWith(q) ? '<b>' + esc(it.v.slice(0, q.length)) + '</b>' + esc(it.v.slice(q.length)) : esc(it.v)) + '</div>').join('');
+      box.innerHTML = items.map((it, i) => '<div class="taopt' + (it.act ? ' new' : '') + '" role="option" data-i="' + i + '">' + (it.act ? esc(it.label) : it.v.toLowerCase().startsWith(q) ? '<b>' + esc(it.v.slice(0, q.length)) + '</b>' + esc(it.v.slice(q.length)) : esc(it.v)) + (onRemove && !it.act ? '<button type="button" class="tax" data-tax="' + i + '" aria-label="Remove ' + esc(it.v) + ' from suggestions" title="Remove from suggestions">×</button>' : '') + '</div>').join('');
       const r = inp.getBoundingClientRect(); Object.assign(box.style, { left: r.left + 'px', top: (r.bottom + 2) + 'px', width: Math.max(r.width, 220) + 'px' });
-      box.addEventListener('mousedown', e => { const o = e.target.closest('.taopt'); if (o) { e.preventDefault(); pick(+o.dataset.i); } });
+      box.addEventListener('mousedown', e => { const x = e.target.closest('[data-tax]'); if (x) { e.preventDefault(); e.stopPropagation(); const v = items[+x.dataset.tax].v; Promise.resolve(onRemove(v)).then(show); return; } const o = e.target.closest('.taopt'); if (o) { e.preventDefault(); pick(+o.dataset.i); } });
       document.body.appendChild(box);
     };
     const mark = () => { if (!box) return; box.querySelectorAll('.taopt').forEach((o, i) => o.classList.toggle('on', i === at)); };
@@ -5458,7 +5468,7 @@
     const inp = (key, label, attrs) => f(key, label, '<input class="ctl" id="pf_' + key + '" value="' + esc(p[key] == null ? '' : p[key]) + '" ' + (attrs || '') + '>');
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="pfTitle"><div class="sheet-head"><h2 id="pfTitle">' + (raw ? 'Payment' : 'New payment') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body pform" data-payid="' + (raw ? raw.id : '') + '">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
-      '<div class="pgrid">' + inp('payee', 'Vendor / Customer', 'autocomplete="off"') + inp('amount', 'Amount (AED)', 'inputmode="decimal" autocomplete="off"') +
+      '<div class="pgrid">' + inp('payee', 'Vendor / Customer', 'autocomplete="off"') + f('amount', 'Amount (AED)', '<input class="ctl" id="pf_amount" value="' + esc(p.amount == null ? '' : p.amount) + '" inputmode="decimal" autocomplete="off"><div class="usdline"><span>or USD $</span><input class="ctl" id="pf_usd" value="' + esc(p.usd == null ? '' : p.usd) + '" inputmode="decimal" autocomplete="off" aria-label="Amount in US dollars"><span>× ' + rateOf() + '</span></div>') +
       f('date', 'Date', '<input class="ctl" type="date" id="pf_date" value="' + esc(p.date || '') + '">') + f('dir', 'Column', '<select class="ctl" id="pf_dir">' + opt([['out', 'Check (money out)'], ['in', 'Deposit (money in)']], p.dir) + '</select>') +
       inp('site', 'Project', 'list="pfSites" autocomplete="off"') + inp('check', 'Check #', 'autocomplete="off"') + '</div>' +
       inp('what', 'Description / Invoice #', 'autocomplete="off"') +
@@ -5475,8 +5485,12 @@
       if (!$('#pf_check').value.trim() && last.p.check) $('#pf_check').value = last.p.check;
       if (!$('#pf_cat').value && last.p.cat && payCats().includes(last.p.cat)) $('#pf_cat').value = last.p.cat;
       $('#pf_amount').focus();
-    });
-    typeAhead($('#pf_site'), siteList, null, (q, all) => q && !all.some(v => v.toLowerCase() === q.toLowerCase()) ? { label: '+ Add “' + q + '” as a new project', act: async () => { $('#pf_site').value = q; await setPayCfg({ projects: [...new Set((payCfg().projects || []).concat([q]))] }); toast('Project added: ' + q); } } : null);
+    }, null, v => hideName('hidePayees', v));
+    // USD typed: AED fills in at the rate. AED typed by hand: the USD box empties (it no longer matches)
+    $('#pf_usd').addEventListener('input', () => { const u = toNum($('#pf_usd').value); $('#pf_amount').value = isFinite(u) && u > 0 ? usdToAed(u, rateOf()).toFixed(2) : ''; });
+    $('#pf_amount').addEventListener('input', () => { if (isUsd($('#pf_amount').value)) return; $('#pf_usd').value = ''; });
+    $('#pf_amount').addEventListener('change', () => { const a = $('#pf_amount'); if (isUsd(a.value)) { const u = toNum(a.value); if (isFinite(u) && u > 0) { $('#pf_usd').value = u.toFixed(2); a.value = usdToAed(u, rateOf()).toFixed(2); } } });
+    typeAhead($('#pf_site'), siteList, null, (q, all) => q && !all.some(v => v.toLowerCase() === q.toLowerCase()) ? { label: '+ Add “' + q + '” as a new project', act: async () => { $('#pf_site').value = q; await unhideName('hideSites', q); await setPayCfg({ projects: [...new Set((payCfg().projects || []).concat([q]))] }); toast('Project added: ' + q); } } : null, v => hideName('hideSites', v));
     const cs = $('#pf_cat'); let prevCat = cs.value;
     cs.addEventListener('change', () => { if (cs.value === '+new') { $('#pfCatNew').hidden = false; cs.value = prevCat; $('#pf_catname').focus(); } else prevCat = cs.value; });
     const addCat = async () => {
@@ -5490,13 +5504,14 @@
   }
   async function savePayForm() {
     const form = $('.pform'); if (!form) return;
-    const v = k => $('#pf_' + k).value.trim(), amt = toNum(v('amount'));
+    const v = k => $('#pf_' + k).value.trim(), usd = toNum(v('usd')), amt = isFinite(usd) && usd > 0 && !v('amount') ? usdToAed(usd, rateOf()) : amtIn(v('amount'));
     if (!v('payee') && !v('what')) { $('#pfMsg').textContent = 'Add who it’s for or a description.'; return; }
     if (!isFinite(amt) || amt <= 0) { $('#pfMsg').textContent = 'Type the amount, like 1500.00'; return; }
     if (!(await needVault())) return;
     if (v('status') === 'sched' && !v('date')) { $('#pfMsg').textContent = 'Pick the date it goes out.'; return; }
-    const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: v('check'), site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: v('receipt'), note: v('note'), cat: $('#pf_cat').value === '+new' ? '' : $('#pf_cat').value };
+    const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: v('check'), site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: v('receipt'), note: v('note'), cat: $('#pf_cat').value === '+new' ? '' : $('#pf_cat').value, usd: isFinite(usd) && usd > 0 && Math.abs(usdToAed(usd, rateOf()) - amt) < 0.005 ? usd : null }; // the USD it came from, while the AED still matches
     if (!form.dataset.payid) Object.assign(fields, { failed: false, redone: false, chase: '' }); // these left the form (Dec 2026); an existing payment keeps what it had
+    await unhideName('hidePayees', fields.payee); await unhideName('hideSites', fields.site);
     snapshot();
     const raw = form.dataset.payid && taskById(form.dataset.payid);
     const t = raw || await addPayment(fields); if (raw) Object.assign(payOf(raw), fields);
@@ -5623,11 +5638,12 @@
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-banktexts],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-banktexts],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
       if (d.paytab) { ui.payTab = d.paytab; ui.paySel = new Set(); renderMain(); if (d.paytab === 'sheet') requestAnimationFrame(() => { const w = $('.sheetwrap'); if (w) w.scrollTop = w.scrollHeight; }); return; } // the sheet opens at the bottom: scheduled and pending
+      if (d.paybottom) { const c = $('#content'), w = $('.sheetwrap'); if (w) w.scrollTo({ top: w.scrollHeight, behavior: 'smooth' }); c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' }); return; }
       if (d.paynew) return openPayForm(null);
       if (d.payimport) return openImport();
       if (d.paybasket !== undefined) return openBasket(d.paybasket || d.kind);

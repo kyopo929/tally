@@ -1211,6 +1211,8 @@ body.onpay .qa-wrap { display: none; }
 .prun-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px 38px; }
 .prun .plist { border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; }
 .badtxt { color: var(--danger); font-weight: 600; }
+.usdline { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.usdline .ctl { flex: 1; min-width: 0; padding-top: 4px; padding-bottom: 4px; }
 .pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
 .pform > .field, .prform > .field { margin-bottom: 12px; }
 .pcheck { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; }
@@ -1738,6 +1740,9 @@ body.applocked .app, body.applocked > *:not(#applock):not(script):not(style) { v
 .taopt { padding: 7px 10px; border-radius: 7px; cursor: pointer; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .taopt:hover, .taopt.on { background: var(--accent-soft); }
 .taopt b { font-weight: 700; }
+.taopt { position: relative; padding-right: 30px; }
+.taopt .tax { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 16px; line-height: 1; cursor: pointer; opacity: .55; }
+.taopt .tax:hover { opacity: 1; color: var(--danger); background: var(--hover); }
 .taopt.new { color: var(--accent); border-top: 1px solid var(--line); margin-top: 2px; }
 /* Sheet: pending rows you've picked to move together */
 .btable.sheet td.spend { cursor: pointer; user-select: none; }
