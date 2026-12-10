@@ -21,3 +21,12 @@ for (const hidden of ['Secret plan', 'Rent payment', 'Coffee', '안녕', 'Staff 
   assert.ok(!ics.includes(hidden), hidden + ' must not be in the feed');
 }
 console.log('ics tests passed');
+
+// A date of a repeating event moved to another day is left out of the series (EXDATE)
+const rep = buildIcs([
+  row({ id: 'r', title: 'Standup', type: 'event', time: '09:30', recur: { freq: 'week', interval: 1 }, skip: { '2026-12-17': true } }),
+  row({ id: 's', title: 'Birthday', type: 'event', recur: { freq: 'year', interval: 1 }, skip: { '2027-12-10': true } })
+], { tz: 'Asia/Dubai', scope: 'all', name: 'Tally tasks' });
+assert.ok(rep.includes('EXDATE:20261217T053000Z'), 'a timed moved date is excluded at its time');
+assert.ok(rep.includes('EXDATE;VALUE=DATE:20271210'), 'an all-day moved date is excluded');
+console.log('ics skip tests passed');

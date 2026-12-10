@@ -3759,7 +3759,7 @@ body.ononi .qa-wrap { display: none; }
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-09T12:09:27Z';
+  const BUILT = '2026-12-10T03:41:13Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -3892,7 +3892,7 @@ body.ononi .qa-wrap { display: none; }
   }
 
   /* ---------- state ---------- */
-  let S, ui = { view: 'calendar', selected: null, calMonth: null, showDone: {}, collapsed: {}, menu: null, editing: null, confirmDelete: false, undo: null, multi: new Set(), lastClick: null, hEdit: null, doneLimit: 200 };
+  let S, ui = { view: 'calendar', selected: null, calMonth: null, showDone: {}, collapsed: {}, menu: null, editing: null, confirmDelete: false, undoStack: [], redoStack: [], multi: new Set(), lastClick: null, hEdit: null, doneLimit: 200 };
 
   function seed() {
     // A fresh, empty Tally: Inbox plus empty Personal and Work groups.
@@ -4140,10 +4140,23 @@ body.ononi .qa-wrap { display: none; }
   function save() { persistLocal(); schedulePush(); nativeSchedule(); if (vault.key) reseal(); }
   // Undo's copy of everything. Copying thousands of items on every tap made the phone lag, so it reuses the copy
   // that was just saved when nothing has changed since (every change calls save(), which bumps dataVer).
-  function snapshot() {
+  // Undo/redo keep a stack of these (Dec 2026): Ctrl+Z goes back step by step, Ctrl+Y (or Ctrl+Shift+Z) forward again.
+  // Map copies share their unchanged items with each other, so 30 steps cost little; plain-text copies (no IndexedDB) are kept to 8.
+  const UNDO_MAX = 30, UNDO_MAX_TEXT = 8;
+  function capture() {
     if (STORE.queue.has(V2MARK)) flushStore();
-    ui.undo = locFresh() ? { map: LOC.cur.map, rest: LOC.cur.rest } : JSON.stringify(S); // the maps are never changed after they're made
+    return { s: locFresh() ? { map: LOC.cur.map, rest: LOC.cur.rest } : JSON.stringify(S), keep: new Set(), label: '' }; // the maps are never changed after they're made
   }
+  function pushStep(stack, step) {
+    stack.push(step);
+    const max = typeof step.s === 'string' ? UNDO_MAX_TEXT : UNDO_MAX;
+    while (stack.length > max) stack.shift();
+  }
+  function snapshot() { pushStep(ui.undoStack, capture()); ui.redoStack = []; }
+  const canUndo = () => ui.undoStack.length > 0, canRedo = () => ui.redoStack.length > 0;
+  function clearUndo() { ui.undoStack = []; ui.redoStack = []; }
+  // An item changed by another device after a step was saved: going back to that step keeps the other device's version of it
+  function undoKeep(key) { ui.undoStack.concat(ui.redoStack).forEach(st => st.keep.add(key)); }
 
   /* ---------- model helpers ---------- */
   const listById = id => S.lists.find(l => l.id === id);
@@ -4339,8 +4352,34 @@ body.ononi .qa-wrap { display: none; }
   function occursIn(t, a, b) {
     const out = []; if (!t.due) return out;
     let d = t.due, n = 0;
-    while (d <= b && n++ < 800) { if (d >= a) out.push(d); if (!t.recur) break; d = D.nextOccurrence(d, t.recur); }
+    while (d <= b && n++ < 800) { if (d >= a && !(t.skip && t.skip[d])) out.push(d); if (!t.recur) break; d = D.nextOccurrence(d, t.recur); }
     return out;
+  }
+  // One date of a repeating event dragged to another day (Dec 2026): that date is left out of the series (t.skip, not shown
+  // at all, unlike a canceled one) and a one-time copy goes on the new day, with the same time, length, reminder, notes and color.
+  function moveOneDate(t, from, to) {
+    const L = spanLen(t), old = D.toISO(D.addDays(new Date(), -400));
+    const skip = Object.assign({}, t.skip); skip[from] = true;
+    Object.keys(skip).forEach(d => { if (d < old) delete skip[d]; });
+    t.skip = skip; t.updatedAt = Date.now();
+    const one = JSON.parse(JSON.stringify(t));
+    Object.assign(one, { id: uid(), recur: null, due: to, createdAt: Date.now(), updatedAt: Date.now(), remindedFor: null });
+    delete one.skip; delete one.off;
+    if (!t.color && t.recur.freq === 'year') one.color = (S.settings.typeColors || {}).yearly || TYPE_DEFAULTS.yearly; // a moved birthday stays birthday-colored
+    if (L) one.end = D.toISO(D.addDays(D.fromISO(to), L)); else delete one.end;
+    rebaseReminder(one, t.due, t.time); // the series' reminder is set for its own date: same lead time, from the new day
+    S.tasks.push(one);
+    return one;
+  }
+  // The whole series moved by some days, keeping its pattern (the old behavior of dragging a repeating event)
+  function shiftSeries(t, delta) {
+    const L = spanLen(t), wasDue = t.due;
+    t.due = D.toISO(D.addDays(D.fromISO(t.due), delta)); rebaseReminder(t, wasDue, t.time);
+    if (L) t.end = D.toISO(D.addDays(D.fromISO(t.due), L));
+    if (t.recur.freq === 'month' || t.recur.freq === 'year') { const nd = D.fromISO(t.due).getDate(); t.recur = Object.assign({}, t.recur, { anchorDay: nd }); if (t.recur.monthDay) t.recur.monthDay = nd; }
+    if (t.recur.byDay) { const r = Object.assign({}, t.recur); delete r.byDay; t.recur = r; }
+    ['off', 'skip'].forEach(f => { if (!t[f]) return; const m = {}; Object.keys(t[f]).forEach(d => { m[D.toISO(D.addDays(D.fromISO(d), delta))] = true; }); t[f] = m; });
+    t.remindedFor = null; t.updatedAt = Date.now();
   }
   // ---- event colors: yearly = red, multi-day = purple, other events = blue (each can be overridden)
   const EVCOLORS = { red: '#d1453b', orange: '#d97706', amber: '#c99000', green: '#2f8f5b', teal: '#0f8b8d', blue: '#2f6fd6', purple: '#7c4dcc', pink: '#c2417f', gray: '#64748b' };
@@ -4526,12 +4565,18 @@ body.ononi .qa-wrap { display: none; }
 
   /* ---------- toast ---------- */
   let toastTimer;
-  function toast(msg, undoable) {
+  let toastAct = null;
+  // undoable: an Undo button (and the step remembers what it was, for "Undone: …"); redoable: a Redo button;
+  // act: one more button, { label, fn } (e.g. "Move all of them" after moving one date of a repeating event)
+  function toast(msg, undoable, act, redoable) {
     msg = unbr(String(msg));
     const el = $('#toast');
-    el.innerHTML = '<span>' + esc(msg) + '</span>' + (undoable && ui.undo ? '<button type="button" id="undoBtn">Undo</button>' : '');
+    if (undoable && canUndo() && !ui.undoStack[ui.undoStack.length - 1].label) ui.undoStack[ui.undoStack.length - 1].label = msg;
+    toastAct = act || null;
+    el.innerHTML = '<span>' + esc(msg) + '</span>' + (act ? '<button type="button" id="toastAct">' + esc(act.label) + '</button>' : '') +
+      (undoable && canUndo() ? '<button type="button" id="undoBtn" title="Ctrl+Z">Undo</button>' : '') + (redoable && canRedo() ? '<button type="button" id="redoBtn" title="Ctrl+Y">Redo</button>' : '');
     el.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 4500);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, act ? 7000 : 4500);
   }
 
   /* ---------- views ---------- */
@@ -5499,6 +5544,7 @@ body.ononi .qa-wrap { display: none; }
   function effectiveReminder(t) {
     if (t.done) return null;
     if (t.due && t.off && t.off[t.due]) return null; // that date of a repeating event is canceled
+    if (t.due && t.skip && t.skip[t.due]) return null; // that date of a repeating event was moved to another day (its copy has the reminder)
     if (t.reminder) return t.reminder;
     if (t.renewFor && t.due) return t.due + AM; // renewal/expiry tasks: a heads-up that morning, no time on the task
     if (isEvent(t) && isYearly(t) && !t.holiday && S.settings.bdayRemind !== false && t.due) return D.toISO(D.addDays(D.fromISO(t.due), -1)) + AM;
@@ -5927,7 +5973,7 @@ body.ononi .qa-wrap { display: none; }
     const t = newTask({ title: p.title, listId, due: p.due, recur: p.recur, reminder: p.reminder || null, tags: p.tags.length ? p.tags : undefined, start: p.isEvent ? null : (p.start || null), myDay: !p.isEvent && ui.view === 'myday' && !p.due ? todayISO() : null, type: p.isEvent ? 'event' : undefined, since: p.since || undefined, end: p.isEvent && p.end ? p.end : undefined, time: p.end ? null : p.time });
     if (wt && !p.isEvent) setWaiting(t, wt.who, 3);
     snapshot(); // allow undo of the add
-    ui.undo = JSON.stringify(Object.assign({}, S, { tasks: S.tasks.filter(x => x.id !== t.id) }));
+    ui.undoStack[ui.undoStack.length - 1].s = JSON.stringify(Object.assign({}, S, { tasks: S.tasks.filter(x => x.id !== t.id) }));
     save(); inp.value = ''; updatePreview(); render();
     const l = listById(listId);
     if (p.isEvent) { if (ui.qaDate) setQaEvent(false); if (spanLen(t) && overlapToast(t)) return; toast('Event added \u00b7 ' + D.dueLabel(t.due) + (t.end ? ' to ' + D.dueLabel(t.end) : '') + (t.recur ? ', ' + D.recurText(t.recur).toLowerCase() : ''), true); return; }
@@ -6036,7 +6082,8 @@ body.ononi .qa-wrap { display: none; }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('#qa').focus(); }
       else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') { e.preventDefault(); $('#search').focus(); $('#search').select(); }
       else if (!typing && e.key === '/') { e.preventDefault(); $('#search').focus(); }
-      else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && ui.undo) { e.preventDefault(); $('#toast').hidden = true; doUndo(); }
+      else if (!typing && (e.ctrlKey || e.metaKey) && !e.altKey && ((e.key.toLowerCase() === 'z' && e.shiftKey) || (e.key.toLowerCase() === 'y' && !e.shiftKey))) { e.preventDefault(); if (canRedo()) doRedo(); else toast('Nothing to redo'); }
+      else if (!typing && (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === 'z') { e.preventDefault(); if (canUndo()) doUndo(); else toast('Nothing to undo'); }
       else if (!typing && !e.ctrlKey && !e.metaKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'j' || e.key === 'k')) {
         const rows = [...document.querySelectorAll('#content .task')]; if (!rows.length) return;
         e.preventDefault();
@@ -6253,15 +6300,25 @@ body.ononi .qa-wrap { display: none; }
         if (iso <= t.due) delete t.end; else { t.end = iso; t.time = null; }
         save(); render(); if (!overlapToast(t)) toast(t.end ? t.title + ': now until ' + D.dueLabel(t.end) : t.title + ': now one day', true); return;
       }
-      const delta = D.diffDays(D.fromISO(iso), D.fromISO(cd.from || t.due)); if (!delta) { render(); return; }
-      const L = spanLen(t);
+      const from = cd.from || t.due, delta = D.diffDays(D.fromISO(iso), D.fromISO(from)); if (!delta) { render(); return; }
+      // Only the date changes: time, length, reminder (same time before), notes, color and everything else stay.
+      // A repeating event: just the date you dragged moves (Dec 2026); the toast offers to move the whole series instead.
+      if (isEvent(t) && t.recur) {
+        const one = moveOneDate(t, from, iso), step = ui.undoStack[ui.undoStack.length - 1];
+        save(); render();
+        if (!(spanLen(one) && overlapToast(one))) toast('Moved ' + D.dueLabel(from) + ' only, to ' + D.dueLabel(iso) + '. The rest of the series stays.', true,
+          { label: 'Move all of them', fn: () => { if (ui.undoStack[ui.undoStack.length - 1] !== step) return toast('Something else changed since, so the series wasn’t moved'); doUndo(); const s = taskById(t.id); if (!s) return; snapshot(); shiftSeries(s, delta); save(); render(); toast('Moved the whole series by ' + Math.abs(delta) + ' day' + (Math.abs(delta) === 1 ? '' : 's') + (delta < 0 ? ' earlier' : ' later'), true); } });
+        return;
+      }
+      if (t.recur && (t.recur.freq === 'month' || t.recur.freq === 'year') && !t.recur.monthDay && !t.recur.anchorDay) t.recur = Object.assign({}, t.recur, { anchorDay: D.fromISO(t.due).getDate() });
+      const L = spanLen(t), nextBefore = t.recur ? D.nextOccurrence(t.due, t.recur) : null;
       const wasDue = t.due; t.due = D.toISO(D.addDays(D.fromISO(t.due), delta)); rebaseReminder(t, wasDue, t.time);
       if (L) t.end = D.toISO(D.addDays(D.fromISO(t.due), L));
-      if (t.recur && (t.recur.freq === 'month' || t.recur.freq === 'year')) { const nd = D.fromISO(t.due).getDate(); t.recur = Object.assign({}, t.recur, { anchorDay: nd }); if (t.recur.monthDay) t.recur.monthDay = nd; }
-      if (t.recur && t.recur.byDay) { const r = Object.assign({}, t.recur); delete r.byDay; t.recur = r; }
-      t.remindedFor = null;
+      // A repeating task: its repeat rule (the 10th of each month, every Tuesday…) is kept, so later ones stay on schedule
+      t.remindedFor = null; t.updatedAt = Date.now();
       save(); render();
-      if (!(L && overlapToast(t))) toast('Moved to ' + D.dueLabel(t.due) + (t.recur && !t.type ? '. Later repeats move with it.' : ''), true);
+      const keeps = t.recur && D.nextOccurrence(t.due, t.recur) === nextBefore;
+      if (!(L && overlapToast(t))) toast('Moved to ' + D.dueLabel(t.due) + (t.recur ? (keeps ? '. Later repeats stay on schedule.' : '. Later repeats follow from the new date.') : ''), true);
     }, true);
     content.addEventListener('dragend', () => { if (ui.calDrag) { ui.calDrag = null; } document.querySelectorAll('.cal-day.drop-target, .dragging').forEach(x => x.classList.remove('drop-target', 'dragging')); }, true);
     content.addEventListener('dragstart', e => {
@@ -6466,7 +6523,10 @@ body.ononi .qa-wrap { display: none; }
     $('#multibar').addEventListener('click', e => { const b = e.target.closest('[data-mb]'); if (!b) return; if (b.dataset.mb === 'clear') { ui.multi.clear(); renderMultibar(); return; } multiAction(b.dataset.mb); });
     $('#multibar').addEventListener('change', e => { if (e.target.id === 'mbList' && e.target.value) multiAction('move', e.target.value); });
     $('#toast').addEventListener('click', e => {
-      if (e.target.id === 'undoBtn' && ui.undo) { doUndo(); $('#toast').hidden = true; }
+      const id = e.target.closest('button') && e.target.closest('button').id;
+      if (id === 'undoBtn' && canUndo()) doUndo();
+      else if (id === 'redoBtn' && canRedo()) doRedo();
+      else if (id === 'toastAct' && toastAct) { const a = toastAct; toastAct = null; $('#toast').hidden = true; a.fn(); }
     });
 
     // refresh "today" at midnight / when the window regains focus
@@ -6518,7 +6578,29 @@ body.ononi .qa-wrap { display: none; }
     new MutationObserver(() => applyTheme()).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
   }
 
-  function doUndo() { const u = ui.undo; S = typeof u === 'string' ? JSON.parse(u) : fromObj(stateFrom(u.rest, k => u.map.get(k))); ui.undo = null; if (ui.selected && !taskById(ui.selected)) ui.selected = null; save(); applyTheme(); render(); toast('Undone'); }
+  // Going back (or forward) to a saved step. Items another device changed since then keep that device's version.
+  function restoreStep(step) {
+    const u = step.s, cur = S;
+    const st = typeof u === 'string' ? JSON.parse(u) : fromObj(stateFrom(u.rest, k => u.map.get(k)));
+    step.keep.forEach(key => {
+      const kind = key.slice(0, key.indexOf(':')), id = key.slice(key.indexOf(':') + 1);
+      const arrs = s => kind === 'task' ? [s.tasks, s.trash && s.trash.tasks] : kind === 'list' ? [s.lists, s.trash && s.trash.lists] : kind === 'group' ? [s.groups] : [];
+      const to = arrs(st), from = arrs(cur);
+      to.forEach(a => { if (!a) return; const i = a.findIndex(x => x.id === id); if (i >= 0) a.splice(i, 1); });
+      from.forEach((a, n) => { const x = a && a.find(y => y.id === id); if (x && to[n]) to[n].push(JSON.parse(JSON.stringify(x))); });
+    });
+    S = st; if (ui.selected && !taskById(ui.selected)) ui.selected = null; save(); applyTheme(); render();
+  }
+  function doUndo() {
+    const step = ui.undoStack.pop(); if (!step) return;
+    const now = capture(); now.label = step.label; ui.redoStack.push(now);
+    restoreStep(step); toast(step.label ? 'Undone: ' + step.label : 'Undone', false, null, true);
+  }
+  function doRedo() {
+    const step = ui.redoStack.pop(); if (!step) return;
+    const now = capture(); now.label = step.label; pushStep(ui.undoStack, now);
+    restoreStep(step); toast(step.label ? 'Redone: ' + step.label : 'Redone', true);
+  }
   // New list from All tasks: a small box, then the new list opens
   function openNewList() {
     const el = $('#sheet');
@@ -6795,7 +6877,7 @@ body.ononi .qa-wrap { display: none; }
       const bp = m.bin.get(id); if (bp) { gone.add(bp); m.bin.delete(id); }
       if (obj) { if (kind === 'task' && prev) obj.remindedFor = prev.remindedFor; const inBin = !!(obj.deletedAt && bin); (inBin ? bin : live).push(obj); (inBin ? m.bin : m.live).set(id, obj); }
       if (kind === 'task' && (!obj || obj.done || obj.deletedAt || (prev && prev.remindedFor && effectiveReminder(prev) === prev.remindedFor && effectiveReminder(obj) !== prev.remindedFor))) { const ai = alarmQueue.indexOf(id); if (ai >= 0) { alarmQueue.splice(ai, 1); setTimeout(renderAlarm, 0); } closeLocalNotif(id); }
-      changed = true;
+      changed = true; undoKeep(k);
       sync.meta.shadow[k] = j; pcClean = null; SYNCD.keys.add(k);
     }
     if (gone.size) [S.tasks, S.lists, S.groups, S.trash.tasks, S.trash.lists].forEach(a => { if (!a || !a.some(x => gone.has(x))) return; const keep = a.filter(x => !gone.has(x)); a.length = 0; keep.forEach(x => a.push(x)); });
@@ -6877,7 +6959,7 @@ body.ononi .qa-wrap { display: none; }
         applyRemote(remote);
         refreshAfterRemote(); persistLocal(); saveSyncMeta();
         await push();
-        ui.undo = null;
+        clearUndo();
         toast(choice === 'replace' ? 'Synced. You’re using your account’s tasks.' : 'Sync is on.');
         // First sign-in in this window: the private sections were hidden when it opened, so open it again (once) to show them
         if (!SIGNED0 && PRIV_FEATS.some(f => (CFG.features || []).includes(f))) { let once = true; try { once = !sessionStorage.getItem('tally_featreload'); sessionStorage.setItem('tally_featreload', '1'); } catch (e) { } if (once) { subscribeLive(); setSync('synced'); flushStore(); setTimeout(() => location.reload(), 1200); return; } }

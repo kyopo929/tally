@@ -81,6 +81,7 @@ function buildIcs(rows, opts) {
       lines.push('DTSTART;VALUE=DATE:' + dateVal(t.due), 'DTEND;VALUE=DATE:' + nextDay(t.due), 'X-MICROSOFT-CDO-ALLDAYEVENT:TRUE');
     }
     const rr = rrule(t.recur); if (rr) lines.push('RRULE:' + rr);
+    if (rr && t.skip) Object.keys(t.skip).sort().forEach(d => { if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return; lines.push(t.time && !(t.end && t.end > t.due) ? 'EXDATE:' + localToUtcStamp(d, t.time, tz) : 'EXDATE;VALUE=DATE:' + dateVal(d)); }); // dates moved to another day (src/app.js moveOneDate)
     lines.push('SUMMARY:' + esc(String(t.title || '').replace(/\[\[([^\[\]\n]*)\]\]/g, '$1')));
     const desc = [];
     if (l) desc.push('List: ' + l.name + ((t.tags || []).length ? '  ·  ' + t.tags.map(g => '@' + g).join(' ') : ''));

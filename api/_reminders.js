@@ -52,6 +52,7 @@ const isYearly = t => !!(t.recur && t.recur.freq === 'year' && (t.recur.interval
 function effectiveReminder(t, prefs) {
   if (!t || t.done || t.deletedAt || t.type === 'daynote' || t.holiday) return null;
   if (t.due && t.off && t.off[t.due]) return null; // that date of a repeating event is canceled (src/app.js evOff)
+  if (t.due && t.skip && t.skip[t.due]) return null; // that date was moved to another day (src/app.js moveOneDate)
   if (t.reminder) return t.reminder;
   if (t.renewFor && t.due) return t.due + 'T06:00'; // expiry tasks from Notes (6am heads-up)
   if (t.type === 'event' && isYearly(t) && prefs.bdayRemind !== false && t.due) return addDaysISO(t.due, -1) + 'T06:00';
