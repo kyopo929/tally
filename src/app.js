@@ -1251,10 +1251,10 @@
     if (t.reminder) meta.push('<span>' + I.bell + esc(D.reminderLabel(t.reminder)) + '</span>');
     if (t.notes) meta.push('<span>' + I.note + 'Note</span>');
     if (evOff(t, occ)) meta.unshift('<span class="evoff-tag">Canceled</span>');
-    if (t.holiday) return '<div class="task event holiday"><span class="evicon" style="color:' + eventColor(t) + '">' + I.star + '</span><div class="tbody" data-dayopen="' + (opts.occ || t.due) + '" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(t.title)) + '</div><div class="tmeta">' + meta.join('') + '</div></div></div>';
+    if (t.holiday) return '<div class="task event holiday"><span class="evicon" style="color:' + eventColor(t) + '">' + I.star + '</span><div class="tbody" data-dayopen="' + (opts.occ || t.due) + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta">' + meta.join('') + '</div></div></div>';
     return '<div class="task event' + (ui.selected === t.id ? ' sel' : '') + (evOff(t, occ) ? ' evoff' : '') + '" data-id="' + t.id + '"' + (occ ? ' data-occ="' + occ + '"' : '') + ' draggable="false">' +
       '<span class="evicon" title="Event" style="color:' + eventColor(t) + '">' + I.star + '</span>' +
-      '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(t.title)) + (ageLabel(t, occ) ? ' <span class="age">' + esc(ageLabel(t, occ)) + '</span>' : '') + '</div><div class="tmeta">' + meta.join('') + '</div></div>' +
+      '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + (ageLabel(t, occ) ? ' <span class="age">' + esc(ageLabel(t, occ)) + '</span>' : '') + '</div><div class="tmeta">' + meta.join('') + '</div></div>' +
       '<button type="button" class="iconbtn morebtn" data-act="more" aria-label="More actions">' + I.dots + '</button></div>';
   }
   function noteRow(t) {
@@ -1314,8 +1314,8 @@
   }
   function repRow(t, c, skipped) {
     const l = listById(t.listId);
-    if (skipped) return '<div class="task done rep skiprow"><span class="check skipcheck">' + I.right + '</span><div class="tbody" data-open="' + t.id + '" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(t.title)) + '</div><div class="tmeta"><span class="skiplbl">Skipped</span><span>' + (c.due ? 'was due ' + esc(D.dueLabel(c.due)) : '') + '</span></div></div></div>';
-    return '<div class="task done rep"><span class="check donecheck">' + I.check + '</span><div class="tbody" data-open="' + t.id + '" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(t.title)) + '</div><div class="tmeta"><span>' + I.repeat + 'Repeating' + (c.due ? ', was due ' + esc(D.dueLabel(c.due)) : '') + '</span>' + (l ? '<span><span class="dot" style="background:' + l.color + ';margin:0;width:8px;height:8px"></span>' + esc(l.name) + '</span>' : '') + '</div></div></div>';
+    if (skipped) return '<div class="task done rep skiprow"><span class="check skipcheck">' + I.right + '</span><div class="tbody" data-open="' + t.id + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span class="skiplbl">Skipped</span><span>' + (c.due ? 'was due ' + esc(D.dueLabel(c.due)) : '') + '</span></div></div></div>';
+    return '<div class="task done rep"><span class="check donecheck">' + I.check + '</span><div class="tbody" data-open="' + t.id + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span>' + I.repeat + 'Repeating' + (c.due ? ', was due ' + esc(D.dueLabel(c.due)) : '') + '</span>' + (l ? '<span><span class="dot" style="background:' + l.color + ';margin:0;width:8px;height:8px"></span>' + esc(l.name) + '</span>' : '') + '</div></div></div>';
   }
   function empty(title, body) { return '<div class="empty"><strong>' + esc(title) + '</strong>' + esc(body) + '</div>'; }
 
@@ -1622,8 +1622,8 @@
     const rows = di.spans.filter(sp => !hide.multi || sp.t.holiday).filter(sp => !extHidden(sp.t, hide)).map(sp => eventRow(sp.t, { occ: sp.s })).join('') +
       di.singles.filter(t => !extHidden(t, hide)).map(t => eventRow(t, { occ: pick })).join('') +
       tasksDue.map(t => taskRow(t)).join('') +
-      ghosts.map(t => '<div class="task ghostrow" data-id="' + t.id + '"><span class="check ghostcheck"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(t.title)) + '</div><div class="tmeta"><span>' + I.repeat + 'Repeats' + (t.time ? ' · ' + D.fmtTime(t.time) : '') + '</span></div></div></div>').join('') +
-      skips.map(t => '<div class="task skiprow" data-id="' + t.id + '"><span class="check skipcheck"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + esc(unbr(t.title)) + '</div><div class="tmeta"><span class="skiplbl">Skipped</span></div></div></div>').join('');
+      ghosts.map(t => '<div class="task ghostrow" data-id="' + t.id + '"><span class="check ghostcheck"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span>' + I.repeat + 'Repeats' + (t.time ? ' · ' + D.fmtTime(t.time) : '') + '</span></div></div></div>').join('') +
+      skips.map(t => '<div class="task skiprow" data-id="' + t.id + '"><span class="check skipcheck"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span class="skiplbl">Skipped</span></div></div></div>').join('');
     h += '<div class="pagenda"><div class="section-head pag-head"><span>' + (pick === T ? 'Today · ' : '') + D.WD_LONG[pd.getDay()] + ', ' + D.MON_SHORT[pd.getMonth()] + ' ' + pd.getDate() + '</span>' +
       '<button type="button" class="sect-act" data-dayopen="' + pick + '">' + (jes.length ? 'Journal' : 'Journal or event') + '</button></div>' +
       (jes.length && !hide.note ? '<div class="pnote" data-jopen="' + pick + '">' + I.journal + '<div class="pnotes">' + jes.map(n => meetHead(n) + (n.notes ? olView(n) : '')).join('<hr class="jsep">') + '</div></div>' : '') +
