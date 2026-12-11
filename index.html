@@ -1966,6 +1966,11 @@ body.ononi .qa-wrap { display: none; }
 .ko-pbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 640px) { .ko-prow { flex-direction: column; align-items: stretch; } .ko-pbtns { justify-content: flex-start; } }
 
+/* a stray click outside a form with unsaved changes */
+@keyframes nudgeShake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.sheet.nudge-shake { animation: nudgeShake .25s ease 2; }
+@media (prefers-reduced-motion: reduce) { .sheet.nudge-shake { animation: none; } }
+
 </style>
 </head>
 <body>
@@ -3767,7 +3772,7 @@ body.ononi .qa-wrap { display: none; }
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-10T12:05:41Z';
+  const BUILT = '2026-12-11T06:02:20Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -3806,6 +3811,7 @@ body.ononi .qa-wrap { display: none; }
     journal: '<svg viewBox="0 0 24 24"><path d="M6 3.5h11a2 2 0 012 2v13a2 2 0 01-2 2H6z"/><path d="M6 3.5v17M9.5 8h6M9.5 11.5h6M9.5 15h4"/></svg>',
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+    eyeoff: '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 5 9.8 7-.4 1-1.4 2.6-2.9 4M6.6 6.6C4.4 8 2.9 10.2 2.2 12c.8 2 4.8 7 9.8 7 1.9 0 3.6-.7 5-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
     note: '<svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h4"/></svg>',
     steps: '<svg viewBox="0 0 24 24"><path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8"/></svg>',
     bolt: '<svg viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H12l-1 8 8.5-11H12z"/></svg>',
@@ -4463,7 +4469,10 @@ body.ononi .qa-wrap { display: none; }
     return a.sort((x, y) => (x.due || '9999') .localeCompare(y.due || '9999') || (x.time || '99').localeCompare(y.time || '99') || x.createdAt - y.createdAt);
   }
   const notStarted = t => !!(t.start && t.start > todayISO());
-  const isMyDay = t => !notStarted(t) && (t.myDay === todayISO() || t.due === todayISO() || isLate(t) || nudgeDue(t) || t.start === todayISO());
+  // Hide from My Day for today (t.mdHide = that day): gone from My Day and its count until tomorrow; nothing else about the task changes
+  const hidToday = t => !!t && t.mdHide === todayISO();
+  const inMyDayView = () => ui.view === 'myday' && !ui.search;
+  const isMyDay = t => !notStarted(t) && !hidToday(t) && (t.myDay === todayISO() || t.due === todayISO() || isLate(t) || nudgeDue(t) || t.start === todayISO());
   const tagsOf = t => t.tags || [];
   function allTags() { const c = {}; open().forEach(t => tagsOf(t).forEach(g => c[g] = (c[g] || 0) + 1)); return Object.keys(c).sort().map(g => [g, c[g]]); }
 
@@ -4940,7 +4949,7 @@ body.ononi .qa-wrap { display: none; }
   const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
   function renderSide() {
     let h = '<nav class="nav">';
-    const overdue = open().filter(isLate).length;
+    const overdue = open().filter(t => isLate(t) && !hidToday(t)).length;
     const navBtn = v => {
       const c = viewCount(v);
       return '<button type="button" class="nav-item" data-view="' + v + '" aria-current="' + (!ui.search && (ui.view === v || (v === 'notes' && paperView(ui.view)) || (v === 'journal' && ui.view === 'jlink'))) + '"><span class="' + VIEWS[v].cls + '">' + VIEWS[v].icon + '</span><span class="label">' + VIEWS[v].title + '</span>' +
@@ -5022,13 +5031,13 @@ body.ononi .qa-wrap { display: none; }
     if (t.jFrom) { const src = taskById(t.jFrom); if (src && isNote(src)) meta.push('<span class="jfrom" data-jopen="' + src.due + '" title="Open in the journal">' + I.journal + 'Journal</span>'); else if (src && isPage(src)) meta.push('<span class="jfrom" data-jlink="' + esc(src.title) + '" title="Open the page">' + I.journal + esc(src.title) + '</span>'); }
     if (t.notes) meta.push('<span>' + I.note + 'Note</span>');
     if (opts.showList && l && S.lists.length > 1) meta.push('<span><span class="dot" style="background:' + l.color + ';margin:0;width:8px;height:8px"></span>' + esc(l.name) + '</span>');
-    const skipBtns = (nudgeDue(t) ? '<button type="button" class="skipbtn" data-act="followed" title="You chased them: Tally nudges you again in ' + (t.waiting.every || 3) + ' days">Followed up</button>' : '') +
+    const skipBtns = (nudgeDue(t) ? '<button type="button" class="skipbtn" data-act="followed" title="You chased them: Tally nudges you again ' + ((t.waiting.every || 3) === 1 ? 'tomorrow' : 'in ' + (t.waiting.every || 3) + ' days') + '">Followed up</button>' : '') +
       (!t.done && t.recur && t.due && t.due < todayISO() ? '<button type="button" class="skipbtn" data-act="skip" title="Didn\u2019t do it? Skip to the next one (' + esc(D.dueLabel(D.nextOccurrence(t.due, t.recur))) + ')">Skip</button>' : ''); // on the phone they sit under the task, so the title keeps its width
     return '<div class="task' + (t.done ? ' done' : '') + (ui.selected === t.id ? ' sel' : '') + (ui.multi.has(t.id) ? ' msel' : '') + (notStarted(t) && !t.done ? ' later' : '') + '" data-id="' + t.id + '" draggable="' + !t.done + '">' +
       '<button type="button" class="check" data-act="toggle" aria-label="' + (t.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(t.title)) + '">' + I.check + '</button>' +
       '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div>' + (meta.length ? '<div class="tmeta">' + meta.join('') + '</div>' : '') + (!t.done && t.steps.length && !t.fold ? '<div class="isteps">' + t.steps.map(st => '<div class="istep' + (st.done ? ' done' : '') + '"><button type="button" class="check small" data-stepdone="' + t.id + ':' + st.id + '" aria-label="' + (st.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(st.title)) + '">' + I.check + '</button><span>' + linkify(st.title) + '</span></div>').join('') + '</div>' : '') + (isPhone() && skipBtns ? '<div class="tbtns">' + skipBtns + '</div>' : '') + '</div>' +
       (isPhone() ? '' : skipBtns) +
-      (t.done ? '' : '<button type="button" class="iconbtn sunbtn' + (t.myDay === todayISO() ? ' on' : '') + '" data-act="myday" aria-label="' + (t.myDay === todayISO() ? 'Remove from My Day' : 'Add to My Day') + '" title="' + (t.myDay === todayISO() ? 'Remove from My Day' : 'Add to My Day') + '">' + I.sun + '</button>') +
+      (t.done ? '' : inMyDayView() ? (hidToday(t) ? '<button type="button" class="iconbtn sunbtn" data-act="mdshow" aria-label="Bring back to My Day" title="Bring back to My Day">' + I.sun + '</button>' : '<button type="button" class="iconbtn sunbtn" data-act="mdhide" aria-label="Hide from My Day for today" title="Hide from My Day for today (back tomorrow if still due)">' + I.eyeoff + '</button>') : '<button type="button" class="iconbtn sunbtn' + (t.myDay === todayISO() ? ' on' : '') + '" data-act="myday" aria-label="' + (t.myDay === todayISO() ? 'Remove from My Day' : 'Add to My Day') + '" title="' + (t.myDay === todayISO() ? 'Remove from My Day' : 'Add to My Day') + '">' + I.sun + '</button>') +
       '<button type="button" class="iconbtn morebtn" data-act="more" aria-label="More actions" title="More actions (or right-click)">' + I.dots + '</button></div>';
   }
   function section(title, tasks, opts = {}) {
@@ -5077,16 +5086,17 @@ body.ononi .qa-wrap { display: none; }
     } else if (v === 'myday') {
       title = 'My Day';
       const d = new Date(); sub = D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate();
-      const od = o.filter(t => !notStarted(t));
+      const od = o.filter(t => !notStarted(t) && !hidToday(t)), hid = sortTasks(o.filter(hidToday));
       const over = sortTasks(od.filter(isLate));
       const today = sortTasks(od.filter(t => t.due === T));
       const added = sortTasks(od.filter(t => (t.myDay === T || t.start === T) && !(t.due && t.due <= T)));
       const di = dayItems(T); // a canceled date of a repeating event stays off My Day (it still shows crossed out on the Calendar)
-      di.singles = di.singles.filter(ev => !evOff(ev, T)); di.spans = di.spans.filter(sp => !evOff(sp.t, sp.s));
-      html = msgSections('people') + section('Follow up', sortTasks(o.filter(nudgeDue)), { showList: true }) + section('Today\u2019s events', di.singles, { day: T, spans: di.spans }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true });
+      di.singles = di.singles.filter(ev => !evOff(ev, T) && !hidToday(ev)); di.spans = di.spans.filter(sp => !evOff(sp.t, sp.s) && !hidToday(sp.t));
+      html = msgSections('people') + section('Follow up', sortTasks(o.filter(t => nudgeDue(t) && !hidToday(t))), { showList: true }) + section('Today\u2019s events', di.singles, { day: T, spans: di.spans }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true });
       const in3 = D.toISO(D.addDays(new Date(), 3));
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
+      html += section('Hidden for today', hid, { key: 'mdhid', showList: true });
       html += insMyDay() + msgSections('biz');
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', 'Tap the sun on any task to add it here, or type "today" in the box above.') + html;
@@ -5834,7 +5844,7 @@ body.ononi .qa-wrap { display: none; }
         '<button type="button" data-tact="nextweek">' + I.cal + 'Due next week</button><button type="button" data-tact="weekend">' + I.cal + 'Due this weekend</button>' +
         (t.due ? '<button type="button" data-tact="nodate">' + I.x + 'Remove due date</button>' : '') +
         (t.recur && t.due ? '<button type="button" data-tact="skip">' + I.right + 'Skip this one (next: ' + esc(D.dueLabel(D.nextOccurrence(t.due, t.recur))) + ')</button>' : '') +
-        '<div class="msep"></div><button type="button" data-tact="myday">' + I.sun + (md ? 'Remove from My Day' : 'Add to My Day') + '</button>' +
+        '<div class="msep"></div><button type="button" data-tact="myday">' + I.sun + (md ? 'Remove from My Day' : 'Add to My Day') + '</button>' + (isMyDay(t) ? '<button type="button" data-tact="mdhide">' + I.eyeoff + 'Hide from My Day for today</button>' : hidToday(t) ? '<button type="button" data-tact="mdshow">' + I.sun + 'Bring back to My Day</button>' : '') +
         '<div class="mlabel">Move to list</div><select class="ctl" id="mTaskList" aria-label="Move to list">' + listOptions(t.listId) + '</select>' +
         (((listById(t.listId) || {}).sections || []).length ? '<div class="mlabel">Heading</div><select class="ctl" id="mTaskSection" aria-label="Move to heading"><option value="">No heading</option>' + listById(t.listId).sections.map(x => '<option value="' + x.id + '"' + (t.sectionId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '') +
         '<button type="button" data-tact="dup">' + I.steps + 'Duplicate</button><button type="button" class="danger" data-tact="del">' + I.trash + 'Delete task</button>';
@@ -5871,7 +5881,7 @@ body.ononi .qa-wrap { display: none; }
   function updateBadge() {
     try {
       if (!('setAppBadge' in navigator)) return;
-      const T = todayISO(), n = S.tasks.filter(t => !t.done && !t.type && !notStarted(t) && t.due && t.due <= T).length;
+      const T = todayISO(), n = S.tasks.filter(t => !t.done && !t.type && !notStarted(t) && t.due && t.due <= T && !hidToday(t)).length;
       if (n) navigator.setAppBadge(n).catch(() => { }); else navigator.clearAppBadge().catch(() => { });
     } catch (e) { }
   }
@@ -6083,7 +6093,7 @@ body.ononi .qa-wrap { display: none; }
       const app = document.querySelector('.app');
       let closed = false;
       if (app.classList.contains('nav-open')) { app.classList.remove('nav-open'); closed = true; }
-      if (!$('#sheet').hidden && !ui.sheetLocked) { closeSheet(); closed = true; }
+      if (!$('#sheet').hidden && !ui.sheetLocked) { if (dismissSheet(true)) closed = true; else { backArmed = false; syncBack(); } }
       if (ui.menu) { ui.menu = null; renderMenu(); closed = true; }
       if (ui.selected || ui.dayPanel || ui.awayPanel) { ui.selected = null; ui.dayPanel = null; ui.awayPanel = false; ui.confirmDelete = false; renderMain(); renderDetail(); closed = true; }
       if (closed) syncBack();
@@ -6108,7 +6118,7 @@ body.ononi .qa-wrap { display: none; }
       else if (!typing && e.key === 'Delete' && ui.selected) { const t = taskById(ui.selected); if (t) { snapshot(); trashTask(t); save(); render(); toast('Moved to Recently deleted', true); } }
       else if (!typing && (e.key === 'q' || e.key === 'n')) { e.preventDefault(); $('#qa').focus(); }
       else if (!typing && e.key === '?') { e.preventDefault(); openSheet(); }
-      else if (e.key === 'Escape' && !$('#sheet').hidden) { if (!ui.sheetLocked) closeSheet(); }
+      else if (e.key === 'Escape' && !$('#sheet').hidden) dismissSheet(true);
       else if (e.key === 'Escape' && ui.multi.size) { ui.multi.clear(); renderMultibar(); }
       else if (!typing && (e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'a') { e.preventDefault(); document.querySelectorAll('#content .task[data-id]').forEach(r => ui.multi.add(r.dataset.id)); ui.selected = null; renderMain(); renderDetail(); renderMultibar(); }
       else if (!typing && e.key === 'Delete' && ui.multi.size) { multiAction('delete'); }
@@ -6186,6 +6196,8 @@ body.ononi .qa-wrap { display: none; }
         if (['today', 'tomorrow', 'nextweek', 'weekend'].includes(k)) { const wd = t.due; t.due = quickDate(k); rebaseReminder(t, wd, t.time); toast('Due ' + D.dueLabel(t.due), true); }
         if (k === 'nodate') { t.due = null; t.time = null; t.recur = null; toast('Due date removed', true); }
         if (k === 'myday') t.myDay = t.myDay === todayISO() ? null : todayISO();
+        if (k === 'mdhide') { t.mdHide = todayISO(); toast('Hidden from My Day until tomorrow', true); }
+        if (k === 'mdshow') { delete t.mdHide; toast('Back in My Day', true); }
         if (k === 'totask') { delete t.type; toast('Now a task', true); }
         if (k === 'skip') { ui.menu = null; renderMenu(); skipTask(t); return; }
         if (k === 'evoff') evToggleOff(t, ta.dataset.occ);
@@ -6248,7 +6260,7 @@ body.ononi .qa-wrap { display: none; }
       const rowEl = e.target.closest('.task[data-id]');
       if (rowEl && (e.ctrlKey || e.metaKey || e.shiftKey) && !e.target.closest('.check')) { e.preventDefault(); multiClick(rowEl.dataset.id, e.shiftKey); return; }
       if (rowEl && ui.multi.size && !e.target.closest('[data-act="more"]')) { ui.multi.clear(); renderMultibar(); }
-      if (e.target.closest('[data-resched]')) { snapshot(); const T = todayISO(); let n = 0; open().forEach(t => { if (isLate(t)) { t.due = T; n++; } }); save(); render(); toast(n + ' task' + (n === 1 ? '' : 's') + ' moved to today', true); return; }
+      if (e.target.closest('[data-resched]')) { snapshot(); const T = todayISO(); let n = 0; open().forEach(t => { if (isLate(t) && !hidToday(t)) { t.due = T; n++; } }); save(); render(); toast(n + ' task' + (n === 1 ? '' : 's') + ' moved to today', true); return; }
       const row = e.target.closest('.task'); if (!row) return;
       const t = taskById(row.dataset.id); const act = e.target.closest('[data-act]'); if (!act) return;
       if (act.dataset.act === 'more') { e.stopPropagation(); openTaskMenu(t.id, act.getBoundingClientRect(), row.dataset.occ); return; }
@@ -6256,6 +6268,8 @@ body.ononi .qa-wrap { display: none; }
       else if (act.dataset.act === 'skip') skipTask(t);
       else if (act.dataset.act === 'followed') { snapshot(); followedUp(t); save(); render(); toast(t.waiting.nudge ? 'Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.' : 'Noted.', true); }
       else if (act.dataset.act === 'myday') { t.myDay = t.myDay === todayISO() ? null : todayISO(); save(); render(); }
+      else if (act.dataset.act === 'mdhide') { snapshot(); t.mdHide = todayISO(); save(); render(); toast('Hidden from My Day until tomorrow', true); }
+      else if (act.dataset.act === 'mdshow') { snapshot(); delete t.mdHide; save(); render(); toast('Back in My Day', true); }
       else if (act.dataset.act === 'open') { ui.evOcc = (act.closest('[data-occ]') || { dataset: {} }).dataset.occ || null; ui.selected = ui.selected === t.id ? null : t.id; ui.confirmDelete = false; renderMain(); renderDetail(); }
     });
     content.addEventListener('keydown', e => { if (e.target.id === 'hEdit') { if (e.key === 'Enter') commitHeading(e.target); if (e.key === 'Escape') { e.stopPropagation(); ui.hEdit = null; renderMain(); } } });
@@ -6573,8 +6587,10 @@ body.ononi .qa-wrap { display: none; }
     });
 
     $('#helpBtn').addEventListener('click', openSheet);
+    watchSheetEdits();
     $('#sheet').addEventListener('click', e => {
-      if ((e.target.id === 'sheet' && !ui.sheetLocked) || e.target.closest('[data-close]')) { closeSheet(); return; }
+      if (e.target.id === 'sheet') { dismissSheet(false); return; }
+      if (e.target.closest('[data-close]')) { closeSheet(); return; }
       if (e.target.id === 'rsGo') {
         const msg = $('#rsMsg');
         restoreFrom($('#rsText').value).catch(() => { msg.textContent = 'That doesn\u2019t look like a Tally backup. Paste the whole thing.'; });
@@ -6721,7 +6737,27 @@ body.ononi .qa-wrap { display: none; }
     el.hidden = false;
     $('[data-close]', el).focus();
   }
-  function closeSheet() { $('#sheet').hidden = true; }
+  function closeSheet() { ui.sheetDirty = false; $('#sheet').hidden = true; }
+  /* Typing in a form (Spending, Payments, Insurance, Korean cards…) isn't thrown away by a stray click outside it, Escape or Back.
+     A click outside a form you've changed does nothing but say so (with Discard); Escape or Back twice in a row closes it.
+     ✕, Cancel and Save close it as before. ui.sheetDirty: you typed or picked something since this form opened. */
+  function dismissSheet(fromKey) {
+    if (ui.sheetLocked || $('#sheet').hidden) return false;
+    if (ui.sheetDirty && (!fromKey || Date.now() - (ui.sheetKeyWarned || 0) > 4000)) {
+      if (fromKey) ui.sheetKeyWarned = Date.now();
+      const box = $('#sheet .sheet'); if (box) { box.classList.remove('nudge-shake'); void box.offsetWidth; box.classList.add('nudge-shake'); }
+      toast(fromKey ? 'You have unsaved changes. Press again to close without saving.' : 'You have unsaved changes. Save them, or', false, { label: 'Discard', fn: () => { closeSheet(); syncBack(); } });
+      return false;
+    }
+    closeSheet(); return true;
+  }
+  function watchSheetEdits() {
+    const sh = $('#sheet'); let head = '';
+    const mark = e => { if (e.isTrusted && !sh.hidden && e.target.matches && e.target.matches('input:not([type=file]):not([type=search]), textarea, select, [contenteditable]')) ui.sheetDirty = true; };
+    sh.addEventListener('input', mark); sh.addEventListener('change', mark);
+    // a new form (another heading) or the sheet opening again starts clean
+    try { new MutationObserver(() => { const h = sh.hidden ? '' : ((sh.querySelector('h2') || {}).textContent || '') + '|' + ((sh.querySelector('[data-payid]') || {}).dataset || {}).payid; if (h !== head) { head = h; ui.sheetDirty = false; } }).observe(sh, { attributes: true, attributeFilter: ['hidden'], childList: true }); } catch (e) { }
+  }
   // A backup file (or the older pasted text): replaces everything, puts photos and PDFs back on this device
   async function restoreFrom(text) {
     const d = JSON.parse(text), data = d && d.tally === 'backup' ? d.data : d;
@@ -11552,7 +11588,7 @@ body.ononi .qa-wrap { display: none; }
 
 
   /* ====================== Waiting on someone (GTD "waiting for") ====================== */
-  const WAIT_DAYS = [[2, '2 days'], [3, '3 days'], [5, '5 days'], [7, '1 week'], [14, '2 weeks']];
+  const WAIT_DAYS = [[1, 'day'], [2, '2 days'], [3, '3 days'], [5, '5 days'], [7, '1 week'], [14, '2 weeks']];
   // every 0 = "it's on them": no nudges, folded away at the bottom of All tasks until they come back to you
   const WAIT_OPTS = WAIT_DAYS.concat([[0, 'never: it’s on them']]);
   const onThem = t => isWaiting(t) && !t.waiting.every;
@@ -11590,7 +11626,7 @@ body.ononi .qa-wrap { display: none; }
     const names = linkNames().slice(0, 40);
     if (!isWaiting(t)) {
       if (ui.waitForm !== t.id) return '<button type="button" class="toggle-row" data-wait="open">' + I.clock + 'Waiting on someone…</button>';
-      return '<div class="field waitform"><label for="wWho">Waiting on</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who? e.g. Axl" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + (d === 3 ? ' selected' : '') + '>' + (d ? 'Follow up in ' + n : 'Don’t nudge me: it’s on them') + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
+      return '<div class="field waitform"><label for="wWho">Waiting on</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who? e.g. Axl" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + (d === 3 ? ' selected' : '') + '>' + (d === 1 ? 'Follow up tomorrow, then daily' : d ? 'Follow up in ' + n : 'Don’t nudge me: it’s on them') + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
         '<div class="row-btns"><button type="button" class="chipbtn solid" data-wait="set">Start waiting</button><button type="button" class="chipbtn" data-wait="cancel">Cancel</button></div></div>';
     }
     const w = t.waiting;

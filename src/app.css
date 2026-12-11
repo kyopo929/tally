@@ -1952,3 +1952,8 @@ body.ononi .qa-wrap { display: none; }
 .ko-pnums b { color: var(--ink); font-weight: 600; }
 .ko-pbtns { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
 @media (max-width: 640px) { .ko-prow { flex-direction: column; align-items: stretch; } .ko-pbtns { justify-content: flex-start; } }
+
+/* a stray click outside a form with unsaved changes */
+@keyframes nudgeShake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+.sheet.nudge-shake { animation: nudgeShake .25s ease 2; }
+@media (prefers-reduced-motion: reduce) { .sheet.nudge-shake { animation: none; } }

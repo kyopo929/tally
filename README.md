@@ -21,6 +21,11 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 ## Copies stay bare bones
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
+## December 11, 2026 changes
+- Waiting on someone: **Nudge every day** (and "Follow up tomorrow, then daily" when you set it up), next to 2 days, 3 days and the rest.
+- Forms don't lose what you typed: a click outside a form you've changed (Spending, Payments, Insurance, Korean cards, roster… every pop-up form uses `#sheet`) no longer closes it. It shakes and says "You have unsaved changes. Save them, or **Discard**". Escape or the phone's Back button close it on the second press (within 4 seconds). ✕, Cancel and Save work as before, and a form you haven't touched still closes on an outside click. `dismissSheet` / `watchSheetEdits` in `src/app.js`; `ui.sheetDirty` is set by your typing only.
+- My Day: **Hide from My Day for today** (the eye button on a task in My Day, or the task's ⋯ menu). The task leaves My Day, its count, the overdue count and the taskbar badge until tomorrow, when it comes back if it's still due or late. Its date, reminder and lists don't change. Hidden ones sit folded under **Hidden for today** at the bottom of My Day with a sun button to bring them back; Undo is in the message. Stored as `t.mdHide` (the day), so it's the same on every device. "Move all to today" leaves hidden ones alone.
+
 ## December 10, 2026 changes
 - **Undo and Redo, many steps**: Ctrl+Z goes back one change at a time (up to 30), Ctrl+Y or Ctrl+Shift+Z goes forward again. The message after a change has **Undo**; after undoing it says what was undone ("Undone: Moved to Wed, Dec 9") and has **Redo**. A new change clears Redo. If another device changed an item in the meantime, undo keeps that device's version of it.
 - **Calendar drag keeps everything but the date**: time, length, reminder (same lead time), notes and color stay as they were.
