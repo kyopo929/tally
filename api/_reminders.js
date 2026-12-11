@@ -60,6 +60,10 @@ function effectiveReminder(t, prefs) {
   return null;
 }
 
+// Hidden from My Day today (mirrors hidToday() in src/app.js): none of its reminders that day are sent
+const mdSig = t => (t.due || '') + '|' + (t.myDay || '') + '|' + (t.start || '');
+const quietToday = (t, at, today) => !!at && at.slice(0, 10) === today && t.mdHide === today && (t.mdHideSig === undefined || t.mdHideSig === mdSig(t));
+
 const WINDOW_MS = 10 * 60 * 1000; // a reminder missed by more than 10 minutes isn't sent late
 
 // work = { subs, tasks, sent } from push_work(); returns [{ endpoint, sub, taskId, at, payload }]
@@ -73,7 +77,7 @@ function dueNow(work, now) {
     const today = todayIn(now, tz);
     for (const t of byUser.get(s.user) || []) {
       const at = effectiveReminder(t, prefs);
-      if (!at) continue;
+      if (!at || quietToday(t, at, today)) continue;
       const when = localToUtc(at, tz);
       if (!(when <= now && when > now - WINDOW_MS)) continue;
       if (sent.has(s.endpoint + '|' + t.id + '|' + at)) continue;
@@ -118,7 +122,7 @@ function upcoming(rows, prefs, tz, now) {
   const today = todayIn(now, tz), until = now + 14 * 86400000, out = [];
   for (const t of rows) {
     const r = effectiveReminder(t, prefs);
-    if (!r || t.remindedFor === r) continue;
+    if (!r || t.remindedFor === r || quietToday(t, r, today)) continue;
     const at = localToUtc(r, tz);
     if (!(at > now && at < until)) continue;
     out.push({
@@ -132,4 +136,4 @@ function upcoming(rows, prefs, tz, now) {
   return out.slice(0, 60);
 }
 
-module.exports = { dueNow, clearTargets, effectiveReminder, localToUtc, dayLabel, fmtTime, addDaysISO, WINDOW_MS, upcoming, lnId };
+module.exports = { quietToday, dueNow, clearTargets, effectiveReminder, localToUtc, dayLabel, fmtTime, addDaysISO, WINDOW_MS, upcoming, lnId };

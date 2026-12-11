@@ -1,7 +1,7 @@
 // node tests/push.test.js — checks which reminders the server sends, and when.
 'use strict';
 const assert = require('assert');
-const { dueNow, localToUtc, effectiveReminder, clearTargets } = require('../api/_reminders');
+const { dueNow, localToUtc, effectiveReminder, clearTargets, upcoming } = require('../api/_reminders');
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; };
@@ -111,5 +111,14 @@ ok('clear markers never block or trigger a reminder', () => {
   const req = webpush.generateRequestDetails(devSub, JSON.stringify({ title: 'Pay rent', body: 'Due Today 9am', id: 'rent', at: '2026-11-23T09:00' }), { TTL: 3600, urgency: 'high', topic: 'rent' });
   assert.ok(/^vapid t=/.test(req.headers.Authorization));
   assert.strictEqual(req.headers['Content-Encoding'], 'aes128gcm');
-  console.log('all ' + n + ' push cases pass');
+  ok('hidden from My Day today: no reminder that day, back to normal tomorrow or when its date changes', () => {
+  const hid = { id: 'hid', title: 'Hidden', due: '2026-11-23', time: '09:00', mdHide: '2026-11-23', mdHideSig: '2026-11-23||' };
+  const w = t => ({ subs: [sub], tasks: [{ user: 'u1', data: t }], sent: [] });
+  assert.strictEqual(dueNow(w(hid), now).length, 0);
+  assert.strictEqual(dueNow(w(Object.assign({}, hid, { mdHideSig: '2026-11-22||' })), now).length, 1); // its date changed after hiding
+  const later = Object.assign({}, hid, { reminder: '2026-11-23T15:00' });
+  assert.strictEqual(upcoming([later], {}, 'Asia/Dubai', now).length, 0);
+  assert.strictEqual(upcoming([Object.assign({}, later, { reminder: '2026-11-24T09:00' })], {}, 'Asia/Dubai', now).length, 1); // tomorrow's still comes
+});
+console.log('all ' + n + ' push cases pass');
 })().catch(e => { console.error(e); process.exit(1); });

@@ -409,7 +409,9 @@
   let dataVer = 0; // bumped on every save, so caches built from the data know when to rebuild
   function persistLocal() { if (wiping) return; dataVer++; if (STORE.off) storeLater(KEY, () => JSON.stringify(S)); else storeLater(V2MARK, v2Entries); }
   const locFresh = () => !!(LOC.cur && LOC.cur.ver === dataVer && LOC.cur.s === S);
-  function save() { persistLocal(); schedulePush(); nativeSchedule(); if (vault.key) reseal(); }
+  // A task hidden from My Day today comes back once its date (or My Day / start date) is changed, even if it's later moved back
+  function unhideMoved() { for (const t of S.tasks) if (t.mdHide && t.mdHideSig !== undefined && t.mdHideSig !== (t.due || '') + '|' + (t.myDay || '') + '|' + (t.start || '')) { delete t.mdHide; delete t.mdHideSig; } }
+  function save() { unhideMoved(); persistLocal(); schedulePush(); nativeSchedule(); if (vault.key) reseal(); }
   // Undo's copy of everything. Copying thousands of items on every tap made the phone lag, so it reuses the copy
   // that was just saved when nothing has changed since (every change calls save(), which bumps dataVer).
   // Undo/redo keep a stack of these (Dec 2026): Ctrl+Z goes back step by step, Ctrl+Y (or Ctrl+Shift+Z) forward again.
@@ -728,7 +730,19 @@
   }
   const notStarted = t => !!(t.start && t.start > todayISO());
   // Hide from My Day for today (t.mdHide = that day): gone from My Day and its count until tomorrow; nothing else about the task changes
-  const hidToday = t => !!t && t.mdHide === todayISO();
+  // It comes back if its date (or My Day / start date) changes after you hid it (mdHideSig). Public holidays and Outlook meetings
+  // aren't saved items, so theirs are kept for the day in the synced appcfg item (cfg.mdHide = { day, ids }).
+  // Hidden today also means quiet today: no reminder for it fires for the rest of the day (checkReminders, nativeSchedule, api/_reminders.js).
+  const mdSig = t => (t.due || '') + '|' + (t.myDay || '') + '|' + (t.start || '');
+  const hidKey = t => t.outlook ? 'ol|' + t.title + '|' + (t.due || '') + '|' + (t.time || '') : t.id;
+  const hidCfg = () => { const c = ((appCfgItem() || {}).cfg || {}).mdHide; return c && c.day === todayISO() ? c.ids || [] : []; };
+  const hidToday = t => !!t && (t.holiday ? hidCfg().includes(hidKey(t)) : t.mdHide === todayISO() && (t.mdHideSig === undefined || t.mdHideSig === mdSig(t)));
+  const quietToday = (t, r) => !!r && r.slice(0, 10) === todayISO() && hidToday(t);
+  function setHidden(t, on) {
+    if (t.holiday) { const it = appCfgItem(true), k = hidKey(t), ids = hidCfg().filter(x => x !== k); it.cfg = Object.assign({}, it.cfg, { mdHide: { day: todayISO(), ids: on ? ids.concat(k) : ids } }); return; }
+    if (on) { t.mdHide = todayISO(); t.mdHideSig = mdSig(t); } else { delete t.mdHide; delete t.mdHideSig; }
+  }
+  const hideBtn = (t, attr) => hidToday(t) ? '<button type="button" class="iconbtn sunbtn" ' + attr + '="mdshow" aria-label="Bring back to My Day" title="Bring back to My Day">' + I.sun + '</button>' : '<button type="button" class="iconbtn sunbtn" ' + attr + '="mdhide" aria-label="Hide from My Day for today" title="Hide from My Day for today: no reminders for it today either">' + I.eyeoff + '</button>';
   const inMyDayView = () => ui.view === 'myday' && !ui.search;
   const isMyDay = t => !notStarted(t) && !hidToday(t) && (t.myDay === todayISO() || t.due === todayISO() || isLate(t) || nudgeDue(t) || t.start === todayISO());
   const tagsOf = t => t.tags || [];
@@ -1255,11 +1269,12 @@
     if (t.reminder) meta.push('<span>' + I.bell + esc(D.reminderLabel(t.reminder)) + '</span>');
     if (t.notes) meta.push('<span>' + I.note + 'Note</span>');
     if (evOff(t, occ)) meta.unshift('<span class="evoff-tag">Canceled</span>');
-    if (t.holiday) return '<div class="task event holiday"><span class="evicon" style="color:' + eventColor(t) + '">' + I.star + '</span><div class="tbody" data-dayopen="' + (opts.occ || t.due) + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta">' + meta.join('') + '</div></div></div>';
+    const mdBtn = inMyDayView() && occ === todayISO();
+    if (t.holiday) return '<div class="task event holiday"><span class="evicon" style="color:' + eventColor(t) + '">' + I.star + '</span><div class="tbody" data-dayopen="' + (opts.occ || t.due) + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta">' + meta.join('') + '</div></div>' + (mdBtn ? hideBtn(t, 'data-mdtog="' + esc(hidKey(t)) + '" data-mdon') : '') + '</div>';
     return '<div class="task event' + (ui.selected === t.id ? ' sel' : '') + (evOff(t, occ) ? ' evoff' : '') + '" data-id="' + t.id + '"' + (occ ? ' data-occ="' + occ + '"' : '') + ' draggable="false">' +
       '<span class="evicon" title="Event" style="color:' + eventColor(t) + '">' + I.star + '</span>' +
       '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + (ageLabel(t, occ) ? ' <span class="age">' + esc(ageLabel(t, occ)) + '</span>' : '') + '</div><div class="tmeta">' + meta.join('') + '</div></div>' +
-      '<button type="button" class="iconbtn morebtn" data-act="more" aria-label="More actions">' + I.dots + '</button></div>';
+      (mdBtn ? hideBtn(t, 'data-act') : '') + '<button type="button" class="iconbtn morebtn" data-act="more" aria-label="More actions">' + I.dots + '</button></div>';
   }
   function noteRow(t) {
     return '<div class="task note" data-id="' + t.id + '" draggable="false"><span class="evicon" style="color:' + tc('note') + '">' + (isMeet(t) ? I.meet : I.note) + '</span>' +
@@ -1267,7 +1282,7 @@
   }
   function spanPills(spans) {
     if (!spans || !spans.length) return '';
-    return '<div class="spanline">' + spans.map(sp => '<button type="button" class="spanpill" ' + (sp.t.holiday ? 'data-dayopen="' + sp.s + '"' : 'data-open="' + sp.t.id + '"') + ' style="--c:' + eventColor(sp.t) + '" title="' + esc(unbr(sp.t.title)) + ', ' + esc(D.dueLabel(sp.s)) + ' to ' + esc(D.dueLabel(sp.e)) + '">' + esc(unbr(sp.t.title)) + '<span>until ' + esc(D.dueLabel(sp.e)) + '</span></button>').join('') + '</div>';
+    return '<div class="spanline">' + spans.map(sp => '<button type="button" class="spanpill" ' + (sp.t.holiday ? 'data-dayopen="' + sp.s + '"' : 'data-open="' + sp.t.id + '"') + ' style="--c:' + eventColor(sp.t) + '" title="' + esc(unbr(sp.t.title)) + ', ' + esc(D.dueLabel(sp.s)) + ' to ' + esc(D.dueLabel(sp.e)) + '">' + esc(unbr(sp.t.title)) + '<span>until ' + esc(D.dueLabel(sp.e)) + '</span></button>' + (inMyDayView() ? '<button type="button" class="pillhide" data-mdtog="' + esc(hidKey(sp.t)) + '" data-mdon="mdhide" aria-label="Hide ' + esc(unbr(sp.t.title)) + ' from My Day for today" title="Hide from My Day for today">' + I.eyeoff + '</button>' : '')).join('') + '</div>';
   }
   function taskRow(t, opts = {}) {
     if (isNote(t)) return noteRow(t);
@@ -1349,12 +1364,14 @@
       const today = sortTasks(od.filter(t => t.due === T));
       const added = sortTasks(od.filter(t => (t.myDay === T || t.start === T) && !(t.due && t.due <= T)));
       const di = dayItems(T); // a canceled date of a repeating event stays off My Day (it still shows crossed out on the Calendar)
-      di.singles = di.singles.filter(ev => !evOff(ev, T) && !hidToday(ev)); di.spans = di.spans.filter(sp => !evOff(sp.t, sp.s) && !hidToday(sp.t));
+      di.singles = di.singles.filter(ev => !evOff(ev, T)); di.spans = di.spans.filter(sp => !evOff(sp.t, sp.s));
+      const hidEv = di.singles.filter(hidToday).concat(di.spans.filter(sp => hidToday(sp.t)).map(sp => sp.t));
+      di.singles = di.singles.filter(ev => !hidToday(ev)); di.spans = di.spans.filter(sp => !hidToday(sp.t));
       html = msgSections('people') + section('Follow up', sortTasks(o.filter(t => nudgeDue(t) && !hidToday(t))), { showList: true }) + section('Today\u2019s events', di.singles, { day: T, spans: di.spans }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true });
       const in3 = D.toISO(D.addDays(new Date(), 3));
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
-      html += section('Hidden for today', hid, { key: 'mdhid', showList: true });
+      html += section('Hidden for today', hidEv.concat(hid), { key: 'mdhid', showList: true, day: T });
       html += insMyDay() + msgSections('biz');
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', 'Tap the sun on any task to add it here, or type "today" in the box above.') + html;
@@ -1854,7 +1871,7 @@
         const now = Date.now(), until = now + 14 * 86400000, list = [];
         if (!off) for (const t of S.tasks) {
           const r = effectiveReminder(t);
-          if (!r || t.remindedFor === r) continue;
+          if (!r || t.remindedFor === r || quietToday(t, r)) continue;
           const at = D.parseLocalDT(r).getTime();
           if (!(at > now && at < until)) continue;
           list.push({ id: lnId(t.id + '|' + r), title: plainLinks(t.title || 'Tally'), body: isWaiting(t) ? 'Waiting on ' + t.waiting.who + '. Time to follow up.' : t.due ? D.dueLabel(t.due) + (t.time ? ', ' + D.fmtTime(t.time) : '') : 'Reminder', schedule: { at: new Date(at), allowWhileIdle: true }, actionTypeId: isEvent(t) || t.type ? 'tally-other' : 'tally-task', autoCancel: true, extra: { id: t.id } });
@@ -1994,6 +2011,7 @@
       const r = effectiveReminder(t);
       if (!r || t.remindedFor === r || r > nowDT) continue;
       t.remindedFor = r; changed = true; if (t.expFor && t.due) t.reminder = expTaskStages(t).find(s => s > r) || null;
+      if (quietToday(t, r)) continue; // hidden from My Day today: no reminder, here or on the Windows program
       if (r < oldest || pushedLog.has(t.id + '|' + r)) continue;
       // QUIET: no pop-ups or chime inside Tally (it's in My Day). The Windows program still shows a Windows notification (Dec 10, 2026).
       if (QUIET) { if (DESK) DESK.invoke('notify', { title: plainLinks(t.title), body: reminderBody(t) }).catch(() => { }); continue; }
@@ -2095,7 +2113,7 @@
       const md = t.myDay === todayISO();
       if (isEvent(t)) {
         const oc = t.recur ? evOccFor(t, ui.menu.occ) : null;
-        h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div>' + (oc ? '<button type="button" data-tact="evoff" data-occ="' + oc + '">' + (evOff(t, oc) ? I.restore + 'It’s on after all (' + esc(D.dueLabel(oc)) + ')' : I.x + 'Cancel this one (' + esc(D.dueLabel(oc)) + ')') + '</button>' : '') + '<button type="button" data-tact="totask">' + I.check + 'Make it a task</button><button type="button" data-tact="dup">' + I.steps + 'Duplicate</button><button type="button" class="danger" data-tact="del">' + I.trash + 'Delete event</button>';
+        h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div>' + (oc ? '<button type="button" data-tact="evoff" data-occ="' + oc + '">' + (evOff(t, oc) ? I.restore + 'It’s on after all (' + esc(D.dueLabel(oc)) + ')' : I.x + 'Cancel this one (' + esc(D.dueLabel(oc)) + ')') + '</button>' : '') + (inMyDayView() && !t.holiday && dayItems(todayISO()).singles.concat(dayItems(todayISO()).spans.map(x => x.t)).includes(t) ? '<button type="button" data-tact="' + (hidToday(t) ? 'mdshow">' + I.sun + 'Bring back to My Day' : 'mdhide">' + I.eyeoff + 'Hide from My Day for today') + '</button>' : '') + '<button type="button" data-tact="totask">' + I.check + 'Make it a task</button><button type="button" data-tact="dup">' + I.steps + 'Duplicate</button><button type="button" class="danger" data-tact="del">' + I.trash + 'Delete event</button>';
       } else
       h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div>' +
         '<button type="button" data-tact="today">' + I.sun + 'Due today</button><button type="button" data-tact="tomorrow">' + I.cal + 'Due tomorrow</button>' +
@@ -2454,8 +2472,8 @@
         if (['today', 'tomorrow', 'nextweek', 'weekend'].includes(k)) { const wd = t.due; t.due = quickDate(k); rebaseReminder(t, wd, t.time); toast('Due ' + D.dueLabel(t.due), true); }
         if (k === 'nodate') { t.due = null; t.time = null; t.recur = null; toast('Due date removed', true); }
         if (k === 'myday') t.myDay = t.myDay === todayISO() ? null : todayISO();
-        if (k === 'mdhide') { t.mdHide = todayISO(); toast('Hidden from My Day until tomorrow', true); }
-        if (k === 'mdshow') { delete t.mdHide; toast('Back in My Day', true); }
+        if (k === 'mdhide') { setHidden(t, true); toast('Hidden from My Day until tomorrow, reminders too', true); }
+        if (k === 'mdshow') { setHidden(t, false); toast('Back in My Day', true); }
         if (k === 'totask') { delete t.type; toast('Now a task', true); }
         if (k === 'skip') { ui.menu = null; renderMenu(); skipTask(t); return; }
         if (k === 'evoff') evToggleOff(t, ta.dataset.occ);
@@ -2519,6 +2537,8 @@
       if (rowEl && (e.ctrlKey || e.metaKey || e.shiftKey) && !e.target.closest('.check')) { e.preventDefault(); multiClick(rowEl.dataset.id, e.shiftKey); return; }
       if (rowEl && ui.multi.size && !e.target.closest('[data-act="more"]')) { ui.multi.clear(); renderMultibar(); }
       if (e.target.closest('[data-resched]')) { snapshot(); const T = todayISO(); let n = 0; open().forEach(t => { if (isLate(t) && !hidToday(t)) { t.due = T; n++; } }); save(); render(); toast(n + ' task' + (n === 1 ? '' : 's') + ' moved to today', true); return; }
+      const mt = e.target.closest('[data-mdtog]');
+      if (mt) { const di = dayItems(todayISO()), ev = di.singles.concat(di.spans.map(x => x.t)).find(x => hidKey(x) === mt.dataset.mdtog); if (ev) { const on = mt.dataset.mdon === 'mdhide'; snapshot(); setHidden(ev, on); save(); render(); toast(on ? 'Hidden from My Day until tomorrow' + (ev.holiday ? '' : ', reminders too') : 'Back in My Day', true); } return; }
       const row = e.target.closest('.task'); if (!row) return;
       const t = taskById(row.dataset.id); const act = e.target.closest('[data-act]'); if (!act) return;
       if (act.dataset.act === 'more') { e.stopPropagation(); openTaskMenu(t.id, act.getBoundingClientRect(), row.dataset.occ); return; }
@@ -2526,8 +2546,8 @@
       else if (act.dataset.act === 'skip') skipTask(t);
       else if (act.dataset.act === 'followed') { snapshot(); followedUp(t); save(); render(); toast(t.waiting.nudge ? 'Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.' : 'Noted.', true); }
       else if (act.dataset.act === 'myday') { t.myDay = t.myDay === todayISO() ? null : todayISO(); save(); render(); }
-      else if (act.dataset.act === 'mdhide') { snapshot(); t.mdHide = todayISO(); save(); render(); toast('Hidden from My Day until tomorrow', true); }
-      else if (act.dataset.act === 'mdshow') { snapshot(); delete t.mdHide; save(); render(); toast('Back in My Day', true); }
+      else if (act.dataset.act === 'mdhide') { snapshot(); setHidden(t, true); save(); render(); toast('Hidden from My Day until tomorrow, reminders too', true); }
+      else if (act.dataset.act === 'mdshow') { snapshot(); setHidden(t, false); save(); render(); toast('Back in My Day', true); }
       else if (act.dataset.act === 'open') { ui.evOcc = (act.closest('[data-occ]') || { dataset: {} }).dataset.occ || null; ui.selected = ui.selected === t.id ? null : t.id; ui.confirmDelete = false; renderMain(); renderDetail(); }
     });
     content.addEventListener('keydown', e => { if (e.target.id === 'hEdit') { if (e.key === 'Enter') commitHeading(e.target); if (e.key === 'Escape') { e.stopPropagation(); ui.hEdit = null; renderMain(); } } });

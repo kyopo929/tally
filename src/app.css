@@ -1957,3 +1957,6 @@ body.ononi .qa-wrap { display: none; }
 @keyframes nudgeShake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 .sheet.nudge-shake { animation: nudgeShake .25s ease 2; }
 @media (prefers-reduced-motion: reduce) { .sheet.nudge-shake { animation: none; } }
+.spanline .pillhide { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: -4px; border-radius: 50%; color: var(--muted); opacity: .55; vertical-align: middle; }
+.spanline .pillhide:hover, .spanline .pillhide:focus-visible { opacity: 1; background: var(--hover, rgba(0,0,0,.06)); }
+.spanline .pillhide svg { width: 15px; height: 15px; }
