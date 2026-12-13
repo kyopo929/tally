@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'oni', 'invest'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'oni', 'invest', 'wishlist'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -27,6 +27,7 @@
   const INS_ON = feat('insurance'); // Insurance (staff health insurance) under More: original site only (api/_cfg.js)
   const isIns = t => !!t && t.type === 'ins';
   const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
+  const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
   const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
@@ -882,6 +883,7 @@
     texts: { title: 'Texts', icon: I.chat, cls: 'ico-texts' },
     insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
     invest: { title: 'Investments', icon: I.trend, cls: 'ico-iv' },
+    wish: { title: 'Wishlist', icon: I.tag, cls: 'ico-wi' },
     oni: { title: 'ONI', icon: I.snail, cls: 'ico-oni' },
     korean: { title: 'Korean', icon: '<span class="ko-glyph" lang="ko">한</span>', cls: 'ico-ko' }
   };
@@ -1229,7 +1231,7 @@
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Payments, Spending and Korean sit folded under More, out of sight until you open it
-    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], ONI_ON ? ['oni'] : [], koOn() ? ['korean'] : []));
+    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish'] : [], ONI_ON ? ['oni'] : [], koOn() ? ['korean'] : []));
     if (more.length) {
       const openMore = moreOpen() || (!ui.search && more.includes(ui.view));
       h += '<button type="button" class="nav-item quiet nav-more" data-moretoggle="1" aria-expanded="' + openMore + '"><span class="ico-all">' + I.dots + '</span><span class="label">More</span><span class="more-chev">' + I.chev + '</span></button>';
@@ -1452,6 +1454,9 @@
     } else if (v === 'invest') {
       if (!IV_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderInvest());
+    } else if (v === 'wish') {
+      if (!WI_ON) { ui.view = 'myday'; return renderMain(); }
+      ({ title, sub, html, actions } = renderWish());
     } else if (v === 'oni') {
       if (!ONI_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderOni());
@@ -1524,7 +1529,7 @@
     $('#content').classList.toggle('calview', v === 'calendar' && !ui.search);
     const onNotes = (paperView(v) || v === 'journal' || v === 'jlink') && !ui.search; if (v !== 'docs') ui.docSel = null;
     document.body.classList.toggle('onpay', v === 'payments' && !ui.search);
-    document.body.classList.toggle('ononi', v === 'oni' && !ui.search);
+    document.body.classList.toggle('ononi', (v === 'oni' || v === 'wish') && !ui.search);
     const onKo = v === 'korean' && !ui.search; document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
     const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || IV_ON && v === 'invest') && !ui.search; document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
@@ -9093,6 +9098,453 @@
     setInterval(() => { if (ui.view === 'invest' && !document.hidden) ivPrices(); }, 300000);
   }
 
+  /* ---------- Wishlist (More → Wishlist; personal: original site only, api/_cfg.js features 'wishlist') ----------
+     Things you want to buy, from your Amazon wishlist(s) and any store link you add, with price history and alerts.
+     Prices are read by the Tally Windows app every hour in a hidden window on your computer (wish_scan → scan.js), because
+     stores block servers but not a normal browser on your own connection. Alerts go to Telegram.
+     Data lives in Supabase tables wish_links / wish_prices / wish_config (supabase/wish.sql), NOT in the synced items,
+     so it only loads when this page opens (or the hourly check runs) and never slows the rest of Tally. Logic: src/wish.js. */
+  const WI = window.TallyWish;
+  const WI_HOUR = 3600000;
+  const wiDev = (() => { try { let d = localStorage.getItem('tally-wish-dev'); if (!d) { d = uid(); localStorage.setItem('tally-wish-dev', d); } return d; } catch (e) { return 'x'; } })();
+  const wi = () => ui.wish || (ui.wish = { links: [], hist: new Map(), cfg: {}, loaded: false, loading: false, err: '', open: null, filter: 'all', sort: 'deal', panel: null, running: false, prog: '' });
+  const wiAgo = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); return h < 36 ? h + ' h ago' : Math.round(h / 24) + ' days ago'; };
+  const wiDate = t => t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '';
+  const wiMoney = (v, c) => WI.money(v, c);
+  const wiSql = () => toast('The Wishlist needs its tables in Supabase first: SQL Editor → paste supabase/wish.sql from the Tally repo → Run.');
+
+  async function wiPaged(q) { // Supabase returns 1000 rows at a time
+    const out = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await q().range(from, from + 999);
+      if (error) throw error;
+      out.push(...data); if (data.length < 1000) break;
+    }
+    return out;
+  }
+  async function wiLoad() {
+    const w = wi(); if (!sync.client || !sync.user) { w.err = 'Sign in to use the Wishlist.'; return; }
+    w.loading = true;
+    try {
+      const [links, prices, cfg] = await Promise.all([
+        wiPaged(() => sync.client.from('wish_links').select('*').order('id')),
+        wiPaged(() => sync.client.from('wish_prices').select('link,at,price,in_stock,suspect').order('at')),
+        sync.client.from('wish_config').select('data').maybeSingle()
+      ]);
+      if (cfg.error) throw cfg.error;
+      w.links = links.map(l => Object.assign(l, { meta: l.meta || {}, price: l.price == null ? null : +l.price, low: l.low == null ? null : +l.low }));
+      w.hist = new Map();
+      prices.forEach(p => { const a = w.hist.get(p.link) || []; a.push({ at: Date.parse(p.at), price: p.price == null ? null : +p.price, inStock: p.in_stock, suspect: p.suspect }); w.hist.set(p.link, a); });
+      w.cfg = (cfg.data && cfg.data.data) || {};
+      w.loaded = true; w.err = '';
+    } catch (e) {
+      w.err = /relation .*wish_|does not exist|schema cache/i.test(e.message || '') ? 'setup' : 'Couldn’t load the Wishlist: ' + (e.message || e);
+    }
+    w.loading = false;
+  }
+  async function wiCfgSave(patch) {
+    const w = wi(); w.cfg = Object.assign({}, w.cfg, patch);
+    const { error } = await sync.client.from('wish_config').upsert({ user_id: sync.user.id, data: w.cfg, updated_at: new Date().toISOString() });
+    if (error) throw error;
+  }
+  async function wiUpsert(rows) {
+    for (let i = 0; i < rows.length; i += 200) {
+      const { error } = await sync.client.from('wish_links').upsert(rows.slice(i, i + 200).map(r => Object.assign({ user_id: sync.user.id }, r)), { onConflict: 'user_id,id' });
+      if (error) throw error;
+    }
+  }
+  async function wiAddPrices(rows) {
+    for (let i = 0; i < rows.length; i += 500) {
+      const { error } = await sync.client.from('wish_prices').upsert(rows.slice(i, i + 500).map(r => Object.assign({ user_id: sync.user.id }, r)), { onConflict: 'user_id,link,at', ignoreDuplicates: true });
+      if (error) throw error;
+    }
+  }
+  const wiRow = l => ({ id: l.id, item: l.item, url: l.url, store: l.store, name: l.name, img: l.img, currency: l.currency, price: l.price, in_stock: l.in_stock, checked_at: l.checked_at, low: l.low, low_at: l.low_at, err: l.err, meta: l.meta || {} });
+  async function wiSaveLinks(ls) { await wiUpsert(ls.map(wiRow)); }
+
+  async function wiTelegram(text) {
+    const t = wi().cfg.telegram || {};
+    if (!t.token || !t.chat) return false;
+    // A simple form post: Telegram accepts it from any page; no-cors because we don't need to read the reply
+    await fetch('https://api.telegram.org/bot' + encodeURIComponent(t.token).replace(/%3A/gi, ':') + '/sendMessage', { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ chat_id: String(t.chat), text, disable_web_page_preview: 'true' }) });
+    return true;
+  }
+
+  /* ---- Groups: links that share "item". The link whose id is the item holds the group's target, notes, codes and name. ---- */
+  function wiGroups() {
+    const w = wi(), by = new Map();
+    w.links.forEach(l => { const g = by.get(l.item) || []; g.push(l); by.set(l.item, g); });
+    return [...by.entries()].map(([item, ls]) => {
+      const head = ls.find(l => l.id === item) || ls[0], m = head.meta || {};
+      const live = ls.filter(l => l.price != null && l.in_stock !== false);
+      const best = live.slice().sort((a, b) => a.price - b.price)[0] || null;
+      const hs = ls.map(l => w.hist.get(l.id) || []);
+      const st = ls.map((l, i) => WI.stats(hs[i]));
+      const lows = st.map(s => s.low).filter(x => x != null), typ = st.map(s => s.typical).filter(x => x != null);
+      const low = lows.length ? Math.min(...lows) : null, typical = typ.length ? Math.min(...typ) : null;
+      // A current price far below the usual one (different seller, variant, used) isn't a deal until a person checks it
+      const lastRow = best ? (w.hist.get(best.id) || []).slice(-1)[0] : null, odd = !!(lastRow && lastRow.suspect && lastRow.price === best.price);
+      const deal = best && typical && !odd ? (typical - best.price) / typical * 100 : 0;
+      const high = Math.max(0, ...st.map(s => s.high || 0));
+      return { item, links: ls, head, meta: m, name: m.name || head.name || head.url, best, low, typical, deal, odd, atLow: !!(best && !odd && low != null && best.price <= low * 1.005 && high > low * 1.02),
+        target: m.target != null ? +m.target : null, hidden: !!m.hidden, off: ls.every(l => (l.meta || {}).off), manual: ls.some(l => (l.meta || {}).src === 'manual'),
+        changed: Math.max(0, ...hs.map(h => h.length ? h[h.length - 1].at : 0)), img: (ls.find(l => l.img) || {}).img || null, cur: (best || head).currency || 'AED' };
+    });
+  }
+  const wiFilters = [['all', 'All'], ['deal', 'Deals'], ['low', 'At lowest'], ['target', 'Target reached'], ['na', 'Unavailable'], ['other', 'Other stores'], ['off', 'Off Amazon list'], ['hidden', 'Hidden']];
+  function wiFilter(gs, f) {
+    const vis = gs.filter(g => f === 'hidden' ? g.hidden : !g.hidden);
+    if (f === 'deal') return vis.filter(g => g.deal >= 10 || g.atLow);
+    if (f === 'low') return vis.filter(g => g.atLow);
+    if (f === 'target') return vis.filter(g => g.target != null && g.best && g.best.price <= g.target);
+    if (f === 'na') return vis.filter(g => !g.best);
+    if (f === 'other') return vis.filter(g => g.links.some(l => !/^amz:/.test(l.id)));
+    if (f === 'off') return vis.filter(g => g.off);
+    return vis;
+  }
+  function wiSort(gs, s) {
+    const by = { deal: (a, b) => (!!b.best - !!a.best) || (b.deal - a.deal), name: (a, b) => a.name.localeCompare(b.name), price: (a, b) => (a.best ? a.best.price : 1e12) - (b.best ? b.best.price : 1e12), recent: (a, b) => b.changed - a.changed };
+    return gs.slice().sort(by[s] || by.deal);
+  }
+
+  function wiSpark(ls, w, h) {
+    const hs = ls.map(l => (wi().hist.get(l.id) || []).filter(p => !p.suspect));
+    const main = hs.slice().sort((a, b) => b.length - a.length)[0] || [];
+    const p = WI.sparkPath(main, w, h, 2);
+    if (!p) return '<span class="wi-spark wi-nospark" style="width:' + w + 'px"></span>';
+    return '<svg class="wi-spark" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true"><path d="' + p.d + '"/></svg>';
+  }
+  // The bigger chart in an open item: one stepped line per store, a dashed line at the target, the lowest point marked
+  function wiChart(g) {
+    const W = 640, H = 150, pad = { l: 8, r: 96, t: 12, b: 20 };
+    const series = g.links.map((l, i) => ({ l, i, pts: (wi().hist.get(l.id) || []).filter(p => p.price != null && !p.suspect) })).filter(s => s.pts.length);
+    if (!series.length || series.every(s => s.pts.length < 2)) return '<p class="hint">The chart appears once there are a few prices.</p>';
+    const all = series.flatMap(s => s.pts), t0 = Math.min(...all.map(p => p.at)), t1 = Math.max(Date.now(), ...all.map(p => p.at));
+    let lo = Math.min(...all.map(p => p.price)), hi = Math.max(...all.map(p => p.price));
+    if (g.target != null) { lo = Math.min(lo, g.target); hi = Math.max(hi, g.target); }
+    if (hi === lo) { hi += 1; lo -= 1; }
+    const X = t => pad.l + (t - t0) / (t1 - t0 || 1) * (W - pad.l - pad.r), Y = v => pad.t + (hi - v) / (hi - lo) * (H - pad.t - pad.b);
+    let s = '<svg class="wi-chart" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Price history">';
+    s += '<text x="' + (W - 2) + '" y="' + (pad.t + 4) + '" text-anchor="end">' + esc(wiMoney(hi, g.cur)) + '</text><text x="' + (W - 2) + '" y="' + (H - pad.b + 3) + '" text-anchor="end">' + esc(wiMoney(lo, g.cur)) + '</text>';
+    s += '<text x="' + pad.l + '" y="' + (H - 4) + '">' + esc(wiDate(t0)) + '</text><text x="' + (W - pad.r) + '" y="' + (H - 4) + '" text-anchor="end">today</text>';
+    if (g.target != null) s += '<line x1="' + pad.l + '" x2="' + (W - pad.r) + '" y1="' + Y(g.target).toFixed(1) + '" y2="' + Y(g.target).toFixed(1) + '" class="wi-target"/>';
+    series.forEach(({ pts, i }) => {
+      let d = 'M' + X(pts[0].at).toFixed(1) + ' ' + Y(pts[0].price).toFixed(1);
+      for (let k = 1; k < pts.length; k++) d += 'H' + X(pts[k].at).toFixed(1) + 'V' + Y(pts[k].price).toFixed(1);
+      d += 'H' + X(t1).toFixed(1);
+      s += '<path d="' + d + '" class="wi-line c' + (i % 4) + '"/>';
+    });
+    const m = all.reduce((a, b) => b.price < a.price ? b : a);
+    s += '<circle cx="' + X(m.at).toFixed(1) + '" cy="' + Y(m.price).toFixed(1) + '" r="3.5" class="wi-lowdot"/>';
+    return s + '</svg>' + (series.length > 1 ? '<div class="wi-legend">' + series.map(({ l, i }) => '<span><i class="c' + (i % 4) + '"></i>' + esc(l.store) + '</span>').join('') + '</div>' : '');
+  }
+
+  function renderWish() {
+    const w = wi();
+    if (!w.loaded && !w.loading && !w.err) { wiLoad().then(() => { if (ui.view === 'wish') renderMain(); }); }
+    const actions = '';
+    if (w.err === 'setup') return { title: 'Wishlist', sub: '', actions, html: empty('One setup step first', 'In Supabase, open SQL Editor → New query, paste the contents of supabase/wish.sql from the Tally repo, and click Run. Then come back here.') + '<div class="row-btns" style="justify-content:center"><button type="button" class="chipbtn" data-wireload="1">' + I.restore + 'Try again</button></div>' };
+    if (w.err) return { title: 'Wishlist', sub: '', actions, html: empty('Wishlist', w.err) + '<div class="row-btns" style="justify-content:center"><button type="button" class="chipbtn" data-wireload="1">' + I.restore + 'Try again</button></div>' };
+    if (!w.loaded) return { title: 'Wishlist', sub: '', actions, html: '<p class="hint" style="padding:20px">Loading…</p>' };
+    const cfg = w.cfg, run = cfg.lastRun || {}, gs = wiGroups();
+    let h = '<div class="sp-top"><span class="wi-status">' + wiStatus(cfg, run) + '</span><span class="sp-topbtns">' +
+      (DESK ? '<button type="button" class="chipbtn" data-wirun="1"' + (w.running ? ' disabled' : '') + '>' + I.restore + (w.running ? esc(w.prog || 'Checking…') : 'Check now') + '</button>' : '') +
+      '<button type="button" class="chipbtn' + (w.panel === 'settings' ? ' solid' : '') + '" data-wipanel="settings">' + I.gear + 'Settings</button></span></div>';
+    h += '<div class="sp-addrow wi-addrow"><input class="ctl" id="wiUrl" placeholder="Paste a product link from any store (or an Amazon wishlist link)" autocomplete="off" inputmode="url"><button type="button" class="chipbtn solid" data-wiadd="1">' + I.plus + 'Add</button></div>';
+    if (w.panel === 'settings') h += wiSettingsHtml(cfg);
+    if (!gs.length) {
+      h += empty('Nothing here yet', 'Add your Amazon wishlist link in Settings (or import the old price watcher’s history there), or paste a product link above.');
+      return { title: 'Wishlist', sub: '', actions, html: h };
+    }
+    const sugg = WI.suggestGroups(w.links.filter(l => !(l.meta || {}).hidden).map(l => ({ id: l.id, item: l.item, name: l.id === l.item ? ((l.meta || {}).name || l.name) : l.name })), cfg.groupsNo || []);
+    if (sugg.length && w.filter === 'all') {
+      const name = id => { const g = gs.find(x => x.item === id); return g ? g.name : id; };
+      h += '<div class="wi-sugg"><b>These look like the same thing.</b> Group them to compare prices side by side:' + sugg.slice(0, 3).map(g => '<div class="wi-sugrow"><span>' + g.map(id => esc(name(id).slice(0, 60))).join(' <i>·</i> ') + '</span><button type="button" class="chipbtn solid" data-wigroup="' + esc(g.join('|')) + '">Group</button><button type="button" class="chipbtn" data-wino="' + esc(g.slice().sort().join('|')) + '">Not the same</button></div>').join('') + (sugg.length > 3 ? '<small>' + (sugg.length - 3) + ' more after these</small>' : '') + '</div>';
+    }
+    const counts = Object.fromEntries(wiFilters.map(([k]) => [k, wiFilter(gs, k).length]));
+    h += '<div class="wi-bar"><span class="wi-chips">' + wiFilters.filter(([k]) => k === 'all' || counts[k] || w.filter === k).map(([k, l]) => '<button type="button" class="chipbtn' + (w.filter === k ? ' solid' : '') + '" data-wifilter="' + k + '">' + l + ' <small>' + counts[k] + '</small></button>').join('') + '</span>' +
+      '<select class="ctl wi-sort" id="wiSort" aria-label="Sort">' + [['deal', 'Best deals first'], ['recent', 'Recently changed'], ['price', 'Price, low to high'], ['name', 'Name']].map(([k, l]) => '<option value="' + k + '"' + (w.sort === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
+    const list = wiSort(wiFilter(gs, w.filter), w.sort);
+    if (w.filter === 'na' && list.length) h += '<div class="row-btns"><button type="button" class="chipbtn" data-wicleanup="1">Hide the ones unavailable for 30+ days</button></div>';
+    h += '<div class="wi-list">' + (list.length ? list.map(g => wiRowHtml(g, w.open === g.item)).join('') : '<p class="hint" style="padding:14px">Nothing in this view.</p>') + '</div>';
+    if (!DESK) h += '<p class="hint wi-foot">Prices are checked every hour by the Tally Windows app on your computer (stores block servers). This page shows what it found.</p>';
+    return { title: 'Wishlist', sub: '', actions, html: h };
+  }
+  function wiStatus(cfg, run) {
+    const w = wi();
+    if (w.running) return esc(w.prog || 'Checking prices…');
+    if (!run.at) return (cfg.lists || []).length || w.links.length ? 'Not checked yet' + (DESK ? '' : ' — open the Tally Windows app to start checking') : '';
+    const late = Date.now() - run.at > 3 * WI_HOUR;
+    return '<span class="' + (late ? 'wi-warn' : '') + '">Checked ' + esc(wiAgo(run.at)) + '</span> · ' + run.ok + ' of ' + (run.ok + run.fail) + ' priced' + (run.blocked ? ' · <span class="wi-warn">Amazon asked for a robot check</span>' : '') + (run.alerts ? ' · ' + run.alerts + ' alert' + (run.alerts === 1 ? '' : 's') : '') +
+      (late ? ' · <span class="wi-warn">the Windows app may be closed</span>' : '');
+  }
+  function wiRowHtml(g, open) {
+    const b = g.best, cur = g.cur;
+    const tags = [];
+    if (!b) tags.push('<em class="wi-tag na">Unavailable</em>');
+    else {
+      if (g.odd) tags.push('<em class="wi-tag na" title="Far below its usual price: maybe another seller, a variant or a used one">Check price</em>');
+      if (g.atLow) tags.push('<em class="wi-tag low">Lowest</em>');
+      if (g.deal >= 10) tags.push('<em class="wi-tag deal">−' + Math.round(g.deal) + '%</em>');
+      if (g.target != null && b.price <= g.target) tags.push('<em class="wi-tag tgt">Target</em>');
+    }
+    if (g.off) tags.push('<em class="wi-tag">Off list</em>');
+    if (g.links.length > 1) tags.push('<em class="wi-tag">' + g.links.length + ' stores</em>');
+    const sub = [];
+    if (g.low != null) sub.push('lowest ' + wiMoney(g.low, cur));
+    if (g.typical != null && b && Math.abs(g.typical - b.price) > 0.5) sub.push('usually ' + wiMoney(g.typical, cur));
+    if (g.target != null) sub.push('target ' + wiMoney(g.target, cur));
+    if (b && g.links.length > 1) sub.push('best at ' + b.store);
+    let h = '<div class="wi-item' + (open ? ' open' : '') + '"><button type="button" class="wi-row" data-wiopen="' + esc(g.item) + '">' +
+      (g.img ? '<img class="wi-img" src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="wi-img"></span>') +
+      '<span class="wi-what"><b>' + esc(g.name) + '</b><small>' + tags.join('') + esc(sub.join(' · ')) + '</small></span>' + wiSpark(g.links, 90, 26) +
+      '<span class="wi-price">' + (b ? esc(wiMoney(b.price, cur)) : '–') + '</span></button>';
+    if (open) h += wiDetailHtml(g);
+    return h + '</div>';
+  }
+  function wiDetailHtml(g) {
+    const m = g.meta, cur = g.cur, hs = g.links.map(l => wi().hist.get(l.id) || []);
+    const st = WI.stats([].concat(...hs).sort((a, b) => a.at - b.at));
+    let h = '<div class="wi-detail" data-wiitem="' + esc(g.item) + '">' + wiChart(g);
+    h += '<div class="pcards wi-stats">' + [['Lowest seen', st.low, st.lowAt ? wiDate(st.lowAt) : ''], ['Lowest, 30 days', st.low30, ''], ['Lowest, 90 days', st.low90, ''], ['Usual price', st.typical, st.since ? 'since ' + wiDate(st.since) : '']].map(([k, v, e]) => '<div class="pcard"><small>' + k + '</small><b>' + esc(wiMoney(v, cur)) + '</b><em>' + esc(e) + '</em></div>').join('') + '</div>';
+    h += '<div class="wi-links">' + g.links.map(l => {
+      const lm = l.meta || {};
+      return '<div class="wi-link"><span class="wi-store">' + esc(l.store || '') + (lm.src === 'list' ? ' <small>wishlist</small>' : '') + '</span><span class="wi-lp">' + (l.price != null && l.in_stock !== false ? esc(wiMoney(l.price, l.currency || cur)) : 'Unavailable') + '<small>' + (l.err ? '<span class="wi-warn">' + esc(l.err) + '</span> · ' : '') + 'checked ' + esc(wiAgo(l.checked_at ? Date.parse(l.checked_at) : 0)) + '</small></span>' +
+        '<a class="chipbtn" href="' + esc(l.url) + '" target="_blank" rel="noopener">Open</a>' + (g.links.length > 1 ? '<button type="button" class="chipbtn" data-wisplit="' + esc(l.id) + '" title="Make this its own item">Split</button>' : '') +
+        (lm.src === 'manual' ? '<button type="button" class="chipbtn" data-wirm="' + esc(l.id) + '">Remove</button>' : '') + '</div>';
+    }).join('') + '<div class="sp-addrow"><input class="ctl wi-morelink" placeholder="Same thing at another store? Paste its link" autocomplete="off" inputmode="url"><button type="button" class="chipbtn" data-wiaddlink="1">' + I.plus + 'Add store</button></div></div>';
+    h += '<div class="wi-fields"><label class="field"><span class="field-label">Tell me when it’s at or under (' + esc(cur) + ')</span><input class="ctl" type="number" inputmode="decimal" min="0" step="0.01" data-wif="target" value="' + (m.target != null ? esc(m.target) : '') + '" placeholder="e.g. ' + (g.low != null ? Math.floor(g.low) : 100) + '"></label>' +
+      '<label class="field"><span class="field-label">Discount codes</span><input class="ctl" data-wif="codes" value="' + esc((m.codes || []).join(', ')) + '" placeholder="SAVE10, WELCOME15"></label>' +
+      '<label class="field"><span class="field-label">Name in Tally</span><input class="ctl" data-wif="name" value="' + esc(m.name || '') + '" placeholder="' + esc(g.head.name || '') + '"></label>' +
+      '<label class="field wi-notes"><span class="field-label">Notes</span><textarea class="ctl" rows="2" data-wif="notes" placeholder="Size, color, which model…">' + esc(m.notes || '') + '</textarea></label></div>';
+    const others = wiGroups().filter(x => x.item !== g.item && !x.hidden).sort((a, b) => a.name.localeCompare(b.name));
+    h += '<div class="row-btns wi-acts"><select class="ctl" data-wimerge="1"><option value="">Group with…</option>' + others.map(x => '<option value="' + esc(x.item) + '">' + esc(x.name.slice(0, 70)) + '</option>').join('') + '</select>' +
+      '<button type="button" class="chipbtn" data-wihide="1">' + (g.hidden ? 'Show again' : 'Hide') + '</button>' + (g.links.every(l => (l.meta || {}).src === 'manual') ? '<button type="button" class="chipbtn danger" data-wirmall="1">Delete</button>' : '') + '</div>';
+    if (g.links.some(l => (l.meta || {}).src === 'list')) h += '<p class="hint">From your Amazon wishlist: remove it there to drop it from Tally, or Hide it here.</p>';
+    return h + '</div>';
+  }
+  function wiSettingsHtml(cfg) {
+    const t = cfg.telegram || {}, r = Object.assign({}, WI.RULES, cfg.rules), sc = cfg.storeCodes || {};
+    return '<div class="iv-card wi-settings">' +
+      '<label class="field"><span class="field-label">Amazon wishlists to follow (one link per line; the list must be Public or Shared)</span><textarea class="ctl" rows="2" id="wiLists">' + esc((cfg.lists || []).join('\n')) + '</textarea></label>' +
+      '<div class="wi-two"><label class="field"><span class="field-label">Telegram bot token</span><input class="ctl" type="password" id="wiTgTok" value="' + esc(t.token || '') + '" autocomplete="off" placeholder="from @BotFather"></label>' +
+      '<label class="field"><span class="field-label">Telegram chat ID</span><input class="ctl" id="wiTgChat" value="' + esc(t.chat || '') + '" inputmode="numeric"></label></div>' +
+      '<div class="wi-two"><label class="field"><span class="field-label">Alert when the price drops at least (%)</span><input class="ctl" type="number" min="0" step="0.5" id="wiMinPct" value="' + r.minPct + '"></label>' +
+      '<label class="field"><span class="field-label">…and at least (AED)</span><input class="ctl" type="number" min="0" step="1" id="wiMinAmt" value="' + r.minAmt + '"></label></div>' +
+      '<p class="hint" style="margin-top:-4px">You’re also told when something beats its lowest price, reaches your target, or comes back in stock. A price that bounces up and down is only reported again if it goes lower.</p>' +
+      '<label class="field"><span class="field-label">Store-wide discount codes (one per line: store code note)</span><textarea class="ctl" rows="2" id="wiStoreCodes" placeholder="noon.com SAVE10 10% off electronics">' + esc(Object.entries(sc).map(([s, cs]) => cs.map(c => s + ' ' + c).join('\n')).filter(Boolean).join('\n')) + '</textarea></label>' +
+      '<div class="row-btns"><button type="button" class="chipbtn solid" data-wisave="1">Save settings</button><button type="button" class="chipbtn" data-witest="1">Send a test alert</button>' +
+      '<label class="chipbtn">Import old price watcher history<input type="file" id="wiImport" accept=".json,application/json" hidden></label></div>' +
+      '<p class="hint">Checks run every hour from the Tally Windows app on ' + (cfg.runner && cfg.runner.dev === wiDev ? 'this computer' : 'your computer') + '. Keep it running (it sits in the tray).' + (cfg.runner && cfg.runner.dev !== wiDev && DESK ? ' Another computer is doing the checks; this one takes over if that one stops for 3 hours.' : '') + '</p></div>';
+  }
+
+  /* ---- Adding things ---- */
+  async function wiAddUrl(raw, toItem) {
+    const w = wi(), url = WI.cleanUrl(raw);
+    if (!url) { toast('That doesn’t look like a web link'); return; }
+    if (WI.isAmazonList(raw)) {
+      const lists = (w.cfg.lists || []).slice(); const clean = raw.trim();
+      if (!lists.includes(clean)) lists.push(clean);
+      await wiCfgSave({ lists }); toast('Following that Amazon wishlist. Its items appear after the next check.'); renderMain();
+      if (DESK) wiRun(true);
+      return;
+    }
+    const id = WI.linkKey(url);
+    if (w.links.some(l => l.id === id)) { toast('Already on your Wishlist'); const l = w.links.find(x => x.id === id); w.open = l.item; renderMain(); return; }
+    const l = { id, item: toItem || id, url, store: WI.storeOf(url), name: null, img: null, currency: null, price: null, in_stock: null, checked_at: null, low: null, low_at: null, err: null, meta: { src: 'manual' } };
+    w.links.push(l);
+    try { await wiSaveLinks([l]); } catch (e) { toast('Couldn’t save it: ' + (e.message || e)); return; }
+    w.open = l.item; renderMain();
+    if (DESK) { toast('Added. Reading its price…'); await wiCheckLinks([l], { alerts: false }); renderMain(); }
+    else toast('Added. Its price is read on the next hourly check from the Tally Windows app.');
+  }
+
+  /* ---- The check: run by the Tally Windows app, every hour ---- */
+  async function wiScan(url) {
+    try { return JSON.parse(await DESK.invoke('wish_scan', { url })); } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
+  }
+  const wiPause = ms => new Promise(r => setTimeout(r, ms));
+  // Turn one reading into history, link updates and maybe an alert
+  function wiApply(l, rd, now, out) {
+    const w = wi(), hist = w.hist.get(l.id) || [], rules = w.cfg.rules || {};
+    const clean = hist.filter(h => h.price != null && !h.suspect);
+    const prevGood = clean.length ? clean[clean.length - 1].price : null, st = WI.stats(hist);
+    const price = rd.price != null && rd.price > 0 ? Math.round(rd.price * 100) / 100 : null, inStock = price != null && rd.inStock !== false;
+    const suspect = price != null && WI.isSuspect(price, clean.map(h => h.price), rules);
+    const head = w.links.find(x => x.id === l.item) || l, hm = head.meta || {};
+    const a = WI.decide({ price, inStock, prev: prevGood, wasInStock: l.checked_at ? l.in_stock !== false : null, low: st.low, target: hm.target != null && hm.target !== '' ? +hm.target : null, suspect, lastAlert: (l.meta || {}).lastAlert, now, rules });
+    const last = hist[hist.length - 1];
+    if (WI.shouldStore(last, { price, inStock }, now)) {
+      const row = { at: now, price, inStock, suspect };
+      hist.push(row); w.hist.set(l.id, hist);
+      out.prices.push({ link: l.id, at: new Date(now).toISOString(), price, in_stock: inStock, suspect, src: rd.src || 'page' });
+    }
+    if (rd.name && !l.name) l.name = rd.name; else if (rd.name && (l.meta || {}).src === 'list') l.name = rd.name;
+    if (rd.img) l.img = rd.img;
+    if (rd.currency) l.currency = String(rd.currency).toUpperCase().slice(0, 3);
+    if (!l.currency) l.currency = /^amz:ae:/.test(l.id) ? 'AED' : null;
+    l.price = price; l.in_stock = inStock; l.checked_at = new Date(now).toISOString(); l.err = null;
+    if (price != null && !suspect && (l.low == null || price < l.low)) { l.low = price; l.low_at = new Date(now).toISOString(); }
+    l.meta = Object.assign({}, l.meta);
+    if (a) {
+      const codes = (hm.codes || []).concat((w.cfg.storeCodes || {})[l.store] || []);
+      out.alerts.push(WI.message(a, { name: hm.name || l.name, url: l.url, price, prev: prevGood, low: st.low, since: st.since, target: hm.target, currency: l.currency, codes }));
+      l.meta.lastAlert = { kind: a.kind, price, at: now };
+    }
+    out.links.push(l);
+  }
+  async function wiCheckLinks(ls, opt) {
+    const now0 = Date.now(), out = { links: [], prices: [], alerts: [] };
+    let ok = 0, fail = 0, blocked = 0;
+    for (let i = 0; i < ls.length; i++) {
+      const l = ls[i]; wi().prog = 'Checking ' + (i + 1) + ' of ' + ls.length + '…'; if (ui.view === 'wish') { const s = $('.wi-status'); if (s) s.textContent = wi().prog; }
+      if (i) await wiPause(3000 + Math.random() * 4000);
+      const r = await wiScan(l.url);
+      if (r.ok && r.kind === 'product' && (r.price != null || r.name)) { wiApply(l, { price: r.price, inStock: r.inStock, name: r.name, img: r.img, currency: r.currency, src: 'page' }, Date.now(), out); ok++; }
+      else { if (r.blocked) blocked++; fail++; l.err = r.blocked ? 'store asked for a robot check' : r.error === 'timeout' ? 'page took too long' : (r.error || 'couldn’t find a price'); l.checked_at = new Date().toISOString(); out.links.push(l); }
+    }
+    await wiFlush(out, opt);
+    return { ok, fail, blocked, alerts: out.alerts.length, ms: Date.now() - now0 };
+  }
+  async function wiFlush(out, opt) {
+    if (out.links.length) await wiSaveLinks(out.links);
+    if (out.prices.length) await wiAddPrices(out.prices);
+    if (!opt || opt.alerts !== false) for (const t of out.alerts) { try { await wiTelegram(t); } catch (e) { } await wiPause(400); }
+  }
+  async function wiRun(manual) {
+    const w = wi(); if (!DESK || w.running || !sync.client || !sync.user) return;
+    w.running = true; w.prog = 'Checking prices…'; if (ui.view === 'wish') renderMain();
+    const now = Date.now(); let ok = 0, fail = 0, blocked = 0, alerts = 0;
+    try {
+      await wiLoad(); if (w.err) throw new Error(w.err);
+      await wiCfgSave({ runner: { dev: wiDev, at: now } });
+      const out = { links: [], prices: [], alerts: [] }, recheck = [];
+      for (const listUrl of (w.cfg.lists || [])) {
+        w.prog = 'Reading your Amazon wishlist…'; if (ui.view === 'wish') { const s = $('.wi-status'); if (s) s.textContent = w.prog; }
+        const r = await wiScan(listUrl);
+        if (!r.ok || !r.items) { if (r.blocked) blocked++; fail++; continue; }
+        const dom = WI.amazonDomain(listUrl) || 'ae', host = new URL(WI.parseUrl(listUrl).href).hostname, seen = new Set();
+        for (const it of r.items) {
+          const id = 'amz:' + dom + ':' + it.asin; seen.add(id);
+          let l = w.links.find(x => x.id === id);
+          if (!l) { l = { id, item: id, url: 'https://' + host + '/dp/' + it.asin, store: host.replace(/^www\./, ''), name: it.name, img: it.img, currency: 'AED', price: null, in_stock: null, checked_at: null, low: null, low_at: null, err: null, meta: { src: 'list' } }; w.links.push(l); }
+          l.meta = Object.assign({}, l.meta, { off: false, src: (l.meta || {}).src === 'manual' ? 'manual' : 'list' });
+          const clean = (w.hist.get(id) || []).filter(h => h.price != null && !h.suspect).map(h => h.price);
+          if (it.price != null && WI.isSuspect(it.price, clean, w.cfg.rules) && recheck.length < 6) { recheck.push(l); continue; }
+          wiApply(l, { price: it.price, inStock: it.price != null, name: it.name, img: it.img, currency: 'AED', src: 'list' }, now, out); ok++;
+        }
+        // Items that left the Amazon list: kept (with their history), marked "off the list"
+        const known = w.links.filter(l => (l.meta || {}).src === 'list' && l.id.startsWith('amz:' + dom + ':') && !(l.meta || {}).off).length;
+        if (r.endOfList || r.items.length >= known * 0.8) w.links.filter(l => (l.meta || {}).src === 'list' && l.id.startsWith('amz:' + dom + ':') && !seen.has(l.id) && !(l.meta || {}).off).forEach(l => { l.meta = Object.assign({}, l.meta, { off: true }); out.links.push(l); });
+      }
+      await wiFlush(out); alerts += out.alerts.length;
+      // Wishlist prices that look far too low get a second look on the product page
+      const manual = w.links.filter(l => (l.meta || {}).src === 'manual' && !(((w.links.find(x => x.id === l.item) || l).meta || {}).hidden));
+      const r2 = await wiCheckLinks(recheck.concat(manual));
+      ok += r2.ok; fail += r2.fail; blocked += r2.blocked; alerts += r2.alerts;
+      await wiCfgSave({ lastRun: { at: now, ok, fail, blocked, alerts, ms: Date.now() - now, manual: !!manual }, runner: { dev: wiDev, at: Date.now() } });
+    } catch (e) {
+      try { await wiCfgSave({ lastRun: Object.assign({}, w.cfg.lastRun, { error: String(e.message || e).slice(0, 200), errAt: now }) }); } catch (x) { }
+      if (manual) toast('The check stopped: ' + (e.message || e));
+    }
+    w.running = false; w.prog = '';
+    if (ui.view === 'wish') renderMain();
+  }
+  // Every 5 minutes: is a check due, and is this the computer that does them?
+  async function wiTick() {
+    if (!DESK || !WI_ON || !sync.client || !sync.user || wi().running) return;
+    try {
+      const { data, error } = await sync.client.from('wish_config').select('data').maybeSingle();
+      if (error) return;
+      const cfg = (data && data.data) || {};
+      const run = cfg.lastRun || {}, rn = cfg.runner || {};
+      if (rn.dev && rn.dev !== wiDev && Date.now() - (rn.at || 0) < 3 * WI_HOUR) return; // another computer is on it
+      if (Date.now() - (run.at || 0) < WI_HOUR - 4 * 60000) return;
+      wiRun(false);
+    } catch (e) { }
+  }
+
+  /* ---- Import the old price watcher (C:\AmazonPriceWatcher) ---- */
+  async function wiImport(file) {
+    let data; try { data = JSON.parse(await file.text()); } catch (e) { toast('That isn’t the history file'); return; }
+    if (!data || !Array.isArray(data.readings)) { toast('That isn’t the history file'); return; }
+    const w = wi(), r = WI.fromV1(data);
+    const keep = new Map(w.links.map(l => [l.id, l]));
+    const links = r.links.map(l => keep.has(l.id) ? Object.assign({}, keep.get(l.id), { low: keep.get(l.id).low != null ? Math.min(keep.get(l.id).low, l.low) : l.low }) : l);
+    try {
+      toast('Importing ' + r.prices.length + ' prices for ' + r.links.length + ' items…');
+      await wiUpsert(links); await wiAddPrices(r.prices);
+      const patch = {};
+      if (data.list && !(w.cfg.lists || []).includes(data.list)) patch.lists = (w.cfg.lists || []).concat(data.list);
+      if (data.telegram && data.telegram.token && !(w.cfg.telegram || {}).token) patch.telegram = data.telegram;
+      if (Object.keys(patch).length) await wiCfgSave(patch);
+      await wiLoad(); renderMain();
+      toast('Imported ' + r.links.length + ' items and ' + r.prices.length + ' prices' + (patch.telegram ? ', plus your Telegram bot' : '') + '.');
+    } catch (e) { toast('Import stopped: ' + (e.message || e)); }
+  }
+
+  /* ---- Page events ---- */
+  function bindWish() {
+    const c = $('#content');
+    const group = id => wiGroups().find(g => g.item === id);
+    const save = async ls => { try { await wiSaveLinks(ls); } catch (e) { toast('Couldn’t save: ' + (e.message || e)); } };
+    c.addEventListener('click', async e => {
+      if (ui.view !== 'wish') return;
+      const w = wi(), t = e.target;
+      if (t.closest('[data-wireload]')) { w.err = ''; w.loaded = false; renderMain(); return; }
+      if (t.closest('[data-wirun]')) { wiRun(true); return; }
+      const pn = t.closest('[data-wipanel]'); if (pn) { w.panel = w.panel === pn.dataset.wipanel ? null : pn.dataset.wipanel; renderMain(); return; }
+      if (t.closest('[data-wiadd]')) { const f = $('#wiUrl'); const v = f.value; f.value = ''; wiAddUrl(v); return; }
+      const fl = t.closest('[data-wifilter]'); if (fl) { w.filter = fl.dataset.wifilter; w.open = null; renderMain(); return; }
+      const op = t.closest('[data-wiopen]'); if (op) { w.open = w.open === op.dataset.wiopen ? null : op.dataset.wiopen; renderMain(); return; }
+      const gp = t.closest('[data-wigroup]'); if (gp) { const ids = gp.dataset.wigroup.split('|'), head = ids[0], ls = w.links.filter(l => ids.includes(l.item)); ls.forEach(l => { l.item = head; }); await save(ls); renderMain(); toast('Grouped'); return; }
+      const no = t.closest('[data-wino]'); if (no) { await wiCfgSave({ groupsNo: (w.cfg.groupsNo || []).concat(no.dataset.wino) }); renderMain(); return; }
+      const sp = t.closest('[data-wisplit]'); if (sp) {
+        const l = w.links.find(x => x.id === sp.dataset.wisplit); if (!l) return;
+        const old = l.item, rest = w.links.filter(x => x.item === old && x.id !== l.id), ch = [l];
+        if (old === l.id && rest.length) { // the group's details (target, notes, codes, name) move to the next link
+          const nh = rest[0], keep = ['target', 'notes', 'codes', 'name', 'hidden'];
+          nh.meta = Object.assign({}, nh.meta); keep.forEach(k => { if (l.meta && l.meta[k] != null) nh.meta[k] = l.meta[k]; });
+          rest.forEach(x => { x.item = nh.id; ch.push(x); });
+        }
+        l.item = l.id; await save(ch); renderMain(); return;
+      }
+      const rm = t.closest('[data-wirm]'); if (rm) { const id = rm.dataset.wirm; if (!confirm('Remove this store link and its price history?')) return; await sync.client.from('wish_prices').delete().eq('link', id); await sync.client.from('wish_links').delete().eq('id', id); w.links = w.links.filter(l => l.id !== id); w.hist.delete(id); renderMain(); return; }
+      const det = t.closest('[data-wiitem]'), g = det && group(det.dataset.wiitem);
+      if (g && t.closest('[data-wirmall]')) { if (!confirm('Delete this item and its price history?')) return; for (const l of g.links) { await sync.client.from('wish_prices').delete().eq('link', l.id); await sync.client.from('wish_links').delete().eq('id', l.id); w.hist.delete(l.id); } w.links = w.links.filter(l => l.item !== g.item); w.open = null; renderMain(); return; }
+      if (g && t.closest('[data-wihide]')) { g.head.meta = Object.assign({}, g.head.meta, { hidden: !g.hidden }); await save([g.head]); w.open = null; renderMain(); toast(g.hidden ? 'Showing it again' : 'Hidden (see the Hidden filter)'); return; }
+      if (g && t.closest('[data-wiaddlink]')) { const f = det.querySelector('.wi-morelink'); const v = f.value; f.value = ''; wiAddUrl(v, g.item); return; }
+      if (t.closest('[data-wicleanup]')) { const old = wiGroups().filter(x => !x.hidden && !x.best && x.links.every(l => { const h = w.hist.get(l.id) || []; const lastOk = h.filter(p => p.price != null).pop(); return !lastOk || Date.now() - lastOk.at > 30 * WI.DAY; })); old.forEach(x => { x.head.meta = Object.assign({}, x.head.meta, { hidden: true }); }); await save(old.map(x => x.head)); renderMain(); toast('Hid ' + old.length + ' item' + (old.length === 1 ? '' : 's')); return; }
+      if (t.closest('[data-wisave]')) {
+        const lists = $('#wiLists').value.split(/\s+/).map(x => x.trim()).filter(Boolean);
+        const storeCodes = {}; $('#wiStoreCodes').value.split('\n').map(x => x.trim()).filter(Boolean).forEach(line => { const [s, ...rest] = line.split(/\s+/); const st = WI.storeOf(s) || s.toLowerCase(); if (rest.length) (storeCodes[st] = storeCodes[st] || []).push(rest.join(' ')); });
+        try { await wiCfgSave({ lists, telegram: { token: $('#wiTgTok').value.trim(), chat: $('#wiTgChat').value.trim() }, rules: { minPct: Math.max(0, +$('#wiMinPct').value || 0), minAmt: Math.max(0, +$('#wiMinAmt').value || 0) }, storeCodes }); toast('Saved'); w.panel = null; renderMain(); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); }
+        return;
+      }
+      if (t.closest('[data-witest]')) { try { const sent = await wiTelegram('Tally Wishlist: test alert. Price alerts will arrive here.'); toast(sent ? 'Sent. Check Telegram.' : 'Add the bot token and chat ID first, then Save.'); } catch (err) { toast('Couldn’t send: ' + (err.message || err)); } return; }
+    });
+    c.addEventListener('change', async e => {
+      if (ui.view !== 'wish') return;
+      const w = wi(), t = e.target;
+      if (t.id === 'wiSort') { w.sort = t.value; renderMain(); return; }
+      if (t.id === 'wiImport' && t.files[0]) { wiImport(t.files[0]); t.value = ''; return; }
+      const det = t.closest('[data-wiitem]'), g = det && wiGroups().find(x => x.item === det.dataset.wiitem); if (!g) return;
+      if (t.dataset.wimerge && t.value) { const into = t.value, ls = w.links.filter(l => l.item === g.item); ls.forEach(l => { l.item = into; }); try { await wiSaveLinks(ls); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); } w.open = into; renderMain(); toast('Grouped'); return; }
+      const f = t.dataset.wif; if (!f) return;
+      const m = Object.assign({}, g.head.meta);
+      if (f === 'target') { const v = parseFloat(t.value); if (isFinite(v) && v > 0) m.target = v; else delete m.target; }
+      else if (f === 'codes') m.codes = t.value.split(/[,\s]+/).map(x => x.trim()).filter(Boolean);
+      else if (f === 'name') { if (t.value.trim()) m.name = t.value.trim(); else delete m.name; }
+      else if (f === 'notes') m.notes = t.value;
+      g.head.meta = m;
+      try { await wiSaveLinks([g.head]); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); return; }
+      if (f !== 'notes') renderMain();
+    });
+    c.addEventListener('keydown', e => { if (ui.view === 'wish' && e.key === 'Enter' && (e.target.id === 'wiUrl' || e.target.classList.contains('wi-morelink'))) { e.preventDefault(); (e.target.id === 'wiUrl' ? $('[data-wiadd]') : e.target.closest('.wi-detail').querySelector('[data-wiaddlink]')).click(); } });
+    // The Windows app checks prices every hour (only one computer does it; see wiTick)
+    if (DESK) { setTimeout(wiTick, 90000); setInterval(wiTick, 5 * 60000); }
+  }
+
   /* ---------- ONI: Oxygen Not Included ranch planner (personal; original site only, api/_cfg.js features 'oni') ----------
      Pick critters and how many; it works out what they eat and make per cycle, and the chain around them.
      Click any box (or look anything up) to see every way to get it and what it turns into, worked out for the amount you need;
@@ -9695,7 +10147,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (ONI_ON) bindOni(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (ONI_ON) bindOni(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }
