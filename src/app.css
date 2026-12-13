@@ -1947,3 +1947,15 @@ span.wi-img { background: var(--hover); }
 .mg-page { display: grid; grid-template-columns: 22px 1fr auto auto 130px; gap: 6px; align-items: center; padding: 3px 0 3px 4px; font-size: 13.5px; }
 .mg-page select.ctl { padding: 4px 6px; font-size: 12.5px; }
 .mg .iconbtn[disabled] { opacity: .3; }
+
+/* Wishlist deals in My Day */
+.wi-md { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
+.wi-mdrow { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 7px 12px; text-align: left; }
+.wi-mdrow + .wi-mdrow { border-top: 1px solid var(--line); }
+.wi-mdrow:hover { background: var(--hover); }
+.wi-mdrow img, .wi-mdrow > span:first-child { width: 34px; height: 34px; object-fit: contain; border-radius: 5px; background: #fff; }
+.wi-mdname { min-width: 0; display: grid; overflow: hidden; } .wi-mdname { white-space: nowrap; text-overflow: ellipsis; }
+.wi-mdname small { color: var(--muted); font-size: 12px; }
+.wi-mdrow b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.wi-mdmore { display: block; padding: 7px 12px; }
+.wi-mdacts { margin-left: auto; display: inline-flex; gap: 10px; } .wi-mdacts .sect-act { margin-left: 0; }
