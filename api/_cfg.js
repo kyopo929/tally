@@ -15,10 +15,9 @@ function holidaysFor(req) {
 // (like PAY_ON / SP_ON / KO_ON in src/app.js), so copies never show it.
 // 'texts': the Texts page under More. 'nopopups': reminders never pop up inside Tally and computers get no notifications; they're seen in My Day. The Android app still shows them as phone notifications (switch in Settings).
 // 'insurance': staff health insurance tracker under More.
-// 'oni': Oxygen Not Included ranch planner under More (signed in only).
 // 'invest': Investments under More (Schwab positions read from its CSV export; signed in only).
 // 'wishlist': Wishlist under More (prices checked hourly by the Tally Windows app; Supabase tables from supabase/wish.sql; signed in only).
-const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'oni', 'invest', 'wishlist'];
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'invest', 'wishlist'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();
