@@ -1205,15 +1205,19 @@
       if (!d || e.pointerId !== d.pid) return;
       if (!d.on) { if (Math.abs(e.clientY - d.y) > 6) { if (d.touch) { clearTimeout(d.t); d = null; return; } begin(); } else return; }
       e.preventDefault();
-      const box = d.it.parentElement, sibs = [...box.children].filter(x => x !== d.it);
+      const under = document.elementFromPoint(e.clientX, e.clientY), over = under && under.closest('.nav-sub');
+      const box = over || d.it.parentElement, sibs = [...box.children].filter(x => x !== d.it && x.classList.contains('nav-item'));
       const after = sibs.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
       if (after) box.insertBefore(d.it, after); else box.appendChild(d.it);
     });
     const end = e => {
       if (!d) return; clearTimeout(d.t);
       if (d.on) {
-        const order = [...side.querySelectorAll('.nav-sub > .nav-item')].map(x => x.dataset.view).filter(Boolean);
-        const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { moreOrder: order }); save();
+        // Each group's pages in their new order; pages not shown (pinned, switched off) keep their place at the end
+        const gs = moreGroups(), shown = new Set();
+        side.querySelectorAll('.nav-sub[data-gi]').forEach(box => { const gi = +box.dataset.gi, vs = [...box.querySelectorAll('.nav-item')].map(x => x.dataset.view).filter(Boolean); vs.forEach(v => shown.add(v)); if (gs[gi]) gs[gi][1] = vs; });
+        moreGroups().forEach(([, vs], gi) => vs.forEach(v => { if (!shown.has(v) && gs[gi]) gs[gi][1].push(v); }));
+        const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { moreGroups: gs }); save();
         d.it.classList.remove('nav-dragging'); eat = true; setTimeout(() => { eat = false; }, 300); renderSide();
       }
       d = null;
@@ -1221,12 +1225,54 @@
     side.addEventListener('pointerup', end); side.addEventListener('pointercancel', end);
     side.addEventListener('click', e => { if (eat && e.target.closest('.nav-sub')) { e.stopPropagation(); e.preventDefault(); eat = false; } }, true);
     side.addEventListener('contextmenu', e => { if (e.target.closest('.nav-sub')) e.preventDefault(); });
-    side.addEventListener('click', e => { const p = e.target.closest('[data-pin]'); if (p) { e.stopPropagation(); e.preventDefault(); togglePin(p.dataset.pin); } }, true);
+    side.addEventListener('click', e => { if (e.target.closest('[data-moregroups]')) { e.stopPropagation(); e.preventDefault(); openMoreGroups(); return; } const p = e.target.closest('[data-pin]'); if (p) { e.stopPropagation(); e.preventDefault(); togglePin(p.dataset.pin); } }, true);
     side.addEventListener('pointerdown', e => { if (e.target.closest('[data-pin]')) e.stopPropagation(); }, true);
   }
   const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
-  // More, in groups (a page not listed here goes under the last group)
-  const MORE_GROUPS = [['Money', ['payments', 'spend', 'invest', 'insure', 'wish']], ['Personal', ['texts', 'korean']]];
+  // More, in your groups (Settings → More groups…, or drag a page between groups). Kept in the synced 'appcfg' item.
+  const MORE_DEF = [['Work', ['payments', 'insure']], ['Personal', ['invest', 'wish', 'spend', 'texts']], ['Learning', ['korean']]];
+  function moreGroups() {
+    const g = ((appCfgItem() || {}).cfg || {}).moreGroups;
+    const gs = (Array.isArray(g) && g.length ? g : MORE_DEF).map(([n, vs]) => [String(n || 'Group'), (vs || []).filter(v => MOD_VIEWS.includes(v))]);
+    const seen = new Set(); gs.forEach(x => { x[1] = x[1].filter(v => !seen.has(v) && seen.add(v)); });
+    MOD_VIEWS.forEach(v => { if (!seen.has(v)) gs[gs.length - 1][1].push(v); }); // pages added to Tally later
+    return gs;
+  }
+  // Settings → More groups: rename, add, remove and order groups, and move pages between them
+  function openMoreGroups() {
+    const el = $('#sheet'); let gs = moreGroups();
+    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish'] : [], KO_ON ? ['korean'] : []));
+    const draw = () => {
+      el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="sheet-head"><h2 id="mgTitle">More groups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body mg">' +
+        '<p class="hint" style="margin-top:0">Name your groups and put pages where you want them. You can also drag pages between groups in the sidebar.</p>' +
+        gs.map(([name, vs], gi) => '<div class="mg-grp"><div class="mg-head"><input class="ctl" data-mgname="' + gi + '" value="' + esc(name) + '" aria-label="Group name">' +
+          '<button type="button" class="iconbtn" data-mgup="' + gi + '" title="Move group up"' + (gi ? '' : ' disabled') + '>↑</button><button type="button" class="iconbtn" data-mgdown="' + gi + '" title="Move group down"' + (gi < gs.length - 1 ? '' : ' disabled') + '>↓</button>' +
+          (gs.length > 1 ? '<button type="button" class="iconbtn" data-mgdel="' + gi + '" title="Remove group (its pages move to the one above)">' + I.trash + '</button>' : '') + '</div>' +
+          (vs.filter(v => avail.has(v)).map(v => { const i = vs.indexOf(v); return '<div class="mg-page"><span class="' + VIEWS[v].cls + '">' + VIEWS[v].icon + '</span><span>' + esc(VIEWS[v].title) + '</span>' +
+            '<button type="button" class="iconbtn" data-pgup="' + gi + ':' + i + '" title="Up"' + (i ? '' : ' disabled') + '>↑</button><button type="button" class="iconbtn" data-pgdown="' + gi + ':' + i + '" title="Down"' + (i < vs.length - 1 ? '' : ' disabled') + '>↓</button>' +
+            '<select class="ctl" data-pgmove="' + gi + ':' + i + '" aria-label="Move to group">' + gs.map(([n], gj) => '<option value="' + gj + '"' + (gj === gi ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></div>'; }).join('') || '<p class="hint">No pages yet. Move one here with the menu next to a page.</p>') + '</div>').join('') +
+        '<div class="row-btns"><button type="button" class="chipbtn" data-mgadd="1">' + I.plus + 'Add a group</button><span class="spacer"></span><button type="button" class="chipbtn" data-mgreset="1">Back to the starting groups</button><button type="button" class="chipbtn solid" data-close="1">Done</button></div></div></div>';
+      el.hidden = false;
+    };
+    const commit = () => { setMoreGroups(gs); gs = moreGroups(); draw(); };
+    el.onclick = e => {
+      const b = e.target.closest('button'); if (!b || b.disabled) return;
+      const d = b.dataset, swap = (a, i, j) => { const t = a[i]; a[i] = a[j]; a[j] = t; };
+      if (d.mgup) { swap(gs, +d.mgup, +d.mgup - 1); commit(); }
+      else if (d.mgdown) { swap(gs, +d.mgdown, +d.mgdown + 1); commit(); }
+      else if (d.mgdel) { const gi = +d.mgdel, to = gi ? gi - 1 : 1; gs[to][1] = gs[to][1].concat(gs[gi][1]); gs.splice(gi, 1); commit(); }
+      else if (d.pgup || d.pgdown) { const [gi, i] = (d.pgup || d.pgdown).split(':').map(Number), a = gs[gi][1], j = d.pgup ? i - 1 : i + 1; if (j >= 0 && j < a.length) { swap(a, i, j); commit(); } }
+      else if (d.mgadd) { const n = prompt('Name for the new group:'); if (n && n.trim()) { gs.push([n.trim().slice(0, 30), []]); commit(); } }
+      else if (d.mgreset) { if (confirm('Go back to Work, Personal and Learning?')) { gs = JSON.parse(JSON.stringify(MORE_DEF)); commit(); } }
+    };
+    el.onchange = e => {
+      const t = e.target;
+      if (t.dataset.mgname != null) { const n = t.value.trim(); if (n) { gs[+t.dataset.mgname][0] = n.slice(0, 30); setMoreGroups(gs); } }
+      else if (t.dataset.pgmove) { const [gi, i] = t.dataset.pgmove.split(':').map(Number), to = +t.value, v = gs[gi][1][i]; gs[gi][1].splice(i, 1); gs[to][1].push(v); commit(); }
+    };
+    draw();
+  }
+  function setMoreGroups(gs) { const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { moreGroups: gs }); save(); renderSide(); }
   const morePinned = () => ((appCfgItem() || {}).cfg || {}).pinned || [];
   function togglePin(v) {
     const it = appCfgItem(true), p = morePinned().slice(), i = p.indexOf(v);
@@ -1252,9 +1298,9 @@
     if (more.length) {
       const openMore = moreOpen() || (!gSearch() && more.includes(ui.view));
       h += '<button type="button" class="nav-item quiet nav-more" data-moretoggle="1" aria-expanded="' + openMore + '"><span class="ico-all">' + I.dots + '</span><span class="label">More</span><span class="more-chev">' + I.chev + '</span></button>';
-      if (openMore) MORE_GROUPS.forEach(([name, vs]) => {
-        const xs = moreSorted(vs.filter(v => more.includes(v)));
-        if (xs.length) h += '<div class="nav-grp">' + name + '</div><div class="nav-sub" title="Drag to reorder">' + xs.map(v => navBtn(v, 'off')).join('') + '</div>';
+      if (openMore) moreGroups().forEach(([name, vs], gi) => {
+        const xs = vs.filter(v => more.includes(v));
+        h += '<div class="nav-grp">' + esc(name) + (gi === 0 ? '<span class="nav-grpedit" role="button" tabindex="0" data-moregroups="1" title="Rename, add or rearrange groups">Edit</span>' : '') + '</div><div class="nav-sub' + (xs.length ? '' : ' nav-empty') + '" data-gi="' + gi + '" title="Drag pages to reorder or move them between groups">' + (xs.length ? xs.map(v => navBtn(v, 'off')).join('') : '<span class="nav-emptyhint">Drag a page here</span>') + '</div>';
       });
     }
     const listRow = (l) => {
@@ -2129,7 +2175,7 @@
         '<button type="button" data-mact="feed">' + I.cal + 'Show tasks in Outlook or Google\u2026</button>' +
         '<button type="button" data-mact="outlook">' + I.cal + (olOn() ? 'Outlook meetings: shown\u2026' : 'Show my Outlook meetings\u2026') + '</button>' +
         '<button type="button" data-mact="icsimport">' + I.cal + 'Import a calendar file (.ics)\u2026</button>' +
-        (newsHost() && !isPhone() ? '<button type="button" data-mact="sidebar">' + I.menu + 'Sidebar boxes (weather, stocks, clocks, news)\u2026</button>' : '') + '<button type="button" data-mact="pages">' + I.menu + 'Pages & swiping\u2026</button><button type="button" data-mact="backups">' + I.restore + 'Backups\u2026</button><button type="button" data-mact="restore">' + I.inbox + 'Restore from a backup\u2026</button>';
+        (newsHost() && !isPhone() ? '<button type="button" data-mact="sidebar">' + I.menu + 'Sidebar boxes (weather, stocks, clocks, news)\u2026</button>' : '') + '<button type="button" data-mact="pages">' + I.menu + 'Pages & swiping\u2026</button><button type="button" data-mact="moregroups">' + I.menu + 'More groups\u2026</button><button type="button" data-mact="backups">' + I.restore + 'Backups\u2026</button><button type="button" data-mact="restore">' + I.inbox + 'Restore from a backup\u2026</button>';
     } else if (type === 'task') {
       const t = taskById(id); if (!t) { ui.menu = null; el.hidden = true; return; }
       const md = t.myDay === todayISO();
@@ -9733,6 +9779,7 @@
       if (e.target.id === 'pgStart') { S.settings.startView = e.target.value; redraw(); }
     });
     $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="pages"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openPages(); } }, true);
+    $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="moregroups"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openMoreGroups(); } }, true);
   }
 
   // Typing a year into a date box: Chrome reports each digit as a whole date ("2" = year 0002), and saving that
