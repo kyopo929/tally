@@ -112,7 +112,7 @@ static SCAN_LOCK: Mutex<()> = Mutex::new(());
 /// internet connection), lets scan.js read the price(s), and returns what it found as JSON text.
 /// One page at a time; gives up after 90 seconds.
 #[tauri::command]
-async fn wish_scan(app: AppHandle, url: String, visible: Option<bool>) -> Result<String, String> {
+async fn wish_scan(app: AppHandle, url: String, visible: Option<bool>, script: Option<String>) -> Result<String, String> {
     let shown = visible.unwrap_or(false);
     let u = url.trim().to_string();
     let parsed: tauri::Url = u.parse().map_err(|_| "Not a web address".to_string())?;
@@ -124,7 +124,12 @@ async fn wish_scan(app: AppHandle, url: String, visible: Option<bool>) -> Result
         let (tx, rx) = mpsc::channel::<String>();
         let tx = Mutex::new(Some(tx));
         let label = format!("wishscan{}", SCAN_N.fetch_add(1, Ordering::Relaxed));
-        let init = format!("window.__TALLY_SCAN_AUTO = 1;\n{}", SCAN_JS);
+        // Tally passes the newest scanner from its website (so fixes don't need a reinstall); the built-in copy is the fallback
+        let body = match script {
+            Some(s) if s.len() > 500 && s.len() < 400_000 && s.contains("__tallyScan") => s,
+            _ => SCAN_JS.to_string(),
+        };
+        let init = format!("window.__TALLY_SCAN_AUTO = 1;\n{}", body);
         let w = WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(parsed))
             .title("Tally price check")
             // Normally hidden. Some stores treat a hidden page as a robot, so the Wishlist can ask for a real,

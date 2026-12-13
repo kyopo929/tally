@@ -5,3 +5,5 @@ for k,f in [('/*CSS*/','src/app.css'),('/*PARSER*/','src/parser.js'),('/*KOREAN*
 s=s.replace('/*BUILT*/', datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
 pathlib.Path('index.html').write_text(s)
 print(len(s))
+# The Windows app's Wishlist scanner, also served at /scan.js so it can use the newest one without a reinstall
+pathlib.Path('scan.js').write_text(pathlib.Path('desktop-app/src-tauri/src/scan.js').read_text())

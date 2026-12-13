@@ -35,11 +35,15 @@
       const price = /infinity/i.test(raw) ? null : num(raw);
       const img = li.querySelector('img');
       const prev = out.get(asin) || {};
+      // What Amazon itself says on the list: "Price dropped 23%" (since you added it), "Limited time deal"
+      const lt = (li.textContent || '').replace(/\s+/g, ' ');
+      const pd = lt.match(/price dropped\s+(\d{1,2})\s?%/i), deal = lt.match(/limited time deal|prime (?:big )?deal|lightning deal|deal of the day/i);
       out.set(asin, {
         asin,
         name: (t && (t.getAttribute('title') || txt(t))) || prev.name || null,
         price: price || prev.price || null,
-        img: (img && img.getAttribute('src')) || prev.img || null
+        img: (img && img.getAttribute('src')) || prev.img || null,
+        drop: pd ? +pd[1] : 0, promo: deal ? deal[0] : null
       });
     });
   }
@@ -158,13 +162,65 @@
     return { kind: 'product', store: location.hostname.replace(/^www\./, ''), name, price, currency, inStock: price ? inStock : false, img, how };
   }
 
+  /* ---------- Sale details: the usual price, the % off and the promo (e.g. "25% off · Black Friday") ---------- */
+  const PROMO = /(\d{1,2}\s?%\s?off|up to \d{1,2}\s?%|black friday|white friday|cyber monday|11\.11|singles'? day|ramadan|eid|national day|year[- ]end|end of season|clearance|flash sale|mega sale|boxing day|summer sale|winter sale|holiday sale|\bsale\b)/i;
+  function promoText() {
+    const sels = ['[class*="announcement"]', '[class*="promo"]', '[class*="banner"]', '[class*="badge"]', '[class*="sale"]', '[class*="discount"]', '[class*="label"]', 'header', 'marquee'];
+    const seen = new Set();
+    for (const sel of sels) for (const el of document.querySelectorAll(sel)) {
+      const t = txt(el); if (!t || t.length > 140 || seen.has(t)) continue; seen.add(t);
+      if (PROMO.test(t) && !/newsletter|sign up|subscribe|cookie|sale price|regular price/i.test(t)) return t.replace(/[\s→›»>·|-]+$/, '').slice(0, 90);
+    }
+    return null;
+  }
+  // Shopify stores: the product's own JSON has the usual ("compare at") price for each variant
+  async function shopify() {
+    if (!(window.Shopify || document.querySelector('meta[name="shopify-digital-wallet"], link[href*="cdn.shopify.com"], script[src*="cdn.shopify.com"]'))) return null;
+    const m = location.pathname.match(/\/products\/([^/?#]+)/); if (!m) return null;
+    try {
+      const r = await fetch(location.pathname.replace(/\/$/, '') + '.js', { credentials: 'include' }); if (!r.ok) return null;
+      const j = await r.json(), want = new URLSearchParams(location.search).get('variant');
+      const v = (j.variants || []).find(x => String(x.id) === want) || (j.variants || []).find(x => x.available) || (j.variants || [])[0];
+      if (!v) return null;
+      return { price: v.price / 100, orig: v.compare_at_price && v.compare_at_price > v.price ? v.compare_at_price / 100 : null, inStock: !!v.available, name: j.title + (v.title && v.title !== 'Default Title' ? ' – ' + v.title : '') };
+    } catch (e) { return null; }
+  }
+  // Anything else: a struck-through or "was/regular/compare" price near the main one that's higher than today's
+  function wasPrice(price) {
+    if (!price) return null;
+    const sels = ['s', 'del', 'strike', '[class*="compare"]', '[class*="was-price"]', '[class*="price--was"]', '[class*="old-price"]', '[class*="oldprice"]', '[class*="price-old"]', '[class*="regular-price"]', '[class*="price--regular"]', '[class*="original"]', '[class*="list-price"]', '[class*="strike"]', '[class*="crossed"]', '.a-text-price .a-offscreen', '.basisPrice .a-offscreen'];
+    let best = null;
+    for (const el of document.querySelectorAll(sels.join(','))) {
+      const v = num(txt(el)); if (!v || v <= price * 1.01 || v > price * 10) continue;
+      if (el.closest('[class*="related"], [class*="recommend"], [class*="upsell"], [id*="sims"], [class*="carousel"]')) continue;
+      if (!best || v < best) best = v; // the nearest "was" price, not some bundle total
+    }
+    return best;
+  }
+  async function saleBits(r) {
+    if (!r || r.kind !== 'product') return r;
+    if (!/amazon\./.test(location.hostname)) {
+      const sh = await shopify();
+      if (sh && sh.price) { r.price = sh.price; r.inStock = sh.inStock; if (sh.orig) r.orig = sh.orig; r.how = 'shopify'; }
+    } else {
+      const sp = txt(document.querySelector('#corePriceDisplay_desktop_feature_div .savingsPercentage, .savingsPercentage'));
+      const m = sp.match(/(\d{1,2})\s?%/); if (m && r.price) r.orig = r.orig || Math.round(r.price / (1 - m[1] / 100) * 100) / 100;
+      const deal = txt(document.querySelector('#dealBadge_feature_div, #dealBadgeSupportingText')); if (deal) r.promo = deal.slice(0, 60);
+    }
+    if (!r.orig) r.orig = wasPrice(r.price);
+    if (r.orig && r.price && r.orig > r.price) r.disc = Math.round((r.orig - r.price) / r.orig * 100);
+    if (!r.promo) r.promo = promoText();
+    if (r.promo && !(r.disc > 0) && !/\d\s?%/.test(r.promo)) r.promo = null; // a "Sale" menu link isn't news unless this item is discounted
+    return r;
+  }
+
   async function scan() {
     if (blocked(document)) return { ok: false, blocked: true, url: location.href, title: document.title, text: ((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').trim().slice(0, 300), hidden: document.visibilityState };
     const host = location.hostname;
     let r;
     if (/amazon\./.test(host) && /\/hz\/wishlist\//.test(location.pathname)) r = await amazonWishlist();
-    else if (/amazon\./.test(host)) r = amazonProduct() || genericProduct();
-    else r = genericProduct();
+    else if (/amazon\./.test(host)) r = await saleBits(amazonProduct() || genericProduct());
+    else r = await saleBits(genericProduct());
     return Object.assign({ ok: true, url: location.href }, r);
   }
   window.__tallyScan = scan;
