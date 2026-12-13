@@ -1,0 +1,211 @@
+/* Shifts: a crew roster by shift (Day / Evening / Night / Flex), checked against your rules and filled in for you.
+   Pure functions, no DOM: the page is in src/app.js (More → Shifts), the tests in tests/shifts.test.js.
+
+   cfg (one synced item, type:'shiftcfg'):
+   - shifts: [{ code: 'D'|'E'|'N', name, time, need }]  need = people needed every day (Night: 0, so only on days you mark)
+   - people: [{ id, name, can: { D, E, N, F }, off: [weekday 0=Sun..6], keepOff, days }]
+       can: 2 = first choice for that shift, 1 = only when needed, 0 (or missing) = never. F = Flex (in as needed, no fixed hours).
+       off: their usual days off; keepOff: never move them. days: days a week (default week.days).
+   - week: { start: 0 (Sunday), days: 5 }
+   - rest: { NE: allow a night then the evening shift the next day (10 hours off) }
+   - from: first day shown (moved back to the start of its week), weeks: how many weeks
+   - days: { 'YYYY-MM-DD': { label, note, D, E, N } } per-day changes: a label ("Rehearsal night") and how many are needed
+   - grid: { 'YYYY-MM-DD': { personId: 'D'|'E'|'N'|'F'|'off'|'PTO' } }
+   - lock: { 'YYYY-MM-DD': { personId: true } } cells you set yourself: Fill in never changes them. PTO is always yours. */
+(function (root) {
+  const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO'];
+  const WORK = c => c === 'D' || c === 'E' || c === 'N' || c === 'F' || c === 'PTO'; // PTO counts as a working day
+  const COVER = ['D', 'E', 'N'];
+  const DAY = 86400000;
+  const ms = s => { const [y, m, d] = String(s).split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  const iso = t => new Date(t).toISOString().slice(0, 10);
+  const addDays = (s, n) => iso(ms(s) + n * DAY);
+  const weekday = s => new Date(ms(s)).getUTCDay();
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const label = s => WD[weekday(s)] + ' ' + Number(s.slice(8)) + ' ' + MON[Number(s.slice(5, 7)) - 1]; // "Tue 15 Dec"
+
+  function defaults() {
+    return {
+      shifts: [{ code: 'D', name: 'Day', time: '05:00–14:00', need: 1 }, { code: 'E', name: 'Evening', time: '15:00–23:00', need: 1 }, { code: 'N', name: 'Night', time: '23:00–05:00', need: 0 }],
+      people: [], week: { start: 0, days: 5 }, rest: { NE: false }, from: '', weeks: 3, days: {}, grid: {}, lock: {}
+    };
+  }
+  // Fill in anything missing (older saves, a new install)
+  function norm(c) {
+    const d = defaults(); c = Object.assign(d, c || {});
+    c.shifts = d.shifts.map(s => Object.assign({}, s, (c.shifts || []).find(x => x && x.code === s.code) || {}));
+    c.week = Object.assign({ start: 0, days: 5 }, c.week || {}); c.rest = Object.assign({ NE: false }, c.rest || {});
+    c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
+    c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
+    return c;
+  }
+  // The first day shown: `from` moved back to the start of its week
+  function start(c, today) {
+    const f = c.from || today || iso(Date.now());
+    return addDays(f, -((weekday(f) - (c.week.start || 0) + 7) % 7));
+  }
+  function dates(c, today) { const s = start(c, today), out = []; for (let i = 0; i < c.weeks * 7; i++) out.push(addDays(s, i)); return out; }
+  const shiftOf = (c, code) => c.shifts.find(s => s.code === code);
+  // How many people a shift needs on a day (the day's own number wins)
+  function need(c, d, code) {
+    const o = (c.days[d] || {})[code];
+    if (o !== undefined && o !== null && o !== '') return Math.max(0, Number(o) || 0);
+    const s = shiftOf(c, code); return s ? Number(s.need) || 0 : 0; // (shifts is a 3-item list)
+  }
+  const at = (c, g, d, pid) => ((g[d] || {})[pid]) || 'off';
+  const locked = (c, d, pid) => !!((c.lock[d] || {})[pid]) || at(c, c.grid, d, pid) === 'PTO';
+  const lvl = (p, code) => code === 'off' ? 2 : Number((p.can || {})[code]) || 0; // 2 first choice, 1 if needed, 0 never
+  const daysFor = (c, p) => Number(p.days) || Number(c.week.days) || 5;
+  const isOffDay = (p, d) => (p.off || []).includes(weekday(d));
+
+  /* ---- the rules, scored: hard problems weigh 1000, soft ones a few points ---- */
+  const W = { cover: 1000, week: 1000, keepOff: 1000, never: 1000, ND: 1000, ED: 1000, NE: 300, over: 30, second: 4, offPref: 20, lone: 6, change: 3, streak: 10, night2: 1 };
+  // Split in two so Fill in can rescore only what a change touches: one day's cover, one person's run of days
+  function dayScore(c, g, ds, i, list) {
+    const P = c.people, d = ds[i], row = g[d] || {}; let s = 0;
+    for (let k = 0; k < 3; k++) {
+      const code = COVER[k], n = need(c, d, code); let have = 0;
+      for (let j = 0; j < P.length; j++) if (row[P[j].id] === code) have++;
+      if (have < n) { s += W.cover * (n - have); if (list) list.push({ d, pid: null, kind: 'cover', hard: true, msg: label(d) + ': ' + shiftOf(c, code).name + ' not covered' }); }
+      else if (have > n) s += W.over * (have - n);
+    }
+    return s;
+  }
+  function personScore(c, g, ds, j, list) {
+    const P = c.people, nd = ds.length, p = P[j], id = p.id, lk = c.lock, offs = p.off || [], can = p.can || {}; let s = 0;
+    // msg is a function so the words are only built when the problems are listed
+    const add = (w, d, kind, msg) => { s += w; if (list && w) list.push({ d, pid: id, kind, msg: msg(), hard: w >= 300 }); };
+    let nights = 0, streak = 0, prevWork = false;
+    const vals = new Array(nd); for (let i = 0; i < nd; i++) vals[i] = (g[ds[i]] || {})[id] || 'off';
+    for (let i = 0; i < nd; i++) {
+      const d = ds[i], v = vals[i], nx = i + 1 < nd ? vals[i + 1] : null, wk = WORK(v);
+      if (v === 'N') nights++;
+      if (v === 'D' || v === 'E' || v === 'N' || v === 'F') {
+        const l = Number(can[v]) || 0, mine = (lk[d] || {})[id];
+        if (!l && !mine) add(W.never, d, 'never', () => p.name + ' doesn’t work ' + (v === 'F' ? 'Flex' : shiftOf(c, v).name) + ' (' + label(d) + ')');
+        else if (l === 1 && v !== 'F') s += W.second;
+      }
+      if (wk && v !== 'PTO' && offs.length && offs.includes(weekday(d)) && !((lk[d] || {})[id] && !p.keepOff)) add(p.keepOff ? W.keepOff : W.offPref, d, 'offday', () => p.name + ' works on a usual day off (' + label(d) + ')');
+      if (nx) {
+        if (v === 'N' && nx === 'D') add(W.ND, d, 'rest', () => p.name + ': Night ' + label(d) + ' → Day the next morning');
+        else if (v === 'E' && nx === 'D') add(W.ED, d, 'rest', () => p.name + ': Evening ' + label(d) + ' → Day the next morning');
+        else if (v === 'N' && nx === 'E' && !c.rest.NE) add(W.NE, d, 'ne', () => p.name + ': Night ' + label(d) + ' → Evening the next day (10h off)');
+        if (v !== nx && (v === 'D' || v === 'E' || v === 'N') && (nx === 'D' || nx === 'E' || nx === 'N')) s += W.change;
+      }
+      if (wk) { streak++; if (streak > 6) s += W.streak; } else { streak = 0; if (prevWork && nx && WORK(nx)) s += W.lone; }
+      prevWork = wk;
+    }
+    s += W.night2 * nights * nights;
+    const want = daysFor(c, p);
+    for (let w = 0; w + 7 <= nd; w += 7) {
+      let n = 0; for (let i = w; i < w + 7; i++) if (WORK(vals[i])) n++;
+      if (n !== want) add(W.week * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
+    }
+    return s;
+  }
+  function score(c, g, ds, list) {
+    let s = 0; for (let i = 0; i < ds.length; i++) s += dayScore(c, g, ds, i, list);
+    for (let j = 0; j < c.people.length; j++) s += personScore(c, g, ds, j, list);
+    return s;
+  }
+  // Problems to show: [{ d, pid, kind, msg, hard }]. Soft preferences (second choice, more than needed…) aren't listed.
+  function check(c, today) {
+    c = norm(c); const list = []; score(c, c.grid, dates(c, today), list);
+    return list.filter(x => x.msg && x.kind !== 'over');
+  }
+
+  /* ---- Fill in: keeps every cell you set, fills the rest to break as few rules as possible ---- */
+  function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+  function solve(c, opts) {
+    c = norm(JSON.parse(JSON.stringify(c))); opts = opts || {};
+    const ds = dates(c, opts.today), P = c.people, rnd = rng(opts.seed || 1), iters = opts.iters || 60000, tries = opts.tries || 4;
+    const opt = p => ['off'].concat(['D', 'E', 'N', 'F'].filter(k => lvl(p, k) > 0));
+    const free = []; ds.forEach((d, di) => P.forEach((p, pi) => { if (!locked(c, d, p.id)) free.push([di, pi]); }));
+    const base = {}; ds.forEach(d => { base[d] = {}; P.forEach(p => { if (locked(c, d, p.id)) base[d][p.id] = at(c, c.grid, d, p.id); }); });
+    let best = null, bestS = Infinity;
+    for (let t = 0; t < tries && free.length; t++) {
+      // start: everyone works their usual pattern, on their first-choice shift
+      const g = JSON.parse(JSON.stringify(base));
+      free.forEach(([di, pi]) => { const p = P[pi], d = ds[di], o = opt(p); const first = o.filter(k => k !== 'off' && lvl(p, k) === 2); g[d][p.id] = isOffDay(p, d) ? 'off' : (first.length ? first[Math.floor(rnd() * first.length)] : o[Math.floor(rnd() * o.length)]); });
+      const dS = ds.map((d, i) => dayScore(c, g, ds, i)), pS = P.map((p, j) => personScore(c, g, ds, j)), idx = {}; P.forEach((p, j) => { idx[p.id] = j; });
+      let cur = dS.reduce((a, b) => a + b, 0) + pS.reduce((a, b) => a + b, 0), T = 400;
+      for (let k = 0; k < iters; k++) {
+        T = 400 * Math.pow(0.02 / 400, k / iters);
+        const [di, pi] = free[Math.floor(rnd() * free.length)], d = ds[di], p = P[pi], m = rnd(), undo = [];
+        let dj = di, qj = pi;
+        if (m < 0.45) { const o = opt(p), v = o[Math.floor(rnd() * o.length)]; if (v === g[d][p.id]) continue; undo.push([d, p.id, g[d][p.id]]); g[d][p.id] = v; }
+        else if (m < 0.75) { // swap two people's shifts on the same day
+          qj = Math.floor(rnd() * P.length); const q = P[qj]; if (q === p || locked(c, d, q.id)) continue;
+          const a = g[d][p.id], b = g[d][q.id]; if (a === b || !opt(p).includes(b) || !opt(q).includes(a)) continue;
+          undo.push([d, p.id, a], [d, q.id, b]); g[d][p.id] = b; g[d][q.id] = a;
+        } else { // swap two days of the same person in the same week (keeps the days worked)
+          dj = di - di % 7 + Math.floor(rnd() * 7); const e = ds[dj]; if (!e || dj === di || locked(c, e, p.id) || g[d][p.id] === g[e][p.id]) continue;
+          undo.push([d, p.id, g[d][p.id]], [e, p.id, g[e][p.id]]); const tmp = g[d][p.id]; g[d][p.id] = g[e][p.id]; g[e][p.id] = tmp;
+        }
+        const nd1 = dayScore(c, g, ds, di), nd2 = dj !== di ? dayScore(c, g, ds, dj) : 0, np1 = personScore(c, g, ds, pi), np2 = qj !== pi ? personScore(c, g, ds, qj) : 0;
+        const nx = cur - dS[di] + nd1 - (dj !== di ? dS[dj] - nd2 : 0) - pS[pi] + np1 - (qj !== pi ? pS[qj] - np2 : 0);
+        if (nx <= cur || rnd() < Math.exp((cur - nx) / T)) { cur = nx; dS[di] = nd1; if (dj !== di) dS[dj] = nd2; pS[pi] = np1; if (qj !== pi) pS[qj] = np2; }
+        else undo.reverse().forEach(([a, b, v]) => { g[a][b] = v; });
+      }
+      if (cur < bestS) { bestS = cur; best = g; }
+    }
+    const grid = Object.assign({}, c.grid); ds.forEach(d => { grid[d] = Object.assign({}, c.grid[d] || {}, best ? best[d] : {}); });
+    return { grid, score: bestS };
+  }
+
+  /* ---- Paste from Excel: the by-shift layout (dates across, Day / Evening / Night / Flex / Off / PTO down) ---- */
+  const ROWS = [[/^day/i, 'D'], [/^even/i, 'E'], [/^night/i, 'N'], [/^(flex|float)/i, 'F'], [/^off/i, 'off'], [/^pto|^leave|^vacation/i, 'PTO']];
+  function parseDate(s, year) {
+    let m = /(\d{1,2})[\s-]+([A-Za-z]{3})/.exec(s) || null, day, mon;
+    if (m) { day = +m[1]; mon = MON.findIndex(x => x.toLowerCase() === m[2].toLowerCase()); }
+    else if ((m = /([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2})/.exec(s))) { day = +m[2]; mon = MON.findIndex(x => x.toLowerCase() === m[1].slice(0, 3).toLowerCase()); }
+    if (!m || mon < 0 || !(day >= 1 && day <= 31)) return null;
+    return { mon, day, y: year };
+  }
+  // Returns { names: [...], days: { iso: { label } }, cells: { iso: { name: code } } }
+  function parsePaste(text, year) {
+    const out = { names: [], days: {}, cells: {} }; let cols = null, prev = null;
+    const names = new Set();
+    String(text || '').split(/\r?\n/).forEach(line => {
+      const cells = line.split('\t');
+      const ds = cells.map(x => parseDate(x, year));
+      if (ds.filter(Boolean).length >= 2) { // a row of dates
+        cols = ds.map(x => { if (!x) return null; if (prev && x.mon < prev.mon - 6) year++; prev = x; return x.y = year, iso(Date.UTC(x.y, x.mon, x.day)); });
+        return;
+      }
+      if (!cols) return;
+      const head = (cells[0] || '').trim(), row = ROWS.find(r => r[0].test(head));
+      if (!row) { // a label row ("Rehearsal night", "NYE SHOW 23:25") under the dates
+        if (!head) cells.forEach((x, i) => { const d = cols[i], v = (x || '').trim(); if (d && v) out.days[d] = Object.assign(out.days[d] || {}, { label: v }); });
+        return;
+      }
+      cells.forEach((x, i) => {
+        const d = cols[i]; if (!d || !i) return;
+        String(x || '').split(/[,/&+]| and /).map(n => n.trim()).filter(n => n && /[a-z]/i.test(n) && !/^[—–-]+$/.test(n)).forEach(n => {
+          n = n.replace(/\s+/g, ' '); names.add(n); out.cells[d] = out.cells[d] || {}; out.cells[d][n] = row[1];
+        });
+      });
+    });
+    out.names = [...names];
+    return out;
+  }
+  // Copy for Excel: the same by-shift layout, one block per week
+  function toTSV(c, today) {
+    c = norm(c); const ds = dates(c, today), P = c.people, rows = [];
+    const nm = (d, code) => P.filter(p => at(c, c.grid, d, p.id) === code).map(p => p.name).join(', ');
+    for (let w = 0; w * 7 < ds.length; w++) {
+      const wk = ds.slice(w * 7, w * 7 + 7);
+      rows.push([''].concat(wk.map(label)));
+      rows.push([''].concat(wk.map(d => (c.days[d] || {}).label || '')));
+      c.shifts.forEach(s => rows.push([s.name + (s.time ? ' ' + s.time : '')].concat(wk.map(d => need(c, d, s.code) || nm(d, s.code) ? nm(d, s.code) : '—'))));
+      [['Flex', 'F'], ['Off', 'off'], ['PTO', 'PTO']].forEach(([n, code]) => rows.push([n].concat(wk.map(d => nm(d, code)))));
+      if (wk.some(d => (c.days[d] || {}).note)) rows.push(['Notes'].concat(wk.map(d => (c.days[d] || {}).note || '')));
+      rows.push([]);
+    }
+    return rows.map(r => r.join('\t')).join('\n');
+  }
+
+  const api = { CODES, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
+})(typeof window !== 'undefined' ? window : globalThis);

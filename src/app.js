@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -28,6 +28,7 @@
   const isIns = t => !!t && t.type === 'ins';
   const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
   const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
+  const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
   const BUILT = '/*BUILT*/';
@@ -87,6 +88,7 @@
     meet: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0111 0"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.6 14.3a4.5 4.5 0 015 4.2"/></svg>',
     chat: '<svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-4.5 3.5V5.5z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
     snail: '<svg viewBox="0 0 24 24"><path d="M3 18.5h12.5a5.5 5.5 0 10-5.5-5.5 3 3 0 006 0 1.2 1.2 0 00-1.2-1.2"/><path d="M3 18.5c0-2.4.8-4.2 2.4-5.3M5.4 13.2L4.3 9.4M7.3 12.6l.2-3.9"/></svg>',
+    shifts: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7 13.5h4M7 16.5h2.5M14 13.5h3M14 16.5h3"/></svg>',
     shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6l7-3z"/><path d="M12 9v6M9 12h6"/></svg>',
     trend: '<svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg>',
     wallet: '<svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><rect x="4" y="7.5" width="16" height="12" rx="2.5"/><path d="M16 13.5h.01"/></svg>',
@@ -871,7 +873,7 @@
 
   /* ---------- views ---------- */
   // Pages under More search only themselves; everywhere else the search box searches all of Tally
-  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'invest', 'wish', 'steam', 'korean'];
+  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'shifts', 'invest', 'wish', 'steam', 'korean'];
   const gSearch = () => !!ui.search && !MOD_VIEWS.includes(ui.view);
   const modQ = v => ui.search && ui.view === v ? ui.search.toLowerCase() : '';
   const VIEWS = {
@@ -886,6 +888,7 @@
     spend: { title: 'Spending', icon: I.wallet, cls: 'ico-spend' },
     texts: { title: 'Texts', icon: I.chat, cls: 'ico-texts' },
     insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
+    shifts: { title: 'Shifts', icon: I.shifts, cls: 'ico-sh' },
     invest: { title: 'Investments', icon: I.trend, cls: 'ico-iv' },
     wish: { title: 'Wishlist', icon: I.tag, cls: 'ico-wi' },
     steam: { title: 'Steam', icon: I.pad, cls: 'ico-st' },
@@ -1232,19 +1235,20 @@
   }
   const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
   // More, in your groups (Settings → More groups…, or drag a page between groups). Kept in the synced 'appcfg' item.
-  const MORE_DEF = [['Work', ['payments', 'insure']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
+  const MORE_DEF = [['Work', ['payments', 'insure', 'shifts']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
   function moreGroups() {
     const g = ((appCfgItem() || {}).cfg || {}).moreGroups;
     const gs = (Array.isArray(g) && g.length ? g : MORE_DEF).map(([n, vs]) => [String(n || 'Group'), (vs || []).filter(v => MOD_VIEWS.includes(v))]);
     const seen = new Set(); gs.forEach(x => { x[1] = x[1].filter(v => !seen.has(v) && seen.add(v)); });
-    // Pages added to Tally later: Steam goes next to the Wishlist, anything else into the last group
-    MOD_VIEWS.forEach(v => { if (seen.has(v)) return; const near = v === 'steam' && gs.find(x => x[1].includes('wish')); if (near) near[1].splice(near[1].indexOf('wish') + 1, 0, v); else gs[gs.length - 1][1].push(v); });
+    // Pages added later go next to their neighbor: Steam after the Wishlist, Shifts after Insurance
+    const NEAR = { steam: 'wish', shifts: 'insure' };
+    MOD_VIEWS.forEach(v => { if (seen.has(v)) return; const nb = NEAR[v], near = nb && gs.find(x => x[1].includes(nb)); if (near) near[1].splice(near[1].indexOf(nb) + 1, 0, v); else gs[gs.length - 1][1].push(v); });
     return gs;
   }
   // Settings → More groups: rename, add, remove and order groups, and move pages between them
   function openMoreGroups() {
     const el = $('#sheet'); let gs = moreGroups();
-    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
+    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
     const draw = () => {
       el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="sheet-head"><h2 id="mgTitle">More groups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body mg">' +
         '<p class="hint" style="margin-top:0">Name your groups and put pages where you want them. You can also drag pages between groups in the sidebar.</p>' +
@@ -1294,7 +1298,7 @@
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Pages under More, in groups; any of them can be pinned up here with the core pages
-    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
     const pinned = morePinned().filter(v => avail.includes(v));
     pinned.forEach(v => h += navBtn(v, 'on'));
     const more = avail.filter(v => !pinned.includes(v));
@@ -1419,7 +1423,7 @@
     if (gSearch()) {
       const q = ui.search.toLowerCase();
       const tq = q.replace(/^@/, '');
-      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'invacct' && t.type !== 'sidecfg' && t.type !== 'appcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
+      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'invacct' && t.type !== 'sidecfg' && t.type !== 'appcfg' && t.type !== 'shiftcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
       const found = sortTasks(S.tasks.filter(t => !t.done && hit(t)));
       const doneFound = S.tasks.filter(t => t.done && hit(t)).sort((a, b) => b.doneAt - a.doneAt);
       title = 'Search'; sub = '\u201c' + ui.search + '\u201d';
@@ -1520,6 +1524,9 @@
     } else if (v === 'insure') {
       if (!INS_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderInsurance());
+    } else if (v === 'shifts') {
+      if (!SH_ON) { ui.view = 'myday'; return renderMain(); }
+      ({ title, sub, html, actions } = renderShifts());
     } else if (v === 'invest') {
       if (!IV_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderInvest());
@@ -1597,7 +1604,7 @@
     document.body.classList.toggle('onpay', v === 'payments' && !gSearch());
     document.body.classList.toggle('ononi', (v === 'wish' || v === 'steam') && !gSearch());
     const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || SH_ON && v === 'shifts' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
@@ -9812,6 +9819,198 @@
     $('#content').addEventListener('keydown', e => { if (ui.view === 'insure' && e.key === 'Enter' && e.target.closest('.ins-addrow')) { e.preventDefault(); insAdd(); } });
   }
 
+  /* ---------- Shifts (More → Work → Shifts; original site only, api/_cfg.js features 'shifts') ----------
+     A crew roster by shift: Day / Evening / Night / Flex down the side, the days of each week across, like the Excel roster.
+     Everything is one synced item type:'shiftcfg' (cfg = see src/shifts.js). Cells you set yourself are kept ("locked");
+     Fill in works out the rest from each person's shifts (first choice / if needed / never), days off, days a week and the rest
+     rules, and lists anything it couldn't fix. The rules and the search are in src/shifts.js (node tests/shifts.test.js). */
+  const SH = window.TallyShifts;
+  const SH_ROWS = [['D', 'Day'], ['E', 'Evening'], ['N', 'Night'], ['F', 'Flex'], ['off', 'Off'], ['PTO', 'PTO']];
+  function shItem(create) { let it = S.tasks.find(t => t.type === 'shiftcfg'); if (!it && create) it = newTask({ id: 'shiftcfg', type: 'shiftcfg', title: 'Shifts', cfg: SH.defaults() }); return it || null; }
+  const shCfg = () => SH.norm(JSON.parse(JSON.stringify((shItem() || {}).cfg || {})));
+  // Every change replaces the whole cfg (and stamps updatedAt) so the item-by-item save sees it, however deep the change was
+  function shSave(c, msg) { snapshot(); const it = shItem(true); it.cfg = JSON.parse(JSON.stringify(c)); it.updatedAt = Date.now(); save(); renderMain(); if (msg) toast(msg, true); }
+  const shName = (c, id) => (c.people.find(p => p.id === id) || {}).name || '?';
+  const shShift = (c, code) => code === 'F' ? 'Flex' : code === 'off' ? 'Off' : code === 'PTO' ? 'PTO' : (c.shifts.find(s => s.code === code) || {}).name || code;
+  function renderShifts() {
+    const c = shCfg(), ds = SH.dates(c, todayISO()), P = c.people, q = modQ('shifts');
+    const actions = '';
+    if (!P.length) {
+      const h = '<div class="sp-top"><span class="hint">Add your crew and the rules once. Then mark the days that need a night shift and click Fill in.</span><span class="sp-topbtns"><button type="button" class="chipbtn" data-shpaste="1">Paste from Excel</button><button type="button" class="chipbtn solid" data-shpeople="1">' + I.plus + 'Add people</button></span></div>' +
+        empty('No crew yet', 'Add people with the shifts they work and their days off, or paste a roster you already made in Excel (dates across, Day / Evening / Night / Flex / Off / PTO down the side).');
+      return { title: 'Shifts', sub: 'Crew roster', actions, html: h };
+    }
+    const iss = SH.check(c, todayISO()), hard = iss.filter(x => x.hard), soft = iss.filter(x => !x.hard), byDay = {};
+    iss.forEach(x => { (byDay[x.d] = byDay[x.d] || []).push(x); });
+    const first = ds[0], last = ds[ds.length - 1];
+    let h = '<div class="sp-top sh-top"><span class="sh-range"><button type="button" class="iconbtn" data-shmove="-7" title="A week earlier">' + I.left + '</button><b>' + esc(SH.label(first)) + ' – ' + esc(SH.label(last)) + '</b><button type="button" class="iconbtn" data-shmove="7" title="A week later">' + I.right + '</button>' +
+      '<select class="ctl sh-weeks" data-shweeks="1" aria-label="Weeks shown">' + [1, 2, 3, 4, 5, 6, 8].map(n => '<option value="' + n + '"' + (n === c.weeks ? ' selected' : '') + '>' + n + ' week' + (n === 1 ? '' : 's') + '</option>').join('') + '</select></span>' +
+      '<span class="sp-topbtns"><button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpaste="1">Paste from Excel</button><button type="button" class="chipbtn" data-shcopy="1">' + I.copy + 'Copy for Excel</button>' +
+      '<button type="button" class="chipbtn" data-shauto="1" title="Let Fill in decide every cell from today on (PTO stays)">Make all Auto</button><button type="button" class="chipbtn" data-shclear="1" title="Empty every cell Fill in chose (cells you set stay)">Clear filled-in</button><button type="button" class="chipbtn solid" data-shfill="1" title="Fill every cell you haven’t set, keeping the rules">Fill in</button></span></div>';
+    h += '<p class="hint sh-hint">Click a day to set who works what (or leave it on Auto for Fill in), its label and how many each shift needs. <b>Bold</b> names are ones you set; the rest are Fill in’s. Night shift starts on the date shown and ends the next morning.</p>';
+    if (hard.length) {
+      const all = ui.shAllIss, xs = all ? hard : hard.slice(0, 6);
+      h += '<div class="sh-issues"><b>' + hard.length + ' problem' + (hard.length === 1 ? '' : 's') + '</b><ul>' + xs.map(x => '<li><button type="button" class="linkbtn" data-shday="' + x.d + '">' + esc(x.msg) + '</button></li>').join('') + '</ul>' +
+        (hard.length > 6 ? '<button type="button" class="linkbtn" data-shalliss="1">' + (all ? 'Show fewer' : 'Show all ' + hard.length) + '</button>' : '') + '</div>';
+    } else h += '<div class="sh-issues ok"><b>All covered.</b> Every shift has someone, everyone works their days a week, and the rest rules are kept.</div>';
+    const cellNames = (d, code) => P.filter(p => SH.at(c, c.grid, d, p.id) === code).map(p => {
+      const mine = code !== 'PTO' && !!((c.lock[d] || {})[p.id]), hit = q && p.name.toLowerCase().includes(q);
+      return '<span class="sh-n' + (mine ? ' mine' : '') + (hit ? ' hit' : '') + '">' + esc(p.name) + '</span>';
+    }).join('<span class="sh-sep">, </span>');
+    for (let w = 0; w * 7 < ds.length; w++) {
+      const wk = ds.slice(w * 7, w * 7 + 7);
+      h += '<div class="sh-wrap"><table class="sh-week"><thead><tr><th></th>' + wk.map(d => '<th class="' + (d === todayISO() ? 'today' : '') + '"><button type="button" data-shday="' + d + '">' + esc(SH.label(d)) + '</button></th>').join('') + '</tr></thead><tbody>' +
+        '<tr class="sh-lbl"><th></th>' + wk.map(d => { const o = c.days[d] || {}, night = SH.need(c, d, 'N') > 0; return '<td class="' + (night ? 'night' : '') + '" data-shday="' + d + '">' + esc(o.label || (night ? 'Night shift' : '')) + '</td>'; }).join('') + '</tr>';
+      SH_ROWS.forEach(([code, nm]) => {
+        const s = c.shifts.find(x => x.code === code);
+        h += '<tr class="sh-r shc-' + code + '"><th>' + esc(s ? s.name : nm) + (s && s.time ? '<small>' + esc(s.time) + '</small>' : '') + '</th>' + wk.map(d => {
+          const need = s ? SH.need(c, d, code) : 0, names = cellNames(d, code), have = s ? P.filter(p => SH.at(c, c.grid, d, p.id) === code).length : 0;
+          const cls = s && have < need ? ' short' : s && !need && !have ? ' none' : '';
+          return '<td class="' + cls.trim() + '" data-shday="' + d + '">' + (names || (s && have < need ? '<em>Needed</em>' : s && !need ? '—' : '')) + '</td>';
+        }).join('') + '</tr>';
+      });
+      if (wk.some(d => (c.days[d] || {}).note || (byDay[d] || []).length)) h += '<tr class="sh-note"><th>Notes</th>' + wk.map(d => { const o = c.days[d] || {}, xs = (byDay[d] || []).filter(x => x.kind !== 'cover'); return '<td data-shday="' + d + '">' + (o.note ? esc(o.note) : '') + xs.map(x => '<span class="sh-warn' + (x.hard ? '' : ' soft') + '">' + esc(x.msg.replace(/ \([A-Z][a-z]{2} \d+ [A-Z][a-z]{2}\)$/, '')) + '</span>').join('') + '</td>'; }).join('') + '</tr>';
+      h += '</tbody></table></div>';
+    }
+    // Who works how much: days each week, and each shift over the whole range
+    h += '<div class="sh-wrap"><table class="sh-sum"><thead><tr><th>Person</th>' + Array.from({ length: c.weeks }, (_, w) => '<th>Week of ' + esc(SH.label(ds[w * 7]).slice(4)) + '</th>').join('') + c.shifts.map(s => '<th>' + esc(s.name) + '</th>').join('') + '<th>Flex</th><th>PTO</th></tr></thead><tbody>' +
+      P.map(p => { const v = d => SH.at(c, c.grid, d, p.id), want = Number(p.days) || c.week.days; return '<tr><th>' + esc(p.name) + '</th>' + Array.from({ length: c.weeks }, (_, w) => { const n = ds.slice(w * 7, w * 7 + 7).filter(d => SH.WORK(v(d))).length; return '<td class="' + (n !== want ? 'bad' : '') + '">' + n + '</td>'; }).join('') +
+        ['D', 'E', 'N', 'F', 'PTO'].map(k => '<td>' + (ds.filter(d => v(d) === k).length || '') + '</td>').join('') + '</tr>'; }).join('') + '</tbody></table></div>';
+    return { title: 'Shifts', sub: 'Crew roster', actions, html: h };
+  }
+  // A day: its label and note, how many each shift needs, and who works what (Auto = Fill in decides)
+  function openShDay(d) {
+    const c = shCfg(), o = c.days[d] || {}, el = $('#sheet');
+    const opts = (p, cur) => '<option value="auto"' + (cur === 'auto' ? ' selected' : '') + '>Auto' + (cur === 'auto' && SH.at(c, c.grid, d, p.id) !== 'off' ? ' (now ' + esc(shShift(c, SH.at(c, c.grid, d, p.id))) + ')' : '') + '</option>' +
+      SH_ROWS.map(([k]) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(shShift(c, k)) + ((k === 'D' || k === 'E' || k === 'N' || k === 'F') && !SH.lvl(p, k) ? ' (not usually)' : '') + '</option>').join('');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shdTitle"><div class="sheet-head"><h2 id="shdTitle">' + esc(SH.label(d)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<div class="field"><label for="shdLbl">Label</label><input class="ctl" id="shdLbl" value="' + esc(o.label || '') + '" placeholder="Rehearsal night, show night…"></div>' +
+      '<div class="field"><label>People needed</label><div class="sh-needs">' + c.shifts.map(s => '<label>' + esc(s.name) + '<input class="ctl" type="number" min="0" max="9" data-shneed="' + s.code + '" value="' + SH.need(c, d, s.code) + '"></label>').join('') + '</div><p class="hint">Night is 0 unless you set it. Set Night to 1 on a rehearsal night.</p></div>' +
+      '<div class="field"><label>Who works <button type="button" class="linkbtn" id="shdAuto">All Auto</button></label><div class="sh-who">' + c.people.map(p => { const mine = (c.lock[d] || {})[p.id] || SH.at(c, c.grid, d, p.id) === 'PTO'; return '<label><span>' + esc(p.name) + '</span><select class="ctl" data-shwho="' + esc(p.id) + '">' + opts(p, mine ? SH.at(c, c.grid, d, p.id) : 'auto') + '</select></label>'; }).join('') + '</div></div>' +
+      '<div class="field"><label for="shdNote">Note</label><input class="ctl" id="shdNote" value="' + esc(o.note || '') + '" placeholder="Shown under the day"></div>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shdSave">Save</button><button type="button" class="chipbtn" id="shdFill" title="Save, then fill in every cell on Auto">Save and fill in</button></div></div></div>';
+    el.hidden = false;
+    const apply = () => {
+      const n = shCfg(), day = Object.assign({}, n.days[d] || {}); day.label = $('#shdLbl').value.trim(); day.note = $('#shdNote').value.trim();
+      el.querySelectorAll('[data-shneed]').forEach(i => { const k = i.dataset.shneed, v = i.value === '' ? null : Math.max(0, Number(i.value) || 0), def = (n.shifts.find(s => s.code === k) || {}).need || 0; if (v === null || v === def) delete day[k]; else day[k] = v; });
+      if (!day.label && !day.note && !['D', 'E', 'N'].some(k => k in day)) delete n.days[d]; else n.days[d] = day;
+      n.grid[d] = Object.assign({}, n.grid[d] || {}); n.lock[d] = Object.assign({}, n.lock[d] || {});
+      el.querySelectorAll('[data-shwho]').forEach(s => { const id = s.dataset.shwho, v = s.value; if (v === 'auto') { delete n.lock[d][id]; if (n.grid[d][id] === 'PTO') delete n.grid[d][id]; } else { n.grid[d][id] = v; n.lock[d][id] = true; } });
+      return n;
+    };
+    $('#shdAuto').onclick = () => el.querySelectorAll('[data-shwho]').forEach(x => { if (x.value !== 'PTO') { x.value = 'auto'; ui.sheetDirty = true; } });
+    $('#shdSave').onclick = () => { const n = apply(); closeSheet(); shSave(n, 'Saved ' + SH.label(d)); };
+    $('#shdFill').onclick = () => { const n = apply(); closeSheet(); shSave(n); shFill(); };
+  }
+  // People & rules
+  function openShPeople() {
+    const c = shCfg(), el = $('#sheet'); let P = c.people.map(p => JSON.parse(JSON.stringify(p)));
+    const LV = [[2, 'First choice'], [1, 'If needed'], [0, 'Never']];
+    const draw = () => {
+      el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shpTitle"><div class="sheet-head"><h2 id="shpTitle">People &amp; rules</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form sh-people">' +
+        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered.</p>' +
+        P.map((p, i) => '<div class="sh-pp"><div class="sh-pphead"><input class="ctl" data-pp="' + i + '" data-k="name" value="' + esc(p.name) + '" placeholder="Name" aria-label="Name"><label class="sh-days">Days a week <input class="ctl" type="number" min="1" max="7" data-pp="' + i + '" data-k="days" value="' + esc(p.days || '') + '" placeholder="' + c.week.days + '"></label><button type="button" class="iconbtn" data-ppdel="' + i + '" title="Remove ' + esc(p.name || 'this person') + '">' + I.trash + '</button></div>' +
+          '<div class="sh-can">' + c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<label>' + esc(s.name) + '<select class="ctl" data-pp="' + i + '" data-can="' + s.code + '">' + LV.map(([v, t]) => '<option value="' + v + '"' + ((Number((p.can || {})[s.code]) || 0) === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>').join('') + '</div>' +
+          '<div class="sh-off"><span>Days off</span>' + SH.WD.map((n, wd) => { const k = (wd + c.week.start) % 7; return '<label class="sh-wd"><input type="checkbox" data-pp="' + i + '" data-off="' + k + '"' + ((p.off || []).includes(k) ? ' checked' : '') + '>' + SH.WD[k] + '</label>'; }).join('') +
+          '<label class="sh-keep"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + '>Always keep these days off</label></div></div>').join('') +
+        '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
+        '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label></div>').join('') + '</div>' +
+        '<h3 class="sh-h3">Rules</h3><div class="sh-rules"><label>Days a week <input class="ctl" type="number" min="1" max="7" id="shDays" value="' + c.week.days + '"></label><label>Weeks start on <select class="ctl" id="shStart">' + SH.WD.map((n, i) => '<option value="' + i + '"' + (i === c.week.start ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
+        '<label class="sh-keep"><input type="checkbox" id="shNE"' + (c.rest.NE ? ' checked' : '') + '>Allow a night, then the evening shift the next day (10 hours off)</label></div>' +
+        '<p class="hint">Always kept: no day shift the morning after an evening or a night. PTO counts as a working day.</p>' +
+        '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shpSave">Save</button></div></div></div>';
+      el.hidden = false;
+    };
+    const read = () => el.querySelectorAll('[data-pp]').forEach(x => {
+      const p = P[+x.dataset.pp]; if (!p) return;
+      if (x.dataset.can) { p.can = Object.assign({}, p.can, { [x.dataset.can]: Number(x.value) }); return; }
+      if (x.dataset.off != null) { const k = Number(x.dataset.off), s = new Set(p.off || []); if (x.checked) s.add(k); else s.delete(k); p.off = [...s].sort(); return; }
+      if (x.dataset.k === 'keepOff') p.keepOff = x.checked; else if (x.dataset.k === 'days') p.days = Number(x.value) || undefined; else p[x.dataset.k] = x.value;
+    });
+    el.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.ppadd) { read(); P.push({ id: uid(), name: '', can: { D: 1, E: 1, N: 1, F: 1 }, off: [], keepOff: false }); draw(); const ins = el.querySelectorAll('[data-k="name"][data-pp]'); ins[ins.length - 1].focus(); }
+      else if (b.dataset.ppdel) { read(); const p = P[+b.dataset.ppdel]; if (!p.name || confirm('Remove ' + p.name + ' from the roster?')) { P.splice(+b.dataset.ppdel, 1); draw(); } }
+      else if (b.id === 'shpSave') {
+        read(); const n = shCfg();
+        n.people = P.filter(p => p.name.trim()).map(p => Object.assign(p, { name: p.name.trim() }));
+        el.querySelectorAll('[data-sh]').forEach(x => { const s = n.shifts.find(y => y.code === x.dataset.sh); if (s) s[x.dataset.k] = x.dataset.k === 'need' ? Math.max(0, Number(x.value) || 0) : x.value.trim() || s[x.dataset.k]; });
+        n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0; n.rest.NE = $('#shNE').checked;
+        closeSheet(); shSave(n, 'Saved people and rules');
+      }
+    };
+    draw();
+  }
+  // Paste a roster from Excel in the by-shift layout; its people are added and its cells kept as yours
+  function openShPaste() {
+    const el = $('#sheet'), yr = new Date().getFullYear();
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shxTitle"><div class="sheet-head"><h2 id="shxTitle">Paste from Excel</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<p class="hint">Select the roster in Excel, from the row of dates down to the last row (Day, Evening, Night, Flex, Off, PTO), copy it and paste here. Several weeks at once is fine. Names are added as people; the cells are kept as you set them.</p>' +
+      '<label class="field"><span class="field-label">Year of the first date</span><input class="ctl" id="shxYear" type="number" value="' + yr + '" style="width:110px"></label>' +
+      '<textarea class="ctl" id="shxText" rows="10" placeholder="&#9;Sun 13 Dec&#9;Mon 14 Dec&#9;…&#10;Day 05:00–14:00&#9;Jino&#9;Bruno&#9;…"></textarea><div id="shxPrev" class="hint"></div>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shxGo" disabled>Add</button></div></div></div>';
+    el.hidden = false; setTimeout(() => $('#shxText').focus(), 30);
+    const parse = () => SH.parsePaste($('#shxText').value, Number($('#shxYear').value) || yr);
+    const prev = () => { const r = parse(), ds = Object.keys(r.cells).sort(); $('#shxGo').disabled = !ds.length; $('#shxPrev').textContent = ds.length ? ds.length + ' days, ' + SH.label(ds[0]) + ' to ' + SH.label(ds[ds.length - 1]) + ' · ' + r.names.join(', ') : ''; };
+    $('#shxText').oninput = prev; $('#shxYear').oninput = prev;
+    $('#shxGo').onclick = () => {
+      const r = parse(), ds = Object.keys(r.cells).sort(); if (!ds.length) return;
+      const n = shCfg(), byName = new Map(n.people.map(p => [p.name.toLowerCase(), p]));
+      r.names.forEach(nm => {
+        if (byName.has(nm.toLowerCase())) return;
+        // A new person: first choice for the shift they're on most, "if needed" for the others they appear on
+        const cnt = {}; ds.forEach(d => { const v = r.cells[d][nm]; if (v && v !== 'off' && v !== 'PTO') cnt[v] = (cnt[v] || 0) + 1; });
+        const top = Object.keys(cnt).filter(k => k !== 'F').sort((a, b) => cnt[b] - cnt[a])[0], can = {}; Object.keys(cnt).forEach(k => { can[k] = k === top || k === 'F' ? 2 : 1; });
+        const p = { id: uid(), name: nm, can, off: [], keepOff: false }; n.people.push(p); byName.set(nm.toLowerCase(), p);
+      });
+      const all = new Set(ds);
+      ds.forEach(d => {
+        n.grid[d] = Object.assign({}, n.grid[d] || {}); n.lock[d] = Object.assign({}, n.lock[d] || {});
+        n.people.forEach(p => { const v = r.cells[d][Object.keys(r.cells[d]).find(k => k.toLowerCase() === p.name.toLowerCase())] || 'off'; n.grid[d][p.id] = v; n.lock[d][p.id] = true; });
+        const lab = (r.days[d] || {}).label, nightPeople = Object.values(r.cells[d]).filter(v => v === 'N').length;
+        if (lab || nightPeople) { const day = Object.assign({}, n.days[d] || {}); if (lab) day.label = lab; if (nightPeople || /rehears|night/i.test(lab || '')) day.N = Math.max(1, nightPeople); n.days[d] = day; }
+      });
+      // Show what was pasted, and guess each person's usual days off from it
+      n.from = ds[0]; n.weeks = Math.max(1, Math.min(12, Math.ceil(SH.dates(Object.assign({}, n, { weeks: 12 })).filter(d => d <= ds[ds.length - 1]).length / 7)));
+      n.people.forEach(p => { if ((p.off || []).length) return; const off = {}; ds.forEach(d => { if (n.grid[d][p.id] === 'off') off[SH.weekday(d)] = (off[SH.weekday(d)] || 0) + 1; }); const wks = Math.max(1, Math.floor(all.size / 7)); p.off = Object.keys(off).map(Number).filter(k => off[k] >= wks).sort(); });
+      closeSheet(); shSave(n, 'Added ' + ds.length + ' days from Excel');
+    };
+  }
+  function shFill() {
+    const c = shCfg(); if (!c.people.length) { openShPeople(); return; }
+    toast('Filling in…');
+    setTimeout(() => {
+      const r = SH.solve(c, { today: todayISO(), seed: (Date.now() % 100000) + 1 });
+      const n = shCfg(); n.grid = r.grid; const left = SH.check(n, todayISO()).filter(x => x.hard).length;
+      shSave(n, left ? 'Filled in. ' + left + ' problem' + (left === 1 ? '' : 's') + ' left: see the list at the top' : 'Filled in: everything covered');
+    }, 30);
+  }
+  function bindShifts() {
+    $('#content').addEventListener('click', e => {
+      if (ui.view !== 'shifts') return;
+      const b = e.target.closest('[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
+      const d = b.dataset;
+      if (d.shmove) { const c = shCfg(); c.from = SH.addDays(SH.start(c, todayISO()), Number(d.shmove)); const it = shItem(true); it.cfg = c; it.updatedAt = Date.now(); save(); renderMain(); }
+      else if (d.shfill) shFill();
+      else if (d.shclear) { const c = shCfg(); SH.dates(c, todayISO()).forEach(x => { const g = Object.assign({}, c.grid[x] || {}); Object.keys(g).forEach(id => { if (!(c.lock[x] || {})[id] && g[id] !== 'PTO') delete g[id]; }); c.grid[x] = g; }); shSave(c, 'Cleared what Fill in chose'); }
+      else if (d.shauto) {
+        const c = shCfg(), t = todayISO(), ds = SH.dates(c, t).filter(x => x >= t); if (!ds.length) return;
+        if (!confirm('Let Fill in decide every cell from ' + SH.label(ds[0]) + ' to ' + SH.label(ds[ds.length - 1]) + '? PTO stays, and days before today aren’t touched. Nothing changes until you click Fill in.')) return;
+        ds.forEach(x => { const l = Object.assign({}, c.lock[x] || {}); Object.keys(l).forEach(id => { if ((c.grid[x] || {})[id] !== 'PTO') delete l[id]; }); c.lock[x] = l; });
+        shSave(c, 'Everything from ' + SH.label(ds[0]) + ' is on Auto. Click Fill in.');
+      }
+      else if (d.shpeople) openShPeople();
+      else if (d.shpaste) openShPaste();
+      else if (d.shalliss) { ui.shAllIss = !ui.shAllIss; renderMain(); }
+      else if (d.shcopy) { const t = SH.toTSV(shCfg(), todayISO()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied: paste into Excel'), () => toast('Couldn’t copy')); }
+      else if (d.shday) openShDay(d.shday);
+    });
+    $('#content').addEventListener('change', e => {
+      if (ui.view !== 'shifts' || !e.target.dataset.shweeks) return;
+      const c = shCfg(); c.weeks = Number(e.target.value) || 3; const it = shItem(true); it.cfg = c; it.updatedAt = Date.now(); save(); renderMain();
+    });
+  }
+
   function bindSpend() {
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'spend') return;
@@ -10086,7 +10285,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SH_ON) bindShifts(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }
