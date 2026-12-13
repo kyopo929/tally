@@ -112,7 +112,8 @@ static SCAN_LOCK: Mutex<()> = Mutex::new(());
 /// internet connection), lets scan.js read the price(s), and returns what it found as JSON text.
 /// One page at a time; gives up after 90 seconds.
 #[tauri::command]
-async fn wish_scan(app: AppHandle, url: String) -> Result<String, String> {
+async fn wish_scan(app: AppHandle, url: String, visible: Option<bool>) -> Result<String, String> {
+    let shown = visible.unwrap_or(false);
     let u = url.trim().to_string();
     let parsed: tauri::Url = u.parse().map_err(|_| "Not a web address".to_string())?;
     if !(parsed.scheme() == "https" || parsed.scheme() == "http") || u.len() > 2000 {
@@ -126,7 +127,10 @@ async fn wish_scan(app: AppHandle, url: String) -> Result<String, String> {
         let init = format!("window.__TALLY_SCAN_AUTO = 1;\n{}", SCAN_JS);
         let w = WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(parsed))
             .title("Tally price check")
-            .visible(false)
+            // Normally hidden. Some stores treat a hidden page as a robot, so the Wishlist can ask for a real,
+            // painted window instead: placed far off the screen, never focused, not on the taskbar.
+            .visible(shown)
+            .position(if shown { -32000.0 } else { 0.0 }, if shown { -32000.0 } else { 0.0 })
             .skip_taskbar(true)
             .focused(false)
             .inner_size(1280.0, 900.0)
@@ -153,6 +157,40 @@ async fn wish_scan(app: AppHandle, url: String) -> Result<String, String> {
             Ok(d) if !d.is_empty() => d,
             _ => r#"{"ok":false,"error":"timeout"}"#.to_string(),
         })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Opens a store page in a normal window (same browser data as the hidden checks) so you can get past a
+/// "continue shopping" or robot check yourself, or sign in. Returns when you close the window.
+#[tauri::command]
+async fn wish_show(app: AppHandle, url: String) -> Result<(), String> {
+    let u = url.trim().to_string();
+    let parsed: tauri::Url = u.parse().map_err(|_| "Not a web address".to_string())?;
+    if parsed.scheme() != "https" || u.len() > 2000 {
+        return Err("Only web pages".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let (tx, rx) = mpsc::channel::<()>();
+        let label = format!("wishshow{}", SCAN_N.fetch_add(1, Ordering::Relaxed));
+        let w = WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(parsed))
+            .title("Tally: clear the store's check, then close this window")
+            .inner_size(1100.0, 800.0)
+            .center()
+            .focused(true)
+            .build()
+            .map_err(|e| e.to_string())?;
+        let tx = Mutex::new(Some(tx));
+        w.on_window_event(move |e| {
+            if let WindowEvent::Destroyed = e {
+                if let Some(t) = tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let _ = t.send(());
+                }
+            }
+        });
+        let _ = rx.recv_timeout(Duration::from_secs(1800));
+        Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -189,7 +227,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan])
+        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show])
         .setup(|app| {
             let handle = app.handle().clone();
 
@@ -250,6 +288,9 @@ fn main() {
         // Closing the window keeps Tally running in the tray (Quit is in the tray menu)
         .on_window_event(|w, e| {
             if let WindowEvent::CloseRequested { api, .. } = e {
+                if w.label() != "main" {
+                    return; // Wishlist windows really close
+                }
                 api.prevent_close();
                 let _ = w.hide();
             }
