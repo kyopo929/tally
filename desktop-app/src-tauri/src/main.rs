@@ -1,9 +1,19 @@
 // Tally for Windows: a window on the live Tally site, plus a tray icon, start with Windows,
-// Ctrl+Alt+T to add a task from anywhere, weekly backups to Documents\Tally backups, and notifications.
+// Ctrl+Alt+T to add a task from anywhere, weekly backups to Documents\Tally backups, notifications,
+// and Wishlist price checks (a store page opened in a hidden window, read by scan.js).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::PathBuf,
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc, Mutex,
+    },
+    time::Duration,
+};
 use tauri::{
+    WebviewUrl, WebviewWindowBuilder,
     menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Manager, WindowEvent,
@@ -92,6 +102,62 @@ fn open_link(app: AppHandle, url: String) -> Result<(), String> {
     }
 }
 
+/* ---------- Wishlist: read a store page's price in a hidden window ---------- */
+
+const SCAN_JS: &str = include_str!("scan.js");
+static SCAN_N: AtomicU64 = AtomicU64::new(0);
+static SCAN_LOCK: Mutex<()> = Mutex::new(());
+
+/// Opens `url` in a hidden window on this computer (so the store sees a normal browser on your own
+/// internet connection), lets scan.js read the price(s), and returns what it found as JSON text.
+/// One page at a time; gives up after 90 seconds.
+#[tauri::command]
+async fn wish_scan(app: AppHandle, url: String) -> Result<String, String> {
+    let u = url.trim().to_string();
+    let parsed: tauri::Url = u.parse().map_err(|_| "Not a web address".to_string())?;
+    if !(parsed.scheme() == "https" || parsed.scheme() == "http") || u.len() > 2000 {
+        return Err("Only web pages".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        let _one_at_a_time = SCAN_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+        let (tx, rx) = mpsc::channel::<String>();
+        let tx = Mutex::new(Some(tx));
+        let label = format!("wishscan{}", SCAN_N.fetch_add(1, Ordering::Relaxed));
+        let init = format!("window.__TALLY_SCAN_AUTO = 1;\n{}", SCAN_JS);
+        let w = WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(parsed))
+            .title("Tally price check")
+            .visible(false)
+            .skip_taskbar(true)
+            .focused(false)
+            .inner_size(1280.0, 900.0)
+            .initialization_script(init.as_str())
+            .on_navigation(move |nav| {
+                if nav.host_str() == Some("tally-scan.invalid") {
+                    let d = nav
+                        .query_pairs()
+                        .find(|(k, _)| k == "d")
+                        .map(|(_, v)| v.into_owned())
+                        .unwrap_or_default();
+                    if let Some(t) = tx.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                        let _ = t.send(d);
+                    }
+                    return false;
+                }
+                true
+            })
+            .build()
+            .map_err(|e| e.to_string())?;
+        let res = rx.recv_timeout(Duration::from_secs(90));
+        let _ = w.destroy();
+        Ok(match res {
+            Ok(d) if !d.is_empty() => d,
+            _ => r#"{"ok":false,"error":"timeout"}"#.to_string(),
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -123,7 +189,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link])
+        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan])
         .setup(|app| {
             let handle = app.handle().clone();
 

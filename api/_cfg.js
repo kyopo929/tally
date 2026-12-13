@@ -17,7 +17,8 @@ function holidaysFor(req) {
 // 'insurance': staff health insurance tracker under More.
 // 'oni': Oxygen Not Included ranch planner under More (signed in only).
 // 'invest': Investments under More (Schwab positions read from its CSV export; signed in only).
-const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'oni', 'invest'];
+// 'wishlist': Wishlist under More (prices checked hourly by the Tally Windows app; Supabase tables from supabase/wish.sql; signed in only).
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'oni', 'invest', 'wishlist'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();
