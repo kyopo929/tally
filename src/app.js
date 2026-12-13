@@ -9278,7 +9278,7 @@
     if (run.at && !(run.ok + run.fail)) return 'Nothing to check yet: import your history or add your Amazon wishlist in Settings';
     if (!run.at) return (cfg.lists || []).length || w.links.length ? 'Not checked yet' + (DESK ? '' : ' — open the Tally Windows app to start checking') : '';
     const late = Date.now() - run.at > 3 * WI_HOUR;
-    return '<span class="' + (late ? 'wi-warn' : '') + '">Checked ' + esc(wiAgo(run.at)) + '</span> · ' + run.ok + ' of ' + (run.ok + run.fail) + ' priced' + (run.blocked ? ' · <span class="wi-warn">Amazon asked for a robot check</span>' : '') + (run.alerts ? ' · ' + run.alerts + ' alert' + (run.alerts === 1 ? '' : 's') : '') +
+    return '<span class="' + (late ? 'wi-warn' : '') + '">Checked ' + esc(wiAgo(run.at)) + '</span> · ' + run.ok + ' of ' + (run.ok + run.fail) + ' priced' + (run.blocked ? ' · <span class="wi-warn" title="' + esc(run.blockInfo ? (run.blockInfo.title + ': ' + run.blockInfo.text) : '') + '">Amazon asked for a robot check</span>' + (DESK ? ' <button type="button" class="linkbtn" data-wiclear="1">Open Amazon and clear it</button>' : '') : '') + (run.alerts ? ' · ' + run.alerts + ' alert' + (run.alerts === 1 ? '' : 's') : '') +
       (run.steam && run.steam.err ? ' · <span class="wi-warn">Steam: ' + esc(run.steam.err) + '</span>' : run.steam && !run.steam.count ? ' · <span class="wi-warn">Steam wishlist is empty or private</span>' : '') +
       (late ? ' · <span class="wi-warn">the Windows app may be closed</span>' : '');
   }
@@ -9371,8 +9371,8 @@
   }
 
   /* ---- The check: run by the Tally Windows app, every hour ---- */
-  async function wiScan(url) {
-    try { return JSON.parse(await DESK.invoke('wish_scan', { url })); } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
+  async function wiScan(url, visible) {
+    try { return JSON.parse(await DESK.invoke('wish_scan', { url, visible: !!(visible || wi().cfg.scanVisible) })); } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
   }
   const wiPause = ms => new Promise(r => setTimeout(r, ms));
   // Turn one reading into history, link updates and maybe an alert
@@ -9429,11 +9429,13 @@
     try {
       await wiLoad(); if (w.err) throw new Error(w.err);
       await wiCfgSave({ runner: { dev: wiDev, at: now } });
-      const out = { links: [], prices: [], alerts: [] }, recheck = [];
+      const out = { links: [], prices: [], alerts: [] }, recheck = []; let blockInfo = null;
       for (const listUrl of (w.cfg.lists || [])) {
         w.prog = 'Reading your Amazon wishlist…'; if (ui.view === 'wish') { const s = $('.wi-status'); if (s) s.textContent = w.prog; }
-        const r = await wiScan(listUrl);
-        if (!r.ok || !r.items) { if (r.blocked) blocked++; fail++; continue; }
+        let r = await wiScan(listUrl);
+        // A hidden window can look like a robot to Amazon: try once in a real (off-screen) window, and keep that if it works
+        if (r.blocked && !w.cfg.scanVisible) { const r2 = await wiScan(listUrl, true); if (r2.ok && r2.items) { r = r2; await wiCfgSave({ scanVisible: true }); } else if (r2.blocked) r = r2; }
+        if (!r.ok || !r.items) { if (r.blocked) { blocked++; blockInfo = { title: r.title || '', text: r.text || '', url: listUrl }; } fail++; continue; }
         const dom = WI.amazonDomain(listUrl) || 'ae', host = new URL(WI.parseUrl(listUrl).href).hostname, seen = new Set();
         for (const it of r.items) {
           const id = 'amz:' + dom + ':' + it.asin; seen.add(id);
@@ -9473,7 +9475,7 @@
       const manual = w.links.filter(l => (l.meta || {}).src === 'manual' && !(((w.links.find(x => x.id === l.item) || l).meta || {}).hidden));
       const r2 = await wiCheckLinks(recheck.concat(manual));
       ok += r2.ok; fail += r2.fail; blocked += r2.blocked; alerts += r2.alerts;
-      await wiCfgSave({ lastRun: { at: now, ok, fail, blocked, alerts, steam, ms: Date.now() - now, manual: !!manual }, runner: { dev: wiDev, at: Date.now() } });
+      await wiCfgSave({ lastRun: { at: now, ok, fail, blocked, blockInfo, alerts, steam, ms: Date.now() - now, manual: !!manual }, runner: { dev: wiDev, at: Date.now() } });
     } catch (e) {
       try { await wiCfgSave({ lastRun: Object.assign({}, w.cfg.lastRun, { error: String(e.message || e).slice(0, 200), errAt: now }) }); } catch (x) { }
       if (manual) toast('The check stopped: ' + (e.message || e));
@@ -9524,6 +9526,13 @@
       const w = wi(), t = e.target;
       if (t.closest('[data-wireload]')) { w.err = ''; w.loaded = false; renderMain(); return; }
       if (t.closest('[data-wirun]')) { wiRun(true); return; }
+      // Amazon's check: you clear it yourself in a normal window (same browser data as the hourly checks), then Tally checks again
+      if (t.closest('[data-wiclear]')) {
+        const run = w.cfg.lastRun || {}, url = (run.blockInfo && run.blockInfo.url) || (w.cfg.lists || [])[0] || 'https://www.amazon.ae/';
+        toast('Do what Amazon asks in the window that opens (e.g. “Continue shopping”), then close it. Tally checks again after.');
+        try { await DESK.invoke('wish_show', { url }); } catch (err) { toast('Reinstall Tally for Windows (same download link) to get this button working.'); return; }
+        wiRun(true); return;
+      }
       const pn = t.closest('[data-wipanel]'); if (pn) { w.panel = w.panel === pn.dataset.wipanel ? null : pn.dataset.wipanel; renderMain(); return; }
       if (t.closest('[data-wiadd]')) { const f = $('#wiUrl'); const v = f.value; f.value = ''; wiAddUrl(v); return; }
       const fl = t.closest('[data-wifilter]'); if (fl) { w.filter = fl.dataset.wifilter; w.open = null; renderMain(); return; }

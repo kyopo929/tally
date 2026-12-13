@@ -19,7 +19,7 @@
     const h = (doc.documentElement && doc.documentElement.innerHTML || '').toLowerCase();
     return h.includes('validatecaptcha') || h.includes('enter the characters you see below') ||
       h.includes('to discuss automated access to amazon data') || h.includes('cf-challenge') ||
-      h.includes('verify you are human') || h.includes('captcha-delivery');
+      h.includes('verify you are human') || h.includes('captcha-delivery') || h.includes('click the button below to continue shopping');
   }
 
   /* ---------- Amazon wishlist: every item, with the price Amazon shows on the list ---------- */
@@ -159,7 +159,7 @@
   }
 
   async function scan() {
-    if (blocked(document)) return { ok: false, blocked: true, url: location.href };
+    if (blocked(document)) return { ok: false, blocked: true, url: location.href, title: document.title, text: ((document.body && document.body.innerText) || '').replace(/\s+/g, ' ').trim().slice(0, 300), hidden: document.visibilityState };
     const host = location.hostname;
     let r;
     if (/amazon\./.test(host) && /\/hz\/wishlist\//.test(location.pathname)) r = await amazonWishlist();
