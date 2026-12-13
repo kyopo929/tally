@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'oni', 'invest', 'wishlist'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -28,7 +28,6 @@
   const isIns = t => !!t && t.type === 'ins';
   const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
   const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
-  const ONI_ON = feat('oni'); // ONI (Oxygen Not Included ranch planner) under More: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
   const BUILT = '/*BUILT*/';
@@ -870,6 +869,10 @@
   }
 
   /* ---------- views ---------- */
+  // Pages under More search only themselves; everywhere else the search box searches all of Tally
+  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'invest', 'wish', 'korean'];
+  const gSearch = () => !!ui.search && !MOD_VIEWS.includes(ui.view);
+  const modQ = v => ui.search && ui.view === v ? ui.search.toLowerCase() : '';
   const VIEWS = {
     myday: { title: 'My Day', icon: I.sun, cls: 'ico-sun' },
     upcoming: { title: 'Upcoming', icon: I.up, cls: 'ico-up' },
@@ -884,7 +887,6 @@
     insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
     invest: { title: 'Investments', icon: I.trend, cls: 'ico-iv' },
     wish: { title: 'Wishlist', icon: I.tag, cls: 'ico-wi' },
-    oni: { title: 'ONI', icon: I.snail, cls: 'ico-oni' },
     korean: { title: 'Korean', icon: '<span class="ko-glyph" lang="ko">한</span>', cls: 'ico-ko' }
   };
   // "Later" on All tasks: due more than 7 days from today. Left out of the All tasks number.
@@ -1210,7 +1212,7 @@
     const end = e => {
       if (!d) return; clearTimeout(d.t);
       if (d.on) {
-        const order = [...d.it.parentElement.children].map(x => x.dataset.view).filter(Boolean);
+        const order = [...side.querySelectorAll('.nav-sub > .nav-item')].map(x => x.dataset.view).filter(Boolean);
         const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { moreOrder: order }); save();
         d.it.classList.remove('nav-dragging'); eat = true; setTimeout(() => { eat = false; }, 300); renderSide();
       }
@@ -1219,23 +1221,41 @@
     side.addEventListener('pointerup', end); side.addEventListener('pointercancel', end);
     side.addEventListener('click', e => { if (eat && e.target.closest('.nav-sub')) { e.stopPropagation(); e.preventDefault(); eat = false; } }, true);
     side.addEventListener('contextmenu', e => { if (e.target.closest('.nav-sub')) e.preventDefault(); });
+    side.addEventListener('click', e => { const p = e.target.closest('[data-pin]'); if (p) { e.stopPropagation(); e.preventDefault(); togglePin(p.dataset.pin); } }, true);
+    side.addEventListener('pointerdown', e => { if (e.target.closest('[data-pin]')) e.stopPropagation(); }, true);
   }
   const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
+  // More, in groups (a page not listed here goes under the last group)
+  const MORE_GROUPS = [['Money', ['payments', 'spend', 'invest', 'insure', 'wish']], ['Personal', ['texts', 'korean']]];
+  const morePinned = () => ((appCfgItem() || {}).cfg || {}).pinned || [];
+  function togglePin(v) {
+    const it = appCfgItem(true), p = morePinned().slice(), i = p.indexOf(v);
+    if (i >= 0) p.splice(i, 1); else p.push(v);
+    it.cfg = Object.assign({}, it.cfg, { pinned: p }); save(); renderSide();
+    toast(i >= 0 ? VIEWS[v].title + ' is back under More' : VIEWS[v].title + ' pinned to the top');
+  }
   function renderSide() {
     let h = '<nav class="nav">';
     const overdue = open().filter(t => isLate(t) && !hidToday(t)).length;
-    const navBtn = v => {
+    const navBtn = (v, pin) => {
       const c = viewCount(v);
-      return '<button type="button" class="nav-item" data-view="' + v + '" aria-current="' + (!ui.search && (ui.view === v || (v === 'notes' && paperView(ui.view)) || (v === 'journal' && ui.view === 'jlink'))) + '"><span class="' + VIEWS[v].cls + '">' + VIEWS[v].icon + '</span><span class="label">' + VIEWS[v].title + '</span>' +
-        (c !== '' && c ? '<span class="count' + ((v === 'myday' || v === 'all') && overdue ? ' hot' : '') + '">' + c + '</span>' : '') + '</button>';
+      return '<button type="button" class="nav-item" data-view="' + v + '" aria-current="' + (!gSearch() && (ui.view === v || (v === 'notes' && paperView(ui.view)) || (v === 'journal' && ui.view === 'jlink'))) + '"><span class="' + VIEWS[v].cls + '">' + VIEWS[v].icon + '</span><span class="label">' + VIEWS[v].title + '</span>' +
+        (c !== '' && c ? '<span class="count' + ((v === 'myday' || v === 'all') && overdue ? ' hot' : '') + '">' + c + '</span>' : '') +
+        (pin ? '<span class="nav-pin' + (pin === 'on' ? ' on' : '') + '" role="button" tabindex="-1" data-pin="' + v + '" title="' + (pin === 'on' ? 'Put back under More' : 'Pin to the top of the sidebar') + '" aria-label="' + (pin === 'on' ? 'Unpin ' : 'Pin ') + VIEWS[v].title + '">' + I.pin + '</span>' : '') + '</button>';
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
-    // Payments, Spending and Korean sit folded under More, out of sight until you open it
-    const more = moreSorted([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish'] : [], ONI_ON ? ['oni'] : [], koOn() ? ['korean'] : []));
+    // Pages under More, in groups; any of them can be pinned up here with the core pages
+    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish'] : [], koOn() ? ['korean'] : []);
+    const pinned = morePinned().filter(v => avail.includes(v));
+    pinned.forEach(v => h += navBtn(v, 'on'));
+    const more = avail.filter(v => !pinned.includes(v));
     if (more.length) {
-      const openMore = moreOpen() || (!ui.search && more.includes(ui.view));
+      const openMore = moreOpen() || (!gSearch() && more.includes(ui.view));
       h += '<button type="button" class="nav-item quiet nav-more" data-moretoggle="1" aria-expanded="' + openMore + '"><span class="ico-all">' + I.dots + '</span><span class="label">More</span><span class="more-chev">' + I.chev + '</span></button>';
-      if (openMore) h += '<div class="nav-sub" title="Drag to reorder">' + more.map(navBtn).join('') + '</div>';
+      if (openMore) MORE_GROUPS.forEach(([name, vs]) => {
+        const xs = moreSorted(vs.filter(v => more.includes(v)));
+        if (xs.length) h += '<div class="nav-grp">' + name + '</div><div class="nav-sub" title="Drag to reorder">' + xs.map(v => navBtn(v, 'off')).join('') + '</div>';
+      });
     }
     const listRow = (l) => {
       if (ui.editing && ui.editing.type === 'list' && ui.editing.id === l.id) return '<input class="nav-input" id="navEdit" value="' + esc(l.name) + '" aria-label="List name">';
@@ -1347,10 +1367,10 @@
     const v = ui.view, T = todayISO();
     let title, sub = '', html = '', actions = '';
     const o = open();
-    if (ui.search) {
+    if (gSearch()) {
       const q = ui.search.toLowerCase();
       const tq = q.replace(/^@/, '');
-      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'onicfg' && t.type !== 'invacct' && t.type !== 'sidecfg' && t.type !== 'appcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
+      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'invacct' && t.type !== 'sidecfg' && t.type !== 'appcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
       const found = sortTasks(S.tasks.filter(t => !t.done && hit(t)));
       const doneFound = S.tasks.filter(t => t.done && hit(t)).sort((a, b) => b.doneAt - a.doneAt);
       title = 'Search'; sub = '\u201c' + ui.search + '\u201d';
@@ -1457,9 +1477,6 @@
     } else if (v === 'wish') {
       if (!WI_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderWish());
-    } else if (v === 'oni') {
-      if (!ONI_ON) { ui.view = 'myday'; return renderMain(); }
-      ({ title, sub, html, actions } = renderOni());
     } else if (v === 'texts') {
       if (!TX_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderTexts());
@@ -1524,14 +1541,14 @@
     let caret = null; try { caret = keepId && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { }
     $('#content').innerHTML = html;
     if (keepId) { const n = document.getElementById(keepId); if (n) { n.focus({ preventScroll: true }); if (caret) try { n.setSelectionRange(caret[0], caret[1]); } catch (e) { } } }
-    if (v === 'oni' && !ui.search) requestAnimationFrame(oniLinks);
-    if (v === 'invest' && !ui.search && IV_ON) requestAnimationFrame(ivDraw);
-    $('#content').classList.toggle('calview', v === 'calendar' && !ui.search);
-    const onNotes = (paperView(v) || v === 'journal' || v === 'jlink') && !ui.search; if (v !== 'docs') ui.docSel = null;
-    document.body.classList.toggle('onpay', v === 'payments' && !ui.search);
-    document.body.classList.toggle('ononi', (v === 'oni' || v === 'wish') && !ui.search);
-    const onKo = v === 'korean' && !ui.search; document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || IV_ON && v === 'invest') && !ui.search; document.body.classList.toggle('onspend', onSp);
+    if (v === 'invest' && !gSearch() && IV_ON) requestAnimationFrame(ivDraw);
+    $('#search').placeholder = MOD_VIEWS.includes(v) ? 'Search ' + VIEWS[v].title : 'Search';
+    $('#content').classList.toggle('calview', v === 'calendar' && !gSearch());
+    const onNotes = (paperView(v) || v === 'journal' || v === 'jlink') && !gSearch(); if (v !== 'docs') ui.docSel = null;
+    document.body.classList.toggle('onpay', v === 'payments' && !gSearch());
+    document.body.classList.toggle('ononi', v === 'wish' && !gSearch());
+    const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
@@ -2249,12 +2266,12 @@
     const v = $('#qa').value.trim(), el = $('#qaPreview');
     el.classList.toggle('idle', !v && !ui.qaEvent);
     if (!v && ui.qaEvent) { el.innerHTML = 'Adding an <b>event</b>' + (ui.qaDate ? ' on ' + esc(D.dueLabel(ui.qaDate)) : '') + '. It shows on your calendar without a checkbox. <button type="button" class="example" id="qaTaskMode">Add a task instead</button>'; return; }
-    if (!v && koOn() && ui.view === 'korean' && !ui.search) { el.innerHTML = 'Try <button type="button" class="example" data-ex="막상 = when it actually comes to it | 막상 해보니까 쉽더라 #Netflix">막상 = when it actually comes to it | 막상 해보니까 쉽더라 #Netflix</button>'; return; }
+    if (!v && koOn() && ui.view === 'korean' && !gSearch()) { el.innerHTML = 'Try <button type="button" class="example" data-ex="막상 = when it actually comes to it | 막상 해보니까 쉽더라 #Netflix">막상 = when it actually comes to it | 막상 해보니까 쉽더라 #Netflix</button>'; return; }
     if (!v) {
       el.innerHTML = 'Try <button type="button" class="example" data-ex="Pay rent every month on the 1st 9am">Pay rent every month on the 1st 9am</button> or <button type="button" class="example" data-ex="Call mom tomorrow 6pm">Call mom tomorrow 6pm</button>';
       return;
     }
-    if (koOn() && !ui.qaEvent && (/^ko\s*:/i.test(v) || (ui.view === 'korean' && !ui.search))) { el.innerHTML = koPreview(v); return; }
+    if (koOn() && !ui.qaEvent && (/^ko\s*:/i.test(v) || (ui.view === 'korean' && !gSearch()))) { el.innerHTML = koPreview(v); return; }
     const p = quickParse(v);
     const icon = { date: I.cal, recur: I.repeat, list: I.folder, warn: I.x, rem: I.bell, tag: I.tag, start: I.up, event: I.star };
     const defaultList = currentDefaultList();
@@ -2269,7 +2286,7 @@
   function addFromQuick() {
     const inp = $('#qa'), v0 = inp.value.trim();
     if (!v0) return;
-    if (koOn() && !ui.qaEvent && (/^ko\s*:/i.test(v0) || (ui.view === 'korean' && !ui.search)) && koQuick(v0)) return;
+    if (koOn() && !ui.qaEvent && (/^ko\s*:/i.test(v0) || (ui.view === 'korean' && !gSearch())) && koQuick(v0)) return;
     const wt = parseWaiting(v0), v = wt ? wt.rest : v0;
     const p = quickParse(v);
     const listId = p.isEvent ? 'inbox' : (p.listId || currentDefaultList().id);
@@ -2411,7 +2428,7 @@
       const sc = e.target.closest('[data-scope]'); if (sc) { S.settings.scope = sc.dataset.scope; save(); if (ui.view.startsWith('list:') && !listInScope(listById(ui.view.slice(5)))) ui.view = 'myday'; render(); return; }
       const mb = e.target.closest('[data-menu]'); if (mb) { e.stopPropagation(); ui.menu = ui.menu && ui.menu.key === mb.dataset.menu ? null : { key: mb.dataset.menu, rect: mb.getBoundingClientRect() }; renderMenu(); return; }
       const gt = e.target.closest('[data-gtoggle]'); if (gt) { ui.collapsed[gt.dataset.gtoggle] = !ui.collapsed[gt.dataset.gtoggle]; renderSide(); return; }
-      if (e.target.closest('[data-moretoggle]')) { const more = ['payments', 'spend', 'texts', 'insure', 'invest', 'oni', 'korean'], wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
+      if (e.target.closest('[data-moretoggle]')) { const more = MOD_VIEWS.filter(v => !morePinned().includes(v)), wasOpen = moreOpen() || more.includes(ui.view); ui.moreOpen = !wasOpen; if (wasOpen && more.includes(ui.view)) setView('myday'); else renderSide(); return; }
       const nl = e.target.closest('[data-newlist]'); if (nl) { ui.editing = { type: 'newlist', groupId: nl.dataset.newlist || null }; if (nl.dataset.newlist) ui.collapsed[nl.dataset.newlist] = false; renderSide(); return; }
       if (e.target.closest('#newGroup')) { ui.editing = { type: 'newgroup' }; renderSide(); return; }
       if (e.target.closest('#syncSignIn')) { openSignIn(); return; }
@@ -3915,6 +3932,8 @@
     const tabs = '<div class="seg ko-tabs" role="group" aria-label="Korean"><button type="button" data-kotab="home" aria-pressed="' + (ui.ko.tab !== 'cards' && ui.ko.tab !== 'packs') + '">Review</button><button type="button" data-kotab="cards" aria-pressed="' + (ui.ko.tab === 'cards') + '">Cards <span class="n">' + cs.length + '</span></button><button type="button" data-kotab="packs" aria-pressed="' + (ui.ko.tab === 'packs') + '">Packs</button></div>';
     const actions = '';
     if (ui.ko.q) return { title: 'Korean', sub: 'Review', html: koReviewHtml(), actions: '' };
+    const kq = modQ('korean');
+    if (kq) { const hits = cs.filter(c => [c.title, JSON.stringify(c.ko || {})].join(' ').toLowerCase().includes(kq)); return { title: 'Korean', sub: hits.length + ' card' + (hits.length === 1 ? '' : 's') + ' with \u201c' + ui.search + '\u201d', html: hits.length ? koListHtml(hits) : empty('No matches', 'No card has \u201c' + ui.search + '\u201d.'), actions }; }
     if (ui.ko.sort) return { title: 'Korean', sub: 'Quick sort', html: koSortHtml(), actions: '' };
     if (ui.ko.tab === 'cards') return { title: 'Korean', sub: cs.length + ' card' + (cs.length === 1 ? '' : 's'), html: tabs + koAddHtml() + koListHtml(cs), actions };
     if (ui.ko.tab === 'packs') return { title: 'Korean', sub: 'Packs', html: tabs + koPacksPage(cs, cfg), actions };
@@ -4579,7 +4598,7 @@
   }
   // The filter box: a date (2026, 2026-11, 2026-11-01) filters by date; anything else searches the text
   function payFind(xs) {
-    const q = (ui.payFind || '').toLowerCase().trim(); if (!q) return xs;
+    const q = (modQ('payments') || ui.payFind || '').toLowerCase().trim(); if (!q) return xs;
     if (/^\d{4}(-\d{2}){0,2}$/.test(q)) return xs.filter(x => (x.p.date || '').startsWith(q));
     return xs.filter(x => [x.p.payee, x.p.site, x.p.what, x.p.check, x.p.run, x.p.note, x.p.chase, money(x.p.amount), String(x.p.amount)].join(' ').toLowerCase().includes(q));
   }
@@ -4622,7 +4641,7 @@
     if (SP_ON) payBankCapture();
     const all = pays().sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || (b.t.createdAt - a.t.createdAt));
     const bankTodo = SP_ON ? bankTextsTodo() : 0;
-    const tab = ui.payTab || 'all'; if (!ui.paySel) ui.paySel = new Set();
+    const tab = modQ('payments') ? 'all' : ui.payTab || 'all'; if (!ui.paySel) ui.paySel = new Set();
     const n = { topay: payFilter('topay', all).length, chase: payFilter('chase', all).length };
     let html = '<div class="ntabs ptabs" role="tablist">' + payTabs.map(([k, l]) => '<button type="button" role="tab" class="ntab" data-paytab="' + k + '" aria-selected="' + (tab === k) + '">' + l + (n[k] ? ' <span class="cnt">' + n[k] + '</span>' : '') + '</button>').join('') + '</div>';
     const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (SP_ON ? '<button type="button" class="chipbtn" data-banktexts="1" title="Texts from the company account, matched to your payments">Company account texts' + (bankTodo ? ' <span class="cnt">' + bankTodo + '</span>' : '') + '</button>' : '') + (extra || '') + '<span class="spacer"></span>' +
@@ -7948,6 +7967,7 @@
   // Texts still waiting, newest first. Bank texts already turned into expenses (or skipped as work or money in) are left out.
   function msgWaiting(which) {
     let ms = S.tasks.filter(isMsg).sort((a, b) => (b.last || 0) - (a.last || 0));
+    const tq = modQ('texts'); if (tq) ms = ms.filter(t => [t.name, t.from, t.title].concat((t.msgs || []).map(m => m.text)).join(' ').toLowerCase().includes(tq));
     if (which === 'people') return ms.filter(t => t.person);
     if (SP_ON) { const spent = spendSeen(); ms = ms.map(t => t.person ? t : Object.assign({}, t, { msgs: (t.msgs || []).filter(m => !spent.has(t.id + ':' + m.at)) })).filter(x => x.person || x.msgs.length); }
     return which === 'biz' ? ms.filter(t => !t.person) : ms;
@@ -8377,7 +8397,7 @@
   function spZoom(by) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, def, hi] = SP_ZR[by]; const n = Number(z[by]) || def; return Math.min(hi, Math.max(lo, n)); }
   function spSetZoom(by, n) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, , hi] = SP_ZR[by]; z[by] = Math.min(hi, Math.max(lo, n)); try { localStorage.setItem(SP_ZOOM, JSON.stringify(z)); } catch (e) { } return z[by]; }
   function renderSpend() {
-    const ym = spMonth(), cfg = spCfg(), all = spItems();
+    const spq = modQ('spend'), ym = spMonth(), cfg = spCfg(), all = spItems().filter(t => !spq || [t.title, t.cat, t.via, t.bank, t.note, t.notes, String(t.amt)].join(' ').toLowerCase().includes(spq));
     let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><span class="sp-topbtns"><button type="button" class="chipbtn" data-spimport="1" title="Add a Bank of America card statement (CSV)">Import BofA statement</button><button type="button" class="chipbtn" data-spenbd="1" title="Add an Emirates NBD account statement (PDF)">Import Emirates NBD statement</button><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></span></div>';
     html += spAddHtml();
     // New cards and accounts from the bank: yours or work?
@@ -8724,7 +8744,8 @@
     return '<div class="section"><div class="section-head">Insurance to renew <span class="n">' + xs.length + '</span><button type="button" class="sect-act" data-view="insure">Open Insurance</button></div><div class="ins-list">' + xs.map(insRow).join('') + '</div></div>';
   }
   function renderInsurance() {
-    const live = insLive().sort((a, b) => (a.exp || '9999').localeCompare(b.exp || '9999') || a.title.localeCompare(b.title)), gone = insItems().filter(t => t.left).sort((a, b) => b.left.localeCompare(a.left));
+    const iq = modQ('insure'), im = t => !iq || [t.title, t.note, t.notes].join(' ').toLowerCase().includes(iq);
+    const live = insLive().filter(im).sort((a, b) => (a.exp || '9999').localeCompare(b.exp || '9999') || a.title.localeCompare(b.title)), gone = insItems().filter(t => t.left && im(t)).sort((a, b) => b.left.localeCompare(a.left));
     const due = live.filter(insDue), ok = live.filter(t => !insDue(t)), bad = due.filter(t => insDaysLeft(t) < 0), soon = due.filter(t => insDaysLeft(t) >= 0);
     const yearly = live.reduce((a, t) => a + (Number(t.cost) || 0), 0), years = insByYear();
     let h = '<div class="sp-addrow ins-addrow">' +
@@ -8878,7 +8899,7 @@
       '<div class="pcard"><small>Value</small><b>' + esc(ivMoney(v.total)) + '</b><em>' + (v.cash ? esc(ivMoney(v.cash)) + ' cash · ' : '') + (v.allLive ? 'live prices' : v.live ? 'some prices from the file' : 'prices from the file') + '</em></div>' +
       '<div class="pcard"><small>Unrealized gain/loss</small><b class="' + ivCls(v.gain).trim() + '">' + esc(ivMoney(v.gain, true)) + '</b><em class="' + ivCls(v.gain).trim() + '">' + esc(ivPct(v.gainPct)) + (v.cost ? ' on ' + esc(ivMoney(v.cost)) + ' cost' : '') + '</em></div>' +
       '<div class="pcard"><small>Today</small><b class="' + ivCls(v.day).trim() + '">' + (v.day == null ? '–' : esc(ivMoney(v.day, true))) + '</b><em class="' + ivCls(v.day).trim() + '">' + (v.day == null ? (iv.loading ? 'getting prices…' : iv.err ? 'couldn’t get prices' : '&nbsp;') : esc(ivPct(v.dayPct))) + '</em></div></div>';
-    const rows = v.rows.slice().sort((x, y) => (y.val || 0) - (x.val || 0));
+    const ivq = modQ('invest'), rows = v.rows.filter(r => !ivq || (r.sym + ' ' + (r.desc || '')).toLowerCase().includes(ivq)).sort((x, y) => (y.val || 0) - (x.val || 0));
     h += ivChartsHtml(a, v, rows);
     h += '<div class="sp-day"><div class="sp-dayhead"><span>Holdings (' + rows.length + ')</span><span>Value · gain/loss</span></div>' +
       rows.map(r => '<button type="button" class="sp-row iv-row" data-ivedit="' + esc(r.sym) + '"><span class="iv-sym">' + esc(r.sym) + '</span><span class="sp-what"><b>' + esc(r.desc || r.sym) + '</b><small>' + esc(ivQty(r.qty)) + ' share' + (r.qty === 1 ? '' : 's') + (r.price != null ? ' × ' + esc(ivMoney(r.price)) : '') + (r.weight != null ? ' · ' + r.weight.toFixed(1) + '%' : '') +
@@ -9266,7 +9287,8 @@
     const counts = Object.fromEntries(wiFilters.map(([k]) => [k, wiFilter(gs, k).length]));
     h += '<div class="wi-bar"><span class="wi-chips">' + wiFilters.filter(([k]) => k === 'all' || counts[k] || w.filter === k).map(([k, l]) => '<button type="button" class="chipbtn' + (w.filter === k ? ' solid' : '') + '" data-wifilter="' + k + '">' + l + ' <small>' + counts[k] + '</small></button>').join('') + '</span>' +
       '<select class="ctl wi-sort" id="wiSort" aria-label="Sort">' + [['deal', 'Best deals first'], ['recent', 'Recently changed'], ['price', 'Price, low to high'], ['name', 'Name']].map(([k, l]) => '<option value="' + k + '"' + (w.sort === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
-    const list = wiSort(wiFilter(gs, w.filter), w.sort);
+    const wq = modQ('wish'), wm = g => !wq || [g.name, g.meta.notes, (g.meta.codes || []).join(' ')].concat(g.links.map(l => l.store + ' ' + (l.name || ''))).join(' ').toLowerCase().includes(wq);
+    const list = wiSort(wiFilter(gs, w.filter).filter(wm), w.sort);
     if (w.filter === 'na' && list.length) h += '<div class="row-btns"><button type="button" class="chipbtn" data-wicleanup="1">Hide the ones unavailable for 30+ days</button></div>';
     h += '<div class="wi-list">' + (list.length ? list.map(g => wiRowHtml(g, w.open === g.item)).join('') : '<p class="hint" style="padding:14px">Nothing in this view.</p>') + '</div>';
     if (!DESK) h += '<p class="hint wi-foot">Prices are checked every hour by the Tally Windows app on your computer (stores block servers). This page shows what it found.</p>';
@@ -9589,317 +9611,6 @@
     if (DESK) { setTimeout(wiTick, 90000); setInterval(wiTick, 5 * 60000); }
   }
 
-  /* ---------- ONI: Oxygen Not Included ranch planner (personal; original site only, api/_cfg.js features 'oni') ----------
-     Pick critters and how many; it works out what they eat and make per cycle, and the chain around them.
-     Click any box (or look anything up) to see every way to get it and what it turns into, worked out for the amount you need;
-     "Use this" adds that step to your chain. Maths in src/oni.js; game data in oni/data.json (tools/build_oni.py), loaded when the page opens.
-     One item type:'onicfg' holds the ranch {rows, happy, moist, src, use} so it follows you between devices. */
-  const ON = window.TallyOni;
-  const ONI_DEF = { rows: [{ c: 'slogo', n: 8, d: 0 }], happy: true, moist: 1, src: { salt: 'desalinator|brine>water,salt' }, use: { slogo_molt: 'rock_crusher|slogo_molt>lime' } };
-  function oniItem(create) {
-    let c = S.tasks.filter(t => t.type === 'onicfg').sort((a, b) => a.createdAt - b.createdAt)[0];
-    if (!c && create) c = newTask({ type: 'onicfg', title: 'ONI ranch', cfg: JSON.parse(JSON.stringify(ONI_DEF)) });
-    return c || null;
-  }
-  function oniCfg() { const c = oniItem(); return Object.assign(JSON.parse(JSON.stringify(ONI_DEF)), c ? c.cfg : {}); }
-  function oniSet(patch) { const cfg = oniCfg(), c = oniItem(true); c.cfg = Object.assign(cfg, patch); save(); renderMain(); }
-  function oniLoad() {
-    if (ui.oni.data || ui.oni.loading) return;
-    ui.oni.loading = true;
-    fetch('oni/data.json?v=3').then(r => { if (!r.ok) throw 0; return r.json(); })
-      .then(j => { ui.oni.data = j; ui.oni.err = false; })
-      .catch(() => { ui.oni.err = true; })
-      .finally(() => { ui.oni.loading = false; if (ui.view === 'oni') renderMain(); });
-  }
-  const oniN = (x, dp) => { if (x == null || !isFinite(x)) return '?'; const a = Math.abs(x); return x.toLocaleString('en-US', { maximumFractionDigits: dp != null ? dp : a < 1 ? 3 : a < 10 ? 2 : a < 100 ? 1 : 0 }); };
-  function oniAmt(a, unit) {
-    if (a == null) return '';
-    if (unit === 'u') return oniN(a) + (Math.abs(a - 1) < 1e-9 ? ' unit' : ' units');
-    if (unit === '%') return oniN(a / 100, 2) + ' plants\u2019 growth';
-    if (unit === 'kcal') return oniN(a) + ' kcal';
-    if (unit === 'kg' && Math.abs(a) >= 10000) return oniN(a / 1000, 1) + ' t';
-    return oniN(a) + ' ' + (unit || 'kg');
-  }
-  const oniName = id => ON.name(ui.oni.data, id);
-  const oniPl = (name, n) => Math.abs(n - 1) < 1e-9 ? name : /(x|s|ch|sh)$/i.test(name) ? name + 'es' : name + 's';
-  const oniChip = (id, a, unit) => '<button type="button" class="oni-chip" data-onisel="' + esc(id) + '">' + esc(oniName(id)) + (a != null ? ' <small>' + esc(oniAmt(a, unit)) + '</small>' : '') + '</button>';
-  function oniPlan() { const d = ui.oni.data, cfg = oniCfg(); return { cfg, p: ON.plan(d, ON.resolve(d, cfg)) }; }
-  // How many of a source a step or an option needs, in words
-  function oniCount(kind, label, sc, batch, t) {
-    if (!sc) return '';
-    if (kind === 'critter') return oniN(sc.k) + ' ' + oniPl(label, sc.k);
-    if (kind === 'plant') return oniN(sc.k, 1) + ' ' + label + ' plant' + (Math.abs(sc.k - 1) < 1e-9 ? '' : 's');
-    if (kind === 'geyser') return oniN(sc.k, 2) + ' ' + label + (Math.abs(sc.k - 1) < 1e-9 ? '' : 's') + ' (average output)';
-    if (batch) return oniN(sc.k) + (Math.abs(sc.k - 1) < 1e-9 ? ' run' : ' runs') + ' a cycle · ' + oniN(sc.busy, 2) + ' ' + label + ' busy' + (t ? ' (' + oniN(t) + ' s a run)' : '');
-    return oniN(sc.k, 2) + ' ' + label + ' running' + (sc.k > 0 ? ' · build ' + Math.ceil(sc.k - 1e-9) : '');
-  }
-  // Critter families: {species: {dlc, base, list: [base first, then variants]}}
-  function oniFams() {
-    const d = ui.oni.data; if (d._fams) return d._fams;
-    const fams = {};
-    ON.critters(d).forEach(c => { const f = (c.info && c.info.fam) || c.id; (fams[f] = fams[f] || { list: [] }).list.push(c); });
-    Object.values(fams).forEach(f => { f.list.sort((a, b) => (a.info.how ? 1 : 0) - (b.info.how ? 1 : 0) || a.name.localeCompare(b.name)); f.base = f.list[0]; f.dlc = f.base.info.dlc || 'Base game'; });
-    Object.defineProperty(d, '_fams', { value: fams, enumerable: false });
-    return fams;
-  }
-  // The most of a critter that fit in one 96-tile stable (0 if the game data lists no space for it)
-  const oniMax = cid => { const c = ui.oni.data && ui.oni.data.crit[cid]; return c && c.sp ? Math.floor(96 / c.sp) : 0; };
-  // How many of a critter fit in one 96-tile stable before they get Cramped, and a warning when the row has more
-  function oniFit(r, i, info) {
-    const n = +r.n || 0, name = oniName(r.c);
-    if (!info.sp) return info.age ? '<span class="oni-fit">The game data lists no stable space for ' + esc(name) + 's.</span>' : '';
-    const max = Math.floor(96 / info.sp), st = Math.ceil(n / max);
-    const set = n !== max ? ' <button type="button" class="linkbtn" data-onimax="' + i + '" data-n="' + max + '">Set to ' + max + '</button>' : '';
-    if (n > max) return '<span class="oni-fit over">' + max + ' fit in a 96-tile stable. ' + n + ' need ' + st + ' stables (' + Array.from({ length: st }, (_, k) => Math.min(max, n - k * max)).join(' + ') + '), or they get Cramped.' + set + '</span>';
-    return '<span class="oni-fit">' + max + ' fit in a 96-tile stable' + (n < max && n ? ' (room for ' + (max - n) + ' more)' : n === max ? ' (full)' : '') + '.' + set + '</span>';
-  }
-  function oniVarChips(cid) {
-    const d = ui.oni.data, c = d.crit[cid]; if (!c) return '';
-    const f = oniFams()[c.fam || cid]; if (!f || f.list.length < 2) return '';
-    return ' <span class="oni-vars">' + (cid === f.base.id ? 'Variants:' : 'Family:') + ' ' + f.list.filter(x => x.id !== cid).map(x => oniChip(x.id)).join(' ') + '</span>';
-  }
-  // The game's own description, split into paragraphs
-  const oniDesc = id => { const t = (ui.oni.data.d || {})[id]; return t ? '<div class="oni-desc">' + t.split(/\n\s*\n/).map(x => '<p>' + esc(x).replace(/\n/g, '<br>') + '</p>').join('') + '</div>' : ''; };
-  function renderOni() {
-    ui.oni = ui.oni || {};
-    const d = ui.oni.data;
-    if (!d) { oniLoad(); return { title: 'ONI', sub: 'Oxygen Not Included ranch planner', actions: '', html: ui.oni.err ? empty('Couldn’t load the game data', 'Check the connection and open ONI again.') : '<div class="empty">Loading the game data…</div>' }; }
-    const { cfg, p } = oniPlan(), L = p.L;
-    const crits = ON.critters(d);
-    // the critter list: one group per family (the base critter first, then its variants), base game first, then each DLC
-    const fams = oniFams(), gOrder = ['Base game', 'Spaced Out!', 'Frosty Planet', 'Bionic Booster', 'Prehistoric Planet', 'Aquatic Planet'];
-    const famList = Object.values(fams).sort((a, b) => gOrder.indexOf(a.dlc) - gOrder.indexOf(b.dlc) || a.base.name.localeCompare(b.base.name));
-    const critOpts = sel => famList.map(f => '<optgroup label="' + esc(f.base.name + (f.list.length > 1 ? ' and variants' : '') + ' · ' + f.dlc) + '">' + f.list.map(c => '<option value="' + esc(c.id) + '"' + (c.id === sel ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</optgroup>').join('');
-    let h = '<div class="pcards oni-cards">' +
-      '<div class="pcard"><small>Critters</small><b>' + p.ranch.count + '</b><em>' + (p.ranch.tiles ? oniN(p.ranch.tiles) + ' tiles of stable space' : '&nbsp;') + '</em></div>' +
-      '<div class="pcard"><small>Stables</small><b>' + p.ranch.stables + '</b><em>' + (p.ranch.tiles ? oniN(p.ranch.tiles) + ' of ' + p.ranch.stables * 96 + ' tiles used · ' : '') + '96 tiles each, 1 feeder and 1 grooming station each</em></div>' +
-      '<div class="pcard"><small>Eggs a cycle</small><b>' + oniN(p.ranch.eggs, 1) + '</b><em>' + oniN(p.ranch.repl, 2) + ' needed to replace old age · ' + p.ranch.incubators + ' incubator' + (p.ranch.incubators === 1 ? '' : 's') + '</em></div></div>';
-    // the ranch
-    h += oniGoals(cfg, p);
-    h += '<div class="oni-card"><div class="oni-head"><h3>Your ranch</h3><label class="oni-look" for="oniLook">' + '<input class="ctl" id="oniLook" list="oniLookList" placeholder="Look up anything: salt, plastic, Rock Crusher…" autocomplete="off"></label></div>';
-    h += (cfg.rows || []).map((r, i) => {
-      const c = ON.critter(d, r.c);
-      const diets = c.diets.length > 1 ? '<select class="ctl" id="oniD' + i + '" data-onirow="' + i + '" data-onik="d">' + c.diets.map((x, j) => '<option value="' + j + '"' + (j === (r.d || 0) ? ' selected' : '') + '>Eats ' + esc(x.i.map(y => oniName(y[0]) + (y[1] != null ? ' (' + oniAmt(y[1], y[2]) + ')' : '')).join(' + ')) + '</option>').join('') + '</select>' : '<span class="hint oni-diet1">' + (c.diets[0] ? 'Eats ' + esc(c.diets[0].i.map(y => oniName(y[0]) + (y[1] != null ? ' (' + oniAmt(y[1], y[2]) + ')' : '')).join(' + ')) + ' a cycle each' : 'No food listed') + '</span>';
-      const info = c.info || {};
-      return '<div class="oni-row"><select class="ctl" id="oniC' + i + '" data-onirow="' + i + '" data-onik="c" aria-label="Critter">' + critOpts(r.c) + '</select>' +
-        '<input class="ctl oni-n" id="oniN' + i + '" type="number" min="0" max="999" inputmode="numeric" value="' + esc(r.n) + '" data-onirow="' + i + '" data-onik="n" aria-label="How many">' + diets +
-        '<button type="button" class="iconbtn" data-onidel="' + i + '" aria-label="Remove">' + I.x + '</button>' +
-        oniFit(r, i, info) +
-        '<span class="hint oni-facts">' + [info.temp ? 'Comfortable ' + info.temp[0] + ' to ' + info.temp[1] + ' °C' : '', info.sp ? info.sp + ' tiles each' : '', info.age ? 'lives ' + info.age + ' cycles' : '', info.fert ? 'egg every ' + oniN(info.fert) + ' cycles groomed' : ''].filter(Boolean).join(' · ') +
-        ' <button type="button" class="linkbtn" data-onisel="' + esc(r.c) + '">About</button>' + oniVarChips(r.c) + '</span></div>';
-    }).join('');
-    const snail = (cfg.rows || []).some(r => r.c === 'slogo' || r.c === 'gildgo');
-    h += '<div class="oni-opts"><button type="button" class="chipbtn" data-oniadd="1">' + I.plus + 'Add critter</button>' +
-      '<label class="ko-chk"><input type="checkbox" id="oniHappy"' + (cfg.happy !== false ? ' checked' : '') + '> Happy and fed (molts, milk, shearing, groomed eggs)</label>' +
-      (snail ? '<label class="ko-chk oni-moist">Time below 100% moisture <input type="range" id="oniMoist" min="0" max="100" step="5" value="' + Math.round((cfg.moist == null ? 1 : cfg.moist) * 100) + '"> <b>' + Math.round((cfg.moist == null ? 1 : cfg.moist) * 100) + '%</b> <span class="hint">(Mucin, up to 30 kg a cycle each)</span></label>' : '') + '</div></div>';
-    h += '<datalist id="oniLookList">' + Object.entries(d.n).filter(([id]) => d.k[id] !== 'tag').map(([id, n]) => '<option value="' + esc(n) + '">').join('') + '</datalist>';
-    // the chain
-    ui.oni.plans = { main: p };
-    if (p.edges.length) h += '<div class="oni-card"><div class="oni-head"><h3>Production chain</h3><span class="hint">Click a box to see where it comes from and what it turns into</span></div>' + oniChainHtml(p, 'main') + '</div>';
-    else h += empty('Nothing planned yet', 'Add a critter, or a goal like 100 kg of Pearl a cycle.');
-    if (ui.oni.sel) h += oniPanel(ui.oni.sel, p, cfg);
-    // ledger
-    const ids = Object.keys(L).sort((a, b) => (L[a].m - L[a].u) - (L[b].m - L[b].u));
-    if (ids.length) h += '<div class="oni-card"><div class="oni-head"><h3>Per cycle</h3></div><div class="oni-tablewrap"><table class="oni-table"><thead><tr><th>Resource</th><th class="n">Used</th><th class="n">Made</th><th class="n">Net</th></tr></thead><tbody>' +
-      ids.map(id => { const x = L[id], net = x.m - x.u; return '<tr><td>' + oniChip(id) + '</td><td class="n">' + (x.u ? esc(oniAmt(x.u, x.unit)) : '—') + '</td><td class="n">' + (x.m ? esc(oniAmt(x.m, x.unit)) : '—') + '</td><td class="n ' + (Math.abs(net) < 1e-6 ? '' : net > 0 ? 'pos' : 'neg') + '">' + (Math.abs(net) < 1e-6 ? '0' : (net > 0 ? '+' : '−') + esc(oniAmt(Math.abs(net), x.unit))) + '</td></tr>'; }).join('') + '</tbody></table></div>' +
-      (p.notes.length ? '<ul class="oni-notes">' + p.notes.map(n => '<li>' + esc(n) + '</li>').join('') + '</ul>' : '') + '</div>';
-    h += '<p class="hint oni-credit">Game data: <a href="https://oni.guide" target="_blank" rel="noopener">ONI.guide</a>’s export of the game files (MIT). 1 cycle = 600 s. Building counts assume it runs all the time; Duplicant-run buildings go faster with skilled Duplicants.</p>';
-    return { title: 'ONI', sub: 'Oxygen Not Included ranch planner', actions: '', html: h };
-  }
-  function oniPanel(id, p, cfg) {
-    const d = ui.oni.data, x = p.L[id], net = x ? x.m - x.u : 0, crit = d.crit[id];
-    const pq = d.k[id] === 'plant' ? oniPlantQ(id, p) : null;
-    const q = crit ? 1 : pq != null ? pq : ui.oni.q > 0 ? ui.oni.q : x ? (Math.abs(net) > 1e-6 ? Math.abs(net) : x.m || x.u) : 100;
-    const ex = ON.explain(d, id, q);
-    const srcKey = (cfg.src || {})[id], useKey = (cfg.use || {})[id];
-    const auto = p.steps.find(s => s.auto && s.item === id), plantSel = d.k[id] === 'plant' ? ON.plantInfo(d, id) : null;
-    const short = x && net < -1e-6, spare = x && net > 1e-6;
-    const optRow = (o, side) => {
-      const r = o.r, key = ON.rkey(r), batch = r.m === 'b';
-      if (r.m === 'h') return '<div class="oni-opt"><div class="oni-optt"><b>' + esc(o.label) + '</b><small>at ' + oniN(r.temp, 1) + ' °C</small></div><div class="oni-flow">' + r.i.map(y => oniChip(y[0])).join('') + '<span class="oni-arrow">→</span>' + r.o.map(y => oniChip(y[0])).join('') + '</div></div>';
-      const chosen = side === 'make' ? srcKey === key || (!!auto && auto.r === o.i) : useKey === key;
-      const can = o.sc && (side === 'make' ? short || chosen : spare || chosen) && x;
-      let btn = can ? (chosen ? '<button type="button" class="chipbtn on" data-onichoose="' + side + '" data-key="">' + (auto && auto.r === o.i ? 'Feed farm · stop' : 'Chosen · stop') + '</button>' : '<button type="button" class="chipbtn" data-onichoose="' + side + '" data-key="' + esc(key) + '">Use this</button>') : '';
-      // a critter way to get it: add that many critters to the ranch instead
-      if (can && !chosen && side === 'make' && o.kind === 'critter' && d.crit[o.src]) { const n = Math.ceil(o.sc.k - 1e-9), di = ON.critter(d, o.src).diets.findIndex(r => r.idx === o.i); btn = '<button type="button" class="chipbtn" data-oniaddn="' + esc(o.src) + '" data-n="' + n + '" data-d="' + Math.max(0, di) + '">Add ' + n + ' to ranch</button>'; }
-      const ins = (o.sc ? o.sc.ins : r.i), outs = (o.sc ? o.sc.outs : r.o);
-      const flow = ins.map(y => oniChip(y[0], y[1], y[2])).join('') + '<span class="oni-arrow">→</span>' + outs.map(y => oniChip(y[0], y[1], y[2])).join('');
-      const count = o.sc ? oniCount(['critter', 'plant', 'geyser'].includes(o.kind) ? o.kind : 'building', o.label, o.sc, batch, r.t) : (r.m === 'x' ? 'listed only' : 'amount depends on what it eats');
-      return '<div class="oni-opt' + (chosen ? ' on' : '') + '"><div class="oni-optt"><button type="button" class="oni-src" data-onisel="' + esc(o.src) + '">' + esc(o.label) + '</button><small>' + esc(count) + (o.note ? ' · ' + esc(o.note) : '') + '</small>' + btn + '</div><div class="oni-flow">' + flow + '</div></div>';
-    };
-    const list = (xs, side, key) => {
-      if (!xs.length) return '<p class="hint">Nothing in the game data.</p>';
-      const all = ui.oni.all === key, shown = all ? xs : xs.slice(0, 8);
-      return shown.map(o => optRow(o, side)).join('') + (xs.length > 8 ? '<button type="button" class="linkbtn" data-oniall="' + (all ? '' : key) + '">' + (all ? 'Show fewer' : 'Show all ' + xs.length) + '</button>' : '');
-    };
-    const inRanch = crit ? (cfg.rows || []).filter(r => r.c === id).reduce((a, r) => a + (+r.n || 0), 0) : 0;
-    const state = crit ? '<span class="oni-state">' + (inRanch ? inRanch + ' in your ranch' : 'Not in your ranch') + '</span>' : x ? '<span class="oni-state">' + [x.m ? 'made ' + oniAmt(x.m, x.unit) : '', x.u ? 'used ' + oniAmt(x.u, x.unit) : '', Math.abs(net) > 1e-6 ? (net > 0 ? oniAmt(net, x.unit) + ' spare' : oniAmt(-net, x.unit) + ' short') : 'balanced'].filter(Boolean).join(' · ') + ' a cycle in your ranch</span>' : '<span class="oni-state">Not in your ranch</span>';
-    let info = crit ? '<p class="hint">' + esc([crit.dlc, crit.temp ? 'comfortable ' + crit.temp[0] + ' to ' + crit.temp[1] + ' °C' : '', crit.sp ? crit.sp + ' tiles each' : '', crit.age ? 'lives ' + crit.age + ' cycles' : '', crit.fert ? 'egg every ' + crit.fert + ' cycles groomed' : '', crit.inc ? 'hatches in ' + crit.inc + ' cycles (' + crit.inc / 5 + ' with a lullaby)' : ''].filter(Boolean).join(' · ')) + (inRanch ? ' <button type="button" class="linkbtn" data-oniaddc="' + esc(id) + '">Add 1 more</button>' : '') + '</p>' : '';
-    if (crit) {
-      const f = oniFams()[crit.fam || id];
-      if (crit.how) info += '<p class="oni-how"><b>How to breed it:</b> ' + esc(crit.how) + '</p>';
-      if (f && f.list.length > 1) info += '<h4>' + (f.base.id === id ? 'Variants' : 'Its family') + '</h4><div class="oni-varlist">' + f.list.filter(x => x.id !== id).map(x => {
-        const diet = [...new Set(x.diets.map(y => y.i.map(z => oniName(z[0])).join(' + ')))].slice(0, 4).join(', ');
-        return '<div class="oni-var">' + oniChip(x.id) + '<small>' + esc(x.info.how || 'The base ' + f.base.name + '; lays the other variants\u2019 eggs too.') + (diet ? ' Eats ' + esc(diet) + '.' : '') + '</small></div>';
-      }).join('') + '</div>';
-    }
-    info = oniDesc(id) + (crit ? oniPreview(id, cfg, inRanch) : '') + info + (plantSel ? oniPlantBox(plantSel, p, optRow) : '');
-    const tagInfo = ex.members.length ? '<p class="hint">Any of: ' + ex.members.map(m => oniChip(m)).join(' ') + '</p>' : ex.tags.length ? '<p class="hint">Counts as: ' + ex.tags.map(t => esc(oniName(t))).join(', ') + '</p>' : '';
-    const heat = xs => xs.filter(o => o.r.m === 'h'), real = xs => xs.filter(o => o.r.m !== 'h');
-    const ch = heat(ex.makes).concat(heat(ex.uses));
-    return '<div class="oni-card oni-panel" id="oniPanel"><div class="oni-head"><h3>' + esc(ex.name) + '</h3>' + state +
-      (crit || d.k[id] === 'plant' ? '' : '<label class="oni-q">Work it out for <input class="ctl" id="oniQ" type="number" min="0" step="any" value="' + esc(+q.toFixed(3)) + '"> ' + esc((x && x.unit) || 'kg') + ' a cycle</label>') + '<button type="button" class="iconbtn" data-oniclose="1" aria-label="Close">' + I.x + '</button></div>' + info + tagInfo +
-      (crit ? oniCritCols(id, optRow, list, real(ex.uses)) : '<div class="oni-cols"><div><h4>How to get it</h4>' + (plantSel && !real(ex.makes).length ? '<p class="hint">Grow it from its seed (above).</p>' : list(real(ex.makes), 'make', 'mk:' + id)) + '</div><div><h4>What it turns into</h4>' + list(real(ex.uses), 'use', 'us:' + id) + '</div></div>') +
-      (ch.length ? '<h4>Changes state</h4>' + ch.map(o => optRow(o, 'x')).join('') : '') + '</div>';
-  }
-  // The chain as boxes in columns, one chart per part that doesn't touch the others (with a title when there's more than one)
-  function oniChainHtml(p0, name) {
-    // A feed farm's plant growth is just the link between the farm and the critters eating it: draw farm → critters directly
-    const hide = new Set(Object.keys(p0.L).filter(id => p0.L[id].unit === '%' && p0.L[id].m > 1e-9 && Math.abs(p0.L[id].m - p0.L[id].u) < 1e-6));
-    const edges = []; p0.edges.forEach(([a, b]) => { if (hide.has(b)) p0.edges.forEach(([c, e]) => { if (c === b) edges.push([a, e]); }); else if (!hide.has(a)) edges.push([a, b]); });
-    const p = Object.assign({}, p0, { edges });
-    if (ui.oni.plans && ui.oni.plans[name] === p0) ui.oni.plans[name] = p;
-    const L = p.L, stepBy = {}; p.steps.forEach(s => { stepBy[s.key] = s; });
-    const parts = ON.parts(p);
-    const title = pt => pt.steps.filter(s => s.kind === 'critter' || s.kind === 'goal').map(s => s.kind === 'goal' ? 'Goal: ' + oniAmt(s.k, s.unit) + ' ' + oniName(s.id) : oniN(s.k) + ' ' + oniPl(s.label, s.k)).join(' · ') || (pt.steps[0] ? pt.steps[0].label : '');
-    return parts.map((pt, pi) => (parts.length > 1 ? '<div class="oni-part">' + esc(title(pt)) + '</div>' : '') + oniFeedNote(p0, pt) + '<div class="oni-chainwrap"><div class="oni-chain" data-plan="' + name + '"><svg class="oni-links" aria-hidden="true"></svg>' +
-        pt.cols.map(col => '<div class="oni-col">' + col.map(n => {
-          const s = stepBy[n];
-          if (s) {
-            const sel = ['critter', 'plant', 'goal'].includes(s.kind) ? s.id : s.item;
-            if (s.kind === 'goal') { const g = L[s.id] || { u: 0, m: 0 }, ok = g.m - g.u > -1e-6; return '<button type="button" class="oni-node goal' + (ok ? ' met' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(sel) + '"><b>Goal</b><small>' + esc(oniAmt(s.k, s.unit)) + ' ' + (ok ? 'covered' : 'wanted') + '</small></button>'; }
-            const cnt = s.kind === 'critter' ? '× ' + oniN(s.k) : s.kind === 'plant' ? oniN(Math.ceil(s.k - 1e-6)) + ' plant' + (Math.abs(Math.ceil(s.k - 1e-6) - 1) < 1e-9 ? '' : 's') + (s.auto ? ' to grow as feed' : '') : s.batch ? oniN(s.busy, 2) + ' busy · ' + oniN(s.k) + ' runs' : oniN(s.k, 2) + ' running';
-            return '<button type="button" class="oni-node step' + (s.kind === 'critter' ? ' crit' : s.kind === 'plant' ? ' plant' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(sel) + '"><b>' + esc(s.label) + '</b><small>' + esc(cnt) + '</small></button>';
-          }
-          const x = L[n] || { u: 0, m: 0 }, net = x.m - x.u;
-          const cls = x.m < 1e-9 ? 'need' : Math.abs(net) < 1e-6 ? 'used' : net > 0 ? 'made' : 'short';
-          const txt = cls === 'need' ? oniAmt(x.u, x.unit) + ' needed' : cls === 'used' ? oniAmt(x.m, x.unit) + ', all used' : cls === 'made' ? oniAmt(net, x.unit) + ' spare' : oniAmt(-net, x.unit) + ' short';
-          return '<button type="button" class="oni-node ' + cls + (ui.oni.sel === n ? ' on' : '') + '" data-node="' + esc(n) + '" data-onisel="' + esc(n) + '"><b>' + esc(oniName(n)) + '</b><small>' + esc(txt) + ' / cycle</small></button>';
-        }).join('') + '</div>').join('') + '</div></div>').join('');
-  }
-  // In words: how many plants a feed farm needs and why (each critter eats part of a plant's growth; each plant regrows so much a cycle)
-  function oniFeedNote(p, pt) {
-    const d = ui.oni.data;
-    return pt.steps.filter(s => s.kind === 'plant' && s.auto).map(s => {
-      const grow = ((d.r[s.r].o.find(o => o[0] === s.item) || [])[1] || 0) / 100;
-      const eaters = p.steps.filter(c => c.kind === 'critter' && c.ins.some(x => x[0] === s.item && x[1] != null));
-      const who = eaters.map(c => oniN(c.k) + ' ' + oniPl(c.label, c.k)).join(' and ');
-      const each = eaters.length === 1 ? (eaters[0].ins.find(x => x[0] === s.item)[1] / eaters[0].k) / 100 : null;
-      const per = each && grow ? each / grow : null;
-      const needs = s.ins.filter(x => x[1] != null && x[0] !== s.item).map(x => oniAmt(x[1], x[2]) + ' of ' + oniName(x[0])).join(' and ');
-      return '<p class="oni-feed"><b>' + esc(oniN(Math.ceil(s.k - 1e-6)) + ' ' + s.label + ' plant' + (Math.ceil(s.k - 1e-6) === 1 ? '' : 's')) + '</b> keep ' + esc(who || 'them') + ' fed.' +
-        (each && grow ? ' Each eats ' + esc(oniN(each * 100, 0)) + '% of a plant\u2019s growth a cycle and a ' + esc(s.label) + ' regrows ' + esc(oniN(grow * 100, 0)) + '% a cycle, so that\u2019s ' + esc(per >= 1 ? oniN(per, 2) + ' plant' + (Math.abs(per - 1) < 1e-6 ? '' : 's') + ' per ' + eaters[0].label : '1 plant per ' + oniN(1 / per, 2) + ' ' + oniPl(eaters[0].label, 2)) + '.' : '') +
-        (needs ? ' The farm needs ' + esc(needs) + ' a cycle.' : '') + '</p>';
-    }).join('');
-  }
-  // A critter's own chain in its panel: a full stable of it (or as many as you have), with its feed farm and your chosen steps
-  function oniPreview(id, cfg, inRanch) {
-    const d = ui.oni.data, n = inRanch || oniMax(id) || 1, c = ON.critter(d, id);
-    if (!c.diets.length && !c.extras.length) return '';
-    const pp = ON.plan(d, ON.resolve(d, { rows: [{ c: id, n, d: ((cfg.rows || []).find(r => r.c === id) || {}).d || 0 }], happy: cfg.happy, moist: cfg.moist, src: cfg.src, use: cfg.use }));
-    ui.oni.plans.prev = pp;
-    return '<h4>' + esc(n + ' ' + oniPl(c.name, n)) + (inRanch ? ' (your ranch)' : oniMax(id) ? ' (a full 96-tile stable)' : '') + '</h4>' + oniChainHtml(pp, 'prev') +
-      (inRanch ? '' : '<p><button type="button" class="chipbtn" data-oniaddn="' + esc(id) + '" data-n="' + n + '" data-d="0">Add ' + n + ' to ranch</button></p>');
-  }
-  // Goals: what you want each cycle. Each is taken out at the end of the chain, so it shows as short until something makes it.
-  function oniGoals(cfg, p) {
-    const goals = cfg.goals || [], L = p.L;
-    return '<div class="oni-card"><div class="oni-head"><h3>Goals</h3><span class="hint">What you want each cycle. Add one, then click Find a way to plan where it comes from.</span></div>' +
-      goals.map((g, i) => {
-        const x = L[g.id] || { u: 0, m: 0, unit: 'kg' }, net = x.m - x.u, ok = net > -1e-6;
-        return '<div class="oni-goal">' + oniChip(g.id) + '<input class="ctl oni-n" id="oniGQ' + i + '" type="number" min="0" step="any" value="' + esc(g.q) + '" data-onigoal="' + i + '" aria-label="Amount a cycle"><span class="hint">' + esc(x.unit === 'kg' ? 'kg' : x.unit === 'u' ? 'units' : x.unit) + ' a cycle</span>' +
-          '<span class="oni-gstate ' + (ok ? 'ok' : 'short') + '">' + (ok ? 'Covered' + (net > 1e-6 ? ', ' + esc(oniAmt(net, x.unit)) + ' spare' : '') : esc(oniAmt(-net, x.unit)) + ' short') + '</span>' +
-          (ok ? '' : '<button type="button" class="chipbtn solid" data-onisel="' + esc(g.id) + '">Find a way</button>') + '<button type="button" class="iconbtn" data-onigdel="' + i + '" aria-label="Remove goal">' + I.x + '</button></div>';
-      }).join('') +
-      '<div class="oni-goal add"><input class="ctl" id="oniGItem" list="oniLookList" placeholder="Add a goal: Plastic, Pearl, Steel…" autocomplete="off"><input class="ctl oni-n" id="oniGNew" type="number" min="0" step="any" value="100" aria-label="Amount a cycle"><span class="hint">a cycle</span><button type="button" class="chipbtn" data-onigadd="1">' + I.plus + 'Add goal</button></div></div>';
-  }
-  const oniFind = v => { const d = ui.oni.data; v = String(v || '').trim().toLowerCase(); if (!d || !v) return null; return Object.keys(d.n).find(k => d.n[k].toLowerCase() === v && d.k[k] !== 'tag') || Object.keys(d.n).find(k => d.n[k].toLowerCase().includes(v) && d.k[k] !== 'tag') || null; };
-  // How many of a plant the panel works things out for: what the chain grows, else what you typed, else 1
-  function oniPlantN(id, p) { const st = p.steps.find(s => s.kind === 'plant' && s.id === id); return ui.oni.pn > 0 ? ui.oni.pn : st ? st.k : 1; }
-  function oniPlantQ(id, p) { const d = ui.oni.data, g = ON.growth(d, id); const per = g != null ? (d.r[g].o.find(o => o[0] === id) || [0, 0])[1] : 100; return oniPlantN(id, p) * (per || 100); }
-  // A plant's panel: how to grow it, and what that many plants take in and yield a cycle
-  function oniPlantBox(pl, p, optRow) {
-    const d = ui.oni.data, f = pl.info, n = oniPlantN(pl.id, p);
-    const air = f.air ? (f.air.startsWith('sub:') ? 'Must sit in ' + f.air.slice(4) : 'Grows in ' + f.air) : '';
-    const kg = f.kg === 'any' ? 'any pressure' : f.kg ? (f.kg.endsWith('-') ? 'at least ' + f.kg.slice(0, -1) + ' kg pressure' : f.kg.replace('-', ' to ') + ' kg pressure') : '';
-    const facts = [f.temp ? oniN(f.temp[0], 1) + ' to ' + oniN(f.temp[1], 1) + ' °C' : '', f.grow ? 'ready in ' + oniN(f.grow, 1) + ' cycles' : '', f.lux === -1 ? 'needs darkness' : f.lux ? 'needs light (' + oniN(f.lux) + '+ lux)' : '', air, kg].filter(Boolean);
-    const rows = pl.yields.map(r => { const sc = { k: n, busy: n, ins: r.i.map(y => [y[0], y[1] == null ? null : y[1] * n, y[2]]), outs: r.o.map(y => [y[0], y[1] == null ? null : y[1] * n, y[2]]) }; return optRow({ i: r.idx, r, src: pl.id, label: pl.name, kind: 'plant', note: r.note || '', sc }, 'x'); }).join('');
-    return '<div class="oni-grow"><h4>Growing it</h4>' + (facts.length ? '<p class="oni-gfacts">' + esc(facts.join(' · ')) + '</p>' : '<p class="hint">The growing conditions aren\u2019t in the game data yet; see its description.</p>') +
-      (pl.seed ? '<div class="oni-flow">Plant a ' + oniChip(pl.seed) + '<span class="hint">in a farm tile or planter; the description above says if it needs a special one.</span></div>' : '') +
-      '<label class="oni-q oni-pn">Work it out for <input class="ctl" id="oniPN" type="number" min="1" step="1" value="' + esc(+(+n).toFixed(2)) + '"> plant' + (Math.abs(n - 1) < 1e-9 ? '' : 's') + '</label>' + (rows || '<p class="hint">No yield listed.</p>') + '</div>';
-  }
-  // A critter's panel: what one eats and makes a cycle, its egg, and what uses the critter itself (shearing, milking, other critters' diets)
-  function oniCritCols(id, optRow, list, uses) {
-    const d = ui.oni.data, c = ON.critter(d, id);
-    const one = r => ({ i: r.idx, r, src: id, label: c.name, kind: 'critter', note: r.note || '', sc: { k: 1, busy: 1, ins: r.i, outs: r.o } });
-    const rows = c.diets.map(one).concat(c.extras.map(one));
-    const egg = d.k[id + '_egg'] === 'egg' ? id + '_egg' : Object.keys(d.n).find(k => d.k[k] === 'egg' && d.n[k] === c.name + ' Egg');
-    return '<div class="oni-cols"><div><h4>Eats and makes (each, a cycle)</h4>' + (rows.length ? rows.map(o => optRow(o, 'x')).join('') : '<p class="hint">Nothing in the game data.</p>') +
-      (egg ? '<h4>Comes from</h4><div class="oni-flow">' + oniChip(egg) + '<span class="hint">hatch it in an Incubator, or catch a wild one</span></div>' : '') +
-      '</div><div><h4>What uses it</h4>' + list(uses, 'use', 'us:' + id) + '</div></div>';
-  }
-  function oniLinks() {
-    if (!ui.oni.data) return;
-    document.querySelectorAll('#content .oni-chain[data-plan]').forEach(box => {
-      const p = (ui.oni.plans || {})[box.dataset.plan], svg = box.querySelector('.oni-links'); if (!p || !svg) return;
-      const b = box.getBoundingClientRect();
-      svg.setAttribute('width', box.scrollWidth); svg.setAttribute('height', box.scrollHeight);
-      const pos = {}; box.querySelectorAll('[data-node]').forEach(n => { const r = n.getBoundingClientRect(); pos[n.dataset.node] = { l: r.left - b.left, r: r.right - b.left, y: r.top - b.top + r.height / 2 }; });
-      const seen = new Set();
-      svg.innerHTML = p.edges.map(([a, c]) => { const k = a + '>' + c, A = pos[a], C = pos[c]; if (seen.has(k) || !A || !C || C.l <= A.r) return ''; seen.add(k); const mx = (A.r + C.l) / 2; return '<path d="M' + A.r + ',' + A.y + ' C' + mx + ',' + A.y + ' ' + mx + ',' + C.y + ' ' + C.l + ',' + C.y + '"/>'; }).join('');
-    });
-  }
-  function oniSelect(id) {
-    const d = ui.oni.data; if (!d) return;
-    ui.oni.sel = id; ui.oni.q = null; ui.oni.pn = null; ui.oni.all = null; renderMain();
-    const pn = $('#oniPanel'); if (pn) pn.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  }
-  function bindOni() {
-    ui.oni = ui.oni || {};
-    const c = $('#content');
-    c.addEventListener('click', e => {
-      if (ui.view !== 'oni') return;
-      const cfg = oniCfg();
-      const ch = e.target.closest('[data-onichoose]'); if (ch) {
-        const side = ch.dataset.onichoose === 'make' ? 'src' : 'use', m = Object.assign({}, cfg[side]);
-        if (ch.dataset.key) m[ui.oni.sel] = ch.dataset.key; else if (side === 'src' && /Feed farm/.test(ch.textContent)) m[ui.oni.sel] = 'none'; else delete m[ui.oni.sel];
-        ui.oni.q = null; oniSet({ [side]: m }); return;
-      }
-      const an = e.target.closest('[data-oniaddn]'); if (an) { const rows = cfg.rows.map(r => Object.assign({}, r)), have = rows.find(r => r.c === an.dataset.oniaddn && (r.d || 0) === +an.dataset.d); if (have) have.n = (+have.n || 0) + +an.dataset.n; else rows.push({ c: an.dataset.oniaddn, n: +an.dataset.n, d: +an.dataset.d }); oniSet({ rows }); toast('Added ' + an.dataset.n + ' ' + oniPl(oniName(an.dataset.oniaddn), +an.dataset.n)); return; }
-      if (e.target.closest('[data-onigadd]')) { const id = oniFind(($('#oniGItem') || {}).value), q = +(($('#oniGNew') || {}).value) || 100; if (!id) { toast('Pick something from the list'); return; } oniSet({ goals: (cfg.goals || []).filter(g => g.id !== id).concat([{ id, q }]) }); return; }
-      const gd = e.target.closest('[data-onigdel]'); if (gd) { const goals = (cfg.goals || []).slice(); goals.splice(+gd.dataset.onigdel, 1); oniSet({ goals }); return; }
-      const s = e.target.closest('[data-onisel]'); if (s) { oniSelect(s.dataset.onisel); return; }
-      if (e.target.closest('[data-oniclose]')) { ui.oni.sel = null; renderMain(); return; }
-      const al = e.target.closest('[data-oniall]'); if (al) { ui.oni.all = al.dataset.oniall || null; renderMain(); return; }
-      const mx = e.target.closest('[data-onimax]'); if (mx) { const rows = cfg.rows.map(r => Object.assign({}, r)); if (rows[+mx.dataset.onimax]) rows[+mx.dataset.onimax].n = +mx.dataset.n; oniSet({ rows }); return; }
-      const dl = e.target.closest('[data-onidel]'); if (dl) { const rows = cfg.rows.slice(); rows.splice(+dl.dataset.onidel, 1); oniSet({ rows }); return; }
-      if (e.target.closest('[data-oniadd]')) { oniSet({ rows: cfg.rows.concat([{ c: 'hatch', n: oniMax('hatch') || 1, d: 0 }]) }); setTimeout(() => { const n = $('#oniC' + cfg.rows.length); if (n) n.focus(); }, 30); return; }
-      const ac = e.target.closest('[data-oniaddc]'); if (ac) { const rows = cfg.rows.slice(), have = rows.find(r => r.c === ac.dataset.oniaddc); if (have) have.n = (+have.n || 0) + 1; else rows.push({ c: ac.dataset.oniaddc, n: oniMax(ac.dataset.oniaddc) || 1, d: 0 }); oniSet({ rows }); toast('Added ' + oniName(ac.dataset.oniaddc)); }
-    });
-    const onEdit = e => {
-      if (ui.view !== 'oni') return;
-      const t = e.target, cfg = oniCfg();
-      if (t.dataset && t.dataset.onirow != null) {
-        const rows = cfg.rows.map(r => Object.assign({}, r)), r = rows[+t.dataset.onirow]; if (!r) return;
-        if (t.dataset.onik === 'c') { r.c = t.value; r.d = 0; const m = oniMax(r.c); if (m) r.n = m; } else if (t.dataset.onik === 'd') r.d = +t.value; else r.n = Math.max(0, Math.min(999, +t.value || 0));
-        oniSet({ rows }); return;
-      }
-      if (t.id === 'oniHappy') { oniSet({ happy: t.checked }); return; }
-      if (t.id === 'oniMoist') { oniSet({ moist: (+t.value || 0) / 100 }); return; }
-      if (t.id === 'oniQ') { ui.oni.q = +t.value || null; renderMain(); return; }
-      if (t.id === 'oniPN') { ui.oni.pn = +t.value || null; renderMain(); return; }
-      if (t.dataset && t.dataset.onigoal != null) { const goals = (cfg.goals || []).map(g => Object.assign({}, g)); if (goals[+t.dataset.onigoal]) goals[+t.dataset.onigoal].q = Math.max(0, +t.value || 0); oniSet({ goals }); return; }
-    };
-    c.addEventListener('change', e => {
-      if (ui.view !== 'oni') return;
-      if (e.target.id === 'oniLook') { const v = e.target.value.trim().toLowerCase(), d = ui.oni.data; if (!d || !v) return; const id = Object.keys(d.n).find(k => d.n[k].toLowerCase() === v && d.k[k] !== 'tag') || Object.keys(d.n).find(k => d.n[k].toLowerCase().includes(v) && d.k[k] !== 'tag'); if (id) { e.target.value = ''; oniSelect(id); } else toast('Nothing called that'); return; }
-      if (e.target.matches('select, input[type=checkbox], input[type=number]')) onEdit(e);
-    });
-    c.addEventListener('input', e => { if (ui.view === 'oni' && e.target.matches('input[type=range]')) onEdit(e); });
-    c.addEventListener('keydown', e => { if (ui.view === 'oni' && e.key === 'Enter' && (e.target.id === 'oniGItem' || e.target.id === 'oniGNew')) { e.preventDefault(); const b = $('[data-onigadd]'); if (b) b.click(); return; } if (ui.view === 'oni' && e.key === 'Enter' && e.target.id === 'oniLook') { e.preventDefault(); e.target.dispatchEvent(new Event('change', { bubbles: true })); } });
-    try { new ResizeObserver(() => { if (ui.view === 'oni') oniLinks(); }).observe(c); } catch (e) { }
-  }
-
   function bindInsurance() {
     $('#content').addEventListener('click', e => {
       if (e.target.closest('[data-view="insure"]')) { setView('insure'); return; }
@@ -10191,7 +9902,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (ONI_ON) bindOni(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }
