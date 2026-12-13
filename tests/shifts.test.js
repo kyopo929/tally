@@ -1,0 +1,78 @@
+// node tests/shifts.test.js — checks the Shifts roster: rules, Fill in, paste from Excel.
+'use strict';
+const assert = require('assert');
+const S = require('../src/shifts.js');
+let n = 0;
+const ok = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAIL: ' + name); throw e; } };
+
+// A crew of five over three weeks with rehearsal nights (made-up names)
+function crew() {
+  const c = S.norm({ from: '2026-12-13', weeks: 3 });
+  c.people = [
+    { id: 'a', name: 'Ana', can: { D: 2 }, off: [6, 0], keepOff: true },
+    { id: 'b', name: 'Ben', can: { D: 1, N: 1, F: 2 }, off: [] },
+    { id: 'j', name: 'Jo', can: { D: 1, N: 1, F: 2 }, off: [] },
+    { id: 's', name: 'Sam', can: { E: 2 }, off: [5, 6], keepOff: true },
+    { id: 'd', name: 'Dee', can: { N: 2, E: 1, F: 1 }, off: [0, 1], keepOff: true },
+  ];
+  [15, 16, 17, 19, 20, 21, 22, 23, 24, 26, 27, 28, 29, 30].forEach(x => { c.days['2026-12-' + x] = { label: 'Rehearsal night', N: 1 }; });
+  const set = (d, pid, v) => { c.grid[d] = c.grid[d] || {}; c.grid[d][pid] = v; c.lock[d] = c.lock[d] || {}; c.lock[d][pid] = true; };
+  // the week already under way
+  ['a', 'b', 'd'].forEach(p => set('2026-12-13', p, 'off')); set('2026-12-13', 'j', 'D'); set('2026-12-13', 's', 'E');
+  ['b', 'd'].forEach(p => set('2026-12-14', p, 'off')); set('2026-12-14', 'a', 'D'); set('2026-12-14', 'j', 'F'); set('2026-12-14', 's', 'E');
+  set('2026-12-15', 'd', 'PTO'); set('2026-12-17', 's', 'PTO'); set('2026-12-25', 'a', 'PTO');
+  ['b', 'j', 's', 'd'].forEach(p => set('2026-12-31', p, 'E'));
+  return c;
+}
+
+ok('dates start on the week’s first day', () => {
+  const c = S.norm({ from: '2026-12-16', weeks: 2 });
+  const ds = S.dates(c); assert.strictEqual(ds[0], '2026-12-13'); assert.strictEqual(ds.length, 14);
+  assert.strictEqual(S.label('2026-12-15'), 'Tue 15 Dec');
+});
+ok('an empty roster lists the gaps', () => {
+  const c = crew(); const iss = S.check(c);
+  assert.ok(iss.some(x => x.kind === 'cover' && /Tue 15 Dec: Night not covered/.test(x.msg)));
+  assert.ok(iss.some(x => x.kind === 'week'));
+});
+ok('Fill in: every shift covered, 5 days a week, rules kept, your cells untouched', () => {
+  const c = crew(); const r = S.solve(c, { seed: 7 }); c.grid = r.grid;
+  // the Dec 30 night runs into the show evening you set for everyone: that one can't be helped
+  const iss = S.check(c).filter(x => x.hard && !(x.kind === 'ne' && x.d === '2026-12-30'));
+  assert.deepStrictEqual(iss, [], JSON.stringify(iss.filter(x => x.hard), null, 1));
+  assert.strictEqual(c.grid['2026-12-15'].d, 'PTO'); assert.strictEqual(c.grid['2026-12-13'].j, 'D'); assert.strictEqual(c.grid['2026-12-31'].b, 'E');
+  // first choices win: Ana on days, Sam on evenings, Dee on nights when Sam has the evening
+  const ds = S.dates(c);
+  ds.slice(2).forEach(d => {
+    const v = p => S.at(c, c.grid, d, p), wd = S.weekday(d);
+    if (![0, 6].includes(wd) && v('a') !== 'PTO') assert.strictEqual(v('a'), 'D', d);
+    if (![5, 6].includes(wd) && v('s') !== 'PTO') assert.strictEqual(v('s'), 'E', d);
+    assert.ok(['off', 'D', 'PTO'].includes(v('a')));
+  });
+});
+ok('a night then an evening is a problem unless allowed', () => {
+  const c = crew(); c.grid = S.solve(c, { seed: 3 }).grid;
+  c.grid['2026-12-16'].d = 'N'; c.grid['2026-12-17'].d = 'E';
+  assert.ok(S.check(c).some(x => x.kind === 'ne'));
+  c.rest.NE = true; assert.ok(!S.check(c).some(x => x.kind === 'ne'));
+});
+ok('paste from Excel (by-shift layout)', () => {
+  const t = ['\tSun 27 Dec\tMon 28 Dec\tTue 29 Dec\tWed 30 Dec\tThu 31 Dec\tFri 01 Jan\tSat 02 Jan',
+    '\tRehearsal night\tRehearsal night\t\t\tNYE SHOW 23:25\t\t',
+    'Day 05:00–14:00\tBen\tAna\tAna\tAna\tAna\tAna\tBen',
+    'Evening 15:00–23:00\tSam\tSam\tSam\tSam\tBen, Jo, Sam, Dee\tDee\tDee',
+    'Night 23:00–05:00\tJo\tJo\tDee\tDee\t—\t—\t—',
+    'Flex\t\tBen\tJo\tJo\t\tBen\t'].join('\n');
+  const p = S.parsePaste(t, 2026);
+  assert.deepStrictEqual(p.names.sort(), ['Ana', 'Ben', 'Dee', 'Jo', 'Sam']);
+  assert.strictEqual(p.cells['2027-01-01'].Dee, 'E');
+  assert.strictEqual(p.cells['2026-12-31'].Jo, 'E');
+  assert.strictEqual(p.cells['2026-12-29'].Dee, 'N');
+  assert.strictEqual(p.days['2026-12-27'].label, 'Rehearsal night');
+});
+ok('copy for Excel has a block per week', () => {
+  const c = crew(); c.grid = S.solve(c, { seed: 2, iters: 5000, tries: 1 }).grid;
+  const t = S.toTSV(c); assert.ok(t.startsWith('\tSun 13 Dec'));
+  assert.strictEqual(t.split('\n').filter(l => l.startsWith('Day 05:00–14:00')).length, 3);
+});
+console.log('shifts: ' + n + ' passed');
