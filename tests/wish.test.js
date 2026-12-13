@@ -20,6 +20,14 @@ ok('other stores keep the address minus tracking', () => {
   assert.strictEqual(W.storeOf('https://www.noon.com/uae-en/x/p/'), 'noon.com');
   assert.strictEqual(W.cleanUrl('not a link'), null);
 });
+ok('Steam games and profiles', () => {
+  assert.strictEqual(W.linkKey('https://store.steampowered.com/app/1145360/Hades/?snr=1_7'), 'steam:1145360');
+  assert.strictEqual(W.cleanUrl('store.steampowered.com/app/1145360/Hades/'), 'https://store.steampowered.com/app/1145360/');
+  assert.strictEqual(W.storeOf('https://store.steampowered.com/app/1145360/'), 'steam');
+  assert.ok(W.isSteamProfile('https://steamcommunity.com/profiles/76561197972434866/'));
+  assert.ok(W.isSteamProfile('steamcommunity.com/id/someone'));
+  assert.ok(!W.isSteamProfile('https://store.steampowered.com/app/1/'));
+});
 ok('Amazon wishlists are recognised', () => {
   assert.ok(W.isAmazonList('https://www.amazon.ae/hz/wishlist/ls/356TZIE9IDT40?ref_=wl_share'));
   assert.ok(!W.isAmazonList('https://www.amazon.ae/dp/B0B45DJ5RQ'));
