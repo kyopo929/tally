@@ -78,6 +78,7 @@
     edit: '<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>',
     bell: '<svg viewBox="0 0 24 24"><path d="M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15z"/><path d="M10 21h4"/></svg>',
     gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>',
+    pad: '<svg viewBox="0 0 24 24"><path d="M7 8h10a4 4 0 014 4v2.5a3 3 0 01-5.4 1.8L14.5 15h-5l-1.1 1.3A3 3 0 013 14.5V12a4 4 0 014-4z"/><path d="M8 10.5v3M6.5 12h3"/><circle cx="15.5" cy="11.5" r=".6"/><circle cx="17" cy="13" r=".6"/></svg>',
     tag: '<svg viewBox="0 0 24 24"><path d="M3.5 12.2V4.5a1 1 0 011-1h7.7l8.3 8.3a1 1 0 010 1.4l-7.3 7.3a1 1 0 01-1.4 0z"/><circle cx="8" cy="8" r="1.3"/></svg>',
     done: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8 12.3l2.7 2.7L16 9.7"/></svg>',
     link: '<svg viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg>',
@@ -870,7 +871,7 @@
 
   /* ---------- views ---------- */
   // Pages under More search only themselves; everywhere else the search box searches all of Tally
-  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'invest', 'wish', 'korean'];
+  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'invest', 'wish', 'steam', 'korean'];
   const gSearch = () => !!ui.search && !MOD_VIEWS.includes(ui.view);
   const modQ = v => ui.search && ui.view === v ? ui.search.toLowerCase() : '';
   const VIEWS = {
@@ -887,6 +888,7 @@
     insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
     invest: { title: 'Investments', icon: I.trend, cls: 'ico-iv' },
     wish: { title: 'Wishlist', icon: I.tag, cls: 'ico-wi' },
+    steam: { title: 'Steam', icon: I.pad, cls: 'ico-st' },
     korean: { title: 'Korean', icon: '<span class="ko-glyph" lang="ko">한</span>', cls: 'ico-ko' }
   };
   // "Later" on All tasks: due more than 7 days from today. Left out of the All tasks number.
@@ -1230,18 +1232,19 @@
   }
   const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
   // More, in your groups (Settings → More groups…, or drag a page between groups). Kept in the synced 'appcfg' item.
-  const MORE_DEF = [['Work', ['payments', 'insure']], ['Personal', ['invest', 'wish', 'spend', 'texts']], ['Learning', ['korean']]];
+  const MORE_DEF = [['Work', ['payments', 'insure']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
   function moreGroups() {
     const g = ((appCfgItem() || {}).cfg || {}).moreGroups;
     const gs = (Array.isArray(g) && g.length ? g : MORE_DEF).map(([n, vs]) => [String(n || 'Group'), (vs || []).filter(v => MOD_VIEWS.includes(v))]);
     const seen = new Set(); gs.forEach(x => { x[1] = x[1].filter(v => !seen.has(v) && seen.add(v)); });
-    MOD_VIEWS.forEach(v => { if (!seen.has(v)) gs[gs.length - 1][1].push(v); }); // pages added to Tally later
+    // Pages added to Tally later: Steam goes next to the Wishlist, anything else into the last group
+    MOD_VIEWS.forEach(v => { if (seen.has(v)) return; const near = v === 'steam' && gs.find(x => x[1].includes('wish')); if (near) near[1].splice(near[1].indexOf('wish') + 1, 0, v); else gs[gs.length - 1][1].push(v); });
     return gs;
   }
   // Settings → More groups: rename, add, remove and order groups, and move pages between them
   function openMoreGroups() {
     const el = $('#sheet'); let gs = moreGroups();
-    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish'] : [], KO_ON ? ['korean'] : []));
+    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
     const draw = () => {
       el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="sheet-head"><h2 id="mgTitle">More groups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body mg">' +
         '<p class="hint" style="margin-top:0">Name your groups and put pages where you want them. You can also drag pages between groups in the sidebar.</p>' +
@@ -1291,7 +1294,7 @@
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Pages under More, in groups; any of them can be pinned up here with the core pages
-    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish'] : [], koOn() ? ['korean'] : []);
+    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
     const pinned = morePinned().filter(v => avail.includes(v));
     pinned.forEach(v => h += navBtn(v, 'on'));
     const more = avail.filter(v => !pinned.includes(v));
@@ -1520,9 +1523,9 @@
     } else if (v === 'invest') {
       if (!IV_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderInvest());
-    } else if (v === 'wish') {
+    } else if (v === 'wish' || v === 'steam') {
       if (!WI_ON) { ui.view = 'myday'; return renderMain(); }
-      ({ title, sub, html, actions } = renderWish());
+      ({ title, sub, html, actions } = v === 'steam' ? renderSteam() : renderWish());
     } else if (v === 'texts') {
       if (!TX_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderTexts());
@@ -1592,7 +1595,7 @@
     $('#content').classList.toggle('calview', v === 'calendar' && !gSearch());
     const onNotes = (paperView(v) || v === 'journal' || v === 'jlink') && !gSearch(); if (v !== 'docs') ui.docSel = null;
     document.body.classList.toggle('onpay', v === 'payments' && !gSearch());
-    document.body.classList.toggle('ononi', v === 'wish' && !gSearch());
+    document.body.classList.toggle('ononi', (v === 'wish' || v === 'steam') && !gSearch());
     const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
     const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
@@ -9174,6 +9177,7 @@
      Data lives in Supabase tables wish_links / wish_prices / wish_config (supabase/wish.sql), NOT in the synced items,
      so it only loads when this page opens (or the hourly check runs) and never slows the rest of Tally. Logic: src/wish.js. */
   const WI = window.TallyWish;
+  const wiOn = () => ui.view === 'wish' || ui.view === 'steam';
   window.TallySaveApp = () => save(); // the Wishlist's own handlers shadow save()
   const WI_HOUR = 3600000;
   const wiDev = (() => { try { let d = localStorage.getItem('tally-wish-dev'); if (!d) { d = uid(); localStorage.setItem('tally-wish-dev', d); } return d; } catch (e) { return 'x'; } })();
@@ -9231,6 +9235,16 @@
   }
   const wiRow = l => ({ id: l.id, item: l.item, url: l.url, store: l.store, name: l.name, img: l.img, currency: l.currency, price: l.price, in_stock: l.in_stock, checked_at: l.checked_at, low: l.low, low_at: l.low_at, err: l.err, meta: l.meta || {} });
   async function wiSaveLinks(ls) { await wiUpsert(ls.map(wiRow)); }
+  // Gone for good (bought, or left your Amazon/Steam list): the link and all its price history
+  async function wiDelete(ids) {
+    const w = wi();
+    for (let i = 0; i < ids.length; i += 50) {
+      const c = ids.slice(i, i + 50);
+      const a = await sync.client.from('wish_prices').delete().in('link', c); if (a.error) throw a.error;
+      const b = await sync.client.from('wish_links').delete().in('id', c); if (b.error) throw b.error;
+    }
+    const set = new Set(ids); w.links = w.links.filter(l => !set.has(l.id)); ids.forEach(id => w.hist.delete(id));
+  }
 
   async function wiTelegram(text) {
     const t = wi().cfg.telegram || {};
@@ -9241,9 +9255,11 @@
   }
 
   /* ---- Groups: links that share "item". The link whose id is the item holds the group's target, notes, codes and name. ---- */
-  function wiGroups() {
+  const wiIsSteam = l => /^steam:/.test(l.id);
+  // kind: 'steam' = the Steam page, 'shop' = the Wishlist page (everything else), none = both
+  function wiGroups(kind) {
     const w = wi(), by = new Map();
-    w.links.forEach(l => { const g = by.get(l.item) || []; g.push(l); by.set(l.item, g); });
+    w.links.filter(l => !kind || (kind === 'steam') === wiIsSteam(l)).forEach(l => { const g = by.get(l.item) || []; g.push(l); by.set(l.item, g); });
     return [...by.entries()].map(([item, ls]) => {
       const head = ls.find(l => l.id === item) || ls[0], m = head.meta || {};
       const live = ls.filter(l => l.price != null && l.in_stock !== false);
@@ -9257,7 +9273,7 @@
       const deal = best && typical && !odd ? (typical - best.price) / typical * 100 : 0;
       const high = Math.max(0, ...st.map(s => s.high || 0));
       return { item, links: ls, head, meta: m, name: m.name || head.name || head.url, best, low, typical, deal, odd, atLow: !!(best && !odd && low != null && best.price <= low * 1.005 && high > low * 1.02),
-        target: m.target != null ? +m.target : null, hidden: !!m.hidden, bought: m.bought || null, off: ls.every(l => (l.meta || {}).off), manual: ls.some(l => (l.meta || {}).src === 'manual'),
+        target: m.target != null ? +m.target : null, hidden: !!m.hidden,  off: ls.every(l => (l.meta || {}).off), manual: ls.some(l => (l.meta || {}).src === 'manual'),
         dropAt: best ? wiDropAt(w.hist.get(best.id) || []) : 0,
         sale: Math.max(0, ...ls.map(l => (l.price != null && (l.meta || {}).disc) || 0)),
         changed: Math.max(0, ...hs.map(h => h.length ? h[h.length - 1].at : 0)), img: (ls.find(l => l.img) || {}).img || null, cur: (best || head).currency || 'AED' };
@@ -9269,15 +9285,14 @@
     for (let i = ok.length - 1; i > 0; i--) if (ok[i].price < ok[i - 1].price - 0.004) return ok[i].at;
     return 0;
   }
-  const wiFilters = [['all', 'All'], ['deal', 'Deals'], ['low', 'At lowest'], ['target', 'Target reached'], ['na', 'Unavailable'], ['steam', 'Steam'], ['other', 'Other stores'], ['off', 'Off Amazon list'], ['bought', 'Bought'], ['hidden', 'Hidden']];
+  const wiFilters = [['all', 'All'], ['low', 'At lowest'], ['target', 'Target reached'], ['other', 'Other stores'], ['na', 'Unavailable'], ['off', 'Off Amazon list'], ['hidden', 'Hidden']];
+  // On sale = under its usual price, at its lowest, or at/under your target (the Wishlist shows only these unless you ask for all)
+  const wiOnSale = g => !!(g.best && !g.odd && (g.sale > 0 || g.deal >= 10 || (g.target != null && g.best.price <= g.target) || ((g.best.meta || {}).promo && (g.best.meta || {}).src === 'list')));
   function wiFilter(gs, f) {
-    if (f === 'bought') return gs.filter(g => g.bought);
-    const vis = gs.filter(g => f === 'hidden' ? g.hidden && !g.bought : !g.hidden && !g.bought);
-    if (f === 'deal') return vis.filter(g => g.deal >= 10 || g.atLow || g.sale);
+    const vis = gs.filter(g => f === 'hidden' ? g.hidden : !g.hidden);
     if (f === 'low') return vis.filter(g => g.atLow);
     if (f === 'target') return vis.filter(g => g.target != null && g.best && g.best.price <= g.target);
     if (f === 'na') return vis.filter(g => !g.best);
-    if (f === 'steam') return vis.filter(g => g.links.some(l => /^steam:/.test(l.id)));
     if (f === 'other') return vis.filter(g => g.links.some(l => !/^(amz|steam):/.test(l.id)));
     if (f === 'off') return vis.filter(g => g.off);
     return vis;
@@ -9321,36 +9336,69 @@
 
   function renderWish() {
     const w = wi();
-    if (!w.loaded && !w.loading && !w.err) { wiLoad().then(() => { if (ui.view === 'wish') renderMain(); }); }
+    if (!w.loaded && !w.loading && !w.err) { wiLoad().then(() => { if (wiOn()) renderMain(); }); }
     const actions = '';
     if (w.err === 'setup') return { title: 'Wishlist', sub: '', actions, html: empty('One setup step first', 'In Supabase, open SQL Editor → New query, paste the contents of supabase/wish.sql from the Tally repo, and click Run. Then come back here.') + '<div class="row-btns" style="justify-content:center"><button type="button" class="chipbtn" data-wireload="1">' + I.restore + 'Try again</button></div>' };
     if (w.err) return { title: 'Wishlist', sub: '', actions, html: empty('Wishlist', w.err) + '<div class="row-btns" style="justify-content:center"><button type="button" class="chipbtn" data-wireload="1">' + I.restore + 'Try again</button></div>' };
     if (!w.loaded) return { title: 'Wishlist', sub: '', actions, html: '<p class="hint" style="padding:20px">Loading…</p>' };
-    const cfg = w.cfg, run = cfg.lastRun || {}, gs = wiGroups();
+    const cfg = w.cfg, run = cfg.lastRun || {}, every = wiGroups('shop'), gs = w.all ? every : every.filter(wiOnSale);
     let h = '<div class="sp-top"><span class="wi-status">' + wiStatus(cfg, run) + '</span><span class="sp-topbtns">' +
       (DESK ? '<button type="button" class="chipbtn" data-wirun="1"' + (w.running ? ' disabled' : '') + '>' + I.restore + (w.running ? esc(w.prog || 'Checking…') : 'Check now') + '</button>' : '') +
       '<button type="button" class="chipbtn' + (w.panel === 'settings' ? ' solid' : '') + '" data-wipanel="settings">' + I.gear + 'Settings</button></span></div>';
     h += '<div class="sp-addrow wi-addrow"><input class="ctl" id="wiUrl" placeholder="Paste a product link from any store (or an Amazon wishlist link)" autocomplete="off" inputmode="url"><button type="button" class="chipbtn solid" data-wiadd="1">' + I.plus + 'Add</button></div>';
     if (w.panel === 'settings') h += wiSettingsHtml(cfg);
-    if (!gs.length) {
+    if (!every.length) {
       h += empty('Nothing here yet', 'Add your Amazon wishlist link in Settings (or import the old price watcher’s history there), or paste a product link above.');
       return { title: 'Wishlist', sub: '', actions, html: h };
     }
     const sugg = WI.suggestGroups(w.links.filter(l => !(l.meta || {}).hidden).map(l => ({ id: l.id, item: l.item, name: l.id === l.item ? ((l.meta || {}).name || l.name) : l.name })), cfg.groupsNo || []);
-    if (sugg.length && w.filter === 'all') {
+    if (sugg.length && w.filter === 'all' && w.all) {
       const name = id => { const g = gs.find(x => x.item === id); return g ? g.name : id; };
       h += '<div class="wi-sugg"><b>These look like the same thing.</b> Group them to compare prices side by side:' + sugg.slice(0, 3).map(g => '<div class="wi-sugrow"><span>' + g.map(id => esc(name(id).slice(0, 60))).join(' <i>·</i> ') + '</span><button type="button" class="chipbtn solid" data-wigroup="' + esc(g.join('|')) + '">Group</button><button type="button" class="chipbtn" data-wino="' + esc(g.slice().sort().join('|')) + '">Not the same</button></div>').join('') + (sugg.length > 3 ? '<small>' + (sugg.length - 3) + ' more after these</small>' : '') + '</div>';
     }
     const counts = Object.fromEntries(wiFilters.map(([k]) => [k, wiFilter(gs, k).length]));
-    h += '<div class="wi-bar"><span class="wi-chips">' + wiFilters.filter(([k]) => k === 'all' || counts[k] || w.filter === k).map(([k, l]) => '<button type="button" class="chipbtn' + (w.filter === k ? ' solid' : '') + '" data-wifilter="' + k + '">' + l + ' <small>' + counts[k] + '</small></button>').join('') + '</span>' +
+    h += '<div class="wi-bar"><span class="wi-chips">' + wiFilters.filter(([k]) => k === 'all' || (counts[k] && (w.all || !['na', 'off', 'hidden'].includes(k))) || w.filter === k).map(([k, l]) => '<button type="button" class="chipbtn' + (w.filter === k ? ' solid' : '') + '" data-wifilter="' + k + '">' + l + ' <small>' + counts[k] + '</small></button>').join('') + '</span>' +
       '<select class="ctl wi-sort" id="wiSort" aria-label="Sort">' + [['deal', 'Best deals first'], ['recent', 'Recently changed'], ['price', 'Price, low to high'], ['name', 'Name']].map(([k, l]) => '<option value="' + k + '"' + (w.sort === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
     const wq = modQ('wish'), wm = g => !wq || [g.name, g.meta.notes, (g.meta.codes || []).join(' ')].concat(g.links.map(l => l.store + ' ' + (l.name || ''))).join(' ').toLowerCase().includes(wq);
     const list = wiSort(wiFilter(gs, w.filter).filter(wm), w.sort);
     if (w.filter === 'na' && list.length) h += '<div class="row-btns"><button type="button" class="chipbtn" data-wicleanup="1">Hide the ones unavailable for 30+ days</button></div>';
-    h += '<div class="wi-list">' + (list.length ? list.map(g => wiRowHtml(g, w.open === g.item)).join('') : '<p class="hint" style="padding:14px">Nothing in this view.</p>') + '</div>';
+    h += '<div class="wi-list">' + (list.length ? list.map(g => wiRowHtml(g, w.open === g.item)).join('') : '<p class="hint" style="padding:14px">' + (w.all ? 'Nothing in this view.' : 'Nothing on sale right now. You’ll get a Telegram message when something drops.') + '</p>') + '</div>';
+    const rest = every.filter(g => !g.hidden).length - every.filter(g => !g.hidden && wiOnSale(g)).length;
+    h += '<p class="hint wi-foot">' + (w.all ? 'Showing everything you’re watching. <button type="button" class="linkbtn" data-wiall="0">Show only what’s on sale</button>' : 'Only items on sale are shown' + (rest > 0 ? '; ' + rest + ' more are watched quietly for price drops. <button type="button" class="linkbtn" data-wiall="1">Show all</button>' : '.')) + '</p>';
     if (!DESK) h += '<p class="hint wi-foot">Prices are checked every hour by the Tally Windows app on your computer (stores block servers). This page shows what it found.</p>';
     return { title: 'Wishlist', sub: '', actions, html: h };
   }
+  /* ---- Steam (Personal → Steam): your Steam wishlist, only the games on sale unless you ask for all ---- */
+  function renderSteam() {
+    const w = wi();
+    if (!w.loaded && !w.loading && !w.err) { wiLoad().then(() => { if (ui.view === 'steam') renderMain(); }); }
+    if (w.err) return { title: 'Steam', sub: '', actions: '', html: empty('Steam', w.err === 'setup' ? 'The Wishlist’s Supabase tables are needed first (supabase/wish.sql).' : w.err) };
+    if (!w.loaded) return { title: 'Steam', sub: '', actions: '', html: '<p class="hint" style="padding:20px">Loading…</p>' };
+    const cfg = w.cfg, run = cfg.lastRun || {}, st = run.steam || {};
+    const all = wiGroups('steam').filter(g => !g.hidden), m = g => g.head.meta || {};
+    const onSale = g => g.best && (m(g).disc || 0) > 0;
+    const q = modQ('steam'), match = g => !q || g.name.toLowerCase().includes(q);
+    const sale = all.filter(onSale).sort((a, b) => (m(b).disc - m(a).disc) || a.name.localeCompare(b.name));
+    const list = (w.stAll ? all.slice().sort((a, b) => (onSale(b) - onSale(a)) || (m(b).disc || 0) - (m(a).disc || 0) || a.name.localeCompare(b.name)) : sale).filter(match);
+    let h = '<div class="sp-top"><span class="wi-status">' + (w.running ? esc(w.prog || 'Checking…') : cfg.steam ? (st.err ? '<span class="wi-warn">Steam: ' + esc(st.err) + '</span>' : (st.count != null ? st.count + ' games on your Steam wishlist · ' : '') + (run.at ? 'checked ' + esc(wiAgo(run.at)) : 'not checked yet')) + (st.count === 0 ? ' · <span class="wi-warn">empty or private (Steam → Edit Profile → Privacy → Game details: Public)</span>' : '') : '') + '</span><span class="sp-topbtns">' +
+      (DESK && cfg.steam ? '<button type="button" class="chipbtn" data-wirun="1"' + (w.running ? ' disabled' : '') + '>' + I.restore + 'Check now</button>' : '') +
+      '<button type="button" class="chipbtn' + (w.panel === 'steam' ? ' solid' : '') + '" data-wipanel="steam">' + I.gear + 'Settings</button></span></div>';
+    if (w.panel === 'steam' || !cfg.steam) h += '<div class="iv-card wi-settings"><label class="field"><span class="field-label">Your Steam profile link (Steam → your name → Profile; the wishlist needs Privacy → Game details: Public)</span><input class="ctl" id="stProfile" value="' + esc(cfg.steam || '') + '" placeholder="https://steamcommunity.com/profiles/7656…" inputmode="url"></label><div class="row-btns"><button type="button" class="chipbtn solid" data-stsave="1">Save</button></div><p class="hint">Tally follows the wishlist by itself: games you add on Steam show up, and games you buy or remove disappear (with their price history). Sales reach you on Telegram.</p></div>';
+    if (!cfg.steam) return { title: 'Steam', sub: '', actions: '', html: h };
+    if (!all.length) return { title: 'Steam', sub: '', actions: '', html: h + empty('No games yet', 'They appear after the next check' + (DESK ? ' (or click Check now).' : ' from the Tally Windows app.')) };
+    h += '<div class="wi-list st-list">' + (list.length ? list.map(g => {
+      const l = g.best || g.links[0], mm = m(g), disc = (g.best && mm.disc) || 0, normal = mm.orig || (g.best ? g.best.price : null);
+      const lowNote = g.low != null && g.best && g.best.price <= g.low + 0.004 && (g.links.some(x => (wi().hist.get(x.id) || []).length > 1)) ? '<em class="wi-tag low">Lowest seen</em>' : '';
+      return '<a class="st-row" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + (g.img ? '<img src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="st-img"></span>') +
+        '<span class="wi-what"><b>' + esc(g.name) + '</b><small>' + lowNote + (g.low != null ? 'lowest seen ' + esc(wiMoney(g.low, g.cur)) : '') + (!g.best ? (mm.free ? 'Free' : 'No price yet') : '') + '</small></span>' +
+        (disc ? '<span class="st-disc">−' + disc + '%</span>' : '<span></span>') +
+        '<span class="st-price">' + (disc && normal ? '<s>' + esc(wiMoney(normal, g.cur)) + '</s>' : '') + '<b>' + (g.best ? esc(wiMoney(g.best.price, g.cur)) : '–') + '</b></span>' +
+        '<span class="st-acts"><button type="button" class="chipbtn" data-stbuy="' + esc(g.item) + '" title="Remove it from Tally">Bought it</button></span></a>';
+    }).join('') : '<p class="hint" style="padding:14px">' + (q ? 'No game matches “' + esc(ui.search) + '”.' : 'Nothing on sale right now. You’ll get a Telegram message when a sale starts.') + '</p>') + '</div>';
+    h += '<p class="hint wi-foot">' + (w.stAll ? 'Showing all ' + all.length + ' games. <button type="button" class="linkbtn" data-wiall="0">Show only games on sale</button>' : sale.length + ' of ' + all.length + ' games on sale. <button type="button" class="linkbtn" data-wiall="1">Show all games</button>') + '</p>';
+    return { title: 'Steam', sub: '', actions: '', html: h };
+  }
+
   function wiStatus(cfg, run) {
     const w = wi();
     if (w.running) return esc(w.prog || 'Checking prices…');
@@ -9368,7 +9416,10 @@
     else {
       if (g.odd) tags.push('<em class="wi-tag na" title="Far below its usual price: maybe another seller, a variant or a used one">Check price</em>');
       if (g.atLow) tags.push('<em class="wi-tag low">Lowest</em>');
-      if (g.sale) tags.push('<em class="wi-tag deal">On sale −' + g.sale + '%</em>');
+      const bm = b.meta || {};
+      if (bm.disc > 0) tags.push('<em class="wi-tag deal" title="' + (bm.since ? 'Amazon: price dropped since you added it' : 'The store’s own discount') + '">−' + bm.disc + '%' + (bm.since ? ' since added' : '') + (bm.promo ? ' · ' + esc(bm.promo.slice(0, 40)) : '') + '</em>');
+      else if (bm.promo) tags.push('<em class="wi-tag deal">' + esc(bm.promo.slice(0, 40)) + '</em>');
+      else if (g.sale) tags.push('<em class="wi-tag deal">−' + g.sale + '%</em>');
       if (g.deal >= 10) tags.push('<em class="wi-tag deal">−' + Math.round(g.deal) + '%</em>');
       if (g.target != null && b.price <= g.target) tags.push('<em class="wi-tag tgt">Target</em>');
     }
@@ -9382,7 +9433,7 @@
     let h = '<div class="wi-item' + (open ? ' open' : '') + '"><button type="button" class="wi-row" data-wiopen="' + esc(g.item) + '">' +
       (g.img ? '<img class="wi-img" src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="wi-img"></span>') +
       '<span class="wi-what"><b>' + esc(g.name) + '</b><small>' + tags.join('') + esc(sub.join(' · ')) + '</small></span>' + wiSpark(g.links, 90, 26) +
-      '<span class="wi-price">' + (b ? esc(wiMoney(b.price, cur)) : '–') + '</span></button>';
+      '<span class="wi-price">' + (b && (b.meta || {}).orig > b.price ? '<s>' + esc(wiMoney(b.meta.orig, cur)) + '</s>' : '') + (b ? esc(wiMoney(b.price, cur)) : '–') + '</span></button>';
     if (open) h += wiDetailHtml(g);
     return h + '</div>';
   }
@@ -9403,7 +9454,7 @@
       '<label class="field wi-notes"><span class="field-label">Notes</span><textarea class="ctl" rows="2" data-wif="notes" placeholder="Size, color, which model…">' + esc(m.notes || '') + '</textarea></label></div>';
     const others = wiGroups().filter(x => x.item !== g.item && !x.hidden).sort((a, b) => a.name.localeCompare(b.name));
     h += '<div class="row-btns wi-acts"><select class="ctl" data-wimerge="1"><option value="">Group with…</option>' + others.map(x => '<option value="' + esc(x.item) + '">' + esc(x.name.slice(0, 70)) + '</option>').join('') + '</select>' +
-      (g.bought ? '<span class="hint">Bought ' + esc(wiDate(g.bought.at)) + (g.bought.price ? ' for ' + esc(wiMoney(g.bought.price, cur)) : '') + '</span><button type="button" class="chipbtn" data-wiunbuy="1">Not bought after all</button>' : '<button type="button" class="chipbtn solid" data-wibuy="1">' + I.check + 'Bought it</button>') +
+      '<button type="button" class="chipbtn solid" data-wibuy="1">' + I.check + 'Bought it</button>' +
       '<button type="button" class="chipbtn" data-wihide="1">' + (g.hidden ? 'Show again' : 'Hide') + '</button>' + (g.links.every(l => (l.meta || {}).src === 'manual') ? '<button type="button" class="chipbtn danger" data-wirmall="1">Delete</button>' : '') + '</div>';
     if (g.links.some(l => (l.meta || {}).src === 'list')) h += '<p class="hint">From your Amazon wishlist: remove it there to drop it from Tally, or Hide it here.</p>';
     return h + '</div>';
@@ -9412,7 +9463,6 @@
     const t = cfg.telegram || {}, r = Object.assign({}, WI.RULES, cfg.rules), sc = cfg.storeCodes || {};
     return '<div class="iv-card wi-settings">' +
       '<label class="field"><span class="field-label">Amazon wishlists to follow (one link per line; the list must be Public or Shared)</span><textarea class="ctl" rows="2" id="wiLists">' + esc((cfg.lists || []).join('\n')) + '</textarea></label>' +
-      '<label class="field"><span class="field-label">Steam wishlist: your Steam profile link (Steam → Edit Profile → Privacy → Game details: Public)</span><input class="ctl" id="wiSteam" value="' + esc(cfg.steam || '') + '" placeholder="https://steamcommunity.com/profiles/7656…" inputmode="url"></label>' +
       '<div class="wi-two"><label class="field"><span class="field-label">Telegram bot token</span><input class="ctl" type="password" id="wiTgTok" value="' + esc(t.token || '') + '" autocomplete="off" placeholder="from @BotFather"></label>' +
       '<label class="field"><span class="field-label">Telegram chat ID</span><input class="ctl" id="wiTgChat" value="' + esc(t.chat || '') + '" inputmode="numeric"></label></div>' +
       '<div class="wi-two"><label class="field"><span class="field-label">Alert when the price drops at least (%)</span><input class="ctl" type="number" min="0" step="0.5" id="wiMinPct" value="' + r.minPct + '"></label>' +
@@ -9486,8 +9536,15 @@
   }
 
   /* ---- The check: run by the Tally Windows app, every hour ---- */
+  // The newest scanner comes from Tally's own site (/scan.js), so fixes reach the Windows app without a reinstall
+  let wiScanJs = null;
+  async function wiScanScript() {
+    if (wiScanJs && Date.now() - wiScanJs.at < 6 * WI_HOUR) return wiScanJs.text;
+    try { const r = await fetch('/scan.js', { cache: 'no-store' }); const t = r.ok ? await r.text() : ''; if (t.includes('__tallyScan')) wiScanJs = { text: t, at: Date.now() }; } catch (e) { }
+    return wiScanJs ? wiScanJs.text : undefined;
+  }
   async function wiScan(url, visible) {
-    try { return JSON.parse(await DESK.invoke('wish_scan', { url, visible: !!(visible || wi().cfg.scanVisible) })); } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
+    try { return JSON.parse(await DESK.invoke('wish_scan', { url, visible: !!(visible || wi().cfg.scanVisible), script: await wiScanScript() })); } catch (e) { return { ok: false, error: String(e && e.message || e).slice(0, 200) }; }
   }
   const wiPause = ms => new Promise(r => setTimeout(r, ms));
   // Turn one reading into history, link updates and maybe an alert
@@ -9514,7 +9571,7 @@
     l.meta = Object.assign({}, l.meta);
     if (a && !hm.hidden && !hm.bought) {
       const codes = (hm.codes || []).concat((w.cfg.storeCodes || {})[l.store] || []);
-      out.alerts.push(WI.message(a, { name: hm.name || l.name, url: l.url, price, prev: prevGood, low: st.low, since: st.since, target: hm.target, currency: l.currency, codes }));
+      out.alerts.push(WI.message(a, { name: hm.name || l.name, url: l.url, price, prev: prevGood, low: st.low, since: st.since, target: hm.target, currency: l.currency, codes, disc: (l.meta || {}).disc, orig: (l.meta || {}).orig, promo: (l.meta || {}).promo }));
       l.meta.lastAlert = { kind: a.kind, price, at: now };
     }
     out.links.push(l);
@@ -9523,10 +9580,10 @@
     const now0 = Date.now(), out = { links: [], prices: [], alerts: [] };
     let ok = 0, fail = 0, blocked = 0;
     for (let i = 0; i < ls.length; i++) {
-      const l = ls[i]; wi().prog = 'Checking ' + (i + 1) + ' of ' + ls.length + '…'; if (ui.view === 'wish') { const s = $('.wi-status'); if (s) s.textContent = wi().prog; }
+      const l = ls[i]; wi().prog = 'Checking ' + (i + 1) + ' of ' + ls.length + '…'; if (wiOn()) { const s = $('.wi-status'); if (s) s.textContent = wi().prog; }
       if (i) await wiPause(3000 + Math.random() * 4000);
       const r = await wiScan(l.url);
-      if (r.ok && r.kind === 'product' && (r.price != null || r.name)) { wiApply(l, { price: r.price, inStock: r.inStock, name: r.name, img: r.img, currency: r.currency, src: 'page' }, Date.now(), out); ok++; }
+      if (r.ok && r.kind === 'product' && (r.price != null || r.name)) { l.meta = Object.assign({}, l.meta, { disc: r.disc > 0 && r.price != null ? r.disc : 0, orig: r.disc > 0 ? r.orig : null, promo: r.disc > 0 || (r.promo && /\d\s?%/.test(r.promo)) ? r.promo || null : null }); wiApply(l, { price: r.price, inStock: r.inStock, name: r.name, img: r.img, currency: r.currency, src: 'page' }, Date.now(), out); ok++; }
       else { if (r.blocked) blocked++; fail++; l.err = r.blocked ? 'store asked for a robot check' : r.error === 'timeout' ? 'page took too long' : (r.error || 'couldn’t find a price'); l.checked_at = new Date().toISOString(); out.links.push(l); }
     }
     await wiFlush(out, opt);
@@ -9539,50 +9596,62 @@
   }
   async function wiRun(manual) {
     const w = wi(); if (!DESK || w.running || !sync.client || !sync.user) return;
-    w.running = true; w.prog = 'Checking prices…'; if (ui.view === 'wish') renderMain();
+    w.running = true; w.prog = 'Checking prices…'; if (wiOn()) renderMain();
     const now = Date.now(); let ok = 0, fail = 0, blocked = 0, alerts = 0;
     try {
       await wiLoad(); if (w.err) throw new Error(w.err);
       await wiCfgSave({ runner: { dev: wiDev, at: now } });
-      const out = { links: [], prices: [], alerts: [] }, recheck = []; let blockInfo = null;
+      const out = { links: [], prices: [], alerts: [] }, recheck = [], gone = []; let blockInfo = null;
       for (const listUrl of (w.cfg.lists || [])) {
-        w.prog = 'Reading your Amazon wishlist…'; if (ui.view === 'wish') { const s = $('.wi-status'); if (s) s.textContent = w.prog; }
+        w.prog = 'Reading your Amazon wishlist…'; if (wiOn()) { const s = $('.wi-status'); if (s) s.textContent = w.prog; }
         let r = await wiScan(listUrl);
         // A hidden window can look like a robot to Amazon: try once in a real (off-screen) window, and keep that if it works
         if (r.blocked && !w.cfg.scanVisible) { const r2 = await wiScan(listUrl, true); if (r2.ok && r2.items) { r = r2; await wiCfgSave({ scanVisible: true }); } else if (r2.blocked) r = r2; }
         if (!r.ok || !r.items) { if (r.blocked) { blocked++; blockInfo = { title: r.title || '', text: r.text || '', url: listUrl }; } fail++; continue; }
         const dom = WI.amazonDomain(listUrl) || 'ae', host = new URL(WI.parseUrl(listUrl).href).hostname, seen = new Set();
+        const bought = new Set(w.cfg.bought || []);
         for (const it of r.items) {
           const id = 'amz:' + dom + ':' + it.asin; seen.add(id);
+          if (bought.has(id)) continue;
           let l = w.links.find(x => x.id === id);
           if (!l) { l = { id, item: id, url: 'https://' + host + '/dp/' + it.asin, store: host.replace(/^www\./, ''), name: it.name, img: it.img, currency: 'AED', price: null, in_stock: null, checked_at: null, low: null, low_at: null, err: null, meta: { src: 'list' } }; w.links.push(l); }
-          l.meta = Object.assign({}, l.meta, { off: false, src: (l.meta || {}).src === 'manual' ? 'manual' : 'list' });
+          l.meta = Object.assign({}, l.meta, { off: false, offCount: 0, src: (l.meta || {}).src === 'manual' ? 'manual' : 'list', disc: it.price != null && it.drop > 0 ? it.drop : 0, orig: null, promo: it.price != null ? it.promo || null : null, since: it.price != null && it.drop > 0 });
           const clean = (w.hist.get(id) || []).filter(h => h.price != null && !h.suspect).map(h => h.price);
           if (it.price != null && WI.isSuspect(it.price, clean, w.cfg.rules) && recheck.length < 6) { recheck.push(l); continue; }
           wiApply(l, { price: it.price, inStock: it.price != null, name: it.name, img: it.img, currency: 'AED', src: 'list' }, now, out); ok++;
         }
         // Items that left the Amazon list: kept (with their history), marked "off the list"
         const known = w.links.filter(l => (l.meta || {}).src === 'list' && l.id.startsWith('amz:' + dom + ':') && !(l.meta || {}).off).length;
-        if (r.endOfList || r.items.length >= known * 0.8) w.links.filter(l => (l.meta || {}).src === 'list' && l.id.startsWith('amz:' + dom + ':') && !seen.has(l.id) && !(l.meta || {}).off).forEach(l => { l.meta = Object.assign({}, l.meta, { off: true }); out.links.push(l); });
+        // Gone from your Amazon list (usually: you bought it) two checks in a row: removed with its history
+        if (r.endOfList || r.items.length >= known * 0.8) w.links.filter(l => (l.meta || {}).src === 'list' && l.id.startsWith('amz:' + dom + ':') && !seen.has(l.id)).forEach(l => { const n = ((l.meta || {}).offCount || 0) + 1; if (n >= 2) gone.push(l.id); else { l.meta = Object.assign({}, l.meta, { off: true, offCount: n }); out.links.push(l); } });
+        if (r.endOfList || r.items.length >= known * 0.8) w.cfg.bought = (w.cfg.bought || []).filter(id => !id.startsWith('amz:' + dom + ':') || seen.has(id));
       }
       await wiFlush(out); alerts += out.alerts.length;
+      if (gone.length) await wiDelete(gone);
       // Steam: the wishlist and today's prices come from Tally's server (/api/steam), since Steam refuses calls from web pages
       let steam = null;
       if (w.cfg.steam) {
-        w.prog = 'Reading your Steam wishlist…'; if (ui.view === 'wish') { const s = $('.wi-status'); if (s) s.textContent = w.prog; }
+        w.prog = 'Reading your Steam wishlist…'; if (wiOn()) { const s = $('.wi-status'); if (s) s.textContent = w.prog; }
         try {
           const r = await fetch('/api/steam?cc=ae&p=' + encodeURIComponent(w.cfg.steam), { cache: 'no-store' }), j = await r.json();
           if (!r.ok) throw new Error(j.error || ('error ' + r.status));
           const out2 = { links: [], prices: [], alerts: [] }, seen = new Set();
+          const bought = new Set(w.cfg.bought || []), sgone = [];
           for (const g of j.items || []) {
             const id = 'steam:' + g.appid; seen.add(id);
+            if (bought.has(id)) continue;
             let l = w.links.find(x => x.id === id);
             if (!l) { l = { id, item: id, url: g.url, store: 'steam', name: g.name, img: g.img, currency: g.currency || 'AED', price: null, in_stock: null, checked_at: null, low: null, low_at: null, err: null, meta: { src: 'steam' } }; w.links.push(l); }
-            l.meta = Object.assign({}, l.meta, { off: false, disc: g.discount || 0, free: !!g.free, src: (l.meta || {}).src === 'manual' ? 'manual' : 'steam' });
+            l.meta = Object.assign({}, l.meta, { off: false, offCount: 0, disc: g.discount || 0, orig: g.original || null, free: !!g.free, src: (l.meta || {}).src === 'manual' ? 'manual' : 'steam' });
             wiApply(l, { price: g.price, inStock: g.price != null, name: g.name, img: g.img, currency: g.currency || 'AED', src: 'steam' }, now, out2); ok++;
           }
-          if (j.count) w.links.filter(l => (l.meta || {}).src === 'steam' && !seen.has(l.id) && !(l.meta || {}).off).forEach(l => { l.meta = Object.assign({}, l.meta, { off: true }); out2.links.push(l); });
+          // Gone from your Steam wishlist two checks in a row (bought, or removed): deleted with its history
+          if (j.count) {
+            w.links.filter(l => (l.meta || {}).src === 'steam' && !seen.has(l.id)).forEach(l => { const n = ((l.meta || {}).offCount || 0) + 1; if (n >= 2) sgone.push(l.id); else { l.meta = Object.assign({}, l.meta, { off: true, offCount: n }); out2.links.push(l); } });
+            w.cfg.bought = (w.cfg.bought || []).filter(id => !id.startsWith('steam:') || seen.has(id));
+          }
           await wiFlush(out2); alerts += out2.alerts.length;
+          if (sgone.length) await wiDelete(sgone);
           steam = { count: j.count || 0 };
         } catch (e) { fail++; steam = { err: String(e.message || e).slice(0, 160) }; }
       }
@@ -9590,13 +9659,13 @@
       const manual = w.links.filter(l => (l.meta || {}).src === 'manual' && !(((w.links.find(x => x.id === l.item) || l).meta || {}).hidden));
       const r2 = await wiCheckLinks(recheck.concat(manual));
       ok += r2.ok; fail += r2.fail; blocked += r2.blocked; alerts += r2.alerts;
-      await wiCfgSave({ lastRun: { at: now, ok, fail, blocked, blockInfo, alerts, steam, ms: Date.now() - now, manual: !!manual }, runner: { dev: wiDev, at: Date.now() } });
+      await wiCfgSave({ bought: w.cfg.bought || [], lastRun: { at: now, ok, fail, blocked, blockInfo, alerts, steam, ms: Date.now() - now, manual: !!manual }, runner: { dev: wiDev, at: Date.now() } });
     } catch (e) {
       try { await wiCfgSave({ lastRun: Object.assign({}, w.cfg.lastRun, { error: String(e.message || e).slice(0, 200), errAt: now }) }); } catch (x) { }
       if (manual) toast('The check stopped: ' + (e.message || e));
     }
     w.running = false; w.prog = '';
-    if (ui.view === 'wish') renderMain();
+    if (wiOn()) renderMain();
   }
   // Every 5 minutes: is a check due, and is this the computer that does them?
   async function wiTick() {
@@ -9641,8 +9710,19 @@
       if (e.target.closest('[data-wimdhide]')) { try { localStorage.setItem(WI_MD, todayISO()); } catch (x) { } renderMain(); }
     });
     c.addEventListener('click', async e => {
-      if (ui.view !== 'wish') return;
+      if (ui.view !== 'wish' && ui.view !== 'steam') return;
       const w = wi(), t = e.target;
+      const sb = t.closest('[data-stbuy]'); if (sb) {
+        e.preventDefault(); e.stopPropagation();
+        const g = wiGroups('steam').find(x => x.item === sb.dataset.stbuy); if (!g || !confirm('Bought “' + g.name + '”? It’s removed from Tally with its price history (it also leaves your Steam wishlist by itself).')) return;
+        await wiCfgSave({ bought: (w.cfg.bought || []).concat(g.links.map(l => l.id)).slice(-500) }); await wiDelete(g.links.map(l => l.id)); renderMain(); toast('Removed. Have fun!'); return;
+      }
+      if (t.closest('[data-stsave]')) {
+        const p = $('#stProfile').value.trim();
+        if (p && !WI.isSteamProfile(p) && !/^\d{17}$/.test(p)) { toast('That doesn’t look like a Steam profile link (steamcommunity.com/profiles/… or /id/…)'); return; }
+        await wiCfgSave({ steam: p }); w.panel = null; renderMain(); toast(p ? 'Saved' : 'Steam turned off');
+        if (DESK && p) wiRun(true); return;
+      }
       if (t.closest('[data-wireload]')) { w.err = ''; w.loaded = false; renderMain(); return; }
       if (t.closest('[data-wirun]')) { wiRun(true); return; }
       // Amazon's check: you clear it yourself in a normal window (same browser data as the hourly checks), then Tally checks again
@@ -9654,6 +9734,7 @@
       }
       const pn = t.closest('[data-wipanel]'); if (pn) { w.panel = w.panel === pn.dataset.wipanel ? null : pn.dataset.wipanel; renderMain(); return; }
       if (t.closest('[data-wiadd]')) { const f = $('#wiUrl'); const v = f.value; f.value = ''; wiAddUrl(v); return; }
+      const al = t.closest('[data-wiall]'); if (al) { if (ui.view === 'steam') w.stAll = al.dataset.wiall === '1'; else { w.all = al.dataset.wiall === '1'; w.filter = 'all'; } w.open = null; renderMain(); return; }
       const fl = t.closest('[data-wifilter]'); if (fl) { w.filter = fl.dataset.wifilter; w.open = null; renderMain(); return; }
       const op = t.closest('[data-wiopen]'); if (op) { w.open = w.open === op.dataset.wiopen ? null : op.dataset.wiopen; renderMain(); return; }
       const gp = t.closest('[data-wigroup]'); if (gp) { const ids = gp.dataset.wigroup.split('|'), head = ids[0], ls = w.links.filter(l => ids.includes(l.item)); ls.forEach(l => { l.item = head; }); await save(ls); renderMain(); toast('Grouped'); return; }
@@ -9672,24 +9753,19 @@
       const det = t.closest('[data-wiitem]'), g = det && group(det.dataset.wiitem);
       if (g && t.closest('[data-wirmall]')) { if (!confirm('Delete this item and its price history?')) return; for (const l of g.links) { await sync.client.from('wish_prices').delete().eq('link', l.id); await sync.client.from('wish_links').delete().eq('id', l.id); w.hist.delete(l.id); } w.links = w.links.filter(l => l.item !== g.item); w.open = null; renderMain(); return; }
       if (g && t.closest('[data-wibuy]')) {
-        const v = prompt('What did you pay (' + g.cur + ')?' + (SP_ON ? ' It goes into Spending too.' : ''), g.best ? String(g.best.price) : '');
-        if (v === null) return;
-        const paid = parseFloat(String(v).replace(/,/g, '')), price = isFinite(paid) && paid > 0 ? Math.round(paid * 100) / 100 : null;
-        g.head.meta = Object.assign({}, g.head.meta, { bought: { at: Date.now(), price, store: g.best ? g.best.store : null } });
-        await save([g.head]);
-        if (SP_ON && price) { const cats = spCats(); newTask({ type: 'spend', title: g.name.slice(0, 80), amt: price, cur: ['AED', 'USD'].includes(g.cur) ? g.cur : 'AED', cat: cats.includes('Shopping') ? 'Shopping' : 'Other', day: todayISO(), kind: 'out' }); window.TallySaveApp(); }
-        w.open = null; renderMain(); toast('Nice! Moved to Bought' + (SP_ON && price ? ' and added to Spending' : '') + '. No more alerts for it.'); return;
+        if (!confirm('Bought it? It’s removed from Tally with its price history.')) return;
+        const ids = g.links.map(l => l.id), keep = ids.filter(id => /^(amz|steam):/.test(id));
+        // Still on your Amazon/Steam list? Remember it so the next check doesn't bring it back
+        if (keep.length) await wiCfgSave({ bought: (w.cfg.bought || []).concat(keep).slice(-500) });
+        await wiDelete(ids); w.open = null; renderMain(); toast('Removed. Enjoy it!'); return;
       }
-      if (g && t.closest('[data-wiunbuy]')) { const m = Object.assign({}, g.head.meta); delete m.bought; g.head.meta = m; await save([g.head]); renderMain(); toast('Back on your Wishlist (Spending is unchanged)'); return; }
       if (g && t.closest('[data-wihide]')) { g.head.meta = Object.assign({}, g.head.meta, { hidden: !g.hidden }); await save([g.head]); w.open = null; renderMain(); toast(g.hidden ? 'Showing it again' : 'Hidden (see the Hidden filter)'); return; }
       if (g && t.closest('[data-wiaddlink]')) { const f = det.querySelector('.wi-morelink'); const v = f.value; f.value = ''; wiAddUrl(v, g.item); return; }
       if (t.closest('[data-wicleanup]')) { const old = wiGroups().filter(x => !x.hidden && !x.best && x.links.every(l => { const h = w.hist.get(l.id) || []; const lastOk = h.filter(p => p.price != null).pop(); return !lastOk || Date.now() - lastOk.at > 30 * WI.DAY; })); old.forEach(x => { x.head.meta = Object.assign({}, x.head.meta, { hidden: true }); }); await save(old.map(x => x.head)); renderMain(); toast('Hid ' + old.length + ' item' + (old.length === 1 ? '' : 's')); return; }
       if (t.closest('[data-wisave]')) {
         const lists = $('#wiLists').value.split(/\s+/).map(x => x.trim()).filter(Boolean);
         const storeCodes = {}; $('#wiStoreCodes').value.split('\n').map(x => x.trim()).filter(Boolean).forEach(line => { const [s, ...rest] = line.split(/\s+/); const st = WI.storeOf(s) || s.toLowerCase(); if (rest.length) (storeCodes[st] = storeCodes[st] || []).push(rest.join(' ')); });
-        const steamP = $('#wiSteam').value.trim();
-        if (steamP && !WI.isSteamProfile(steamP) && !/^\d{17}$/.test(steamP)) { toast('That doesn’t look like a Steam profile link (steamcommunity.com/profiles/… or /id/…)'); return; }
-        try { await wiCfgSave({ lists, steam: steamP, telegram: { token: $('#wiTgTok').value.trim(), chat: $('#wiTgChat').value.trim() }, rules: { minPct: Math.max(0, +$('#wiMinPct').value || 0), minAmt: Math.max(0, +$('#wiMinAmt').value || 0) }, storeCodes }); toast('Saved'); w.panel = null; renderMain(); if (DESK && steamP && !w.links.some(l => /^steam:/.test(l.id))) wiRun(true); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); }
+        try { await wiCfgSave({ lists, telegram: { token: $('#wiTgTok').value.trim(), chat: $('#wiTgChat').value.trim() }, rules: { minPct: Math.max(0, +$('#wiMinPct').value || 0), minAmt: Math.max(0, +$('#wiMinAmt').value || 0) }, storeCodes }); toast('Saved'); w.panel = null; renderMain(); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); }
         return;
       }
       // The file picker lives outside the page: Tally redraws the page when its window gets focus back, which would
@@ -9698,7 +9774,7 @@
       if (t.closest('[data-witest]')) { try { const sent = await wiTelegram('Tally Wishlist: test alert. Price alerts will arrive here.'); toast(sent ? 'Sent. Check Telegram.' : 'Add the bot token and chat ID first, then Save.'); } catch (err) { toast('Couldn’t send: ' + (err.message || err)); } return; }
     });
     c.addEventListener('change', async e => {
-      if (ui.view !== 'wish') return;
+      if (ui.view !== 'wish' && ui.view !== 'steam') return;
       const w = wi(), t = e.target;
       if (t.id === 'wiSort') { w.sort = t.value; renderMain(); return; }
       const det = t.closest('[data-wiitem]'), g = det && wiGroups().find(x => x.item === det.dataset.wiitem); if (!g) return;
