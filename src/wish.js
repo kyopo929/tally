@@ -17,22 +17,29 @@
     try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes('.') ? x : null; } catch (e) { return null; }
   }
   // The address Tally keeps for a link: Amazon products shortened to /dp/ASIN, tracking bits dropped elsewhere
+  const STEAM = /^store\.steampowered\.com$/i, STEAM_APP = /^\/app\/(\d+)/;
   function cleanUrl(u) {
     const x = parseUrl(u); if (!x) return null;
+    const sa = STEAM.test(x.hostname) && x.pathname.match(STEAM_APP);
+    if (sa) return 'https://store.steampowered.com/app/' + sa[1] + '/';
     const m = AMZ.test(x.hostname) && x.pathname.match(ASIN);
     if (m) return 'https://' + x.hostname.replace(/^(?!www\.)/, 'www.') + '/dp/' + m[1].toUpperCase();
     [...x.searchParams.keys()].forEach(k => { if (DROP_PARAMS.test(k)) x.searchParams.delete(k); });
     x.hash = '';
     return x.href.replace(/\?$/, '');
   }
-  function storeOf(u) { const x = parseUrl(u); return x ? x.hostname.replace(/^www\./, '').toLowerCase() : ''; }
+  function storeOf(u) { const x = parseUrl(u); if (!x) return ''; if (STEAM.test(x.hostname)) return 'steam'; return x.hostname.replace(/^www\./, '').toLowerCase(); }
   // One id per link: amz:ae:ASIN for Amazon, the cleaned address otherwise
   function linkKey(u) {
     const x = parseUrl(u); if (!x) return null;
+    const sa = STEAM.test(x.hostname) && x.pathname.match(STEAM_APP);
+    if (sa) return 'steam:' + sa[1];
     const m = AMZ.test(x.hostname) && x.pathname.match(ASIN);
     if (m) return 'amz:' + x.hostname.match(AMZ)[1].replace(/^com\./, '') + ':' + m[1].toUpperCase();
     return cleanUrl(u).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase();
   }
+  // A Steam profile link (its wishlist is followed like an Amazon list)
+  const isSteamProfile = u => { const x = parseUrl(u); return !!x && /^steamcommunity\.com$/i.test(x.hostname) && /^\/(profiles\/\d{17}|id\/[A-Za-z0-9_-]+)/.test(x.pathname); };
   const isAmazonList = u => { const x = parseUrl(u); return !!x && AMZ.test(x.hostname) && /\/hz\/wishlist\/(ls|genericItemsPage)\//.test(x.pathname); };
   const amazonDomain = u => { const x = parseUrl(u); return x && AMZ.test(x.hostname) ? x.hostname.match(AMZ)[1].replace(/^com\./, '') : null; };
 
@@ -166,6 +173,6 @@
     return { d, lo, hi, x: X, y: Y };
   }
 
-  const api = { RULES, DAY, parseUrl, cleanUrl, storeOf, linkKey, isAmazonList, amazonDomain, median, isSuspect, stats, shouldStore, decide, money, message, similar, suggestGroups, fromV1, sparkPath };
+  const api = { RULES, DAY, isSteamProfile, parseUrl, cleanUrl, storeOf, linkKey, isAmazonList, amazonDomain, median, isSuspect, stats, shouldStore, decide, money, message, similar, suggestGroups, fromV1, sparkPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyWish = api;
 })(typeof window !== 'undefined' ? window : this);

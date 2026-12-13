@@ -9188,17 +9188,19 @@
       const high = Math.max(0, ...st.map(s => s.high || 0));
       return { item, links: ls, head, meta: m, name: m.name || head.name || head.url, best, low, typical, deal, odd, atLow: !!(best && !odd && low != null && best.price <= low * 1.005 && high > low * 1.02),
         target: m.target != null ? +m.target : null, hidden: !!m.hidden, off: ls.every(l => (l.meta || {}).off), manual: ls.some(l => (l.meta || {}).src === 'manual'),
+        sale: Math.max(0, ...ls.map(l => (l.price != null && (l.meta || {}).disc) || 0)),
         changed: Math.max(0, ...hs.map(h => h.length ? h[h.length - 1].at : 0)), img: (ls.find(l => l.img) || {}).img || null, cur: (best || head).currency || 'AED' };
     });
   }
-  const wiFilters = [['all', 'All'], ['deal', 'Deals'], ['low', 'At lowest'], ['target', 'Target reached'], ['na', 'Unavailable'], ['other', 'Other stores'], ['off', 'Off Amazon list'], ['hidden', 'Hidden']];
+  const wiFilters = [['all', 'All'], ['deal', 'Deals'], ['low', 'At lowest'], ['target', 'Target reached'], ['na', 'Unavailable'], ['steam', 'Steam'], ['other', 'Other stores'], ['off', 'Off Amazon list'], ['hidden', 'Hidden']];
   function wiFilter(gs, f) {
     const vis = gs.filter(g => f === 'hidden' ? g.hidden : !g.hidden);
-    if (f === 'deal') return vis.filter(g => g.deal >= 10 || g.atLow);
+    if (f === 'deal') return vis.filter(g => g.deal >= 10 || g.atLow || g.sale);
     if (f === 'low') return vis.filter(g => g.atLow);
     if (f === 'target') return vis.filter(g => g.target != null && g.best && g.best.price <= g.target);
     if (f === 'na') return vis.filter(g => !g.best);
-    if (f === 'other') return vis.filter(g => g.links.some(l => !/^amz:/.test(l.id)));
+    if (f === 'steam') return vis.filter(g => g.links.some(l => /^steam:/.test(l.id)));
+    if (f === 'other') return vis.filter(g => g.links.some(l => !/^(amz|steam):/.test(l.id)));
     if (f === 'off') return vis.filter(g => g.off);
     return vis;
   }
@@ -9273,18 +9275,21 @@
   function wiStatus(cfg, run) {
     const w = wi();
     if (w.running) return esc(w.prog || 'Checking prices…');
+    if (run.at && !(run.ok + run.fail)) return 'Nothing to check yet: import your history or add your Amazon wishlist in Settings';
     if (!run.at) return (cfg.lists || []).length || w.links.length ? 'Not checked yet' + (DESK ? '' : ' — open the Tally Windows app to start checking') : '';
     const late = Date.now() - run.at > 3 * WI_HOUR;
     return '<span class="' + (late ? 'wi-warn' : '') + '">Checked ' + esc(wiAgo(run.at)) + '</span> · ' + run.ok + ' of ' + (run.ok + run.fail) + ' priced' + (run.blocked ? ' · <span class="wi-warn">Amazon asked for a robot check</span>' : '') + (run.alerts ? ' · ' + run.alerts + ' alert' + (run.alerts === 1 ? '' : 's') : '') +
+      (run.steam && run.steam.err ? ' · <span class="wi-warn">Steam: ' + esc(run.steam.err) + '</span>' : run.steam && !run.steam.count ? ' · <span class="wi-warn">Steam wishlist is empty or private</span>' : '') +
       (late ? ' · <span class="wi-warn">the Windows app may be closed</span>' : '');
   }
   function wiRowHtml(g, open) {
     const b = g.best, cur = g.cur;
     const tags = [];
-    if (!b) tags.push('<em class="wi-tag na">Unavailable</em>');
+    if (!b) tags.push(g.links.some(l => (l.meta || {}).free) ? '<em class="wi-tag">Free</em>' : g.links.some(l => /^steam:/.test(l.id)) ? '<em class="wi-tag">No price yet</em>' : '<em class="wi-tag na">Unavailable</em>');
     else {
       if (g.odd) tags.push('<em class="wi-tag na" title="Far below its usual price: maybe another seller, a variant or a used one">Check price</em>');
       if (g.atLow) tags.push('<em class="wi-tag low">Lowest</em>');
+      if (g.sale) tags.push('<em class="wi-tag deal">On sale −' + g.sale + '%</em>');
       if (g.deal >= 10) tags.push('<em class="wi-tag deal">−' + Math.round(g.deal) + '%</em>');
       if (g.target != null && b.price <= g.target) tags.push('<em class="wi-tag tgt">Target</em>');
     }
@@ -9327,6 +9332,7 @@
     const t = cfg.telegram || {}, r = Object.assign({}, WI.RULES, cfg.rules), sc = cfg.storeCodes || {};
     return '<div class="iv-card wi-settings">' +
       '<label class="field"><span class="field-label">Amazon wishlists to follow (one link per line; the list must be Public or Shared)</span><textarea class="ctl" rows="2" id="wiLists">' + esc((cfg.lists || []).join('\n')) + '</textarea></label>' +
+      '<label class="field"><span class="field-label">Steam wishlist: your Steam profile link (Steam → Edit Profile → Privacy → Game details: Public)</span><input class="ctl" id="wiSteam" value="' + esc(cfg.steam || '') + '" placeholder="https://steamcommunity.com/profiles/7656…" inputmode="url"></label>' +
       '<div class="wi-two"><label class="field"><span class="field-label">Telegram bot token</span><input class="ctl" type="password" id="wiTgTok" value="' + esc(t.token || '') + '" autocomplete="off" placeholder="from @BotFather"></label>' +
       '<label class="field"><span class="field-label">Telegram chat ID</span><input class="ctl" id="wiTgChat" value="' + esc(t.chat || '') + '" inputmode="numeric"></label></div>' +
       '<div class="wi-two"><label class="field"><span class="field-label">Alert when the price drops at least (%)</span><input class="ctl" type="number" min="0" step="0.5" id="wiMinPct" value="' + r.minPct + '"></label>' +
@@ -9334,7 +9340,7 @@
       '<p class="hint" style="margin-top:-4px">You’re also told when something beats its lowest price, reaches your target, or comes back in stock. A price that bounces up and down is only reported again if it goes lower.</p>' +
       '<label class="field"><span class="field-label">Store-wide discount codes (one per line: store code note)</span><textarea class="ctl" rows="2" id="wiStoreCodes" placeholder="noon.com SAVE10 10% off electronics">' + esc(Object.entries(sc).map(([s, cs]) => cs.map(c => s + ' ' + c).join('\n')).filter(Boolean).join('\n')) + '</textarea></label>' +
       '<div class="row-btns"><button type="button" class="chipbtn solid" data-wisave="1">Save settings</button><button type="button" class="chipbtn" data-witest="1">Send a test alert</button>' +
-      '<label class="chipbtn">Import old price watcher history<input type="file" id="wiImport" accept=".json,application/json" hidden></label></div>' +
+      '<button type="button" class="chipbtn" data-wiimport="1">Import old price watcher history</button></div>' +
       '<p class="hint">Checks run every hour from the Tally Windows app on ' + (cfg.runner && cfg.runner.dev === wiDev ? 'this computer' : 'your computer') + '. Keep it running (it sits in the tray).' + (cfg.runner && cfg.runner.dev !== wiDev && DESK ? ' Another computer is doing the checks; this one takes over if that one stops for 3 hours.' : '') + '</p></div>';
   }
 
@@ -9342,6 +9348,11 @@
   async function wiAddUrl(raw, toItem) {
     const w = wi(), url = WI.cleanUrl(raw);
     if (!url) { toast('That doesn’t look like a web link'); return; }
+    if (WI.isSteamProfile(raw)) {
+      await wiCfgSave({ steam: raw.trim() }); toast('Following that Steam wishlist. Its games appear after the next check.'); renderMain();
+      if (DESK) wiRun(true);
+      return;
+    }
     if (WI.isAmazonList(raw)) {
       const lists = (w.cfg.lists || []).slice(); const clean = raw.trim();
       if (!lists.includes(clean)) lists.push(clean);
@@ -9438,11 +9449,31 @@
         if (r.endOfList || r.items.length >= known * 0.8) w.links.filter(l => (l.meta || {}).src === 'list' && l.id.startsWith('amz:' + dom + ':') && !seen.has(l.id) && !(l.meta || {}).off).forEach(l => { l.meta = Object.assign({}, l.meta, { off: true }); out.links.push(l); });
       }
       await wiFlush(out); alerts += out.alerts.length;
+      // Steam: the wishlist and today's prices come from Tally's server (/api/steam), since Steam refuses calls from web pages
+      let steam = null;
+      if (w.cfg.steam) {
+        w.prog = 'Reading your Steam wishlist…'; if (ui.view === 'wish') { const s = $('.wi-status'); if (s) s.textContent = w.prog; }
+        try {
+          const r = await fetch('/api/steam?cc=ae&p=' + encodeURIComponent(w.cfg.steam), { cache: 'no-store' }), j = await r.json();
+          if (!r.ok) throw new Error(j.error || ('error ' + r.status));
+          const out2 = { links: [], prices: [], alerts: [] }, seen = new Set();
+          for (const g of j.items || []) {
+            const id = 'steam:' + g.appid; seen.add(id);
+            let l = w.links.find(x => x.id === id);
+            if (!l) { l = { id, item: id, url: g.url, store: 'steam', name: g.name, img: g.img, currency: g.currency || 'AED', price: null, in_stock: null, checked_at: null, low: null, low_at: null, err: null, meta: { src: 'steam' } }; w.links.push(l); }
+            l.meta = Object.assign({}, l.meta, { off: false, disc: g.discount || 0, free: !!g.free, src: (l.meta || {}).src === 'manual' ? 'manual' : 'steam' });
+            wiApply(l, { price: g.price, inStock: g.price != null, name: g.name, img: g.img, currency: g.currency || 'AED', src: 'steam' }, now, out2); ok++;
+          }
+          if (j.count) w.links.filter(l => (l.meta || {}).src === 'steam' && !seen.has(l.id) && !(l.meta || {}).off).forEach(l => { l.meta = Object.assign({}, l.meta, { off: true }); out2.links.push(l); });
+          await wiFlush(out2); alerts += out2.alerts.length;
+          steam = { count: j.count || 0 };
+        } catch (e) { fail++; steam = { err: String(e.message || e).slice(0, 160) }; }
+      }
       // Wishlist prices that look far too low get a second look on the product page
       const manual = w.links.filter(l => (l.meta || {}).src === 'manual' && !(((w.links.find(x => x.id === l.item) || l).meta || {}).hidden));
       const r2 = await wiCheckLinks(recheck.concat(manual));
       ok += r2.ok; fail += r2.fail; blocked += r2.blocked; alerts += r2.alerts;
-      await wiCfgSave({ lastRun: { at: now, ok, fail, blocked, alerts, ms: Date.now() - now, manual: !!manual }, runner: { dev: wiDev, at: Date.now() } });
+      await wiCfgSave({ lastRun: { at: now, ok, fail, blocked, alerts, steam, ms: Date.now() - now, manual: !!manual }, runner: { dev: wiDev, at: Date.now() } });
     } catch (e) {
       try { await wiCfgSave({ lastRun: Object.assign({}, w.cfg.lastRun, { error: String(e.message || e).slice(0, 200), errAt: now }) }); } catch (x) { }
       if (manual) toast('The check stopped: ' + (e.message || e));
@@ -9518,16 +9549,20 @@
       if (t.closest('[data-wisave]')) {
         const lists = $('#wiLists').value.split(/\s+/).map(x => x.trim()).filter(Boolean);
         const storeCodes = {}; $('#wiStoreCodes').value.split('\n').map(x => x.trim()).filter(Boolean).forEach(line => { const [s, ...rest] = line.split(/\s+/); const st = WI.storeOf(s) || s.toLowerCase(); if (rest.length) (storeCodes[st] = storeCodes[st] || []).push(rest.join(' ')); });
-        try { await wiCfgSave({ lists, telegram: { token: $('#wiTgTok').value.trim(), chat: $('#wiTgChat').value.trim() }, rules: { minPct: Math.max(0, +$('#wiMinPct').value || 0), minAmt: Math.max(0, +$('#wiMinAmt').value || 0) }, storeCodes }); toast('Saved'); w.panel = null; renderMain(); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); }
+        const steamP = $('#wiSteam').value.trim();
+        if (steamP && !WI.isSteamProfile(steamP) && !/^\d{17}$/.test(steamP)) { toast('That doesn’t look like a Steam profile link (steamcommunity.com/profiles/… or /id/…)'); return; }
+        try { await wiCfgSave({ lists, steam: steamP, telegram: { token: $('#wiTgTok').value.trim(), chat: $('#wiTgChat').value.trim() }, rules: { minPct: Math.max(0, +$('#wiMinPct').value || 0), minAmt: Math.max(0, +$('#wiMinAmt').value || 0) }, storeCodes }); toast('Saved'); w.panel = null; renderMain(); if (DESK && steamP && !w.links.some(l => /^steam:/.test(l.id))) wiRun(true); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); }
         return;
       }
+      // The file picker lives outside the page: Tally redraws the page when its window gets focus back, which would
+      // swap out an input inside it before its "change" fires (the import then silently did nothing)
+      if (t.closest('[data-wiimport]')) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.onchange = () => { if (inp.files && inp.files[0]) wiImport(inp.files[0]); }; inp.click(); return; }
       if (t.closest('[data-witest]')) { try { const sent = await wiTelegram('Tally Wishlist: test alert. Price alerts will arrive here.'); toast(sent ? 'Sent. Check Telegram.' : 'Add the bot token and chat ID first, then Save.'); } catch (err) { toast('Couldn’t send: ' + (err.message || err)); } return; }
     });
     c.addEventListener('change', async e => {
       if (ui.view !== 'wish') return;
       const w = wi(), t = e.target;
       if (t.id === 'wiSort') { w.sort = t.value; renderMain(); return; }
-      if (t.id === 'wiImport' && t.files[0]) { wiImport(t.files[0]); t.value = ''; return; }
       const det = t.closest('[data-wiitem]'), g = det && wiGroups().find(x => x.item === det.dataset.wiitem); if (!g) return;
       if (t.dataset.wimerge && t.value) { const into = t.value, ls = w.links.filter(l => l.item === g.item); ls.forEach(l => { l.item = into; }); try { await wiSaveLinks(ls); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); } w.open = into; renderMain(); toast('Grouped'); return; }
       const f = t.dataset.wif; if (!f) return;
