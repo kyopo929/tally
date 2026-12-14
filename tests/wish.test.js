@@ -116,4 +116,20 @@ ok('sparkline draws steps', () => {
   assert.strictEqual(p.d, 'M0.0 0.0H33.3V20.0H100.0V8.0');
   assert.strictEqual(W.sparkPath([{ at: 0, price: 1 }], 10, 10), null);
 });
+ok('price since you added it', () => {
+  const h = [{ at: 1, price: 200 }, { at: 2, price: 40, suspect: true }, { at: 3, price: 180 }];
+  assert.deepStrictEqual(W.sinceAdded(h, 170), { first: 200, at: 1, diff: -30, pct: -15 });
+  assert.strictEqual(W.sinceAdded(h, 200.2), null); // no real change
+  assert.strictEqual(W.sinceAdded([{ at: 1, price: 200 }], 150), null); // one price isn't history yet
+  assert.strictEqual(W.sinceAdded(h, null), null);
+  assert.ok(W.sinceAdded(h, 230).pct > 14);
+});
+ok('priority order: Need, Want, none, Someday', () => {
+  assert.deepStrictEqual(['someday', '', 'want', 'need'].sort((a, b) => W.prioRank(a) - W.prioRank(b)), ['need', 'want', '', 'someday']);
+});
+ok('totals at today\'s prices, by currency', () => {
+  const t = W.totals([{ price: 100, usual: 150, cur: 'AED' }, { price: 50.5, usual: 40, cur: 'AED' }, { price: null, usual: 80, cur: 'AED' }, { price: 20, cur: 'USD' }]);
+  assert.deepStrictEqual(t.AED, { n: 2, total: 150.5, usual: 200.5, save: 50 });
+  assert.deepStrictEqual(t.USD, { n: 1, total: 20, usual: 20, save: 0 });
+});
 console.log('wish: ' + n + ' passed');

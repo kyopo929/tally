@@ -1879,8 +1879,16 @@ body.ononi .qa-wrap { display: none; }
 .wi-sort { width: auto; padding: 5px 8px; font-size: 12.5px; }
 .wi-list { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); overflow: hidden; }
 .wi-item + .wi-item { border-top: 1px solid var(--line); }
-.wi-row { display: grid; grid-template-columns: 44px 1fr 90px auto; align-items: center; gap: 12px; width: 100%; padding: 8px 12px; text-align: left; }
+.wi-row { display: grid; grid-template-columns: 1fr auto; align-items: center; width: 100%; }
+.wi-go { display: grid; grid-template-columns: 44px 1fr 90px auto; align-items: center; gap: 12px; min-width: 0; padding: 8px 4px 8px 12px; color: inherit; text-decoration: none; text-align: left; }
 .wi-row:hover, .wi-item.open .wi-row { background: var(--hover); }
+.wi-go:hover .wi-what b { text-decoration: underline; text-underline-offset: 2px; }
+.wi-more { margin-right: 6px; }
+.wi-more svg { transition: transform .15s; }
+.wi-item.open .wi-more svg { transform: rotate(180deg); }
+.wi-tag.need { background: color-mix(in srgb, #d99100 18%, transparent); color: #b07400; }
+.wi-total { margin: 10px 2px 0; font-size: 13px; color: var(--muted); }
+.wi-total b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .wi-img { width: 44px; height: 44px; object-fit: contain; border-radius: 6px; background: #fff; display: block; }
 span.wi-img { background: var(--hover); }
 .wi-what { min-width: 0; display: grid; gap: 3px; }
@@ -1917,7 +1925,7 @@ span.wi-img { background: var(--hover); }
 .wi-lp small { color: var(--muted); font-size: 11px; }
 .wi-link .chipbtn { text-decoration: none; }
 .wi-links .sp-addrow { grid-template-columns: 1fr auto; margin: 4px 0 0; padding: 6px; box-shadow: none; }
-.wi-fields { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+.wi-fields { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 10px; }
 .wi-fields .wi-notes { grid-column: 1 / -1; }
 .wi-fields .field-label { display: block; margin-bottom: 4px; }
 .wi-settings .field { display: block; margin-bottom: 10px; }
@@ -1926,7 +1934,7 @@ span.wi-img { background: var(--hover); }
 .wi-settings label.chipbtn { cursor: pointer; }
 .wi-foot { margin-top: 12px; }
 @media (max-width: 700px) {
-  .wi-row { grid-template-columns: 40px 1fr auto; } .wi-row .wi-spark { display: none; }
+  .wi-go { grid-template-columns: 40px 1fr auto; } .wi-row .wi-spark { display: none; }
   .wi-img { width: 40px; height: 40px; }
   .wi-detail { padding: 6px 10px 12px; }
   .wi-stats { grid-template-columns: 1fr 1fr; }
