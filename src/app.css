@@ -1976,49 +1976,86 @@ span.wi-img { background: var(--hover); }
 @media (hover: none) { .st-acts .chipbtn { opacity: 1; } }
 .wi-price s { display: block; font: 400 11.5px var(--font-ui, inherit); color: var(--muted); }
 
-/* Shifts (More → Work → Shifts): the roster by shift, a table per week */
+/* Shifts (More → Work → Shifts): month / 3-month calendars or weekly tables by shift. Kept plain: one accent,
+   red only for problems; comp days, vacation, flex and off are grey. */
 .ico-sh { color: #2a9d8f; }
-.sh-top { flex-wrap: wrap; }
-.sh-range { display: flex; align-items: center; gap: 6px; }
-.sh-range b { font: 600 14px var(--font-display); white-space: nowrap; }
+.sh-top { flex-wrap: wrap; row-gap: 8px; }
+.sh-range { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sh-range b { font: 600 16px var(--font-display); white-space: nowrap; margin-left: 4px; }
+.sh-view { margin-right: 6px; }
+.sh-view button { padding: 5px 10px; white-space: nowrap; }
+.sh-view button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .sh-weeks { width: auto; padding: 3px 6px; font-size: 12px; margin-left: 6px; }
-.sh-hint { margin: -4px 0 10px; }
-.sh-issues { border: 1px solid var(--line); border-left: 3px solid var(--danger); background: var(--surface); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
-.sh-issues.ok { border-left-color: #3d8b37; }
+.sh-morewrap { position: relative; }
+.sh-morewrap .chipbtn svg { width: 14px; height: 14px; }
+.sh-morepop { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px; display: grid; min-width: 210px; }
+.sh-morepop button { text-align: left; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
+.sh-morepop button:hover { background: var(--accent-soft); }
+.sh-hint { margin: -2px 0 10px; }
+.sh-issues { border: 1px solid var(--line); border-left: 3px solid var(--danger); background: var(--surface); border-radius: 10px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; }
+.sh-issues.ok { border-left-color: var(--accent); }
 .sh-issues ul { margin: 6px 0 4px; padding: 0; list-style: none; }
-.sh-issues li { margin: 2px 0; }
+.sh-issues li { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; margin: 2px 0; }
 .sh-issues li .linkbtn { display: inline; padding: 0; font-weight: 500; text-decoration: none; color: var(--ink); text-align: left; font-size: 13px; }
 .sh-issues li .linkbtn:hover { text-decoration: underline; }
-.sh-wrap { overflow-x: auto; margin-bottom: 14px; }
-.sh-week, .sh-sum { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 760px; background: var(--surface); border-radius: 10px; overflow: hidden; }
-.sh-week th, .sh-week td, .sh-sum th, .sh-sum td { border: 1px solid var(--line); padding: 5px 6px; text-align: center; vertical-align: middle; font-size: 13px; }
-.sh-week th:first-child, .sh-sum th:first-child { width: 150px; text-align: left; }
-.sh-week thead th { background: var(--accent); color: var(--on-accent, #fff); font-weight: 600; }
-.sh-week thead th:first-child { background: var(--accent); }
-.sh-week thead th.today { box-shadow: inset 0 -3px 0 var(--sun); }
-.sh-week thead button { color: inherit; font-weight: 600; width: 100%; }
-.sh-week td { cursor: pointer; line-height: 1.3; }
-.sh-week td:hover { outline: 2px solid var(--accent); outline-offset: -2px; }
-.sh-week tbody th { font-weight: 600; font-size: 12.5px; }
-.sh-week tbody th small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
-.sh-lbl td { font-size: 11px; font-weight: 600; color: var(--muted); height: 22px; }
-.sh-lbl td.night { background: var(--accent-soft); color: var(--accent); }
-.sh-r.shc-D th, .sh-r.shc-D td:not(:empty):not(.none) { background: rgba(217,145,0,.13); }
-.sh-r.shc-E th, .sh-r.shc-E td:not(:empty):not(.none) { background: rgba(61,139,55,.13); }
-.sh-r.shc-N th, .sh-r.shc-N td:not(:empty):not(.none) { background: rgba(123,79,201,.14); }
-.sh-r.shc-PTO th, .sh-r.shc-PTO td:not(:empty) { background: rgba(196,55,44,.12); }
-.sh-r.shc-off td { color: var(--muted); font-size: 12px; }
-.sh-r td.none { color: var(--muted); }
-.sh-r td.short { background: rgba(196,55,44,.16) !important; color: var(--danger); font-weight: 600; }
-.sh-r td.short em { font-style: normal; }
+.sh-allow { flex: none; font-size: 11.5px; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; background: var(--surface); }
+.sh-allow:hover { border-color: var(--accent); }
+.sh-allowed { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12.5px; }
+.sh-allowed .linkbtn, .sh-allowed li .linkbtn { font-size: 12.5px; color: var(--muted); }
 .sh-n { white-space: nowrap; }
 .sh-n.mine { font-weight: 700; }
 .sh-n.hit { background: var(--sun-soft); border-radius: 4px; padding: 0 2px; }
-.sh-note td { font-size: 11px; color: var(--muted); text-align: left; vertical-align: top; }
 .sh-warn { display: block; color: var(--danger); }
 .sh-warn.soft { color: var(--muted); }
+/* Month calendar */
+.sh-month { margin-bottom: 18px; }
+.sh-month h3 { font: 600 15px var(--font-display); margin: 4px 0 8px; }
+.sh-cal { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: var(--line); }
+.sh-calhead, .sh-calbody { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; }
+.sh-calhead span { background: var(--surface); padding: 7px 10px; font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+.sh-calbody { margin-top: 1px; }
+.sh-cday { background: var(--surface); min-height: 96px; padding: 5px 6px 6px; display: flex; flex-direction: column; gap: 2px; min-width: 0; cursor: pointer; font-size: 12px; text-align: left; }
+.sh-cday:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+.sh-cday.out { background: var(--bg); cursor: default; box-shadow: none; }
+.sh-cday.out .dnum { color: var(--muted); opacity: .5; }
+.sh-cday.today .dnum { background: var(--accent); color: var(--on-accent, #fff); }
+.sh-cday.bad { box-shadow: inset 3px 0 0 var(--danger); }
+.sh-cday.bad:hover { box-shadow: inset 3px 0 0 var(--danger), inset 0 0 0 2px var(--accent); }
+.sh-chead { display: flex; align-items: center; gap: 6px; min-width: 0; margin-bottom: 1px; }
+.sh-clbl { font-size: 10.5px; font-weight: 600; color: var(--accent); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-cl { display: grid; grid-template-columns: 50px 1fr; gap: 4px; line-height: 1.35; min-width: 0; }
+.sh-cl i { font-style: normal; color: var(--muted); font-size: 11px; }
+.sh-cl > span { min-width: 0; overflow-wrap: anywhere; }
+.sh-cl.quiet > span { color: var(--muted); }
+.sh-cl.short > span { color: var(--danger); font-weight: 600; }
+.sh-cwarn { margin-top: auto; font-size: 10.5px; color: var(--danger); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sh-month.small .sh-cday { min-height: 70px; font-size: 11px; padding: 4px 5px; }
+.sh-month.small .sh-cl { grid-template-columns: 30px 1fr; }
+.sh-month.small .sh-cl i { font-size: 10px; }
+/* Week tables (the Excel layout) */
+.sh-wrap { overflow-x: auto; margin-bottom: 14px; }
+.sh-week, .sh-sum { width: 100%; border-collapse: collapse; table-layout: fixed; background: var(--surface); }
+.sh-week { min-width: 760px; }
+.sh-week th, .sh-week td, .sh-sum th, .sh-sum td { border: 1px solid var(--line); padding: 5px 6px; text-align: center; vertical-align: middle; font-size: 13px; }
+.sh-week th:first-child { width: 130px; text-align: left; }
+.sh-week thead th { background: var(--bg); font-weight: 600; }
+.sh-week thead th.today { box-shadow: inset 0 -2px 0 var(--accent); }
+.sh-week thead button { color: inherit; font-weight: 600; width: 100%; }
+.sh-week thead small { display: block; font-size: 10.5px; font-weight: 600; color: var(--accent); }
+.sh-week td { cursor: pointer; line-height: 1.3; }
+.sh-week td:hover { box-shadow: inset 0 0 0 2px var(--accent); }
+.sh-week tbody th { font-weight: 600; font-size: 12.5px; }
+.sh-week tbody th small { display: block; font-weight: 400; color: var(--muted); font-size: 11px; }
+.sh-r.quiet th, .sh-r.quiet td { color: var(--muted); font-weight: 400; font-size: 12px; }
+.sh-r td.short { color: var(--danger); font-weight: 600; box-shadow: inset 0 0 0 1px var(--danger); }
+.sh-r td.short em { font-style: normal; }
+.sh-note td { font-size: 11px; color: var(--muted); text-align: left; vertical-align: top; }
+/* Summary */
+.sh-sum th:first-child { width: 150px; text-align: left; }
+.sh-sum thead th { font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .sh-sum td.bad { color: var(--danger); font-weight: 700; }
-.sh-sum thead th { font-size: 12px; color: var(--muted); font-weight: 600; }
+.sh-sum .gap { width: 10px; border-top: 0; border-bottom: 0; background: var(--bg); }
+/* Sheets */
 .sh-needs { display: flex; gap: 10px; flex-wrap: wrap; }
 .sh-needs label { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .sh-needs input { width: 60px; }
@@ -2026,52 +2063,50 @@ span.wi-img { background: var(--hover); }
 .sh-who label { display: grid; grid-template-columns: 1fr 190px; align-items: center; gap: 8px; font-size: 13px; }
 .sh-people .sh-pp { border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin-bottom: 10px; display: grid; gap: 8px; }
 .sh-pphead { display: flex; gap: 8px; align-items: center; }
-.sh-pphead > input { flex: 1; font-weight: 600; }
+.sh-pphead > input { flex: 1; font-weight: 600; min-width: 0; }
 .sh-days { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .sh-days input { width: 56px; }
 .sh-can { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .sh-can label { display: grid; gap: 2px; font-size: 11.5px; color: var(--muted); font-weight: 600; }
 .sh-off { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12.5px; }
-.sh-off > span { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.sh-off > span, .sh-away > span { color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .sh-wd, .sh-keep { display: inline-flex; align-items: center; gap: 4px; }
-.sh-h3 { font: 600 14px var(--font-display); margin: 16px 0 8px; }
-.sh-shifts { display: grid; gap: 6px; }
-.sh-shifts > div { display: grid; grid-template-columns: 1fr 1fr auto; gap: 6px; align-items: center; }
-.sh-shifts label, .sh-rules label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
-.sh-shifts input[type=number], .sh-rules input[type=number] { width: 56px; }
-.sh-rules { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
-@media (max-width: 600px) { .sh-can { grid-template-columns: repeat(2, 1fr); } .sh-who label { grid-template-columns: 1fr 150px; } .sh-week th:first-child { width: 96px; } }
-@media print { .sh-top, .sh-hint, .sh-issues { display: none; } .sh-week { min-width: 0; } }
 .sh-away { display: grid; gap: 6px; font-size: 12.5px; }
-.sh-away > span { color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .sh-awayrow { display: grid; grid-template-columns: auto auto auto 1fr auto; gap: 6px; align-items: center; }
 .sh-awayrow input[type=date] { width: auto; }
 .sh-away .linkbtn { justify-self: start; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
 .sh-away .linkbtn svg { width: 14px; height: 14px; }
+.sh-h3 { font: 600 14px var(--font-display); margin: 16px 0 8px; }
+.sh-shifts { display: grid; gap: 6px; }
+.sh-shifts > div { display: grid; grid-template-columns: 1fr 1fr auto auto; gap: 6px; align-items: center; }
+.sh-shifts label, .sh-rules label { display: flex; align-items: center; gap: 6px; font-size: 12.5px; white-space: nowrap; }
+.sh-shifts select { width: auto; }
+.sh-shifts input[type=number], .sh-rules input[type=number] { width: 56px; }
+.sh-rules { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
+.sh-rulelist { display: grid; gap: 6px; margin-top: 10px; }
+.sh-rulelist label { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 8px; font-size: 13px; }
+.sh-rulelist label span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sh-rulelist input[type=number] { width: 56px; }
+/* Phone: the days as a list */
 .sh-days-list { display: none; }
-/* Phone: the weeks become lists of days, and the sheets stack */
 @media (max-width: 700px) {
-  .sh-wrap:has(.sh-week) { display: none; }
+  .sh-desk { display: none !important; }
   .sh-days-list { display: grid; gap: 8px; margin-bottom: 18px; }
-  .sh-dcard { display: grid; gap: 3px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; color: var(--ink); width: 100%; }
-  .sh-dcard.today { border-color: var(--sun); }
+  .sh-dcard { display: grid; gap: 2px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; color: var(--ink); width: 100%; }
+  .sh-dcard.today { border-color: var(--accent); }
   .sh-dcard.bad { border-left: 3px solid var(--danger); }
   .sh-dhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
-  .sh-dlbl { font-size: 11px; font-weight: 600; color: var(--muted); }
-  .sh-dlbl.night { color: var(--accent); }
-  .sh-dline { display: grid; grid-template-columns: 64px 1fr; gap: 6px; border-radius: 6px; padding: 2px 6px; }
+  .sh-dlbl { font-size: 11px; font-weight: 600; color: var(--accent); }
+  .sh-dline { display: grid; grid-template-columns: 76px 1fr; gap: 6px; }
   .sh-dline i { font-style: normal; color: var(--muted); font-size: 12px; }
-  .sh-dline.shc-D { background: rgba(217,145,0,.13); } .sh-dline.shc-E { background: rgba(61,139,55,.13); } .sh-dline.shc-N { background: rgba(123,79,201,.14); } .sh-dline.shc-PTO { background: rgba(196,55,44,.12); }
-  .sh-dline.shc-off { color: var(--muted); font-size: 12.5px; }
-  .sh-dline em { font-style: normal; color: var(--danger); font-weight: 600; }
+  .sh-dline.quiet > span { color: var(--muted); font-size: 12.5px; }
+  .sh-dline.short > span { color: var(--danger); font-weight: 600; }
   .sh-dnote { font-size: 12px; color: var(--muted); }
   .sh-dcard .sh-warn { font-size: 12px; }
-  .sh-sum { min-width: 0; }
   .sh-sum th, .sh-sum td { padding: 4px; font-size: 12px; }
   .sh-sum th:first-child { width: 70px; }
-  .sh-range b { font-size: 13px; }
+  .sh-range b { font-size: 14px; flex-basis: 100%; margin: 2px 0 0; }
   .sh-people .sh-pp { padding: 8px; }
-  .sh-pphead > input { min-width: 0; }
   .sh-days { font-size: 11px; } .sh-days input { width: 48px; }
   .sh-can { grid-template-columns: 1fr 1fr; }
   .sh-off { gap: 4px 8px; }
@@ -2081,14 +2116,26 @@ span.wi-img { background: var(--hover); }
   .sh-awayrow { grid-template-columns: 1fr auto 1fr auto; }
   .sh-awayrow input:not([type=date]) { grid-column: 1 / 4; grid-row: 2; }
   .sh-who label { grid-template-columns: 1fr 160px; }
+  .sh-rulelist label { grid-template-columns: 1fr 100px; }
 }
-.sh-issues li { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
-.sh-allow { flex: none; font-size: 11.5px; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; background: var(--surface); }
-.sh-allow:hover { border-color: var(--accent); }
-.sh-allowed { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12.5px; }
-.sh-allowed .linkbtn { font-size: 12.5px; color: var(--muted); }
-.sh-allowed li .linkbtn { color: var(--muted); }
-.sh-rulelist { display: grid; gap: 6px; margin-top: 10px; }
-.sh-rulelist label { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 8px; font-size: 13px; }
-.sh-rulelist label span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-.sh-rulelist input[type=number] { width: 56px; }
+/* Print (Print button): only the roster, black on white */
+#shPrint { display: none; }
+@media print {
+  body.sh-printing { background: #fff !important; }
+  body.sh-printing > *:not(#shPrint) { display: none !important; }
+  body.sh-printing #shPrint { display: block !important; color: #000; font: 11px/1.35 system-ui, sans-serif; }
+  #shPrint h1 { font-size: 16px; margin: 0 0 2px; } #shPrint .sub { margin: 0 0 10px; color: #444; }
+  #shPrint .sh-desk { display: block !important; } #shPrint .sh-month { break-inside: avoid; page-break-inside: avoid; margin-bottom: 14px; }
+  #shPrint .sh-month h3 { font-size: 13px; margin: 0 0 6px; }
+  #shPrint .sh-cal { background: #999; border-color: #999; border-radius: 0; }
+  #shPrint .sh-calhead span, #shPrint .sh-cday { background: #fff !important; color: #000; box-shadow: none !important; }
+  #shPrint .sh-cday { min-height: 64px; font-size: 10px; }
+  #shPrint .sh-cday.out { background: #f2f2f2 !important; }
+  #shPrint .sh-cday.today .dnum { background: none; color: #000; }
+  #shPrint .sh-cl i, #shPrint .sh-cl.quiet > span, #shPrint .sh-clbl { color: #555; }
+  #shPrint .sh-cl > span { white-space: normal; }
+  #shPrint .sh-cday.bad { border-left: 2px solid #000; }
+  #shPrint .sh-wrap { overflow: visible; break-inside: avoid; }
+  #shPrint .sh-week { min-width: 0; } #shPrint .sh-week th, #shPrint .sh-week td { border-color: #999; font-size: 10px; background: #fff !important; color: #000; box-shadow: none; }
+  #shPrint .sh-n.mine { font-weight: 400; }
+}
