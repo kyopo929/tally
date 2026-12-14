@@ -8425,11 +8425,16 @@
     }
     draw();
   }
-  function spSlots(xs) {
+  // pref: categories biggest first over all your spending, so each one keeps its color in the chart and in the list below it
+  // (the 7 biggest have colors of their own; a smaller one takes a free color, from the 7th down; Everything else is always the 8th)
+  function spSlots(xs, pref) {
     const tot = {}; xs.forEach(t => { tot[t.cat || 'Other'] = (tot[t.cat || 'Other'] || 0) + spAed(t); });
     const ks = Object.keys(tot).sort((a, b) => tot[b] - tot[a]), keys = ks.length > 8 ? ks.slice(0, 7).concat(['Everything else']) : ks;
     const grp = c => keys.includes(c || 'Other') ? (c || 'Other') : 'Everything else';
-    return { keys, grp, slot: k => 's' + (keys.indexOf(k) + 1) };
+    const col = {}, used = new Set(), own = (pref || []).slice(0, 7);
+    keys.forEach(k => { const i = own.indexOf(k); if (i >= 0) { col[k] = 's' + (i + 1); used.add(i + 1); } });
+    keys.forEach(k => { if (col[k]) return; if (k === 'Everything else') { col[k] = 's8'; return; } let n = 7; while (used.has(n) && n > 1) n--; col[k] = 's' + n; used.add(n); }); // smaller ones take colors from the end, leaving the big ones' colors alone
+    return { keys, grp, slot: k => col[k] || 's8' };
   }
   // The add row: amount, what, category (guessed from what you type until you pick one), paid with, date
   // What you've typed in the add row is kept (on this device) until you add it, so switching apps or a refresh doesn't lose it
@@ -8490,7 +8495,8 @@
     // 6 months up to the one you're looking at
     const months = []; for (let i = 5; i >= 0; i--) months.push(spShiftMonth(ym, -i));
     const range = mine.filter(t => aed(t) && months.includes((t.day || '').slice(0, 7)));
-    const S6 = spSlots(range), mTot = m => range.filter(t => t.day.slice(0, 7) === m).reduce((a, t) => a + spAed(t), 0);
+    const spPref = (() => { const tt = {}; mine.filter(aed).forEach(t => { const c = t.cat || 'Other'; tt[c] = (tt[c] || 0) + spAed(t); }); return Object.keys(tt).sort((a, b) => tt[b] - tt[a]); })();
+    const S6 = spSlots(range, spPref), mTot = m => range.filter(t => t.day.slice(0, 7) === m).reduce((a, t) => a + spAed(t), 0);
     const used = months.filter(m => mTot(m) > 0), avg = used.length ? used.reduce((a, m) => a + mTot(m), 0) / used.length : 0;
     const byCat = {}; xs.filter(aed).forEach(t => { byCat[t.cat || 'Other'] = (byCat[t.cat || 'Other'] || 0) + spAed(t); });
     const cats = Object.entries(byCat).filter(([, v]) => Math.abs(v) >= 0.005).sort((a, b) => b[1] - a[1]);
@@ -8517,12 +8523,16 @@
     } else buckets = (() => { const ms = []; for (let i = N - 1; i >= 0; i--) ms.push(spShiftMonth(ym, -i)); return ms; })().map((m, i) => { const [yy, mm] = m.split('-').map(Number); return { test: x => x.slice(0, 7) === m, axis: (N - 1 - i) % lblEvery ? '' : D.MON_SHORT[mm - 1] + (mm === 1 || i === 0 ? ' ’' + String(yy).slice(2) : ''), name: spMonthName(m), cur: m === ym, go: m }; });
     const inB = mine.filter(t => aed(t) && t.day && buckets.some(bk => bk.test(t.day)));
     if (mine.some(aed)) {
-      const SB = spSlots(inB), bTot = bk => inB.filter(t => bk.test(t.day)).reduce((a, t) => a + spAed(t), 0);
-      const ph = isPhone(), W = ph ? 420 : 900, H = ph ? 230 : 220, L = ph ? 40 : 56, R = 8, T = 12, B = 28, cw = (W - L - R) / buckets.length, bw = Math.max(2, Math.min(46, cw * (by === 'day' ? 0.7 : 0.55)));
+      const SB = spSlots(inB, spPref), bTot = bk => inB.filter(t => bk.test(t.day)).reduce((a, t) => a + spAed(t), 0);
+      // One bar far above the rest (a tuition payment, say) would flatten every other day: the scale then fits the
+      // next-biggest bar and the big one is cut off at the top, with a break mark and its real total above it
+      const tots = buckets.map(bTot), desc = tots.filter(v => v > 0).sort((a, b) => b - a);
+      const cap = desc.length >= 3 && desc[0] > 3 * desc[1] ? desc[1] * 1.2 : 0;
+      const ph = isPhone(), W = ph ? 420 : 900, H = ph ? 230 : 220, L = ph ? 40 : 56, R = 8, T = cap ? 24 : 12, B = 28, cw = (W - L - R) / buckets.length, bw = Math.max(2, Math.min(46, cw * (by === 'day' ? 0.7 : 0.55)));
       const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v || 1))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
       const kf = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(Math.round(v));
       const m0 = n => Math.round(n).toLocaleString('en-US');
-      const tots = buckets.map(bTot), top = nice(Math.max(1, ...tots)), y = v => T + (H - T - B) * (1 - v / top);
+      const top = nice(cap || Math.max(1, ...tots)), y = v => T + (H - T - B) * (1 - Math.min(v, top) / top);
       let g = '<svg class="fcsvg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Spending by ' + by + '">';
       const steps = /^5/.test(String(top)) ? 5 : 4; // round numbers on the side: 1k, 2k… for a 5k top
       for (let i = 0; i <= steps; i++) { const v = top * i / steps; g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + kf(v) + '</text>'; }
@@ -8533,7 +8543,8 @@
         let back = 0; Object.keys(cell).forEach(k => { if (cell[k] < 0) { back -= cell[k]; delete cell[k]; } });
         Object.keys(cell).sort((a, b) => cell[b] - cell[a]).forEach(k => { const c = Math.min(cell[k], back); cell[k] -= c; back -= c; });
         const present = SB.keys.filter(k => cell[k] > 0); let base = 0;
-        present.forEach((k, j) => { const v = cell[k], hh = y(base) - y(base + v); g += '<path class="' + SB.slot(k) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1) + '"/>'; base += v; });
+        present.forEach((k, j) => { const v = cell[k]; if (base >= top) { base += v; return; } const hh = y(base) - y(base + v); g += '<path class="' + SB.slot(k) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1 || base + v >= top) + '"/>'; base += v; });
+        if (base > top) { const yb = y(top * 0.86); g += '<path class="spbreak" d="M' + (x - 2) + ' ' + (yb + 2) + 'L' + (x + bw + 2) + ' ' + (yb - 4) + 'L' + (x + bw + 2) + ' ' + (yb) + 'L' + (x - 2) + ' ' + (yb + 6) + 'Z"/><text class="ax spcap" x="' + (x + bw / 2) + '" y="' + (T - 7) + '" text-anchor="middle">' + kf(base) + '</text>'; }
         if (bk.axis) g += '<text class="ax' + (bk.cur ? ' cur' : '') + '" x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(bk.axis) + '</text>';
         g += '<rect class="fchit"' + (bk.go ? ' data-spgo="' + bk.go + '"' : '') + ' x="' + (L + cw * i) + '" y="' + T + '" width="' + cw + '" height="' + (H - T - B) + '" data-tip="' + esc(bk.name) + '|' + present.slice().sort((a, b) => cell[b] - cell[a]).map(k => esc(k) + ' ' + m0(cell[k])).join('|') + (present.length ? '|Total ' + m0(base) : '|Nothing spent') + '"/>';
       });
@@ -8542,14 +8553,16 @@
       const legend = '<div class="fclegend">' + SB.keys.map(k => '<span><i class="' + SB.slot(k) + '"></i>' + esc(k) + '</span>').join('') + '</div>';
       const seg = '<div class="seg sp-by" role="group" aria-label="Show by">' + [['day', 'Daily'], ['week', 'Weekly'], ['month', 'Monthly']].map(([k, n]) => '<button type="button" data-spby="' + k + '" aria-pressed="' + (by === k) + '">' + n + '</button>').join('') + '</div>';
       const ttl = by === 'day' ? 'Each day, the last ' + N : by === 'week' ? 'Each week, the last ' + N : 'Each month, the last ' + N;
-      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + (isPhone() ? '' : '<span class="sp-zoomhint">Scroll on the chart to see more or fewer ' + { day: 'days', week: 'weeks', month: 'months' }[by] + '</span>') + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
+      const cut = cap ? buckets.filter((bk, i) => tots[i] > top) : [];
+      const cutNote = cut.length ? (by === 'month' ? '' : ' · ') + cut.map(bk => bk.name).join(', ') + ' cut off at the top so the rest show' : '';
+      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + esc(cutNote) + (isPhone() ? '' : '<span class="sp-zoomhint">Scroll on the chart to see more or fewer ' + { day: 'days', week: 'weeks', month: 'months' }[by] + '</span>') + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
     }
     if (!xs.length) {
       html += '<div class="empty"><strong>Nothing for ' + esc(spMonthName(ym)) + ' yet</strong>Bank texts for your personal cards land here by themselves. For cash, fill in the boxes above.</div>';
       return { title: 'Spending', sub: '', actions: '', html };
     }
     // This month by category: click one to see just those
-    const slotOf = c => S6.keys.includes(c) ? S6.slot(c) : 's8', topC = cats.length ? cats[0][1] : 1;
+    const SM = spSlots(xs.filter(aed), spPref), slotOf = c => SM.keys.includes(c) ? SM.slot(c) : 's8', topC = cats.length ? cats[0][1] : 1;
     html += '<div class="section"><div class="section-head">' + esc(spMonthName(ym)) + ' by category</div><div class="sp-cats spt">' + cats.map(([c, v]) =>
       '<button type="button" class="sp-cat' + (ui.spCat === c ? ' on' : '') + '" data-spcat="' + esc(c) + '"><span class="sp-cname"><i class="sw ' + slotOf(c) + '"></i>' + esc(c) + '</span><span class="sp-bar"><i class="' + slotOf(c) + '" style="width:' + (v > 0 ? Math.max(2, Math.round(v / (topC || 1) * 100)) : 0) + '%"></i></span><span class="sp-pct">' + (v > 0 ? Math.round(v / (gross || 1) * 100) + '%' : '') + '</span><span class="sp-amt' + (v < 0 ? ' in' : '') + '">' + (v < 0 ? '+ ' + esc(spMoney(-v)) + ' back' : esc(spMoney(v))) + '</span></button>').join('') + '</div></div>';
     // The list, by day
