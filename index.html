@@ -4477,7 +4477,7 @@ span.wi-img { background: var(--hover); }
   const isVac = t => !!t && t.type === 'vacp';
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-14T11:21:52Z';
+  const BUILT = '2026-12-14T11:28:00Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -14637,7 +14637,7 @@ span.wi-img { background: var(--hover); }
   // Print: only the dates you pick, on one page (landscape) when it fits. Two layouts: by shift (the Excel roster:
   // a colored row per shift, a table per week) or a calendar (one grid of just those weeks, not whole months)
   const SHP_COL = { D: '#fff2cc', E: '#e2efda', N: '#dcdcf5', F: '#ffffff', off: '#ededed', PTO: '#f8cbad', VAC: '#c6e0b4', SICK: '#f4b6b6' };
-  function shPrintHTML(c, a, z, lay, notes) {
+  function shPrintHTML(c, a, z, lay, notes, draft) {
     const w0 = SH.toWeekStart(c, a), all = []; for (let d = w0; d <= z || SH.weekday(d) !== c.week.start; d = SH.addDays(d, 1)) all.push(d);
     const inR = d => d >= a && d <= z, rng = all.filter(inR), byDay = {};
     if (notes) { const cc = Object.assign({}, c, { view: 'week', from: w0, weeks: all.length / 7 }); SH.check(cc).filter(x => !x.allowed && x.hard).forEach(x => { (byDay[x.d] = byDay[x.d] || []).push(x.msg); }); }
@@ -14647,7 +14647,7 @@ span.wi-img { background: var(--hover); }
     const rows = SH_ROWS.filter(([code]) => !(code === 'F' && c.hideF) && used(code));
     const rowName = code => { const s = c.shifts.find(x => x.code === code); return esc(code === 'off' ? 'Off' : code === 'PTO' ? 'Comp' : shShift(c, code)) + (s && s.time ? ' <small>' + esc(s.time.replace(/\s/g, '')) + '</small>' : ''); };
     const noteOf = d => [(c.days[d] || {}).note].concat(byDay[d] || []).filter(Boolean).map(esc).join('<br>');
-    let h = '<div class="shp-head"><h1>Shift Roster</h1><span>' + esc(SH.label(a)) + ' – ' + esc(SH.label(z)) + '</span></div>';
+    let h = '<div class="shp-head"><h1>' + (draft ? 'DRAFT ' : '') + 'WET Shift Roster</h1><span>' + esc(SH.label(a)) + ' – ' + esc(SH.label(z)) + '</span></div>';
     if (lay === 'week') {
       for (let w = 0; w < all.length; w += 7) {
         const wk = all.slice(w, w + 7); if (!wk.some(inR)) continue;
@@ -14679,16 +14679,17 @@ span.wi-img { background: var(--hover); }
       '<div class="pgrid"><div class="field"><label for="shpFrom">From</label><input class="ctl" type="date" id="shpFrom" value="' + (ui.shPrFrom || f0) + '"></div><div class="field"><label for="shpTo">To</label><input class="ctl" type="date" id="shpTo" value="' + (ui.shPrTo || t0) + '"></div></div>' +
       '<div class="field"><label>Layout</label><div class="seg" role="group"><button type="button" data-prl="week" aria-pressed="' + (lay === 'week') + '">By shift (like Excel)</button><button type="button" data-prl="cal" aria-pressed="' + (lay === 'cal') + '">Calendar</button></div></div>' +
       '<label class="sh-keep"><input type="checkbox" id="shpNotes"' + (ui.shPrNotes ? ' checked' : '') + '>Include notes and problems</label>' +
+      '<label class="sh-keep"><input type="checkbox" id="shpDraft"' + (ui.shPrDraft ? ' checked' : '') + '>Mark it DRAFT</label>' +
       '<p class="hint">Only the dates you pick, landscape, shrunk to fit one page when it can.</p>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shpGo">' + I.print + 'Print</button></div></div></div>';
     el.hidden = false;
     el.querySelectorAll('[data-prl]').forEach(b => { b.onclick = () => { lay = b.dataset.prl; el.querySelectorAll('[data-prl]').forEach(x => x.setAttribute('aria-pressed', x === b)); }; });
     $('#shpGo').onclick = () => {
       let a = $('#shpFrom').value, z = $('#shpTo').value; if (!a || !z) return; if (z < a) [a, z] = [z, a];
-      const notes = $('#shpNotes').checked; Object.assign(ui, { shPrLay: lay, shPrFrom: a, shPrTo: z, shPrNotes: notes });
+      const notes = $('#shpNotes').checked, draft = $('#shpDraft').checked; Object.assign(ui, { shPrLay: lay, shPrFrom: a, shPrTo: z, shPrNotes: notes, shPrDraft: draft });
       closeSheet();
       let pr = $('#shPrint'); if (!pr) { pr = document.createElement('div'); pr.id = 'shPrint'; document.body.appendChild(pr); }
-      pr.innerHTML = '<style>@page { size: A4 landscape; margin: 9mm; }</style><div class="shp">' + shPrintHTML(c, a, z, lay, notes) + '</div>';
+      pr.innerHTML = '<style>@page { size: A4 landscape; margin: 9mm; }</style><div class="shp">' + shPrintHTML(c, a, z, lay, notes, draft) + '</div>';
       document.body.classList.add('sh-printing');
       // fit one landscape A4 page (277 × 192 mm at 96 dpi), a bit larger when there's room; if it would get too small to read, weeks break across pages
       const box = pr.querySelector('.shp'); box.style.zoom = 1; pr.classList.add('shp-measure');
