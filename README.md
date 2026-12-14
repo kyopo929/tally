@@ -21,6 +21,10 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 ## Copies stay bare bones
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean, Shifts and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
+## December 14, 2026 changes
+- **Shifts on a phone**: each week is a list of days (Day / Evening / Night / Flex / Off / PTO with names) instead of a wide table; tap a day to change it. People & rules and the day sheet fit the screen.
+- **Time off** in People & rules: add vacation or leave per person, from–to with a note. Every working day in the range is PTO (their usual days off stay off) and kept like a cell you set; take it out of the list and those days are free again.
+
 ## December 13, 2026 changes
 - **Shifts** under More → Work (original site only, `features: ['shifts']` in `api/_cfg.js`, signed in only): a crew roster by shift, laid out like the Excel roster. Each week is a table: the days across, **Day / Evening / Night / Flex / Off / PTO** down the side, with a label row ("Rehearsal night") under the dates. Night shift starts on the date shown and ends the next morning. Flex = in as needed, no fixed hours.
 - **People & rules**: for each person and each shift, **First choice**, **If needed** (only when a first-choice person is off) or **Never**; their usual days off and **Always keep these days off**; days a week (default 5). Shift names, hours and how many each needs every day (Night: 0, so only on days you mark). Rule: **Allow a night, then the evening shift the next day (10 hours off)** (off by default). Always kept: no day shift the morning after an evening or a night. PTO counts as a working day.

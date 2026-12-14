@@ -1998,9 +1998,9 @@ span.wi-img { background: var(--hover); }
 .sh-hint { margin: -4px 0 10px; }
 .sh-issues { border: 1px solid var(--line); border-left: 3px solid var(--danger); background: var(--surface); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; font-size: 13px; }
 .sh-issues.ok { border-left-color: #3d8b37; }
-.sh-issues ul { margin: 6px 0 4px; padding-left: 18px; }
+.sh-issues ul { margin: 6px 0 4px; padding: 0; list-style: none; }
 .sh-issues li { margin: 2px 0; }
-.sh-issues li .linkbtn { font-weight: 500; text-decoration: none; color: var(--ink); text-align: left; font-size: 13px; }
+.sh-issues li .linkbtn { display: inline; padding: 0; font-weight: 500; text-decoration: none; color: var(--ink); text-align: left; font-size: 13px; }
 .sh-issues li .linkbtn:hover { text-decoration: underline; }
 .sh-wrap { overflow-x: auto; margin-bottom: 14px; }
 .sh-week, .sh-sum { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 760px; background: var(--surface); border-radius: 10px; overflow: hidden; }
@@ -2055,6 +2055,46 @@ span.wi-img { background: var(--hover); }
 .sh-rules { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; }
 @media (max-width: 600px) { .sh-can { grid-template-columns: repeat(2, 1fr); } .sh-who label { grid-template-columns: 1fr 150px; } .sh-week th:first-child { width: 96px; } }
 @media print { .sh-top, .sh-hint, .sh-issues { display: none; } .sh-week { min-width: 0; } }
+.sh-away { display: grid; gap: 6px; font-size: 12.5px; }
+.sh-away > span { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.sh-awayrow { display: grid; grid-template-columns: auto auto auto 1fr auto; gap: 6px; align-items: center; }
+.sh-awayrow input[type=date] { width: auto; }
+.sh-away .linkbtn { justify-self: start; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; }
+.sh-away .linkbtn svg { width: 14px; height: 14px; }
+.sh-days-list { display: none; }
+/* Phone: the weeks become lists of days, and the sheets stack */
+@media (max-width: 700px) {
+  .sh-wrap:has(.sh-week) { display: none; }
+  .sh-days-list { display: grid; gap: 8px; margin-bottom: 18px; }
+  .sh-dcard { display: grid; gap: 3px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; color: var(--ink); width: 100%; }
+  .sh-dcard.today { border-color: var(--sun); }
+  .sh-dcard.bad { border-left: 3px solid var(--danger); }
+  .sh-dhead { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 2px; }
+  .sh-dlbl { font-size: 11px; font-weight: 600; color: var(--muted); }
+  .sh-dlbl.night { color: var(--accent); }
+  .sh-dline { display: grid; grid-template-columns: 64px 1fr; gap: 6px; border-radius: 6px; padding: 2px 6px; }
+  .sh-dline i { font-style: normal; color: var(--muted); font-size: 12px; }
+  .sh-dline.shc-D { background: rgba(217,145,0,.13); } .sh-dline.shc-E { background: rgba(61,139,55,.13); } .sh-dline.shc-N { background: rgba(123,79,201,.14); } .sh-dline.shc-PTO { background: rgba(196,55,44,.12); }
+  .sh-dline.shc-off { color: var(--muted); font-size: 12.5px; }
+  .sh-dline em { font-style: normal; color: var(--danger); font-weight: 600; }
+  .sh-dnote { font-size: 12px; color: var(--muted); }
+  .sh-dcard .sh-warn { font-size: 12px; }
+  .sh-sum { min-width: 0; }
+  .sh-sum th, .sh-sum td { padding: 4px; font-size: 12px; }
+  .sh-sum th:first-child { width: 70px; }
+  .sh-range b { font-size: 13px; }
+  .sh-people .sh-pp { padding: 8px; }
+  .sh-pphead > input { min-width: 0; }
+  .sh-days { font-size: 11px; } .sh-days input { width: 48px; }
+  .sh-can { grid-template-columns: 1fr 1fr; }
+  .sh-off { gap: 4px 8px; }
+  .sh-keep, .sh-rules label, .sh-shifts label { white-space: normal; }
+  .sh-shifts > div { grid-template-columns: 1fr 1fr; }
+  .sh-shifts > div > label { grid-column: 1 / -1; }
+  .sh-awayrow { grid-template-columns: 1fr auto 1fr auto; }
+  .sh-awayrow input:not([type=date]) { grid-column: 1 / 4; grid-row: 2; }
+  .sh-who label { grid-template-columns: 1fr 160px; }
+}
 
 </style>
 </head>
@@ -3800,7 +3840,9 @@ span.wi-img { background: var(--hover); }
    - from: first day shown (moved back to the start of its week), weeks: how many weeks
    - days: { 'YYYY-MM-DD': { label, note, D, E, N } } per-day changes: a label ("Rehearsal night") and how many are needed
    - grid: { 'YYYY-MM-DD': { personId: 'D'|'E'|'N'|'F'|'off'|'PTO' } }
-   - lock: { 'YYYY-MM-DD': { personId: true } } cells you set yourself: Fill in never changes them. PTO is always yours. */
+   - lock: { 'YYYY-MM-DD': { personId: true } } cells you set yourself: Fill in never changes them. PTO is always yours.
+   - people[].away: [{ from, to, note }] time off (vacation, leave): every working day from–to is PTO (their usual days off stay off), kept like a cell you set
+     (lock value 'away', so taking the dates out of the list frees those days again). */
 (function (root) {
   const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO'];
   const WORK = c => c === 'D' || c === 'E' || c === 'N' || c === 'F' || c === 'PTO'; // PTO counts as a working day
@@ -3827,6 +3869,12 @@ span.wi-img { background: var(--hover); }
     c.week = Object.assign({ start: 0, days: 5 }, c.week || {}); c.rest = Object.assign({ NE: false }, c.rest || {});
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
+    // Time off: clear the days the list put in before, then put the list's days in again
+    Object.keys(c.lock).forEach(d => Object.keys(c.lock[d] || {}).forEach(id => { if (c.lock[d][id] === 'away') { delete c.lock[d][id]; if ((c.grid[d] || {})[id] === 'PTO') delete c.grid[d][id]; } }));
+    c.people.forEach(p => { p.away = (p.away || []).filter(a => a && /^\d{4}-\d\d-\d\d$/.test(a.from || ''));
+      p.away.forEach(a => { const to = /^\d{4}-\d\d-\d\d$/.test(a.to || '') && a.to >= a.from ? a.to : a.from;
+        // their usual days off stay off: PTO counts as a working day, so it only goes on days they'd work
+        for (let d = a.from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) { if ((p.off || []).includes(weekday(d))) continue; c.grid[d] = Object.assign({}, c.grid[d] || {}, { [p.id]: 'PTO' }); c.lock[d] = Object.assign({}, c.lock[d] || {}, { [p.id]: 'away' }); } }); });
     return c;
   }
   // The first day shown: `from` moved back to the start of its week
@@ -4034,7 +4082,7 @@ span.wi-img { background: var(--hover); }
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-13T13:24:21Z';
+  const BUILT = '2026-12-14T03:33:38Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -13874,6 +13922,13 @@ span.wi-img { background: var(--hover); }
       });
       if (wk.some(d => (c.days[d] || {}).note || (byDay[d] || []).length)) h += '<tr class="sh-note"><th>Notes</th>' + wk.map(d => { const o = c.days[d] || {}, xs = (byDay[d] || []).filter(x => x.kind !== 'cover'); return '<td data-shday="' + d + '">' + (o.note ? esc(o.note) : '') + xs.map(x => '<span class="sh-warn' + (x.hard ? '' : ' soft') + '">' + esc(x.msg.replace(/ \([A-Z][a-z]{2} \d+ [A-Z][a-z]{2}\)$/, '')) + '</span>').join('') + '</td>'; }).join('') + '</tr>';
       h += '</tbody></table></div>';
+      // On a phone: the same week as a list of days
+      h += '<div class="sh-days-list">' + wk.map(d => { const o = c.days[d] || {}, night = SH.need(c, d, 'N') > 0, xs = (byDay[d] || []);
+        return '<button type="button" class="sh-dcard' + (d === todayISO() ? ' today' : '') + (xs.some(x => x.hard) ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-dhead"><b>' + esc(SH.label(d)) + '</b>' + (o.label || night ? '<span class="sh-dlbl' + (night ? ' night' : '') + '">' + esc(o.label || 'Night shift') + '</span>' : '') + '</span>' +
+          SH_ROWS.map(([code, nm]) => { const s = c.shifts.find(x => x.code === code), need = s ? SH.need(c, d, code) : 0, names = cellNames(d, code), have = s ? P.filter(p => SH.at(c, c.grid, d, p.id) === code).length : 0;
+            if (!names && !(s && have < need)) return '';
+            return '<span class="sh-dline shc-' + code + '"><i>' + esc(s ? s.name : nm) + '</i><span>' + (names || '<em>Needed</em>') + '</span></span>'; }).join('') +
+          (o.note ? '<span class="sh-dnote">' + esc(o.note) + '</span>' : '') + xs.filter(x => x.kind !== 'cover').map(x => '<span class="sh-warn' + (x.hard ? '' : ' soft') + '">' + esc(x.msg) + '</span>').join('') + '</button>'; }).join('') + '</div>';
     }
     // Who works how much: days each week, and each shift over the whole range
     h += '<div class="sh-wrap"><table class="sh-sum"><thead><tr><th>Person</th>' + Array.from({ length: c.weeks }, (_, w) => '<th>Week of ' + esc(SH.label(ds[w * 7]).slice(4)) + '</th>').join('') + c.shifts.map(s => '<th>' + esc(s.name) + '</th>').join('') + '<th>Flex</th><th>PTO</th></tr></thead><tbody>' +
@@ -13911,11 +13966,13 @@ span.wi-img { background: var(--hover); }
     const LV = [[2, 'First choice'], [1, 'If needed'], [0, 'Never']];
     const draw = () => {
       el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shpTitle"><div class="sheet-head"><h2 id="shpTitle">People &amp; rules</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form sh-people">' +
-        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered.</p>' +
+        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered. <b>Time off</b> (vacation, leave): every working day from–to is PTO; their usual days off stay off.</p>' +
         P.map((p, i) => '<div class="sh-pp"><div class="sh-pphead"><input class="ctl" data-pp="' + i + '" data-k="name" value="' + esc(p.name) + '" placeholder="Name" aria-label="Name"><label class="sh-days">Days a week <input class="ctl" type="number" min="1" max="7" data-pp="' + i + '" data-k="days" value="' + esc(p.days || '') + '" placeholder="' + c.week.days + '"></label><button type="button" class="iconbtn" data-ppdel="' + i + '" title="Remove ' + esc(p.name || 'this person') + '">' + I.trash + '</button></div>' +
           '<div class="sh-can">' + c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<label>' + esc(s.name) + '<select class="ctl" data-pp="' + i + '" data-can="' + s.code + '">' + LV.map(([v, t]) => '<option value="' + v + '"' + ((Number((p.can || {})[s.code]) || 0) === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>').join('') + '</div>' +
           '<div class="sh-off"><span>Days off</span>' + SH.WD.map((n, wd) => { const k = (wd + c.week.start) % 7; return '<label class="sh-wd"><input type="checkbox" data-pp="' + i + '" data-off="' + k + '"' + ((p.off || []).includes(k) ? ' checked' : '') + '>' + SH.WD[k] + '</label>'; }).join('') +
-          '<label class="sh-keep"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + '>Always keep these days off</label></div></div>').join('') +
+          '<label class="sh-keep"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + '>Always keep these days off</label></div>' +
+          '<div class="sh-away"><span>Time off</span>' + (p.away || []).map((a, k) => '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
+          '<button type="button" class="linkbtn" data-awayadd="' + i + '">' + I.plus + 'Add time off</button></div></div>').join('') +
         '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
         '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label></div>').join('') + '</div>' +
         '<h3 class="sh-h3">Rules</h3><div class="sh-rules"><label>Days a week <input class="ctl" type="number" min="1" max="7" id="shDays" value="' + c.week.days + '"></label><label>Weeks start on <select class="ctl" id="shStart">' + SH.WD.map((n, i) => '<option value="' + i + '"' + (i === c.week.start ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
@@ -13926,6 +13983,7 @@ span.wi-img { background: var(--hover); }
     };
     const read = () => el.querySelectorAll('[data-pp]').forEach(x => {
       const p = P[+x.dataset.pp]; if (!p) return;
+      if (x.dataset.away != null) { const a = (p.away = (p.away || []).slice())[+x.dataset.away] = Object.assign({}, (p.away || [])[+x.dataset.away]); a[x.dataset.ak] = x.value.trim(); return; }
       if (x.dataset.can) { p.can = Object.assign({}, p.can, { [x.dataset.can]: Number(x.value) }); return; }
       if (x.dataset.off != null) { const k = Number(x.dataset.off), s = new Set(p.off || []); if (x.checked) s.add(k); else s.delete(k); p.off = [...s].sort(); return; }
       if (x.dataset.k === 'keepOff') p.keepOff = x.checked; else if (x.dataset.k === 'days') p.days = Number(x.value) || undefined; else p[x.dataset.k] = x.value;
@@ -13933,10 +13991,12 @@ span.wi-img { background: var(--hover); }
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.ppadd) { read(); P.push({ id: uid(), name: '', can: { D: 1, E: 1, N: 1, F: 1 }, off: [], keepOff: false }); draw(); const ins = el.querySelectorAll('[data-k="name"][data-pp]'); ins[ins.length - 1].focus(); }
+      else if (b.dataset.awayadd) { read(); const p = P[+b.dataset.awayadd], t = todayISO(); p.away = (p.away || []).concat([{ from: t, to: t, note: '' }]); draw(); const xs = el.querySelectorAll('[data-pp="' + b.dataset.awayadd + '"][data-ak="from"]'); xs[xs.length - 1].focus(); }
+      else if (b.dataset.awaydel) { read(); const [i, k] = b.dataset.awaydel.split(':').map(Number); P[i].away.splice(k, 1); draw(); }
       else if (b.dataset.ppdel) { read(); const p = P[+b.dataset.ppdel]; if (!p.name || confirm('Remove ' + p.name + ' from the roster?')) { P.splice(+b.dataset.ppdel, 1); draw(); } }
       else if (b.id === 'shpSave') {
         read(); const n = shCfg();
-        n.people = P.filter(p => p.name.trim()).map(p => Object.assign(p, { name: p.name.trim() }));
+        n.people = P.filter(p => p.name.trim()).map(p => Object.assign(p, { name: p.name.trim(), away: (p.away || []).filter(a => a.from).map(a => Object.assign(a, { to: a.to && a.to >= a.from ? a.to : a.from })) }));
         el.querySelectorAll('[data-sh]').forEach(x => { const s = n.shifts.find(y => y.code === x.dataset.sh); if (s) s[x.dataset.k] = x.dataset.k === 'need' ? Math.max(0, Number(x.value) || 0) : x.value.trim() || s[x.dataset.k]; });
         n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0; n.rest.NE = $('#shNE').checked;
         closeSheet(); shSave(n, 'Saved people and rules');

@@ -9871,6 +9871,13 @@
       });
       if (wk.some(d => (c.days[d] || {}).note || (byDay[d] || []).length)) h += '<tr class="sh-note"><th>Notes</th>' + wk.map(d => { const o = c.days[d] || {}, xs = (byDay[d] || []).filter(x => x.kind !== 'cover'); return '<td data-shday="' + d + '">' + (o.note ? esc(o.note) : '') + xs.map(x => '<span class="sh-warn' + (x.hard ? '' : ' soft') + '">' + esc(x.msg.replace(/ \([A-Z][a-z]{2} \d+ [A-Z][a-z]{2}\)$/, '')) + '</span>').join('') + '</td>'; }).join('') + '</tr>';
       h += '</tbody></table></div>';
+      // On a phone: the same week as a list of days
+      h += '<div class="sh-days-list">' + wk.map(d => { const o = c.days[d] || {}, night = SH.need(c, d, 'N') > 0, xs = (byDay[d] || []);
+        return '<button type="button" class="sh-dcard' + (d === todayISO() ? ' today' : '') + (xs.some(x => x.hard) ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-dhead"><b>' + esc(SH.label(d)) + '</b>' + (o.label || night ? '<span class="sh-dlbl' + (night ? ' night' : '') + '">' + esc(o.label || 'Night shift') + '</span>' : '') + '</span>' +
+          SH_ROWS.map(([code, nm]) => { const s = c.shifts.find(x => x.code === code), need = s ? SH.need(c, d, code) : 0, names = cellNames(d, code), have = s ? P.filter(p => SH.at(c, c.grid, d, p.id) === code).length : 0;
+            if (!names && !(s && have < need)) return '';
+            return '<span class="sh-dline shc-' + code + '"><i>' + esc(s ? s.name : nm) + '</i><span>' + (names || '<em>Needed</em>') + '</span></span>'; }).join('') +
+          (o.note ? '<span class="sh-dnote">' + esc(o.note) + '</span>' : '') + xs.filter(x => x.kind !== 'cover').map(x => '<span class="sh-warn' + (x.hard ? '' : ' soft') + '">' + esc(x.msg) + '</span>').join('') + '</button>'; }).join('') + '</div>';
     }
     // Who works how much: days each week, and each shift over the whole range
     h += '<div class="sh-wrap"><table class="sh-sum"><thead><tr><th>Person</th>' + Array.from({ length: c.weeks }, (_, w) => '<th>Week of ' + esc(SH.label(ds[w * 7]).slice(4)) + '</th>').join('') + c.shifts.map(s => '<th>' + esc(s.name) + '</th>').join('') + '<th>Flex</th><th>PTO</th></tr></thead><tbody>' +
@@ -9908,11 +9915,13 @@
     const LV = [[2, 'First choice'], [1, 'If needed'], [0, 'Never']];
     const draw = () => {
       el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shpTitle"><div class="sheet-head"><h2 id="shpTitle">People &amp; rules</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form sh-people">' +
-        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered.</p>' +
+        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered. <b>Time off</b> (vacation, leave): every working day from–to is PTO; their usual days off stay off.</p>' +
         P.map((p, i) => '<div class="sh-pp"><div class="sh-pphead"><input class="ctl" data-pp="' + i + '" data-k="name" value="' + esc(p.name) + '" placeholder="Name" aria-label="Name"><label class="sh-days">Days a week <input class="ctl" type="number" min="1" max="7" data-pp="' + i + '" data-k="days" value="' + esc(p.days || '') + '" placeholder="' + c.week.days + '"></label><button type="button" class="iconbtn" data-ppdel="' + i + '" title="Remove ' + esc(p.name || 'this person') + '">' + I.trash + '</button></div>' +
           '<div class="sh-can">' + c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<label>' + esc(s.name) + '<select class="ctl" data-pp="' + i + '" data-can="' + s.code + '">' + LV.map(([v, t]) => '<option value="' + v + '"' + ((Number((p.can || {})[s.code]) || 0) === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>').join('') + '</div>' +
           '<div class="sh-off"><span>Days off</span>' + SH.WD.map((n, wd) => { const k = (wd + c.week.start) % 7; return '<label class="sh-wd"><input type="checkbox" data-pp="' + i + '" data-off="' + k + '"' + ((p.off || []).includes(k) ? ' checked' : '') + '>' + SH.WD[k] + '</label>'; }).join('') +
-          '<label class="sh-keep"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + '>Always keep these days off</label></div></div>').join('') +
+          '<label class="sh-keep"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + '>Always keep these days off</label></div>' +
+          '<div class="sh-away"><span>Time off</span>' + (p.away || []).map((a, k) => '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
+          '<button type="button" class="linkbtn" data-awayadd="' + i + '">' + I.plus + 'Add time off</button></div></div>').join('') +
         '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
         '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label></div>').join('') + '</div>' +
         '<h3 class="sh-h3">Rules</h3><div class="sh-rules"><label>Days a week <input class="ctl" type="number" min="1" max="7" id="shDays" value="' + c.week.days + '"></label><label>Weeks start on <select class="ctl" id="shStart">' + SH.WD.map((n, i) => '<option value="' + i + '"' + (i === c.week.start ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
@@ -9923,6 +9932,7 @@
     };
     const read = () => el.querySelectorAll('[data-pp]').forEach(x => {
       const p = P[+x.dataset.pp]; if (!p) return;
+      if (x.dataset.away != null) { const a = (p.away = (p.away || []).slice())[+x.dataset.away] = Object.assign({}, (p.away || [])[+x.dataset.away]); a[x.dataset.ak] = x.value.trim(); return; }
       if (x.dataset.can) { p.can = Object.assign({}, p.can, { [x.dataset.can]: Number(x.value) }); return; }
       if (x.dataset.off != null) { const k = Number(x.dataset.off), s = new Set(p.off || []); if (x.checked) s.add(k); else s.delete(k); p.off = [...s].sort(); return; }
       if (x.dataset.k === 'keepOff') p.keepOff = x.checked; else if (x.dataset.k === 'days') p.days = Number(x.value) || undefined; else p[x.dataset.k] = x.value;
@@ -9930,10 +9940,12 @@
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.ppadd) { read(); P.push({ id: uid(), name: '', can: { D: 1, E: 1, N: 1, F: 1 }, off: [], keepOff: false }); draw(); const ins = el.querySelectorAll('[data-k="name"][data-pp]'); ins[ins.length - 1].focus(); }
+      else if (b.dataset.awayadd) { read(); const p = P[+b.dataset.awayadd], t = todayISO(); p.away = (p.away || []).concat([{ from: t, to: t, note: '' }]); draw(); const xs = el.querySelectorAll('[data-pp="' + b.dataset.awayadd + '"][data-ak="from"]'); xs[xs.length - 1].focus(); }
+      else if (b.dataset.awaydel) { read(); const [i, k] = b.dataset.awaydel.split(':').map(Number); P[i].away.splice(k, 1); draw(); }
       else if (b.dataset.ppdel) { read(); const p = P[+b.dataset.ppdel]; if (!p.name || confirm('Remove ' + p.name + ' from the roster?')) { P.splice(+b.dataset.ppdel, 1); draw(); } }
       else if (b.id === 'shpSave') {
         read(); const n = shCfg();
-        n.people = P.filter(p => p.name.trim()).map(p => Object.assign(p, { name: p.name.trim() }));
+        n.people = P.filter(p => p.name.trim()).map(p => Object.assign(p, { name: p.name.trim(), away: (p.away || []).filter(a => a.from).map(a => Object.assign(a, { to: a.to && a.to >= a.from ? a.to : a.from })) }));
         el.querySelectorAll('[data-sh]').forEach(x => { const s = n.shifts.find(y => y.code === x.dataset.sh); if (s) s[x.dataset.k] = x.dataset.k === 'need' ? Math.max(0, Number(x.value) || 0) : x.value.trim() || s[x.dataset.k]; });
         n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0; n.rest.NE = $('#shNE').checked;
         closeSheet(); shSave(n, 'Saved people and rules');
