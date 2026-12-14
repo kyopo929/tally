@@ -9863,7 +9863,7 @@
       '<span class="sp-topbtns"><button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpattern="1" title="Each person’s normal week: Fill in sticks to it">Normal week</button><button type="button" class="chipbtn" data-shprint="1">' + I.print + 'Print</button>' +
       '<span class="sh-morewrap"><button type="button" class="chipbtn" data-shmore="1" aria-expanded="' + !!ui.shMore + '">More' + I.chev + '</button>' + (ui.shMore ? '<span class="sh-morepop"><button type="button" data-shpaste="1">Paste from Excel</button><button type="button" data-shcopy="1">Copy for Excel</button><button type="button" data-shauto="1">Make all Auto…</button><button type="button" data-shclear="1">Clear what Fill in chose</button></span>' : '') + '</span>' +
       '<button type="button" class="chipbtn solid" data-shfill="1" title="Fill every cell on Auto from today on, following the normal week and the rules">Fill in</button></span></div>';
-    h += '<p class="hint sh-hint">Click a day to change who works what. Anything you set yourself is kept (shown in <b>bold</b>) and Fill in works around it; the box below flags anything that breaks a rule.</p>';
+    h += '<p class="hint sh-hint"><span>Click a day to change who works what. Anything you set yourself is kept (shown in <b>bold</b>) and Fill in works around it; the box below flags anything that breaks a rule.</span><button type="button" class="chipbtn sh-flextog" data-shflex="1" aria-pressed="' + !c.hideF + '" title="Show or hide who’s on Flex">' + (c.hideF ? 'Show Flex' : 'Hide Flex') + '</button></p>';
     const issLi = (x, allow) => '<li><button type="button" class="linkbtn" data-shday="' + x.d + '">' + esc(x.msg) + '</button>' +
       (allow ? '<button type="button" class="sh-allow" data-shok="' + esc(x.key) + '" title="It’s fine this time: stop counting this one">Allow</button>' : '<button type="button" class="sh-allow" data-shunok="' + esc(x.key) + '" title="Count it as a problem again">Undo</button>') + '</li>';
     if (hard.length) {
@@ -9882,12 +9882,13 @@
   // Which rows a range shows: Day and Evening always; Night (show 'auto') only where it's needed or someone is on it
   function shRowsFor(c, ds) {
     const has = code => ds.some(d => c.people.some(p => SH.at(c, c.grid, d, p.id) === code));
-    return SH_ROWS.filter(([code]) => { const s = c.shifts.find(x => x.code === code); if (s) return s.show !== 'auto' || ds.some(d => SH.need(c, d, code) > 0) || has(code); return code === 'off' || has(code); });
+    return SH_ROWS.filter(([code]) => { if (code === 'F' && c.hideF) return false; const s = c.shifts.find(x => x.code === code); if (s) return s.show !== 'auto' || ds.some(d => SH.need(c, d, code) > 0) || has(code); return code === 'off' || has(code); });
   }
-  function shNames(c, d, code, q) {
+  function shNames(c, d, code, q, full) {
+    const sn = full ? null : (c._sn = c._sn || SH.shortNames(c));
     return c.people.filter(p => SH.at(c, c.grid, d, p.id) === code).map(p => {
       const mine = !SH.AWAY(code) && !!((c.lock[d] || {})[p.id]), hit = q && p.name.toLowerCase().includes(q);
-      return '<span class="sh-n' + (mine ? ' mine' : '') + (hit ? ' hit' : '') + '">' + esc(p.name) + '</span>';
+      return '<span class="sh-n' + (mine ? ' mine' : '') + (hit ? ' hit' : '') + '" title="' + esc(p.name) + '">' + esc(sn ? sn[p.id] : p.name) + '</span>';
     }).join('<span class="sh-sep">, </span>');
   }
   const shShort = (c, d) => { const n = c.shifts.filter(s => SH.need(c, d, s.code) > c.people.filter(p => SH.at(c, c.grid, d, p.id) === s.code).length); return n.map(s => s.name); };
@@ -9912,14 +9913,19 @@
   // Month view: a calendar like Tally's, each day listing who's on what
   function shMonth(c, ym, byDay, q, small, only) {
     const T = todayISO(), s0 = SH.toWeekStart(c, ym + '-01'), end = SH.monthEnd(ym), MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-    let h = '<div class="sh-month sh-desk' + (small ? ' small' : '') + '">' + (small || only ? '<h3>' + MN[Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4) + '</h3>' : '') + '<div class="sh-cal"><div class="sh-calhead">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<span>' + SH.WD[(c.week.start + i) % 7] + '</span>').join('') + '</div><div class="sh-calbody">';
+    const hol = {}; holidayEvents().forEach(hv => { for (let d = hv.due; d <= (hv.end || hv.due); d = SH.addDays(d, 1)) hol[d] = hol[d] || hv.title; });
+    let weeks = 0; for (let d = s0; d <= end; d = SH.addDays(d, 7)) weeks++;
+    // one month on screen fills the window: each week gets an equal share of the height left under the top bar
+    let h = '<div class="sh-month sh-desk' + (small ? ' small' : '') + (!small && !only ? ' fill' : '') + '" style="--wk:' + weeks + '">' + (small || only ? '<h3>' + MN[Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4) + '</h3>' : '') + '<div class="sh-cal"><div class="sh-calhead">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<span>' + SH.WD[(c.week.start + i) % 7] + '</span>').join('') + '</div><div class="sh-calbody">';
     for (let d = s0; d <= end || SH.weekday(d) !== c.week.start; d = SH.addDays(d, 1)) {
       const out = d.slice(0, 7) !== ym || (only && (d < only[0] || d > only[1])), o = c.days[d] || {}, xs = byDay[d] || [], short = out ? [] : shShort(c, d);
       if (out) { h += '<div class="sh-cday out"><span class="dnum">' + Number(d.slice(8)) + '</span></div>'; continue; }
       const lines = shRowsFor(c, [d]).filter(([code]) => code !== 'off').map(([code]) => { const n = shNames(c, d, code, q), s = c.shifts.find(x => x.code === code), miss = s && short.includes(s.name);
         return n || miss ? '<span class="sh-cl' + (SH.AWAY(code) || code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(small ? (SH.AWAY(code) ? shShift(c, code).slice(0, code === 'PTO' ? 4 : 3) + '.' : shShift(c, code).slice(0, 1)) : code === 'PTO' ? 'Comp' : shShift(c, code)) + '</i><span>' + (n || 'Needed') + '</span></span>' : ''; }).join('');
-      h += '<div class="sh-cday' + (d === T ? ' today' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-chead"><span class="dnum">' + Number(d.slice(8)) + '</span>' + (o.label ? '<span class="sh-clbl" title="' + esc(o.label) + '">' + esc(o.label) + '</span>' : '') + '</span>' + lines +
-        (xs.some(x => x.kind !== 'cover') ? '<span class="sh-cwarn" title="' + esc(xs.filter(x => x.kind !== 'cover').map(x => x.msg).join('\n')) + '">' + (xs.some(x => x.hard && x.kind !== 'cover') ? '⚠ ' : '') + esc(xs.filter(x => x.kind !== 'cover').length === 1 ? xs.find(x => x.kind !== 'cover').msg.replace(/^[^:]+: /, '') : xs.filter(x => x.kind !== 'cover').length + ' notes') + '</span>' : '') + '</div>';
+      const notes = xs.filter(x => x.kind !== 'cover'), MAXN = small ? 1 : 2;
+      h += '<div class="sh-cday' + (d === T ? ' today' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-chead"><span class="dnum">' + Number(d.slice(8)) + '</span>' + (o.label ? '<span class="sh-clbl" title="' + esc(o.label) + '">' + esc(o.label) + '</span>' : '') + (hol[d] && !small ? '<span class="sh-chol" title="' + esc(hol[d]) + '">' + esc(hol[d]) + '</span>' : '') + '</span>' + lines +
+        (o.note ? '<span class="sh-cnote">' + esc(o.note) + '</span>' : '') +
+        (notes.length ? '<span class="sh-cwarns">' + notes.slice(0, MAXN).map(x => '<span class="sh-cwarn' + (x.hard ? ' hard' : '') + '">' + esc(x.msg.replace(/ \((to )?[A-Z][a-z]{2} \d+ [A-Z][a-z]{2}\)$/, '')) + '</span>').join('') + (notes.length > MAXN ? '<span class="sh-cwarn more">+' + (notes.length - MAXN) + ' more</span>' : '') + '</span>' : '') + '</div>';
     }
     return h + '</div></div></div>';
   }
@@ -9968,10 +9974,11 @@
   // A day: its label and note, how many each shift needs, and who works what (Auto = Fill in decides)
   function openShDay(d) {
     const c = shCfg(), o = c.days[d] || {}, el = $('#sheet');
-    const bal = SH.compBalance(c, d);
+    const bal = SH.compBalance(c, d), dayIss = SH.check(c, todayISO()).concat(SH.check(Object.assign({}, c, { view: 'week', from: d, weeks: 1 }))).filter((x, i, a) => x.d === d && a.findIndex(y => y.key === x.key) === i);
     const opts = (p, cur) => '<option value="auto"' + (cur === 'auto' ? ' selected' : '') + '>Auto' + (cur === 'auto' && SH.at(c, c.grid, d, p.id) !== 'off' ? ' (now ' + esc(shShift(c, SH.at(c, c.grid, d, p.id))) + ')' : '') + '</option>' +
       SH_ROWS.map(([k]) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(shShift(c, k)) + (k === 'PTO' && bal[p.id] ? ' (' + bal[p.id].left + ' left)' : '') + ((k === 'D' || k === 'E' || k === 'N' || k === 'F') && !SH.lvl(p, k) ? ' (not usually)' : '') + '</option>').join('');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shdTitle"><div class="sheet-head"><h2 id="shdTitle">' + esc(SH.label(d)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      (dayIss.length ? '<div class="sh-dayiss">' + dayIss.map(x => '<div class="' + (x.hard ? 'hard' : '') + '">' + esc(x.msg) + (x.allowed ? ' (allowed)' : '') + '</div>').join('') + '</div>' : '') +
       '<div class="field"><label for="shdLbl">Label</label><input class="ctl" id="shdLbl" value="' + esc(o.label || '') + '" placeholder="Rehearsal night, show night…"></div>' +
       '<div class="field"><label>People needed</label><div class="sh-needs">' + c.shifts.map(s => '<label>' + esc(s.name) + '<input class="ctl" type="number" min="0" max="9" data-shneed="' + s.code + '" value="' + SH.need(c, d, s.code) + '"></label>').join('') + '</div><p class="hint">Night is 0 unless you set it. Set Night to 1 on a rehearsal night.</p></div>' +
       '<div class="field"><label>Who works <button type="button" class="linkbtn" id="shdAuto">All Auto</button></label><div class="sh-who">' + c.people.map(p => { const mine = (c.lock[d] || {})[p.id] || SH.AWAY(SH.at(c, c.grid, d, p.id)); return '<label><span>' + esc(p.name) + '</span><select class="ctl" data-shwho="' + esc(p.id) + '">' + opts(p, mine ? SH.at(c, c.grid, d, p.id) : 'auto') + '</select></label>'; }).join('') + '</div></div>' +
@@ -10023,18 +10030,24 @@
   }
   // People & rules
   function openShPeople() {
-    const c = shCfg(), el = $('#sheet'), bal = SH.compBalance(c, todayISO()); let P = c.people.map(p => JSON.parse(JSON.stringify(p)));
+    const c = shCfg(), el = $('#sheet'), bal = SH.compBalance(c, todayISO()); let P = c.people.map(p => JSON.parse(JSON.stringify(p))), openAway = -1;
     const LV = [[2, 'First choice'], [1, 'If needed'], [0, 'Never']];
     const draw = () => {
-      el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shpTitle"><div class="sheet-head"><h2 id="shpTitle">People &amp; rules</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form sh-people">' +
-        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered. <b>Time off</b> (vacation, leave): every working day from–to is PTO; their usual days off stay off.</p>' +
-        P.map((p, i) => '<div class="sh-pp"><div class="sh-pphead"><input class="ctl" data-pp="' + i + '" data-k="name" value="' + esc(p.name) + '" placeholder="Name" aria-label="Name"><label class="sh-days">Days a week <input class="ctl" type="number" min="1" max="7" data-pp="' + i + '" data-k="days" value="' + esc(p.days || '') + '" placeholder="' + c.week.days + '"></label><button type="button" class="iconbtn" data-ppdel="' + i + '" title="Remove ' + esc(p.name || 'this person') + '">' + I.trash + '</button></div>' +
-          '<div class="sh-can">' + c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<label>' + esc(s.name) + '<select class="ctl" data-pp="' + i + '" data-can="' + s.code + '">' + LV.map(([v, t]) => '<option value="' + v + '"' + ((Number((p.can || {})[s.code]) || 0) === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label>').join('') + '</div>' +
-          '<div class="sh-off"><span>Days off</span>' + SH.WD.map((n, wd) => { const k = (wd + c.week.start) % 7; return '<label class="sh-wd"><input type="checkbox" data-pp="' + i + '" data-off="' + k + '"' + ((p.off || []).includes(k) ? ' checked' : '') + '>' + SH.WD[k] + '</label>'; }).join('') +
-          '<label class="sh-keep"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + '>Always keep these days off</label></div>' +
-          '<div class="sh-comp"><span>Comp days</span><label>Carried in <input class="ctl" type="number" min="0" max="99" data-pp="' + i + '" data-k="compIn" value="' + (Number(p.compIn) || '') + '" placeholder="0"></label>' + (bal[p.id] ? '<span class="hint">Earned ' + bal[p.id].earned + ', taken ' + bal[p.id].taken + ', <b>' + bal[p.id].left + ' left</b> (to today)</span>' : '') + '</div>' +
-          '<div class="sh-away"><span>Time off</span>' + (p.away || []).map((a, k) => '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
-          '<button type="button" class="linkbtn" data-awayadd="' + i + '">' + I.plus + 'Add time off</button></div></div>').join('') +
+      el.innerHTML = '<div class="sheet wide sh-psheet" role="dialog" aria-modal="true" aria-labelledby="shpTitle"><div class="sheet-head"><h2 id="shpTitle">People &amp; rules</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form sh-people">' +
+        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered. <b>Keep</b>: never move their usual days off. <b>Time off</b>: vacations and leave.</p>' +
+        // one row per person (alphabetical), so a long crew stays a short list; Time off opens under its row
+        '<div class="sh-wrap"><table class="sh-ptab"><thead><tr><th>Name</th><th title="Days a week">Days</th>' + c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<th>' + esc(s.name) + '</th>').join('') +
+          '<th>Usual days off</th><th title="Always keep these days off">Keep</th><th>Comp days</th><th>Time off</th><th></th></tr></thead><tbody>' +
+        P.map((p, i) => '<tr><td><input class="ctl" data-pp="' + i + '" data-k="name" value="' + esc(p.name) + '" placeholder="Name" aria-label="Name"></td>' +
+          '<td data-l="Days a week"><input class="ctl sh-num" type="number" min="1" max="7" data-pp="' + i + '" data-k="days" value="' + esc(p.days || '') + '" placeholder="' + c.week.days + '" aria-label="Days a week"></td>' +
+          c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<td data-l="' + esc(s.name) + '"><select class="ctl" data-pp="' + i + '" data-can="' + s.code + '" aria-label="' + esc(s.name) + '">' + LV.map(([v, t]) => '<option value="' + v + '"' + ((Number((p.can || {})[s.code]) || 0) === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td>').join('') +
+          '<td class="sh-offs" data-l="Usual days off">' + SH.WD.map((n, wd) => { const k = (wd + c.week.start) % 7; return '<label title="' + SH.WD[k] + '"><input type="checkbox" data-pp="' + i + '" data-off="' + k + '"' + ((p.off || []).includes(k) ? ' checked' : '') + '><span>' + SH.WD[k].slice(0, 2) + '</span></label>'; }).join('') + '</td>' +
+          '<td data-l="Always keep them"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + ' aria-label="Always keep these days off"></td>' +
+          '<td class="sh-compc" data-l="Comp days carried in"><input class="ctl sh-num" type="number" min="0" max="99" data-pp="' + i + '" data-k="compIn" value="' + (Number(p.compIn) || '') + '" placeholder="0" title="Carried in"><span title="Earned ' + ((bal[p.id] || {}).earned || 0) + ', taken ' + ((bal[p.id] || {}).taken || 0) + ', to today">' + ((bal[p.id] || {}).left || 0) + ' left</span></td>' +
+          '<td data-l="Time off"><button type="button" class="linkbtn" data-awayopen="' + i + '">' + ((p.away || []).length ? (p.away || []).map(x => SH.label(x.from).slice(4) + (x.to && x.to !== x.from ? '–' + SH.label(x.to).slice(4) : '')).join(', ') : 'Add') + '</button></td>' +
+          '<td><button type="button" class="iconbtn" data-ppdel="' + i + '" title="Remove ' + esc(p.name || 'this person') + '">' + I.trash + '</button></td></tr>' +
+          (openAway === i ? '<tr class="sh-awaytr"><td colspan="' + (c.shifts.length + 8) + '"><div class="sh-away"><span>' + esc(p.name || 'This person') + '’s time off: every working day from–to is Vacation; their usual days off stay off.</span>' + (p.away || []).map((a, k) => '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
+            '<button type="button" class="linkbtn" data-awayadd="' + i + '">' + I.plus + 'Add time off</button></div></td></tr>' : '')).join('') + '</tbody></table></div>' +
         '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
         '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label><label>Show <select class="ctl" data-sh="' + s.code + '" data-k="show"><option value="always"' + (s.show !== 'auto' ? ' selected' : '') + '>Always</option><option value="auto"' + (s.show === 'auto' ? ' selected' : '') + '>Only when needed</option></select></label></div>').join('') + '</div>' +
         '<h3 class="sh-h3">Rules</h3><div class="sh-rules"><label>Days a week <input class="ctl" type="number" min="1" max="7" id="shDays" value="' + c.week.days + '"></label><label>Weeks start on <select class="ctl" id="shStart">' + SH.WD.map((n, i) => '<option value="' + i + '"' + (i === c.week.start ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
@@ -10054,8 +10067,9 @@
     });
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.ppadd) { read(); P.push({ id: uid(), name: '', can: { D: 1, E: 1, N: 1, F: 1 }, off: [], keepOff: false }); draw(); const ins = el.querySelectorAll('[data-k="name"][data-pp]'); ins[ins.length - 1].focus(); }
-      else if (b.dataset.awayadd) { read(); const p = P[+b.dataset.awayadd], t = todayISO(); p.away = (p.away || []).concat([{ from: t, to: t, note: '' }]); draw(); const xs = el.querySelectorAll('[data-pp="' + b.dataset.awayadd + '"][data-ak="from"]'); xs[xs.length - 1].focus(); }
+      if (b.dataset.ppadd) { read(); P.push({ id: uid(), name: '', can: { D: 1, E: 1, N: 1, F: 1 }, off: [], keepOff: false }); openAway = -1; draw(); const ins = el.querySelectorAll('[data-k="name"][data-pp]'); ins[ins.length - 1].focus(); }
+      else if (b.dataset.awayopen) { read(); openAway = openAway === +b.dataset.awayopen ? -1 : +b.dataset.awayopen; draw(); }
+      else if (b.dataset.awayadd) { read(); openAway = +b.dataset.awayadd; const p = P[+b.dataset.awayadd], t = todayISO(); p.away = (p.away || []).concat([{ from: t, to: t, note: '' }]); draw(); const xs = el.querySelectorAll('[data-pp="' + b.dataset.awayadd + '"][data-ak="from"]'); xs[xs.length - 1].focus(); }
       else if (b.dataset.awaydel) { read(); const [i, k] = b.dataset.awaydel.split(':').map(Number); P[i].away.splice(k, 1); draw(); }
       else if (b.dataset.ppdel) { read(); const p = P[+b.dataset.ppdel]; if (!p.name || confirm('Remove ' + p.name + ' from the roster?')) { P.splice(+b.dataset.ppdel, 1); draw(); } }
       else if (b.id === 'shpSave') {
@@ -10116,7 +10130,7 @@
   function bindShifts() {
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'shifts') return;
-      const b = e.target.closest('[data-shpattern],[data-shpast],[data-shtoday],[data-shview],[data-shmore],[data-shprint],[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
+      const b = e.target.closest('[data-shflex],[data-shpattern],[data-shpast],[data-shtoday],[data-shview],[data-shmore],[data-shprint],[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
       const d = b.dataset;
       if (d.shok || d.shunok) { const c = shCfg(); if (d.shok) c.ok[d.shok] = true; else delete c.ok[d.shunok]; shSave(c, d.shok ? 'Allowed: Fill in won’t count that one' : 'Counted as a problem again'); return; }
       if (d.shshowok) { ui.shShowOk = !ui.shShowOk; renderMain(); return; }
@@ -10132,6 +10146,7 @@
       else if (d.shmore) { ui.shMore = !ui.shMore; renderMain(); }
       else if (d.shpast) { ui.shPast = true; renderMain(); }
       else if (d.shpattern) openShPattern();
+      else if (d.shflex) { const c = shCfg(); c.hideF = !c.hideF; const it = shItem(true); it.cfg = c; it.updatedAt = Date.now(); save(); renderMain(); }
       else if (d.shprint) openShPrint();
       else if (d.shfill) shFill();
       else if (d.shclear) { ui.shMore = false; const c = shCfg(); SH.dates(c, todayISO()).forEach(x => { const g = Object.assign({}, c.grid[x] || {}); Object.keys(g).forEach(id => { if (!(c.lock[x] || {})[id] && !SH.AWAY(g[id])) delete g[id]; }); c.grid[x] = g; }); shSave(c, 'Cleared what Fill in chose'); }
