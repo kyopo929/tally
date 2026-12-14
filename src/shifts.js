@@ -12,9 +12,10 @@
        ne: no evening shift the day after a night (10 hours off)  row: no more than rules.maxRow days in a row (default 6)
    - pattern: { personId: [7 codes, by weekday 0=Sun] } the normal week: Fill in sticks to it unless something (a vacation,
        a comp day, a night that's needed) means it can't. Missing or '' = no preference that day.
-   - rules.comp: true (default) = a week with more days than someone's days a week isn't a problem: each extra day earns
-       them a comp day to take later (compBalance). Fewer days is still a problem.
-   - people[].compIn: comp days they already had before this roster
+   - Comp days (code PTO, shown "Comp day"): everyone gets rules.compPerMonth a month (default 1), to take or not. A comp day
+       counts as a working day. Taking more than that in a month is a note. (balances: taken / left per month)
+   - rules.comp: true (default) = days owed: a week with more days than someone's days a week isn't a problem, they're owed
+       those days off; a later week with fewer days takes them back. A short week with nothing owed is a problem.
    - people[].since: the day they were added; weeks starting before it don't count toward their days a week
    - ok: { key: true } single exceptions you allowed ("Allow" on a problem): that one isn't counted or shown as a problem again
      key = kind|date|person (cover: cover|date|shift). (rest.NE from older saves becomes rules.ne 'off'.)
@@ -27,8 +28,10 @@
    - people[].away: [{ from, to, note }] time off (vacation, leave): every working day from–to is PTO (their usual days off stay off), kept like a cell you set
      (lock value 'away', so taking the dates out of the list frees those days again). */
 (function (root) {
-  const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO', 'VAC'];
-  const AWAY = c => c === 'PTO' || c === 'VAC'; // a comp day or vacation: yours, never moved by Fill in
+  const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO', 'VAC', 'SICK'];
+  // days off: off = their weekend; PTO = comp day, VAC = vacation, SICK = sick (put in afterwards). The last three are
+  // yours (never moved by Fill in) and count as working days.
+  const AWAY = c => c === 'PTO' || c === 'VAC' || c === 'SICK';
   const WORK = c => c === 'D' || c === 'E' || c === 'N' || c === 'F' || AWAY(c); // comp days and vacation count as working days
   const COVER = ['D', 'E', 'N'];
   const DAY = 86400000;
@@ -36,6 +39,7 @@
   const iso = t => new Date(t).toISOString().slice(0, 10);
   const addDays = (s, n) => iso(ms(s) + n * DAY);
   const weekday = s => new Date(ms(s)).getUTCDay();
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const label = s => WD[weekday(s)] + ' ' + Number(s.slice(8)) + ' ' + MON[Number(s.slice(5, 7)) - 1]; // "Tue 15 Dec"
@@ -43,7 +47,7 @@
   function defaults() {
     return {
       shifts: [{ code: 'D', name: 'Day', time: '05:00–14:00', need: 1, show: 'always' }, { code: 'E', name: 'Evening', time: '15:00–23:00', need: 1, show: 'always' }, { code: 'N', name: 'Night', time: '23:00–05:00', need: 0, show: 'auto' }],
-      people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true }, pattern: {}, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
+      people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true, compPerMonth: 1 }, pattern: {}, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
     };
   }
   // Fill in anything missing (older saves, a new install)
@@ -52,11 +56,12 @@
     c.shifts = d.shifts.map(s => Object.assign({}, s, (c.shifts || []).find(x => x && x.code === s.code) || {}));
     c.week = Object.assign({ start: 0, days: 5 }, c.week || {});
     const r0 = Object.assign({}, raw.rules || {}); if (r0.ne === undefined && raw.rest && raw.rest.NE) r0.ne = 'off'; delete c.rest;
-    c.rules = Object.assign({ week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true }, r0); c.ok = c.ok || {}; c.pattern = c.pattern || {};
+    c.rules = Object.assign({ week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true, compPerMonth: 1 }, r0); c.ok = c.ok || {}; c.pattern = c.pattern || {};
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.people.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })); // alphabetical everywhere
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
     c.view = ['month', '3m', 'week'].includes(c.view) ? c.view : 'month';
+    delete c._owed; delete c._sn; // working caches, never saved
     // Time off: clear the days the list put in before, then put the list's days in again
     Object.keys(c.lock).forEach(d => Object.keys(c.lock[d] || {}).forEach(id => { if (c.lock[d][id] === 'away') { delete c.lock[d][id]; if (AWAY((c.grid[d] || {})[id])) delete c.grid[d][id]; } }));
     c.people.forEach(p => { p.away = (p.away || []).filter(a => a && /^\d{4}-\d\d-\d\d$/.test(a.from || ''));
@@ -148,12 +153,24 @@
     }
     s += W.night2 * nights * nights;
     const want = daysFor(c, p);
+    // Days owed: carried in from the weeks before what's shown, then week by week
+    let owed = c.rules.comp === false ? 0 : owedBefore(c, p, ds[0]);
     for (let w = 0; w + 7 <= nd; w += 7) {
       if (p.since && ds[w] < p.since) continue; // weeks before they joined (or the first, partial one) aren't counted
       let n = 0; for (let i = w; i < w + 7; i++) if (WORK(vals[i])) n++;
-      // more days than their week: fine when it earns a comp day (a note, and Fill in avoids it); fewer is a problem
-      if (n > want && c.rules.comp !== false) add(c.rules.week === 'off' ? 0 : W.extra * (n - want), ds[w], 'extra', () => p.name + ' works ' + n + ' days in the week of ' + label(ds[w]) + ': earns ' + (n - want) + ' comp day' + (n - want === 1 ? '' : 's'));
-      else if (n !== want) add(R(c, 'week') * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
+      const k = ds[w], o0 = owed;
+      if (n > want && c.rules.comp !== false) { // more days: they're owed them (a note, and Fill in avoids it)
+        add(c.rules.week === 'off' ? 0 : W.extra * (n - want), k, 'extra', () => p.name + ' works ' + n + ' days in the week of ' + label(k) + ': owed ' + (n - want) + ' day' + (n - want === 1 ? '' : 's') + ' off later');
+        if (!c.ok['extra|' + k + '|' + id]) owed += n - want;
+      } else if (n < want && c.rules.comp !== false && owed >= want - n) { // fewer days, taking back days they were owed
+        add(W.extra * (want - n), k, 'owedoff', () => p.name + ' works ' + n + ' days in the week of ' + label(k) + ', taking ' + (want - n) + ' owed day' + (want - n === 1 ? '' : 's') + ' off (' + o0 + ' owed)');
+        owed -= want - n;
+      } else if (n !== want) add(R(c, 'week') * Math.abs(n - want), k, 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(k) + ' (needs ' + want + ')');
+    }
+    // Comp days: rules.compPerMonth a month; more than that is a note
+    const per = Number(c.rules.compPerMonth); if (per >= 0 && !isNaN(per)) {
+      const byM = {}; for (let i = 0; i < nd; i++) if (vals[i] === 'PTO') { const m = ds[i].slice(0, 7); byM[m] = (byM[m] || 0) + 1; }
+      Object.keys(byM).forEach(m => { if (byM[m] > per) add(W.extra * (byM[m] - per), m + '-01', 'comp', () => p.name + ' takes ' + byM[m] + ' comp days in ' + MONTHS[Number(m.slice(5)) - 1] + ' (' + per + ' a month)'); });
     }
     return s;
   }
@@ -210,7 +227,7 @@
   }
 
   /* ---- Paste from Excel: the by-shift layout (dates across, Day / Evening / Night / Flex / Off / PTO down) ---- */
-  const ROWS = [[/^day/i, 'D'], [/^even/i, 'E'], [/^night/i, 'N'], [/^(flex|float)/i, 'F'], [/^off/i, 'off'], [/^pto|^comp/i, 'PTO'], [/^vac|^leave|^time off/i, 'VAC']];
+  const ROWS = [[/^day/i, 'D'], [/^even/i, 'E'], [/^night/i, 'N'], [/^(flex|float)/i, 'F'], [/^off|^weekend/i, 'off'], [/^pto|^comp/i, 'PTO'], [/^vac|^leave|^time off/i, 'VAC'], [/^sick/i, 'SICK']];
   function parseDate(s, year) {
     let m = /(\d{1,2})[\s-]+([A-Za-z]{3})/.exec(s) || null, day, mon;
     if (m) { day = +m[1]; mon = MON.findIndex(x => x.toLowerCase() === m[2].toLowerCase()); }
@@ -254,29 +271,31 @@
       rows.push([''].concat(wk.map(label)));
       rows.push([''].concat(wk.map(d => (c.days[d] || {}).label || '')));
       c.shifts.forEach(s => rows.push([s.name + (s.time ? ' ' + s.time : '')].concat(wk.map(d => need(c, d, s.code) || nm(d, s.code) ? nm(d, s.code) : '—'))));
-      [['Flex', 'F'], ['Off', 'off'], ['Comp day', 'PTO'], ['Vacation', 'VAC']].forEach(([n, code]) => rows.push([n].concat(wk.map(d => nm(d, code)))));
+      [['Flex', 'F'], ['Weekend', 'off'], ['Comp day', 'PTO'], ['Vacation', 'VAC'], ['Sick', 'SICK']].forEach(([n, code]) => rows.push([n].concat(wk.map(d => nm(d, code)))));
       if (wk.some(d => (c.days[d] || {}).note)) rows.push(['Notes'].concat(wk.map(d => (c.days[d] || {}).note || '')));
       rows.push([]);
     }
     return rows.map(r => r.join('\t')).join('\n');
   }
 
-  // Comp days: earned = days over their week in every full week of the roster (so far, or all), taken = Comp days on it.
-  // { personId: { earned, taken, left } }; compIn (carried in) is added to what's left.
-  function compBalance(c, upTo) {
-    c = norm(c); const all = Object.keys(c.grid).filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && (!upTo || d <= upTo)).sort(), out = {};
-    c.people.forEach(p => { out[p.id] = { earned: 0, taken: 0, left: Number(p.compIn) || 0 }; });
-    if (!all.length) return out;
-    const weeks = {}; all.forEach(d => { const w = toWeekStart(c, d); (weeks[w] = weeks[w] || []).push(d); });
+  // Days owed before `from`: every full week from when the roster starts (or they joined) up to it, extra days minus short weeks
+  function owedBefore(c, p, from) {
+    const key = p.id + '|' + from; c._owed = c._owed || {}; if (key in c._owed) return c._owed[key];
+    const want = daysFor(c, p), all = Object.keys(c.grid).filter(d => d < from && /^\d{4}-\d\d-\d\d$/.test(d)).sort();
+    let owed = 0;
+    if (all.length) for (let w = toWeekStart(c, all[0]); w < from; w = addDays(w, 7)) {
+      if (addDays(w, 6) >= from || (p.since && w < p.since)) continue;
+      let n = 0; for (let i = 0; i < 7; i++) if (WORK(at(c, c.grid, addDays(w, i), p.id))) n++;
+      if (n > want && !c.ok['extra|' + w + '|' + p.id]) owed += n - want; else if (n < want && owed >= want - n) owed -= want - n;
+    }
+    return (c._owed[key] = owed);
+  }
+  // Each person: days owed up to `upTo`, and comp days taken in each month { pid: { owed, comp: { 'YYYY-MM': n } } }
+  function balances(c, upTo) {
+    c = norm(c); const out = {}, end = addDays(toWeekStart(c, addDays(upTo, 1)), 0);
     c.people.forEach(p => {
-      const b = out[p.id], want = daysFor(c, p);
-      Object.keys(weeks).forEach(w => {
-        if (p.since && w < p.since) return;
-        const wk = weeks[w], v = d => at(c, c.grid, d, p.id); b.taken += wk.filter(d => v(d) === 'PTO').length;
-        if (c.rules.comp === false || wk.length < 7) return;
-        const n = wk.filter(d => WORK(v(d))).length; if (n > want && !c.ok['extra|' + w + '|' + p.id]) b.earned += n - want;
-      });
-      b.left += b.earned - b.taken;
+      const comp = {}; Object.keys(c.grid).forEach(d => { if (c.grid[d][p.id] === 'PTO') { const m = d.slice(0, 7); comp[m] = (comp[m] || 0) + 1; } });
+      out[p.id] = { owed: c.rules.comp === false ? 0 : owedBefore(c, p, end), comp };
     });
     return out;
   }
@@ -293,6 +312,6 @@
     c.people.forEach(p => { out[p.id] = n[first(p).toLowerCase()] > 1 ? p.name : first(p); });
     return out;
   }
-  const api = { shortNames, compBalance, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  const api = { shortNames, balances, owedBefore, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
 })(typeof window !== 'undefined' ? window : globalThis);
