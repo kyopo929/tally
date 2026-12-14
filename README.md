@@ -22,6 +22,7 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean, Shifts and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
 ## December 14, 2026 changes
+- **Shifts: final days.** Lock a finished schedule so nothing changes it by accident: **Mark final** on each week (week view), or **More → Mark days final…** for any range. Final days show a lock and faint stripes; Fill in, Paste from Excel, Clear, Make all Auto and the vacation list skip them, and the day opens read-only with **Unlock this day** / **Unlock the week**.
 - **Shifts: Undo and Redo buttons** at the top of the page (same as Ctrl+Z / Ctrl+Y).
 - **Days off stand out**: comp days, vacation and sick show as small colored tags in the calendar and day list (and a tinted row in the weekly tables) instead of looking like another shift.
 - **One shift in between is enough rest**: a night followed by the evening shift the next day (10 hours off) is no longer a rule or a note. An evening followed by a day shift the next morning still is (Try to).

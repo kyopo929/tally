@@ -140,3 +140,17 @@ ok('a new person goes on their first-choice shift, even when it’s already cove
   assert.ok(onDay >= ds.length - 2, 'Nia on Day ' + onDay + ' of ' + ds.length);
 });
 console.log('shifts: ' + n + ' passed');
+
+// Final days: Fill in leaves them exactly as they are, even unlocked cells; the vacation list doesn't touch them
+{
+  const SH = require('../src/shifts.js');
+  const c = SH.norm({ people: [{ id: 'a', name: 'A', can: { D: 2 }, off: [5, 6] }, { id: 'b', name: 'B', can: { E: 2 }, off: [0, 1] }], view: 'week', from: '2027-01-03', weeks: 2 });
+  c.grid['2027-01-04'] = { a: 'off', b: 'D' }; c.final['2027-01-04'] = true;
+  const r = SH.solve(c, { seed: 1, iters: 3000, tries: 1 });
+  if (r.grid['2027-01-04'].a !== 'off' || r.grid['2027-01-04'].b !== 'D') throw new Error('final day changed by Fill in');
+  c.people[0].away = [{ from: '2027-01-04', to: '2027-01-05' }];
+  const n = SH.norm(c);
+  if (n.grid['2027-01-04'].a !== 'off') throw new Error('vacation list changed a final day');
+  if (n.grid['2027-01-05'].a !== 'VAC') throw new Error('vacation should still go on days that are not final');
+  console.log('ok final days');
+}
