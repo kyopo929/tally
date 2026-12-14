@@ -7,7 +7,7 @@ const ok = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAIL: '
 
 // A crew of five over three weeks with rehearsal nights (made-up names)
 function crew() {
-  const c = S.norm({ from: '2026-12-13', weeks: 3 });
+  const c = S.norm({ from: '2026-12-13', weeks: 3, view: 'week' });
   c.people = [
     { id: 'a', name: 'Ana', can: { D: 2 }, off: [6, 0], keepOff: true },
     { id: 'b', name: 'Ben', can: { D: 1, N: 1, F: 2 }, off: [] },
@@ -26,7 +26,7 @@ function crew() {
 }
 
 ok('dates start on the week’s first day', () => {
-  const c = S.norm({ from: '2026-12-16', weeks: 2 });
+  const c = S.norm({ from: '2026-12-16', weeks: 2, view: 'week' });
   const ds = S.dates(c); assert.strictEqual(ds[0], '2026-12-13'); assert.strictEqual(ds.length, 14);
   assert.strictEqual(S.label('2026-12-15'), 'Tue 15 Dec');
 });
@@ -95,11 +95,18 @@ ok('copy for Excel has a block per week', () => {
 ok('time off: every day in the range is PTO, and taking it out frees the days', () => {
   const c = crew(); c.people[1].away = [{ from: '2026-12-20', to: '2026-12-22', note: 'Vacation' }];
   let n2 = S.norm(c);
-  ['2026-12-20', '2026-12-21', '2026-12-22'].forEach(d => { assert.strictEqual(S.at(n2, n2.grid, d, 'b'), 'PTO'); assert.ok(S.locked(n2, d, 'b')); });
-  const r = S.solve(n2, { seed: 4, iters: 20000, tries: 2 }); assert.strictEqual(r.grid['2026-12-21'].b, 'PTO');
+  ['2026-12-20', '2026-12-21', '2026-12-22'].forEach(d => { assert.strictEqual(S.at(n2, n2.grid, d, 'b'), 'VAC'); assert.ok(S.locked(n2, d, 'b')); });
+  const r = S.solve(n2, { seed: 4, iters: 20000, tries: 2 }); assert.strictEqual(r.grid['2026-12-21'].b, 'VAC');
   const a2 = S.norm(Object.assign(crew(), {})); a2.people[0].away = [{ from: '2026-12-24', to: '2026-12-27' }]; const a3 = S.norm(a2);
-  assert.strictEqual(S.at(a3, a3.grid, '2026-12-25', 'a'), 'PTO'); assert.notStrictEqual(S.at(a3, a3.grid, '2026-12-26', 'a'), 'PTO'); // Sat is Ana's day off
+  assert.strictEqual(S.at(a3, a3.grid, '2026-12-25', 'a'), 'VAC'); assert.notStrictEqual(S.at(a3, a3.grid, '2026-12-26', 'a'), 'VAC'); // Sat is Ana's day off
   n2.people[1].away = []; n2 = S.norm(n2);
-  assert.ok(!S.locked(n2, '2026-12-21', 'b')); assert.notStrictEqual(S.at(n2, n2.grid, '2026-12-21', 'b'), 'PTO');
+  assert.ok(!S.locked(n2, '2026-12-21', 'b')); assert.notStrictEqual(S.at(n2, n2.grid, '2026-12-21', 'b'), 'VAC');
+});
+ok('month views: whole weeks around the month(s)', () => {
+  const c = S.norm({ from: '2026-12-14' }); const ds = S.dates(c);
+  assert.strictEqual(c.view, 'month'); assert.strictEqual(ds[0], '2026-11-29'); assert.strictEqual(ds[ds.length - 1], '2027-01-02'); assert.strictEqual(ds.length % 7, 0);
+  const t = S.norm({ from: '2026-12-14', view: '3m' }); const d3 = S.dates(t);
+  assert.deepStrictEqual(S.months(t), ['2026-12', '2027-01', '2027-02']); assert.strictEqual(d3[d3.length - 1], '2027-03-06');
+  assert.deepStrictEqual(S.datesBetween(c, '2026-12-15', '2026-12-20').length, 14);
 });
 console.log('shifts: ' + n + ' passed');

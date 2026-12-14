@@ -14,13 +14,16 @@
      key = kind|date|person (cover: cover|date|shift). (rest.NE from older saves becomes rules.ne 'off'.)
    - from: first day shown (moved back to the start of its week), weeks: how many weeks
    - days: { 'YYYY-MM-DD': { label, note, D, E, N } } per-day changes: a label ("Rehearsal night") and how many are needed
-   - grid: { 'YYYY-MM-DD': { personId: 'D'|'E'|'N'|'F'|'off'|'PTO' } }
+   - grid: { 'YYYY-MM-DD': { personId: 'D'|'E'|'N'|'F'|'off'|'PTO'|'VAC' } }  PTO is shown as "Comp day", VAC as "Vacation"
+   - view: 'month' (default), '3m' (three months) or 'week' (`weeks` weeks from `from`); month views start at `from`'s month
+   - shifts[].show: 'always' or 'auto' (only shown where it's needed or someone is on it: Night by default)
    - lock: { 'YYYY-MM-DD': { personId: true } } cells you set yourself: Fill in never changes them. PTO is always yours.
    - people[].away: [{ from, to, note }] time off (vacation, leave): every working day from–to is PTO (their usual days off stay off), kept like a cell you set
      (lock value 'away', so taking the dates out of the list frees those days again). */
 (function (root) {
-  const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO'];
-  const WORK = c => c === 'D' || c === 'E' || c === 'N' || c === 'F' || c === 'PTO'; // PTO counts as a working day
+  const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO', 'VAC'];
+  const AWAY = c => c === 'PTO' || c === 'VAC'; // a comp day or vacation: yours, never moved by Fill in
+  const WORK = c => c === 'D' || c === 'E' || c === 'N' || c === 'F' || AWAY(c); // comp days and vacation count as working days
   const COVER = ['D', 'E', 'N'];
   const DAY = 86400000;
   const ms = s => { const [y, m, d] = String(s).split('-').map(Number); return Date.UTC(y, m - 1, d); };
@@ -33,7 +36,7 @@
 
   function defaults() {
     return {
-      shifts: [{ code: 'D', name: 'Day', time: '05:00–14:00', need: 1 }, { code: 'E', name: 'Evening', time: '15:00–23:00', need: 1 }, { code: 'N', name: 'Night', time: '23:00–05:00', need: 0 }],
+      shifts: [{ code: 'D', name: 'Day', time: '05:00–14:00', need: 1, show: 'always' }, { code: 'E', name: 'Evening', time: '15:00–23:00', need: 1, show: 'always' }, { code: 'N', name: 'Night', time: '23:00–05:00', need: 0, show: 'auto' }],
       people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'must', ne: 'must', row: 'try', maxRow: 6 }, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
     };
   }
@@ -46,20 +49,35 @@
     c.rules = Object.assign({ week: 'must', rest: 'must', ne: 'must', row: 'try', maxRow: 6 }, r0); c.ok = c.ok || {};
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
+    c.view = ['month', '3m', 'week'].includes(c.view) ? c.view : 'month';
     // Time off: clear the days the list put in before, then put the list's days in again
-    Object.keys(c.lock).forEach(d => Object.keys(c.lock[d] || {}).forEach(id => { if (c.lock[d][id] === 'away') { delete c.lock[d][id]; if ((c.grid[d] || {})[id] === 'PTO') delete c.grid[d][id]; } }));
+    Object.keys(c.lock).forEach(d => Object.keys(c.lock[d] || {}).forEach(id => { if (c.lock[d][id] === 'away') { delete c.lock[d][id]; if (AWAY((c.grid[d] || {})[id])) delete c.grid[d][id]; } }));
     c.people.forEach(p => { p.away = (p.away || []).filter(a => a && /^\d{4}-\d\d-\d\d$/.test(a.from || ''));
       p.away.forEach(a => { const to = /^\d{4}-\d\d-\d\d$/.test(a.to || '') && a.to >= a.from ? a.to : a.from;
         // their usual days off stay off: PTO counts as a working day, so it only goes on days they'd work
-        for (let d = a.from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) { if ((p.off || []).includes(weekday(d))) continue; c.grid[d] = Object.assign({}, c.grid[d] || {}, { [p.id]: 'PTO' }); c.lock[d] = Object.assign({}, c.lock[d] || {}, { [p.id]: 'away' }); } }); });
+        for (let d = a.from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) { if ((p.off || []).includes(weekday(d))) continue; c.grid[d] = Object.assign({}, c.grid[d] || {}, { [p.id]: 'VAC' }); c.lock[d] = Object.assign({}, c.lock[d] || {}, { [p.id]: 'away' }); } }); });
     return c;
   }
   // The first day shown: `from` moved back to the start of its week
-  function start(c, today) {
-    const f = c.from || today || iso(Date.now());
-    return addDays(f, -((weekday(f) - (c.week.start || 0) + 7) % 7));
+  const toWeekStart = (c, d) => addDays(d, -((weekday(d) - (c.week.start || 0) + 7) % 7));
+  function start(c, today) { return toWeekStart(c, c.view === 'week' ? (c.from || today || iso(Date.now())) : months(c, today)[0] + '-01'); }
+  // The months a month view shows: ['YYYY-MM', …]
+  function months(c, today) {
+    const f = (c.from || today || iso(Date.now())).slice(0, 7), n = c.view === '3m' ? 3 : 1, out = [];
+    let [y, m] = f.split('-').map(Number); for (let i = 0; i < n; i++) { out.push(y + '-' + String(m).padStart(2, '0')); m++; if (m > 12) { m = 1; y++; } }
+    return out;
   }
-  function dates(c, today) { const s = start(c, today), out = []; for (let i = 0; i < c.weeks * 7; i++) out.push(addDays(s, i)); return out; }
+  const monthEnd = ym => { const [y, m] = ym.split('-').map(Number); return iso(Date.UTC(y, m, 0)); };
+  // Every day shown, in whole weeks (so each week's days can be counted): the weeks of the month(s), or `weeks` weeks
+  function dates(c, today) {
+    const s = start(c, today), out = [];
+    if (c.view === 'week') { for (let i = 0; i < c.weeks * 7; i++) out.push(addDays(s, i)); return out; }
+    const ms = months(c, today), end = monthEnd(ms[ms.length - 1]);
+    for (let d = s; d <= end || out.length % 7; d = addDays(d, 1)) out.push(d);
+    return out;
+  }
+  // Any range, whole weeks around it (for printing)
+  function datesBetween(c, from, to) { const out = []; for (let d = toWeekStart(c, from); d <= to || out.length % 7; d = addDays(d, 1)) out.push(d); return out; }
   const shiftOf = (c, code) => c.shifts.find(s => s.code === code);
   // How many people a shift needs on a day (the day's own number wins)
   function need(c, d, code) {
@@ -68,7 +86,7 @@
     const s = shiftOf(c, code); return s ? Number(s.need) || 0 : 0; // (shifts is a 3-item list)
   }
   const at = (c, g, d, pid) => ((g[d] || {})[pid]) || 'off';
-  const locked = (c, d, pid) => !!((c.lock[d] || {})[pid]) || at(c, c.grid, d, pid) === 'PTO';
+  const locked = (c, d, pid) => !!((c.lock[d] || {})[pid]) || AWAY(at(c, c.grid, d, pid));
   const lvl = (p, code) => code === 'off' ? 2 : Number((p.can || {})[code]) || 0; // 2 first choice, 1 if needed, 0 never
   const daysFor = (c, p) => Number(p.days) || Number(c.week.days) || 5;
   const isOffDay = (p, d) => (p.off || []).includes(weekday(d));
@@ -104,7 +122,7 @@
         if (!l && !mine) add(W.never, d, 'never', () => p.name + ' doesn’t work ' + (v === 'F' ? 'Flex' : shiftOf(c, v).name) + ' (' + label(d) + ')');
         else if (l === 1 && v !== 'F') s += W.second;
       }
-      if (wk && v !== 'PTO' && offs.length && offs.includes(weekday(d)) && !((lk[d] || {})[id] && !p.keepOff)) add(p.keepOff ? W.keepOff : W.offPref, d, 'offday', () => p.name + ' works on a usual day off (' + label(d) + ')');
+      if (wk && !AWAY(v) && offs.length && offs.includes(weekday(d)) && !((lk[d] || {})[id] && !p.keepOff)) add(p.keepOff ? W.keepOff : W.offPref, d, 'offday', () => p.name + ' works on a usual day off (' + label(d) + ')');
       if (nx) {
         if (v === 'N' && nx === 'D') add(R(c, 'rest'), d, 'rest', () => p.name + ': Night ' + label(d) + ' → Day the next morning');
         else if (v === 'E' && nx === 'D') add(R(c, 'rest'), d, 'rest', () => p.name + ': Evening ' + label(d) + ' → Day the next morning');
@@ -174,7 +192,7 @@
   }
 
   /* ---- Paste from Excel: the by-shift layout (dates across, Day / Evening / Night / Flex / Off / PTO down) ---- */
-  const ROWS = [[/^day/i, 'D'], [/^even/i, 'E'], [/^night/i, 'N'], [/^(flex|float)/i, 'F'], [/^off/i, 'off'], [/^pto|^leave|^vacation/i, 'PTO']];
+  const ROWS = [[/^day/i, 'D'], [/^even/i, 'E'], [/^night/i, 'N'], [/^(flex|float)/i, 'F'], [/^off/i, 'off'], [/^pto|^comp/i, 'PTO'], [/^vac|^leave|^time off/i, 'VAC']];
   function parseDate(s, year) {
     let m = /(\d{1,2})[\s-]+([A-Za-z]{3})/.exec(s) || null, day, mon;
     if (m) { day = +m[1]; mon = MON.findIndex(x => x.toLowerCase() === m[2].toLowerCase()); }
@@ -218,13 +236,13 @@
       rows.push([''].concat(wk.map(label)));
       rows.push([''].concat(wk.map(d => (c.days[d] || {}).label || '')));
       c.shifts.forEach(s => rows.push([s.name + (s.time ? ' ' + s.time : '')].concat(wk.map(d => need(c, d, s.code) || nm(d, s.code) ? nm(d, s.code) : '—'))));
-      [['Flex', 'F'], ['Off', 'off'], ['PTO', 'PTO']].forEach(([n, code]) => rows.push([n].concat(wk.map(d => nm(d, code)))));
+      [['Flex', 'F'], ['Off', 'off'], ['Comp day', 'PTO'], ['Vacation', 'VAC']].forEach(([n, code]) => rows.push([n].concat(wk.map(d => nm(d, code)))));
       if (wk.some(d => (c.days[d] || {}).note)) rows.push(['Notes'].concat(wk.map(d => (c.days[d] || {}).note || '')));
       rows.push([]);
     }
     return rows.map(r => r.join('\t')).join('\n');
   }
 
-  const api = { RULES, CODES, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  const api = { RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
 })(typeof window !== 'undefined' ? window : globalThis);
