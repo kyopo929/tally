@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -29,6 +29,8 @@
   const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
   const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
+  const VAC_ON = feat('vacation'); // Vacation (staff start dates and unused days) under More → Work: original site only (api/_cfg.js)
+  const isVac = t => !!t && t.type === 'vacp';
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
   const BUILT = '/*BUILT*/';
@@ -92,6 +94,7 @@
     redo: '<svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
     print: '<svg viewBox="0 0 24 24"><path d="M7 9V3.5h10V9M7 17.5H5a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6.5" rx="1"/></svg>',
     shifts: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7 13.5h4M7 16.5h2.5M14 13.5h3M14 16.5h3"/></svg>',
+    beach: '<svg viewBox="0 0 24 24"><path d="M3.5 11a8.5 8.5 0 0117 0z"/><path d="M12 2.5V11M12 11l-4 10M7 21h10"/></svg>',
     shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6l7-3z"/><path d="M12 9v6M9 12h6"/></svg>',
     trend: '<svg viewBox="0 0 24 24"><path d="M4 17l5-5 4 4 7-8"/><path d="M15 8h5v5"/></svg>',
     wallet: '<svg viewBox="0 0 24 24"><path d="M4 7.5A2.5 2.5 0 016.5 5H18v3"/><rect x="4" y="7.5" width="16" height="12" rx="2.5"/><path d="M16 13.5h.01"/></svg>',
@@ -614,8 +617,8 @@
     };
     if ($('#olOff')) $('#olOff').onclick = () => { olData = null; outlookSave(); closeSheet(); renderMain(); toast('Outlook meetings are no longer shown'); };
   }
-  const events = () => S.tasks.filter(t => isEvent(t) && taskInScope(t)).concat(holidayEvents(), outlookEvents());
-  const extHidden = (t, hide) => !!(t.holiday && (t.outlook ? hide.outlook : hide.hol)); // holidays and Outlook meetings can each be hidden from the legend
+  const events = () => S.tasks.filter(t => isEvent(t) && taskInScope(t)).concat(holidayEvents(), outlookEvents(), vacEvents());
+  const extHidden = (t, hide) => !!(t.holiday && (t.outlook ? hide.outlook : t.vac ? hide.vac : hide.hol)); // holidays, Outlook meetings and staff vacations can each be hidden from the legend
   // Dates (YYYY-MM-DD) on which an event happens between a and b, following its repeat.
   // One date of a repeating event canceled: t.off = { 'YYYY-MM-DD': true }. The date stays on the calendar, crossed out, with no reminder.
   const evOff = (t, iso) => !!(t && t.off && iso && t.off[iso]);
@@ -663,13 +666,14 @@
   }
   // ---- event colors: yearly = red, multi-day = purple, other events = blue (each can be overridden)
   const EVCOLORS = { red: '#d1453b', orange: '#d97706', amber: '#c99000', green: '#2f8f5b', teal: '#0f8b8d', blue: '#2f6fd6', purple: '#7c4dcc', pink: '#c2417f', gray: '#64748b' };
-  const TYPE_DEFAULTS = { yearly: 'red', event: 'blue', multi: 'purple', hol: 'green', note: 'amber', outlook: 'gray' };
-  const TYPE_LABELS = { yearly: 'Yearly (birthdays)', event: 'Events', multi: 'Multi-day', hol: 'Holidays', note: 'Day notes', outlook: 'Outlook meetings' };
+  const TYPE_DEFAULTS = { yearly: 'red', event: 'blue', multi: 'purple', hol: 'green', note: 'amber', outlook: 'gray', vac: 'teal' };
+  const TYPE_LABELS = { yearly: 'Yearly (birthdays)', event: 'Events', multi: 'Multi-day', hol: 'Holidays', note: 'Day notes', outlook: 'Outlook meetings', vac: 'Staff vacation' };
   const tc = k => EVCOLORS[(S.settings.typeColors || {})[k]] || EVCOLORS[TYPE_DEFAULTS[k]];
   function applyTypeColors() { const st = document.documentElement.style; st.setProperty('--note-c', tc('note')); st.setProperty('--hol-c', tc('hol')); }
   const spanLen = t => (t.end && t.due && t.end > t.due) ? D.diffDays(D.fromISO(t.end), D.fromISO(t.due)) : 0;
   function eventColor(t) {
     if (t.outlook) return tc('outlook');
+    if (t.vac) return tc('vac');
     if (t.holiday) return tc('hol');
     if (t.color && EVCOLORS[t.color]) return EVCOLORS[t.color];
     if (t.recur && t.recur.freq === 'year') return tc('yearly');
@@ -876,7 +880,7 @@
 
   /* ---------- views ---------- */
   // Pages under More search only themselves; everywhere else the search box searches all of Tally
-  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'shifts', 'invest', 'wish', 'steam', 'korean'];
+  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'shifts', 'vacation', 'invest', 'wish', 'steam', 'korean'];
   const gSearch = () => !!ui.search && !MOD_VIEWS.includes(ui.view);
   const modQ = v => ui.search && ui.view === v ? ui.search.toLowerCase() : '';
   const VIEWS = {
@@ -892,6 +896,7 @@
     texts: { title: 'Texts', icon: I.chat, cls: 'ico-texts' },
     insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
     shifts: { title: 'Shifts', icon: I.shifts, cls: 'ico-sh' },
+    vacation: { title: 'Vacation', icon: I.beach, cls: 'ico-vac' },
     invest: { title: 'Investments', icon: I.trend, cls: 'ico-iv' },
     wish: { title: 'Wishlist', icon: I.tag, cls: 'ico-wi' },
     steam: { title: 'Steam', icon: I.pad, cls: 'ico-st' },
@@ -1238,20 +1243,20 @@
   }
   const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
   // More, in your groups (Settings → More groups…, or drag a page between groups). Kept in the synced 'appcfg' item.
-  const MORE_DEF = [['Work', ['payments', 'insure', 'shifts']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
+  const MORE_DEF = [['Work', ['payments', 'insure', 'shifts', 'vacation']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
   function moreGroups() {
     const g = ((appCfgItem() || {}).cfg || {}).moreGroups;
     const gs = (Array.isArray(g) && g.length ? g : MORE_DEF).map(([n, vs]) => [String(n || 'Group'), (vs || []).filter(v => MOD_VIEWS.includes(v))]);
     const seen = new Set(); gs.forEach(x => { x[1] = x[1].filter(v => !seen.has(v) && seen.add(v)); });
-    // Pages added later go next to their neighbor: Steam after the Wishlist, Shifts after Insurance
-    const NEAR = { steam: 'wish', shifts: 'insure' };
+    // Pages added later go next to their neighbor: Steam after the Wishlist, Shifts after Insurance, Vacation after Shifts
+    const NEAR = { steam: 'wish', shifts: 'insure', vacation: 'shifts' };
     MOD_VIEWS.forEach(v => { if (seen.has(v)) return; const nb = NEAR[v], near = nb && gs.find(x => x[1].includes(nb)); if (near) near[1].splice(near[1].indexOf(nb) + 1, 0, v); else gs[gs.length - 1][1].push(v); });
     return gs;
   }
   // Settings → More groups: rename, add, remove and order groups, and move pages between them
   function openMoreGroups() {
     const el = $('#sheet'); let gs = moreGroups();
-    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
+    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
     const draw = () => {
       el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="sheet-head"><h2 id="mgTitle">More groups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body mg">' +
         '<p class="hint" style="margin-top:0">Name your groups and put pages where you want them. You can also drag pages between groups in the sidebar.</p>' +
@@ -1301,7 +1306,7 @@
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Pages under More, in groups; any of them can be pinned up here with the core pages
-    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
     const pinned = morePinned().filter(v => avail.includes(v));
     pinned.forEach(v => h += navBtn(v, 'on'));
     const more = avail.filter(v => !pinned.includes(v));
@@ -1342,13 +1347,14 @@
     if (occ && L) meta.push('<span>' + I.cal + esc(D.dueLabel(t.due)) + ' \u2192 ' + esc(D.dueLabel(t.end)) + ' (' + (L + 1) + ' days)</span>');
     else if (occ) meta.push('<span class="' + (occ === todayISO() ? 'today' : '') + '">' + I.cal + esc(D.dueLabel(occ)) + (t.time ? ' ' + D.fmtTime(t.time) : '') + '</span>');
     if (t.outlook) meta.push('<span>' + (t.until ? 'until ' + esc(D.fmtTime(t.until.slice(0, 5))) + esc(t.until.slice(5)) + ' \u00b7 ' : '') + 'Outlook' + (t.free ? ' \u00b7 free' : '') + '</span>' + (t.loc ? '<span>' + esc(t.loc) + '</span>' : ''));
+    else if (t.vac) meta.push('<span>Staff vacation \u00b7 ' + VA.fmtDays(t.vdays) + ' day' + (t.vdays === 1 ? '' : 's') + (t.notes ? ' \u00b7 ' + esc(t.notes) : '') + '</span>');
     else if (t.holiday) meta.push('<span>' + HOL_COUNTRIES[t.country || 'ae'] + ' public holiday' + (t.expected ? ' \u00b7 expected, may shift with the moon sighting' : '') + '</span>');
     if (t.recur) meta.push('<span>' + I.repeat + esc(D.recurText(t.recur)) + '</span>');
     if (t.reminder) meta.push('<span>' + I.bell + esc(D.reminderLabel(t.reminder)) + '</span>');
     if (t.notes) meta.push('<span>' + I.note + 'Note</span>');
     if (evOff(t, occ)) meta.unshift('<span class="evoff-tag">Canceled</span>');
     const mdBtn = inMyDayView() && occ === todayISO();
-    if (t.holiday) return '<div class="task event holiday"><span class="evicon" style="color:' + eventColor(t) + '">' + I.star + '</span><div class="tbody" data-dayopen="' + (opts.occ || t.due) + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta">' + meta.join('') + '</div></div>' + (mdBtn ? hideBtn(t, 'data-mdtog="' + esc(hidKey(t)) + '" data-mdon') : '') + '</div>';
+    if (t.holiday) return '<div class="task event holiday"><span class="evicon" style="color:' + eventColor(t) + '">' + (t.vac ? I.beach : I.star) + '</span><div class="tbody" ' + (t.vac ? 'data-vacopen="' + esc(t.vacId) + '"' : 'data-dayopen="' + (opts.occ || t.due) + '"') + ' role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta">' + meta.join('') + '</div></div>' + (mdBtn ? hideBtn(t, 'data-mdtog="' + esc(hidKey(t)) + '" data-mdon') : '') + '</div>';
     return '<div class="task event' + (ui.selected === t.id ? ' sel' : '') + (evOff(t, occ) ? ' evoff' : '') + '" data-id="' + t.id + '"' + (occ ? ' data-occ="' + occ + '"' : '') + ' draggable="false">' +
       '<span class="evicon" title="Event" style="color:' + eventColor(t) + '">' + I.star + '</span>' +
       '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + (ageLabel(t, occ) ? ' <span class="age">' + esc(ageLabel(t, occ)) + '</span>' : '') + '</div><div class="tmeta">' + meta.join('') + '</div></div>' +
@@ -1530,6 +1536,9 @@
     } else if (v === 'shifts') {
       if (!SH_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderShifts());
+    } else if (v === 'vacation') {
+      if (!VAC_ON) { ui.view = 'myday'; return renderMain(); }
+      ({ title, sub, html, actions } = renderVacation());
     } else if (v === 'invest') {
       if (!IV_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderInvest());
@@ -1607,7 +1616,7 @@
     document.body.classList.toggle('onpay', v === 'payments' && !gSearch());
     document.body.classList.toggle('ononi', (v === 'wish' || v === 'steam') && !gSearch());
     const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || SH_ON && v === 'shifts' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
@@ -1647,7 +1656,7 @@
     let h = '<div class="cal-bar"><button type="button" class="cal-title" data-menu="jump:" title="Jump to a month">' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m] + ' ' + y + I.chev + '</button>' +
       '<button type="button" class="iconbtn" data-cal="-1" aria-label="Previous month">' + I.left + '</button><button type="button" class="chipbtn" data-cal="0">Today</button><button type="button" class="iconbtn" data-cal="1" aria-label="Next month">' + I.right + '</button>' +
       '<span class="cal-legend"><span class="lgs"><i style="background:' + tc('yearly') + '"></i>Yearly</span><span class="lgs"><i style="background:' + tc('event') + '"></i>Event</span>' +
-      lg('multi', tc('multi'), 'Multi-day') + lg('note', '', 'Day note', 'lg-note') + (Object.values(holSettings()).some(Boolean) ? lg('hol', tc('hol'), 'Holiday') : '') + (olOn() ? lg('outlook', tc('outlook'), 'Outlook') : '') + '<span class="lgs"><i class="lt"></i>Task</span></span></div>' +
+      lg('multi', tc('multi'), 'Multi-day') + lg('note', '', 'Day note', 'lg-note') + (Object.values(holSettings()).some(Boolean) ? lg('hol', tc('hol'), 'Holiday') : '') + (olOn() ? lg('outlook', tc('outlook'), 'Outlook') : '') + (VAC_ON && vacItems().some(v => (v.leaves || []).length) ? lg('vac', tc('vac'), 'Vacation') : '') + '<span class="lgs"><i class="lt"></i>Task</span></span></div>' +
       '<div class="calwrap"><div class="cal-head">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<div class="cal-dow">' + D.WD_LONG[(WS + i) % 7].slice(0, 3) + '</div>').join('') + '</div><div class="cal-weeks">';
     for (let w = 0; w < WEEKS; w++) {
       const ws = D.addDays(start, 7 * w), wsISO = D.toISO(ws), weISO = D.toISO(D.addDays(ws, 6));
@@ -2176,7 +2185,7 @@
         [['system', IS_ANDROID ? 'Match phone' : 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => '<button type="button" data-mode="' + k + '" aria-pressed="' + (mode === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Public holidays (updated automatically)</div>' + Object.entries(HOL_COUNTRIES).map(([c, n]) => '<button type="button" data-holc="' + c + '">' + I.cal + n + ': ' + (holSettings()[c] ? '<b>shown</b>' : 'hidden (click to show)') + '</button>').join('') +
-        '<div class="mlabel">Calendar colors</div><div class="typecolors">' + Object.keys(TYPE_DEFAULTS).filter(k => k !== 'outlook' || olOn()).map(k => '<div class="tcrow"><span>' + TYPE_LABELS[k] + '</span><span class="tcsw">' + Object.entries(EVCOLORS).map(([cn, cv]) => '<button type="button" class="tcdot' + (tc(k) === cv ? ' on' : '') + '" data-tcolor="' + k + ':' + cn + '" style="background:' + cv + '" aria-label="' + TYPE_LABELS[k] + ' ' + cn + '" title="' + cn + '"></button>').join('') + '</span></div>').join('') + '</div>' +
+        '<div class="mlabel">Calendar colors</div><div class="typecolors">' + Object.keys(TYPE_DEFAULTS).filter(k => (k !== 'outlook' || olOn()) && (k !== 'vac' || VAC_ON)).map(k => '<div class="tcrow"><span>' + TYPE_LABELS[k] + '</span><span class="tcsw">' + Object.entries(EVCOLORS).map(([cn, cv]) => '<button type="button" class="tcdot' + (tc(k) === cv ? ' on' : '') + '" data-tcolor="' + k + ':' + cn + '" style="background:' + cv + '" aria-label="' + TYPE_LABELS[k] + ' ' + cn + '" title="' + cn + '"></button>').join('') + '</span></div>').join('') + '</div>' +
         (QUIET && !NATIVE_LN ? '' : NATIVE_LN ? '<div class="mlabel">Reminders</div><button type="button" data-mact="phonenotif">' + I.bell + esc(phoneNotifStatus()) + '</button>' + (lnState.perm === 'granted' && (!QUIET || phoneNotifOn()) ? (lnState.exact === 'denied' ? '<button type="button" data-mact="exactalarm">' + I.bell + 'They may come a few minutes late: allow exact times\u2026</button>' : '') + '<button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button><button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' : '') : '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>') +
@@ -9837,6 +9846,218 @@
     $('#content').addEventListener('keydown', e => { if (ui.view === 'insure' && e.key === 'Enter' && e.target.closest('.ins-addrow')) { e.preventDefault(); insAdd(); } });
   }
 
+  /* ---------- Vacation (More → Work → Vacation; original site only, api/_cfg.js features 'vacation') ----------
+     One item per person, type:'vacp' (see src/vacation.js): start date, the balance carried from the old Excel sheet, its rows
+     (read-only), and vacations since. 22 days a year are added monthly on the anniversary day; a vacation is Mon–Fri days
+     (5 a week) unless typed in. Vacations show on the Calendar, and in Shifts for people on the roster (vacSync). */
+  const VA = window.TallyVacation;
+  const vacItems = () => S.tasks.filter(isVac);
+  const vacLive = () => vacItems().filter(t => !t.left);
+  const vacD = iso => iso ? D.fromISO(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const vacRange = l => l.to && l.to !== l.from ? shortRange(l.from, l.to) + (l.from.slice(0, 4) === l.to.slice(0, 4) ? ', ' + l.from.slice(0, 4) : '') : vacD(l.from);
+  const vacN = n => VA.fmtDays(n) + ' day' + (Math.abs(Number(n) - 1) < 0.005 ? '' : 's');
+  const vacSorted = xs => xs.slice().sort((a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }));
+  const vacTouch = v => { v.leaves = (v.leaves || []).slice(); v.updatedAt = Date.now(); };
+  // Vacations on the Calendar (and in My Day's events): not saved events, read-only; click one to open that person
+  function vacEvents() {
+    if (!VAC_ON) return [];
+    const out = [];
+    vacItems().forEach(v => (v.leaves || []).forEach(l => { if (VA.isISO(l.from)) out.push({ id: 'vac:' + l.id, type: 'event', holiday: true, vac: true, vacId: v.id, title: v.title + ' · vacation', due: l.from, end: l.to && l.to > l.from ? l.to : undefined, vdays: VA.leaveDays(l), steps: [], notes: l.note || '' }); }));
+    return out;
+  }
+  // Keep Shifts in step. A person is matched to the roster by first name (or picked by hand: shiftId, '' = not on it).
+  // Their vacations in Vacation are their Time off in Shifts (tagged vid, read-only there). A time off added in Shifts after the
+  // old sheet's last row becomes a vacation here; earlier ones in Shifts are left alone (the sheet already counted them).
+  function vacSync() {
+    if (!VAC_ON || !SH_ON) return false;
+    const it = shItem(); if (!it || !it.cfg) return false;
+    const c = JSON.parse(JSON.stringify(it.cfg)), P = c.people || [], first = s => String(s || '').trim().split(/\s+/)[0].toLowerCase();
+    let ch = false, vch = false;
+    vacItems().forEach(v => {
+      if (v.shiftId === '' ) return;
+      if (v.shiftId && P.some(p => p.id === v.shiftId)) return;
+      const m = P.filter(p => first(p.name) && first(p.name) === first(v.title)), nid = m.length === 1 ? m[0].id : undefined;
+      if (v.shiftId !== nid) { if (nid) v.shiftId = nid; else delete v.shiftId; v.updatedAt = Date.now(); vch = true; }
+    });
+    P.forEach(p => {
+      const v = vacItems().find(x => x.shiftId === p.id && !x.left), away = p.away || [];
+      let next;
+      if (!v) next = away.filter(a => !a.vid);
+      else {
+        const cut = (v.open && v.open.d) || '';
+        away.forEach(a => { if (!a.vid && a.from && a.from > cut) { const l = { id: uid(), from: a.from, to: a.to && a.to >= a.from ? a.to : a.from, note: a.note || '' }; vacTouch(v); v.leaves.push(l); a.vid = l.id; vch = true; } });
+        next = away.filter(a => !a.vid).concat((v.leaves || []).filter(l => VA.isISO(l.from)).map(l => ({ from: l.from, to: l.to || l.from, note: l.note || 'Vacation', vid: l.id })));
+      }
+      if (JSON.stringify(next) !== JSON.stringify(away)) { p.away = next; ch = true; }
+    });
+    if (ch) { it.cfg = c; it.updatedAt = Date.now(); }
+    return ch || vch;
+  }
+  function vacRow(v, T) {
+    const bal = VA.balanceOn(v, T), bk = VA.booked(v, T), st = VA.stale(v, T);
+    const now = (v.leaves || []).find(l => l.from <= T && (l.to || l.from) >= T);
+    const bits = [v.hired ? 'Started ' + vacD(v.hired) + ' · ' + VA.service(v.hired, v.left || T) : 'No start date'];
+    if (v.left) bits.unshift('Left ' + vacD(v.left));
+    if (now) bits.push('On vacation until ' + vacD(now.to || now.from));
+    if (bk && !now) bits.push(vacN(bk) + ' booked');
+    if (st) bits.push('Sheet stopped ' + vacD(v.open.d));
+    return '<button type="button" class="sp-row vac-row' + (st ? ' vac-stale' : '') + '" data-vacedit="' + esc(v.id) + '"><span class="sp-what"><b>' + esc(v.title) + (v.shiftId ? ' <span class="vac-tag">Shifts</span>' : '') + '</b><small>' + esc(bits.join(' · ')) + '</small></span>' +
+      '<span class="sp-amt">' + esc(VA.fmtDays(bal)) + '<small>' + (v.left ? 'days at the end' : 'days unused') + '</small></span></button>';
+  }
+  function renderVacation() {
+    if (vacSync()) save();
+    const T = todayISO(), q = modQ('vacation'), m = v => !q || [v.title, v.note].concat((v.leaves || []).map(l => l.note)).join(' ').toLowerCase().includes(q);
+    const live = vacSorted(vacLive().filter(m)), gone = vacItems().filter(v => v.left && m(v)).sort((a, b) => b.left.localeCompare(a.left));
+    const total = live.reduce((a, v) => a + VA.balanceOn(v, T), 0), bk = live.reduce((a, v) => a + VA.booked(v, T), 0);
+    const all = [];
+    vacLive().forEach(v => (v.leaves || []).forEach(l => all.push({ v, l })));
+    const away = all.filter(x => x.l.from <= T && (x.l.to || x.l.from) >= T), soon = all.filter(x => x.l.from > T && x.l.from <= D.toISO(D.addDays(new Date(), 60))).sort((a, b) => a.l.from.localeCompare(b.l.from));
+    const stale = live.filter(v => VA.stale(v, T));
+    let h = '<div class="sp-top"><span class="hint">22 days a year, added each month on their start-date day. Vacation counts Mon–Fri.</span><span class="sp-topbtns">' +
+      '<button type="button" class="chipbtn" data-vacimport="1">Import file</button> <button type="button" class="chipbtn" data-vaccopy="1">' + I.copy + 'Copy for Excel</button> <button type="button" class="chipbtn solid" data-vacadd="1">' + I.plus + 'Add a person</button></span></div>' +
+      '<input type="file" id="vacFile" accept=".json,application/json" hidden>';
+    if (vacItems().length) h += '<div class="pcards sp-pcards vac-4">' +
+      '<div class="pcard"><small>People</small><b>' + live.length + '</b><em>' + (gone.length ? gone.length + ' left' : '&nbsp;') + '</em></div>' +
+      '<div class="pcard"><small>Unused days, everyone</small><b>' + esc(VA.fmtDays(total)) + '</b><em>today</em></div>' +
+      '<div class="pcard"><small>Away today</small><b>' + away.length + '</b><em>' + (esc(away.map(x => x.v.title).join(', ')) || '&nbsp;') + '</em></div>' +
+      '<div class="pcard"><small>Booked ahead</small><b>' + esc(VA.fmtDays(bk)) + '</b><em>days not taken yet</em></div></div>';
+    const lrow = x => '<button type="button" class="sp-row" data-vacedit="' + esc(x.v.id) + '"><span class="sp-what"><b>' + esc(x.v.title) + '</b><small>' + esc(vacRange(x.l)) + (x.l.note ? ' · ' + esc(x.l.note) : '') + '</small></span><span class="sp-amt">' + esc(VA.fmtDays(VA.leaveDays(x.l))) + '<small>days</small></span></button>';
+    if (away.length || soon.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Away now and in the next 60 days</span></div>' + away.concat(soon).map(lrow).join('') + '</div>';
+    if (stale.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Not kept up in the old sheet (' + stale.length + ')</span></div><p class="hint vac-pad">Their days kept adding up since the sheet’s last row, but any vacation they took since isn’t in. Open one to add it, then <b>Mark as checked</b>.</p>' + stale.map(v => vacRow(v, T)).join('') + '</div>';
+    if (live.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Everyone (' + live.length + ')</span><span>' + esc(VA.fmtDays(total)) + ' days</span></div>' + live.map(v => vacRow(v, T)).join('') + '</div>';
+    if (gone.length) { const shown = ui.showDone.vacgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="vacgone" aria-expanded="' + shown + '">' + I.chev + 'Left <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(v => vacRow(v, T)).join('') : '') + '</div>'; }
+    if (!vacItems().length) h += empty('No one here yet', 'Import the file made from your vacation workbook, or add people one at a time with their start date.');
+    return { title: 'Vacation', sub: 'Start dates and unused days', actions: '', html: h };
+  }
+  function openVacAdd() {
+    const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="vaTitle"><div class="sheet-head"><h2 id="vaTitle">Add a person</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<div class="field"><label for="vaName">Name</label><input class="ctl" id="vaName" autocomplete="off"></div>' +
+      '<div class="field"><label for="vaHired">Start date</label><input class="ctl" id="vaHired" type="date"></div>' +
+      '<div class="field"><label for="vaBal">Unused days they already have</label><input class="ctl" id="vaBal" type="number" step="0.01" value="0"><small class="hint">On the start date for someone new (0), or what they have on the date below.</small></div>' +
+      '<div class="field"><label for="vaOn">…as of</label><input class="ctl" id="vaOn" type="date"><small class="hint">Leave empty to use the start date.</small></div>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="vaSave">Add</button></div></div></div>';
+    el.hidden = false; setTimeout(() => $('#vaName').focus(), 30);
+    $('#vaSave').onclick = () => {
+      const name = $('#vaName').value.trim(), hired = $('#vaHired').value, on = $('#vaOn').value || hired;
+      if (!name) { $('#vaName').focus(); toast('Enter a name'); return; }
+      if (!hired) { $('#vaHired').focus(); toast('Pick their start date'); return; }
+      snapshot(); const v = newTask({ type: 'vacp', title: name, hired, rate: 22, open: { d: on, bal: Number($('#vaBal').value) || 0 }, hist: [], leaves: [] });
+      vacSync(); closeSheet(); save(); render(); toast('Added ' + name, true); openVacPerson(v.id);
+    };
+  }
+  function openVacPerson(id, editLeave) {
+    const v = taskById(id); if (!v || !isVac(v)) return;
+    const el = $('#sheet'), T = todayISO(), sh = SH_ON ? shCfg() : null;
+    const L = VA.ledger(v, T > (v.open && v.open.d || '') ? T : (v.open && v.open.d) || T), bal = VA.balanceOn(v, T), bk = VA.booked(v, T);
+    const leaves = (v.leaves || []).slice().sort((a, b) => b.from.localeCompare(a.from)), ed = editLeave ? leaves.find(l => l.id === editLeave) : null;
+    const hist = v.hist || [], showHist = !!ui.vacHist;
+    const histCell = x => typeof x === 'number' ? esc(VA.fmtDays(x)) : esc(x);
+    el.innerHTML = '<div class="sheet vac-sheet" role="dialog" aria-modal="true" aria-labelledby="vpTitle"><div class="sheet-head"><h2 id="vpTitle">' + esc(v.title) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<div class="pcards vac-cards"><div class="pcard"><small>Unused today</small><b>' + esc(VA.fmtDays(bal)) + '</b><em>' + (bk ? vacN(bk) + ' booked after today' : 'days') + '</em></div>' +
+      '<div class="pcard"><small>Started</small><b class="vac-sm">' + esc(vacD(v.hired) || '—') + '</b><em>' + esc(v.hired ? VA.service(v.hired, v.left || T) : '') + '</em></div>' +
+      '<div class="pcard"><small>Unused on</small><input class="ctl" type="date" id="vpOn" value="' + esc(v.left || T) + '" aria-label="Date"><em id="vpOnVal"></em></div></div>' +
+      (VA.stale(v, T) ? '<p class="vac-warn">The old sheet stopped on ' + esc(vacD(v.open.d)) + '. Days kept adding up since then, but any vacation ' + esc(v.title) + ' took isn’t in yet. Add it below, then <button type="button" class="linkbtn" id="vpChecked">Mark as checked</button>.</p>' : '') +
+      '<h3 class="vac-h3">' + (ed ? 'Change this vacation' : 'Add a vacation') + '</h3>' +
+      '<div class="vac-addrow"><label>From<input class="ctl" type="date" id="vlFrom" value="' + esc(ed ? ed.from : '') + '"></label><label>To<input class="ctl" type="date" id="vlTo" value="' + esc(ed ? ed.to || ed.from : '') + '"></label>' +
+      '<label>Days<input class="ctl vac-days" type="number" step="0.5" min="0" id="vlDays" value="' + esc(ed && ed.days !== undefined && ed.days !== '' ? ed.days : '') + '" placeholder="' + esc(ed ? VA.workdays(ed.from, ed.to) : '') + '"></label>' +
+      '<label class="vac-note">Note<input class="ctl" id="vlNote" value="' + esc(ed ? ed.note || '' : '') + '" placeholder="Emergency, Korea…"></label>' +
+      '<button type="button" class="chipbtn solid" id="vlSave">' + (ed ? 'Save' : I.plus + 'Add') + '</button>' + (ed ? '<button type="button" class="chipbtn" id="vlCancel">Cancel</button><button type="button" class="chipbtn danger" id="vlDel">Remove</button>' : '') + '</div>' +
+      '<p class="hint" id="vlHint">Days are counted Mon–Fri; type a number to use that instead.</p>' +
+      '<h3 class="vac-h3">Since the old sheet</h3><div class="vac-tblwrap"><table class="vac-tbl"><thead><tr><th>Date</th><th>What</th><th class="num">Days</th><th class="num">Unused</th></tr></thead><tbody>' +
+      leaves.filter(l => l.from > T).map(l => '<tr class="vac-booked" data-vacleave="' + esc(l.id) + '" title="Click to change"><td>' + esc(vacD(l.from)) + '</td><td>Booked: ' + esc(vacRange(l)) + (l.note ? ' · ' + esc(l.note) : '') + '</td><td class="num">−' + esc(VA.fmtDays(VA.leaveDays(l))) + '</td><td class="num"></td></tr>').join('') +
+      L.slice().reverse().map(r => {
+        const what = r.kind === 'open' ? (hist.length ? 'Carried from the old sheet' : 'Starting balance') : r.kind === 'earn' ? 'Earned (' + (Number(v.rate) || 22) + ' a year)' : 'Vacation ' + vacRange(r.leave) + (r.leave.note ? ' · ' + r.leave.note : '');
+        return '<tr class="vac-' + r.kind + '"' + (r.leave ? ' data-vacleave="' + esc(r.leave.id) + '" title="Click to change"' : '') + '><td>' + esc(vacD(r.d)) + '</td><td>' + esc(what) + '</td><td class="num">' + (r.kind === 'open' ? '' : (r.days > 0 ? '+' : '−') + esc(VA.fmtDays(Math.abs(r.days)))) + '</td><td class="num"><b>' + esc(VA.fmtDays(r.bal)) + '</b></td></tr>';
+      }).join('') +
+      '</tbody></table></div>' +
+      (hist.length ? '<button type="button" class="linkbtn vac-histbtn" id="vpHist" aria-expanded="' + showHist + '">' + I.chev + (showHist ? 'Hide' : 'Show') + ' the old sheet (' + hist.length + ' rows)</button>' +
+        (showHist ? '<div class="vac-tblwrap"><table class="vac-tbl vac-old"><thead><tr><th>Date</th><th class="num">Earned</th><th>Vacation dates</th><th class="num">Used</th><th class="num">Unused</th><th>Notes</th></tr></thead><tbody>' +
+          hist.slice().reverse().map(r => '<tr' + (r[1] === '' && r[0] === '' ? ' class="vac-conv"' : '') + '><td>' + esc(r[0] ? vacD(r[0]) : '') + '</td><td class="num">' + histCell(r[1]) + '</td><td>' + histCell(r[2]) + '</td><td class="num">' + histCell(r[3]) + '</td><td class="num">' + histCell(r[4]) + '</td><td>' + histCell(r[5]) + '</td></tr>').join('') + '</tbody></table></div>' : '') : '') +
+      '<h3 class="vac-h3">Details</h3>' +
+      '<div class="field"><label for="vpName">Name</label><input class="ctl" id="vpName" value="' + esc(v.title) + '"></div>' +
+      '<div class="field"><label for="vpHired">Start date</label><input class="ctl" id="vpHired" type="date" value="' + esc(v.hired || '') + '"></div>' +
+      '<div class="field"><label for="vpRate">Vacation days a year</label><input class="ctl" id="vpRate" type="number" min="0" max="60" step="0.5" value="' + esc(v.rate || 22) + '"></div>' +
+      (sh ? '<div class="field"><label for="vpShift">On the shift roster as</label><select class="ctl" id="vpShift"><option value="">Not on the roster</option>' + sh.people.map(p => '<option value="' + esc(p.id) + '"' + (v.shiftId === p.id ? ' selected' : '') + '>' + esc(p.name || '?') + '</option>').join('') + '</select><small class="hint">Their vacations show as Vacation in Shifts.</small></div>' : '') +
+      '<div class="field"><label for="vpNote">Note</label><input class="ctl" id="vpNote" value="' + esc(v.note || '') + '"></div>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="vpSave">Save</button>' +
+      (v.left ? '<button type="button" class="chipbtn" id="vpBack">Put back</button><button type="button" class="chipbtn danger" id="vpDel">Delete for good</button>'
+        : '<button type="button" class="chipbtn danger" id="vpLeft" title="Keeps them under Left with their unused days on their last day">They’ve left…</button>') + '</div>' +
+      '</div></div>';
+    el.hidden = false;
+    const onVal = () => { const d = $('#vpOn').value; $('#vpOnVal').textContent = VA.isISO(d) ? VA.fmtDays(VA.balanceOn(v, d)) + ' days' + (d > T ? ' (counts booked vacation)' : '') : ''; };
+    onVal(); $('#vpOn').oninput = onVal;
+    const days = () => { const f = $('#vlFrom').value, t = $('#vlTo').value; $('#vlDays').placeholder = f ? VA.workdays(f, t || f) : ''; $('#vlHint').textContent = f ? VA.workdays(f, t || f) + ' days Mon–Fri' + (VA.workdays(f, t || f) ? '' : ' (pick the dates)') + '; type a number to use that instead.' : 'Days are counted Mon–Fri; type a number to use that instead.'; };
+    $('#vlFrom').oninput = () => { if (!$('#vlTo').value || $('#vlTo').value < $('#vlFrom').value) $('#vlTo').value = $('#vlFrom').value; days(); }; $('#vlTo').oninput = days;
+    const after = msg => { vacSync(); save(); render(); toast(msg, true); };
+    $('#vlSave').onclick = () => {
+      const from = $('#vlFrom').value, to = $('#vlTo').value || from, dv = $('#vlDays').value.trim();
+      if (!from) { $('#vlFrom').focus(); toast('Pick the first day'); return; }
+      if (to < from) { $('#vlTo').focus(); toast('The last day is before the first'); return; }
+      snapshot(); vacTouch(v);
+      const l = { id: ed ? ed.id : uid(), from, to, note: $('#vlNote').value.trim() }; if (dv !== '') l.days = Number(dv);
+      if (ed) v.leaves = v.leaves.map(x => x.id === ed.id ? l : x); else v.leaves.push(l);
+      after((ed ? 'Changed ' : 'Added ') + vacN(VA.leaveDays(l)) + ' for ' + v.title); ui.sheetDirty = false; openVacPerson(id);
+    };
+    if (ed) {
+      $('#vlCancel').onclick = () => { ui.sheetDirty = false; openVacPerson(id); };
+      $('#vlDel').onclick = () => { snapshot(); vacTouch(v); v.leaves = v.leaves.filter(x => x.id !== ed.id); after('Removed the vacation ' + vacRange(ed)); ui.sheetDirty = false; openVacPerson(id); };
+    }
+    el.querySelectorAll('[data-vacleave]').forEach(tr => tr.onclick = () => { ui.sheetDirty = false; openVacPerson(id, tr.dataset.vacleave); setTimeout(() => { const f = $('#vlFrom'); if (f) f.focus(); }, 30); });
+    if ($('#vpHist')) $('#vpHist').onclick = () => { ui.vacHist = !ui.vacHist; ui.sheetDirty = false; openVacPerson(id, editLeave); };
+    if ($('#vpChecked')) $('#vpChecked').onclick = () => { snapshot(); v.checked = true; v.updatedAt = Date.now(); after(v.title + ' is checked'); ui.sheetDirty = false; openVacPerson(id); };
+    $('#vpSave').onclick = () => {
+      const hired = $('#vpHired').value; snapshot();
+      v.title = $('#vpName').value.trim() || v.title; v.rate = Number($('#vpRate').value) || 22; v.note = $('#vpNote').value.trim();
+      if (hired !== (v.hired || '')) { if (!hist.length && v.open && v.open.d === v.hired) v.open = { d: hired, bal: v.open.bal }; v.hired = hired; }
+      if ($('#vpShift')) { const s = $('#vpShift').value; v.shiftId = s; }
+      v.updatedAt = Date.now(); closeSheet(); after('Saved');
+    };
+    if (v.left) {
+      $('#vpBack').onclick = () => { snapshot(); delete v.left; v.updatedAt = Date.now(); closeSheet(); after(v.title + ' is back'); };
+      $('#vpDel').onclick = () => { if (!confirm('Delete ' + v.title + ' and all their vacation history?')) return; snapshot(); S.tasks = S.tasks.filter(o => o !== v); closeSheet(); after('Deleted ' + v.title); };
+    } else $('#vpLeft').onclick = () => {
+      const d = prompt('Their last day (YYYY-MM-DD):', T); if (d === null) return;
+      if (!VA.isISO(d.trim())) { toast('Type the date like ' + T); return; }
+      snapshot(); v.left = d.trim(); v.updatedAt = Date.now(); closeSheet(); after(v.title + ' left on ' + vacD(v.left) + ' with ' + vacN(VA.balanceOn(v, v.left)) + ' unused');
+    };
+  }
+  // The import file: { people: [{ name, hired, open: { d, bal }, hist, leaves }] }. Someone already here (same name) gets the
+  // file's start date, carried balance and old rows; vacations added in Tally are kept.
+  function vacImport(file) {
+    const rd = new FileReader();
+    rd.onload = () => {
+      let ps; try { ps = VA.parseImport(JSON.parse(rd.result)); } catch (e) { toast('Couldn’t read that file: ' + (e.message || e)); return; }
+      if (!ps.length) { toast('No people in that file'); return; }
+      const have = vacItems(), same = p => have.find(v => v.title.toLowerCase() === p.title.toLowerCase());
+      const upd = ps.filter(same).length;
+      if (upd && !confirm(upd + ' of these ' + ps.length + ' people are already here. Replace their start date and old sheet with the file’s? (Vacations added in Tally stay.)')) return;
+      snapshot();
+      ps.forEach(p => {
+        const v = same(p), leaves = p.leaves.map(l => Object.assign({ id: uid() }, l));
+        if (v) { Object.assign(v, { hired: p.hired, rate: p.rate, open: p.open, hist: p.hist }); if (p.note && !v.note) v.note = p.note; vacTouch(v); v.leaves = v.leaves.concat(leaves.filter(l => !v.leaves.some(x => x.from === l.from && x.to === l.to))); }
+        else newTask({ type: 'vacp', title: p.title, hired: p.hired, rate: p.rate, open: p.open, hist: p.hist, leaves, note: p.note });
+      });
+      vacSync(); save(); render(); toast('Imported ' + ps.length + ' people' + (upd ? ' (' + upd + ' updated)' : ''), true);
+    };
+    rd.readAsText(file);
+  }
+  function bindVacation() {
+    document.addEventListener('click', e => { const o = e.target.closest('[data-vacopen]'); if (o) { e.stopPropagation(); if (ui.view !== 'vacation') setView('vacation'); openVacPerson(o.dataset.vacopen); } }, true);
+    $('#content').addEventListener('click', e => {
+      if (ui.view !== 'vacation') return;
+      const ed = e.target.closest('[data-vacedit]'); if (ed) { openVacPerson(ed.dataset.vacedit); return; }
+      if (e.target.closest('[data-vacadd]')) { openVacAdd(); return; }
+      if (e.target.closest('[data-vacimport]')) { const f = $('#vacFile'); if (f) { f.value = ''; f.click(); } return; }
+      if (e.target.closest('[data-vaccopy]')) {
+        const T = todayISO(), rows = [['Name', 'Start date', 'Unused today', 'Booked ahead', 'Left']].concat(vacSorted(vacItems()).map(v => [v.title, v.hired || '', VA.fmtDays(VA.balanceOn(v, T)), VA.fmtDays(VA.booked(v, T)), v.left || '']));
+        const txt = rows.map(r => r.join('\t')).join('\n');
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied ' + (rows.length - 1) + ' rows: paste into Excel'), () => toast('Couldn’t copy'));
+      }
+    });
+    $('#content').addEventListener('change', e => { if (e.target.id === 'vacFile' && e.target.files && e.target.files[0]) vacImport(e.target.files[0]); });
+  }
+
   /* ---------- Shifts (More → Work → Shifts; original site only, api/_cfg.js features 'shifts') ----------
      A crew roster by shift: Day / Evening / Night / Flex down the side, the days of each week across, like the Excel roster.
      Everything is one synced item type:'shiftcfg' (cfg = see src/shifts.js). Cells you set yourself are kept ("locked");
@@ -9847,7 +10068,7 @@
   function shItem(create) { let it = S.tasks.find(t => t.type === 'shiftcfg'); if (!it && create) it = newTask({ id: 'shiftcfg', type: 'shiftcfg', title: 'Shifts', cfg: SH.defaults() }); return it || null; }
   const shCfg = () => SH.norm(JSON.parse(JSON.stringify((shItem() || {}).cfg || {})));
   // Every change replaces the whole cfg (and stamps updatedAt) so the item-by-item save sees it, however deep the change was
-  function shSave(c, msg) { snapshot(); const it = shItem(true); it.cfg = JSON.parse(JSON.stringify(c)); it.updatedAt = Date.now(); save(); renderMain(); if (msg) toast(msg, true); }
+  function shSave(c, msg) { snapshot(); const it = shItem(true); it.cfg = JSON.parse(JSON.stringify(c)); it.updatedAt = Date.now(); vacSync(); save(); renderMain(); if (msg) toast(msg, true); }
   const shName = (c, id) => (c.people.find(p => p.id === id) || {}).name || '?';
   const shShift = (c, code) => code === 'F' ? 'Flex' : code === 'off' ? 'Weekend' : code === 'PTO' ? 'Comp day' : code === 'VAC' ? 'Vacation' : code === 'SICK' ? 'Sick' : (c.shifts.find(s => s.code === code) || {}).name || code;
   function renderShifts() {
@@ -10094,7 +10315,7 @@
           '<td class="sh-compc" data-l="Days off owed" title="Extra days worked, not yet taken back">' + ((bal[p.id] || {}).owed || '–') + '</td>' +
           '<td data-l="Vacation"><button type="button" class="linkbtn" data-awayopen="' + i + '">' + ((p.away || []).length ? (p.away || []).map(x => SH.label(x.from).slice(4) + (x.to && x.to !== x.from ? '–' + SH.label(x.to).slice(4) : '')).join(', ') : 'Add') + '</button></td>' +
           '<td><button type="button" class="iconbtn" data-ppdel="' + i + '" title="Remove ' + esc(p.name || 'this person') + '">' + I.trash + '</button></td></tr>' +
-          (openAway === i ? '<tr class="sh-awaytr"><td colspan="' + (c.shifts.length + 9) + '"><div class="sh-away"><span>' + esc(p.name || 'This person') + '’s vacations: every working day from–to is Vacation; their weekend stays their weekend.</span>' + (p.away || []).map((a, k) => '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
+          (openAway === i ? '<tr class="sh-awaytr"><td colspan="' + (c.shifts.length + 9) + '"><div class="sh-away"><span>' + esc(p.name || 'This person') + '’s vacations: every working day from–to is Vacation; their weekend stays their weekend.' + (VAC_ON ? ' Vacations from the Vacation page are listed here; time off you add here is added there too.' : '') + '</span>' + (p.away || []).map((a, k) => a.vid ? '<div class="sh-awayrow sh-awayvac"><span>' + esc(SH.label(a.from) + (a.to && a.to !== a.from ? ' – ' + SH.label(a.to) : '')) + (a.note ? ' · ' + esc(a.note) : '') + '</span><button type="button" class="linkbtn" data-vacsheet="' + esc(a.vid) + '">Change in Vacation</button></div>' : '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
             '<button type="button" class="linkbtn" data-awayadd="' + i + '">' + I.plus + 'Add time off</button></div></td></tr>' : '')).join('') + '</tbody></table></div>' +
         '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
         '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label><label>Show <select class="ctl" data-sh="' + s.code + '" data-k="show"><option value="always"' + (s.show !== 'auto' ? ' selected' : '') + '>Always</option><option value="auto"' + (s.show === 'auto' ? ' selected' : '') + '>Only when needed</option></select></label></div>').join('') + '</div>' +
@@ -10116,6 +10337,7 @@
     });
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
+      if (b.dataset.vacsheet) { const v = vacItems().find(x => (x.leaves || []).some(l => l.id === b.dataset.vacsheet)); if (v) { ui.sheetDirty = false; closeSheet(); setView('vacation'); openVacPerson(v.id, b.dataset.vacsheet); } return; }
       if (b.dataset.ppadd) { read(); P.push({ id: uid(), name: '', can: { D: 1, E: 1, N: 1, F: 1 }, off: [], keepOff: false, since: todayISO() }); openAway = -1; draw(); const ins = el.querySelectorAll('[data-k="name"][data-pp]'); ins[ins.length - 1].focus(); }
       else if (b.dataset.awayopen) { read(); openAway = openAway === +b.dataset.awayopen ? -1 : +b.dataset.awayopen; draw(); }
       else if (b.dataset.awayadd) { read(); openAway = +b.dataset.awayadd; const p = P[+b.dataset.awayadd], t = todayISO(); p.away = (p.away || []).concat([{ from: t, to: t, note: '' }]); draw(); const xs = el.querySelectorAll('[data-pp="' + b.dataset.awayadd + '"][data-ak="from"]'); xs[xs.length - 1].focus(); }
@@ -10307,7 +10529,7 @@
     return { order, off, list: order.filter(v => !off.has(v)) };
   }
   // The opening page can also be one of your More pages (Payments, Wishlist, …) that's switched on for you
-  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
   const startView = () => { const v = S.settings.startView; return PAGE_NAME[v] || (VIEWS[v] && moreAvail().includes(v)) ? v : 'calendar'; };
   const startName = v => PAGE_NAME[v] || (VIEWS[v] ? VIEWS[v].title : v);
   function pagesSheetHtml() {
@@ -10507,7 +10729,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SH_ON) bindShifts(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }

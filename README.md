@@ -19,9 +19,17 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Calendar link: Settings → Show tasks in Outlook or Google. `/feed/<token>.ics` (also `-work`/`-personal`) served by `api/feed.js`; needs `supabase/feed.sql` run once.
 
 ## Copies stay bare bones
-Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean, Shifts and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
+Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean, Shifts, Vacation and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
 ## December 14, 2026 changes
+- **Vacation** under More → Work (original site only, `features: ['vacation']` in `api/_cfg.js`, signed in only): each person's **start date** and **unused vacation days**, for the final payout. One synced item per person, `type:'vacp'` (`src/vacation.js`, `node tests/vacation.test.js`).
+  - **22 days a year**, added each month on the person's start-date day (the old sheet's rule since March 2023). A vacation counts **Mon–Fri, 5 days a week**, or type the number of days. It comes off the balance on its first day; ones still ahead show as **Booked**.
+  - **Import file**: one JSON file made from the old Excel workbook (`{ people: [{ name, hired, open: { d, bal }, hist, leaves }] }`, kept out of the repo). Each person carries the balance on the sheet's last row, and the sheet's rows stay readable under **Show the old sheet**. Importing again updates people with the same name and keeps vacations added in Tally.
+  - People whose sheet stopped being kept up are listed first: their days keep adding up since the last row until you add what they took and click **Mark as checked**.
+  - Each person: unused today, **Unused on** any date (their last day, for a payout), time worked here, every vacation since the sheet (click one to change it), **They've left…** (kept under Left with the balance on their last day). **Copy for Excel** copies everyone's start date and balance.
+  - **Calendar**: vacations show as bars (Vacation in the legend, its own color in Settings). Click one to open that person.
+  - **Shifts**: a person is matched to the roster by first name (or picked under **On the shift roster as**). Their vacations are their time off there (read-only, **Change in Vacation**). Time off added in Shifts after the sheet's last row becomes a vacation here. Earlier time off in Shifts is left alone, because the sheet already counted it.
+
 - **Shifts: final days.** Lock a finished schedule so nothing changes it by accident: **Mark final** on each week (week view), or **More → Mark days final…** for any range. Final days show a lock and faint stripes; Fill in, Paste from Excel, Clear, Make all Auto and the vacation list skip them, and the day opens read-only with **Unlock this day** / **Unlock the week**.
 - **Shifts: the days around the month show who's working**, faded (Nov 29–30 and Jan 1–2 on the December page, say). Click one to open it. Their problems are listed in their own month.
 - **Shifts: Undo and Redo buttons** at the top of the page (same as Ctrl+Z / Ctrl+Y).
