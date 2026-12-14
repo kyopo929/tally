@@ -2031,6 +2031,9 @@ span.wi-img { background: var(--hover); }
 .sh-cday:hover { box-shadow: inset 0 0 0 2px var(--accent); }
 .sh-cday.out { background: var(--bg); cursor: default; box-shadow: none; }
 .sh-cday.out .dnum { color: var(--muted); opacity: .5; }
+.sh-cday.out.peek { cursor: pointer; }
+.sh-cday.out.peek > :not(.sh-chead), .sh-cday.out.peek .sh-clbl { opacity: .45; }
+.sh-cday.out.peek:hover > :not(.sh-chead) { opacity: .75; }
 .sh-cday.today .dnum { background: var(--accent); color: var(--on-accent, #fff); }
 .sh-cday.bad { box-shadow: inset 3px 0 0 var(--danger); }
 .sh-cday.bad:hover { box-shadow: inset 3px 0 0 var(--danger), inset 0 0 0 2px var(--accent); }
@@ -4322,7 +4325,7 @@ span.wi-img { background: var(--hover); }
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-14T10:15:52Z';
+  const BUILT = '2026-12-14T10:23:53Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -14225,7 +14228,12 @@ span.wi-img { background: var(--hover); }
     let h = '<div class="sh-month sh-desk' + (small ? ' small' : '') + (!small && !only ? ' fill' : '') + '" style="--wk:' + weeks + '">' + (small || only ? '<h3>' + MN[Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4) + '</h3>' : '') + '<div class="sh-cal"><div class="sh-calhead">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<span>' + SH.WD[(c.week.start + i) % 7] + '</span>').join('') + '</div><div class="sh-calbody">';
     for (let d = s0; d <= end || SH.weekday(d) !== c.week.start; d = SH.addDays(d, 1)) {
       const out = d.slice(0, 7) !== ym || (only && (d < only[0] || d > only[1])), o = c.days[d] || {}, xs = byDay[d] || [], short = out ? [] : shShort(c, d);
-      if (out) { h += '<div class="sh-cday out"><span class="dnum">' + Number(d.slice(8)) + '</span></div>'; continue; }
+      // days of the next or last month: who's on, faded (their problems show in their own month); a printed range stays blank past its ends
+      if (out && (d.slice(0, 7) === ym || (only && (d < only[0] || d > only[1])))) { h += '<div class="sh-cday out"><span class="dnum">' + Number(d.slice(8)) + '</span></div>'; continue; }
+      if (out) { h += '<div class="sh-cday out peek" data-shday="' + d + '" title="' + esc(SH.label(d)) + '"><span class="sh-chead"><span class="dnum">' + Number(d.slice(8)) + '</span>' + (SH.isFinal(c, d) ? '<span class="sh-lkw" title="Final">' + I.lock + '</span>' : '') + (o.label ? '<span class="sh-clbl" title="' + esc(o.label) + '">' + esc(o.label) + '</span>' : '') + '</span>' +
+        shRowsFor(c, [d]).filter(([code]) => code !== 'off').map(([code]) => { const n = shNames(c, d, code, q); if (!n) return '';
+          if (SH.AWAY(code)) return '<span class="sh-tag t-' + code + '"><i>' + esc(code === 'PTO' ? 'Comp' : shShift(c, code)) + '</i> ' + n + '</span>';
+          return '<span class="sh-cl' + (code === 'F' ? ' quiet' : '') + '"><i>' + esc(small ? shShift(c, code).slice(0, 1) : shShift(c, code)) + '</i><span>' + n + '</span></span>'; }).join('') + '</div>'; continue; }
       const lines = shRowsFor(c, [d]).filter(([code]) => code !== 'off').map(([code]) => { const n = shNames(c, d, code, q), s = c.shifts.find(x => x.code === code), miss = s && short.includes(s.name);
         if (SH.AWAY(code)) return n ? '<span class="sh-tag t-' + code + '"><i>' + esc(code === 'PTO' ? 'Comp' : shShift(c, code)) + '</i> ' + n + '</span>' : ''; // days off stand out from shifts
         return n || miss ? '<span class="sh-cl' + (code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(small ? (SH.AWAY(code) ? shShift(c, code).slice(0, code === 'PTO' ? 4 : 3) + '.' : shShift(c, code).slice(0, 1)) : code === 'PTO' ? 'Comp' : code === 'VAC' ? 'Vacation' : shShift(c, code)) + '</i><span>' + (n || 'Needed') + '</span></span>' : ''; }).join('');

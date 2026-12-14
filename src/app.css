@@ -2018,6 +2018,9 @@ span.wi-img { background: var(--hover); }
 .sh-cday:hover { box-shadow: inset 0 0 0 2px var(--accent); }
 .sh-cday.out { background: var(--bg); cursor: default; box-shadow: none; }
 .sh-cday.out .dnum { color: var(--muted); opacity: .5; }
+.sh-cday.out.peek { cursor: pointer; }
+.sh-cday.out.peek > :not(.sh-chead), .sh-cday.out.peek .sh-clbl { opacity: .45; }
+.sh-cday.out.peek:hover > :not(.sh-chead) { opacity: .75; }
 .sh-cday.today .dnum { background: var(--accent); color: var(--on-accent, #fff); }
 .sh-cday.bad { box-shadow: inset 3px 0 0 var(--danger); }
 .sh-cday.bad:hover { box-shadow: inset 3px 0 0 var(--danger), inset 0 0 0 2px var(--accent); }

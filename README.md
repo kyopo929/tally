@@ -23,6 +23,7 @@ Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Cale
 
 ## December 14, 2026 changes
 - **Shifts: final days.** Lock a finished schedule so nothing changes it by accident: **Mark final** on each week (week view), or **More → Mark days final…** for any range. Final days show a lock and faint stripes; Fill in, Paste from Excel, Clear, Make all Auto and the vacation list skip them, and the day opens read-only with **Unlock this day** / **Unlock the week**.
+- **Shifts: the days around the month show who's working**, faded (Nov 29–30 and Jan 1–2 on the December page, say). Click one to open it. Their problems are listed in their own month.
 - **Shifts: Undo and Redo buttons** at the top of the page (same as Ctrl+Z / Ctrl+Y).
 - **Days off stand out**: comp days, vacation and sick show as small colored tags in the calendar and day list (and a tinted row in the weekly tables) instead of looking like another shift.
 - **One shift in between is enough rest**: a night followed by the evening shift the next day (10 hours off) is no longer a rule or a note. An evening followed by a day shift the next morning still is (Try to).
