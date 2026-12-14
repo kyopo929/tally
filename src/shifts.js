@@ -53,6 +53,7 @@
     const r0 = Object.assign({}, raw.rules || {}); if (r0.ne === undefined && raw.rest && raw.rest.NE) r0.ne = 'off'; delete c.rest;
     c.rules = Object.assign({ week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true }, r0); c.ok = c.ok || {}; c.pattern = c.pattern || {};
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
+    c.people.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })); // alphabetical everywhere
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
     c.view = ['month', '3m', 'week'].includes(c.view) ? c.view : 'month';
     // Time off: clear the days the list put in before, then put the list's days in again
@@ -278,6 +279,13 @@
     ds.forEach(d => { c.grid[d] = Object.assign({}, c.grid[d] || {}); c.people.forEach(p => { const pw = ((c.pattern || {})[p.id] || [])[weekday(d)]; if (pw && !locked(c, d, p.id)) c.grid[d][p.id] = pw; }); });
     return c;
   }
-  const api = { compBalance, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  // What a calendar shows: first names, unless two people share one (then the full name)
+  function shortNames(c) {
+    const out = {}, first = p => (p.name || '').trim().split(/\s+/)[0] || '?', n = {};
+    c.people.forEach(p => { n[first(p).toLowerCase()] = (n[first(p).toLowerCase()] || 0) + 1; });
+    c.people.forEach(p => { out[p.id] = n[first(p).toLowerCase()] > 1 ? p.name : first(p); });
+    return out;
+  }
+  const api = { shortNames, compBalance, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
 })(typeof window !== 'undefined' ? window : globalThis);
