@@ -11,7 +11,9 @@
    - from: first day shown (moved back to the start of its week), weeks: how many weeks
    - days: { 'YYYY-MM-DD': { label, note, D, E, N } } per-day changes: a label ("Rehearsal night") and how many are needed
    - grid: { 'YYYY-MM-DD': { personId: 'D'|'E'|'N'|'F'|'off'|'PTO' } }
-   - lock: { 'YYYY-MM-DD': { personId: true } } cells you set yourself: Fill in never changes them. PTO is always yours. */
+   - lock: { 'YYYY-MM-DD': { personId: true } } cells you set yourself: Fill in never changes them. PTO is always yours.
+   - people[].away: [{ from, to, note }] time off (vacation, leave): every working day from–to is PTO (their usual days off stay off), kept like a cell you set
+     (lock value 'away', so taking the dates out of the list frees those days again). */
 (function (root) {
   const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO'];
   const WORK = c => c === 'D' || c === 'E' || c === 'N' || c === 'F' || c === 'PTO'; // PTO counts as a working day
@@ -38,6 +40,12 @@
     c.week = Object.assign({ start: 0, days: 5 }, c.week || {}); c.rest = Object.assign({ NE: false }, c.rest || {});
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
+    // Time off: clear the days the list put in before, then put the list's days in again
+    Object.keys(c.lock).forEach(d => Object.keys(c.lock[d] || {}).forEach(id => { if (c.lock[d][id] === 'away') { delete c.lock[d][id]; if ((c.grid[d] || {})[id] === 'PTO') delete c.grid[d][id]; } }));
+    c.people.forEach(p => { p.away = (p.away || []).filter(a => a && /^\d{4}-\d\d-\d\d$/.test(a.from || ''));
+      p.away.forEach(a => { const to = /^\d{4}-\d\d-\d\d$/.test(a.to || '') && a.to >= a.from ? a.to : a.from;
+        // their usual days off stay off: PTO counts as a working day, so it only goes on days they'd work
+        for (let d = a.from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) { if ((p.off || []).includes(weekday(d))) continue; c.grid[d] = Object.assign({}, c.grid[d] || {}, { [p.id]: 'PTO' }); c.lock[d] = Object.assign({}, c.lock[d] || {}, { [p.id]: 'away' }); } }); });
     return c;
   }
   // The first day shown: `from` moved back to the start of its week

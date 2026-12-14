@@ -75,4 +75,14 @@ ok('copy for Excel has a block per week', () => {
   const t = S.toTSV(c); assert.ok(t.startsWith('\tSun 13 Dec'));
   assert.strictEqual(t.split('\n').filter(l => l.startsWith('Day 05:00–14:00')).length, 3);
 });
+ok('time off: every day in the range is PTO, and taking it out frees the days', () => {
+  const c = crew(); c.people[1].away = [{ from: '2026-12-20', to: '2026-12-22', note: 'Vacation' }];
+  let n2 = S.norm(c);
+  ['2026-12-20', '2026-12-21', '2026-12-22'].forEach(d => { assert.strictEqual(S.at(n2, n2.grid, d, 'b'), 'PTO'); assert.ok(S.locked(n2, d, 'b')); });
+  const r = S.solve(n2, { seed: 4, iters: 20000, tries: 2 }); assert.strictEqual(r.grid['2026-12-21'].b, 'PTO');
+  const a2 = S.norm(Object.assign(crew(), {})); a2.people[0].away = [{ from: '2026-12-24', to: '2026-12-27' }]; const a3 = S.norm(a2);
+  assert.strictEqual(S.at(a3, a3.grid, '2026-12-25', 'a'), 'PTO'); assert.notStrictEqual(S.at(a3, a3.grid, '2026-12-26', 'a'), 'PTO'); // Sat is Ana's day off
+  n2.people[1].away = []; n2 = S.norm(n2);
+  assert.ok(!S.locked(n2, '2026-12-21', 'b')); assert.notStrictEqual(S.at(n2, n2.grid, '2026-12-21', 'b'), 'PTO');
+});
 console.log('shifts: ' + n + ' passed');
