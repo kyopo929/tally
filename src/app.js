@@ -9840,7 +9840,8 @@
         empty('No crew yet', 'Add people with the shifts they work and their days off, or paste a roster you already made in Excel (dates across, Day / Evening / Night / Flex / Off / PTO down the side).');
       return { title: 'Shifts', sub: 'Crew roster', actions, html: h };
     }
-    const iss = SH.check(c, todayISO()), hard = iss.filter(x => x.hard), soft = iss.filter(x => !x.hard), byDay = {};
+    // Problems: 'must' rules broken (hard), 'try' rules broken (notes), and the exceptions you allowed
+    const all0 = SH.check(c, todayISO()), iss = all0.filter(x => !x.allowed), hard = iss.filter(x => x.hard), allowed = all0.filter(x => x.allowed), byDay = {};
     iss.forEach(x => { (byDay[x.d] = byDay[x.d] || []).push(x); });
     const first = ds[0], last = ds[ds.length - 1];
     let h = '<div class="sp-top sh-top"><span class="sh-range"><button type="button" class="iconbtn" data-shmove="-7" title="A week earlier">' + I.left + '</button><b>' + esc(SH.label(first)) + ' – ' + esc(SH.label(last)) + '</b><button type="button" class="iconbtn" data-shmove="7" title="A week later">' + I.right + '</button>' +
@@ -9848,11 +9849,15 @@
       '<span class="sp-topbtns"><button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpaste="1">Paste from Excel</button><button type="button" class="chipbtn" data-shcopy="1">' + I.copy + 'Copy for Excel</button>' +
       '<button type="button" class="chipbtn" data-shauto="1" title="Let Fill in decide every cell from today on (PTO stays)">Make all Auto</button><button type="button" class="chipbtn" data-shclear="1" title="Empty every cell Fill in chose (cells you set stay)">Clear filled-in</button><button type="button" class="chipbtn solid" data-shfill="1" title="Fill every cell you haven’t set, keeping the rules">Fill in</button></span></div>';
     h += '<p class="hint sh-hint">Click a day to set who works what (or leave it on Auto for Fill in), its label and how many each shift needs. <b>Bold</b> names are ones you set; the rest are Fill in’s. Night shift starts on the date shown and ends the next morning.</p>';
+    const issLi = (x, allow) => '<li><button type="button" class="linkbtn" data-shday="' + x.d + '">' + esc(x.msg) + '</button>' +
+      (allow ? '<button type="button" class="sh-allow" data-shok="' + esc(x.key) + '" title="It’s fine this time: stop counting this one">Allow</button>' : '<button type="button" class="sh-allow" data-shunok="' + esc(x.key) + '" title="Count it as a problem again">Undo</button>') + '</li>';
     if (hard.length) {
       const all = ui.shAllIss, xs = all ? hard : hard.slice(0, 6);
-      h += '<div class="sh-issues"><b>' + hard.length + ' problem' + (hard.length === 1 ? '' : 's') + '</b><ul>' + xs.map(x => '<li><button type="button" class="linkbtn" data-shday="' + x.d + '">' + esc(x.msg) + '</button></li>').join('') + '</ul>' +
-        (hard.length > 6 ? '<button type="button" class="linkbtn" data-shalliss="1">' + (all ? 'Show fewer' : 'Show all ' + hard.length) + '</button>' : '') + '</div>';
-    } else h += '<div class="sh-issues ok"><b>All covered.</b> Every shift has someone, everyone works their days a week, and the rest rules are kept.</div>';
+      h += '<div class="sh-issues"><b>' + hard.length + ' problem' + (hard.length === 1 ? '' : 's') + '</b><ul>' + xs.map(x => issLi(x, true)).join('') + '</ul>' +
+        (hard.length > 6 ? '<button type="button" class="linkbtn" data-shalliss="1">' + (all ? 'Show fewer' : 'Show all ' + hard.length) + '</button>' : '');
+    } else h += '<div class="sh-issues ok"><b>All covered.</b> Every shift has someone and every rule you set to Must is kept.';
+    if (allowed.length) h += '<div class="sh-allowed"><button type="button" class="linkbtn" data-shshowok="1">' + allowed.length + ' exception' + (allowed.length === 1 ? '' : 's') + ' allowed' + (ui.shShowOk ? '' : ': show') + '</button>' + (ui.shShowOk ? '<ul>' + allowed.map(x => issLi(x, false)).join('') + '</ul>' : '') + '</div>';
+    h += '</div>';
     const cellNames = (d, code) => P.filter(p => SH.at(c, c.grid, d, p.id) === code).map(p => {
       const mine = code !== 'PTO' && !!((c.lock[d] || {})[p.id]), hit = q && p.name.toLowerCase().includes(q);
       return '<span class="sh-n' + (mine ? ' mine' : '') + (hit ? ' hit' : '') + '">' + esc(p.name) + '</span>';
@@ -9925,8 +9930,9 @@
         '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
         '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label></div>').join('') + '</div>' +
         '<h3 class="sh-h3">Rules</h3><div class="sh-rules"><label>Days a week <input class="ctl" type="number" min="1" max="7" id="shDays" value="' + c.week.days + '"></label><label>Weeks start on <select class="ctl" id="shStart">' + SH.WD.map((n, i) => '<option value="' + i + '"' + (i === c.week.start ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
-        '<label class="sh-keep"><input type="checkbox" id="shNE"' + (c.rest.NE ? ' checked' : '') + '>Allow a night, then the evening shift the next day (10 hours off)</label></div>' +
-        '<p class="hint">Always kept: no day shift the morning after an evening or a night. PTO counts as a working day.</p>' +
+        '</div><div class="sh-rulelist">' + SH.RULES.map(([k, t]) => '<label><span>' + esc(k === 'week' ? 'Everyone works their days a week (' + SH.WD[c.week.start] + '–' + SH.WD[(c.week.start + 6) % 7] + ')' : t) + (k === 'row' ? ' <input class="ctl" type="number" min="1" max="14" id="shMaxRow" value="' + (Number(c.rules.maxRow) || 6) + '" aria-label="Most days in a row">' : '') + '</span><select class="ctl" data-shrule="' + k + '">' +
+          [['must', 'Must'], ['try', 'Try to'], ['off', 'Ignore']].map(([v, n]) => '<option value="' + v + '"' + (c.rules[k] === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>').join('') + '</div>' +
+        '<p class="hint"><b>Must</b>: shown as a problem if broken. <b>Try to</b>: Fill in avoids it, but it’s only a note. <b>Ignore</b>: not checked. A shift with nobody on it is always a problem. To make one exception, click <b>Allow</b> next to the problem. PTO counts as a working day.</p>' +
         '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shpSave">Save</button></div></div></div>';
       el.hidden = false;
     };
@@ -9947,7 +9953,8 @@
         read(); const n = shCfg();
         n.people = P.filter(p => p.name.trim()).map(p => Object.assign(p, { name: p.name.trim(), away: (p.away || []).filter(a => a.from).map(a => Object.assign(a, { to: a.to && a.to >= a.from ? a.to : a.from })) }));
         el.querySelectorAll('[data-sh]').forEach(x => { const s = n.shifts.find(y => y.code === x.dataset.sh); if (s) s[x.dataset.k] = x.dataset.k === 'need' ? Math.max(0, Number(x.value) || 0) : x.value.trim() || s[x.dataset.k]; });
-        n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0; n.rest.NE = $('#shNE').checked;
+        n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0;
+        el.querySelectorAll('[data-shrule]').forEach(x => { n.rules[x.dataset.shrule] = x.value; }); n.rules.maxRow = Math.max(1, Math.min(14, Number($('#shMaxRow').value) || 6));
         closeSheet(); shSave(n, 'Saved people and rules');
       }
     };
@@ -9993,15 +10000,17 @@
     toast('Filling in…');
     setTimeout(() => {
       const r = SH.solve(c, { today: todayISO(), seed: (Date.now() % 100000) + 1 });
-      const n = shCfg(); n.grid = r.grid; const left = SH.check(n, todayISO()).filter(x => x.hard).length;
+      const n = shCfg(); n.grid = r.grid; const left = SH.check(n, todayISO()).filter(x => x.hard && !x.allowed).length;
       shSave(n, left ? 'Filled in. ' + left + ' problem' + (left === 1 ? '' : 's') + ' left: see the list at the top' : 'Filled in: everything covered');
     }, 30);
   }
   function bindShifts() {
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'shifts') return;
-      const b = e.target.closest('[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
+      const b = e.target.closest('[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
       const d = b.dataset;
+      if (d.shok || d.shunok) { const c = shCfg(); if (d.shok) c.ok[d.shok] = true; else delete c.ok[d.shunok]; shSave(c, d.shok ? 'Allowed: Fill in won’t count that one' : 'Counted as a problem again'); return; }
+      if (d.shshowok) { ui.shShowOk = !ui.shShowOk; renderMain(); return; }
       if (d.shmove) { const c = shCfg(); c.from = SH.addDays(SH.start(c, todayISO()), Number(d.shmove)); const it = shItem(true); it.cfg = c; it.updatedAt = Date.now(); save(); renderMain(); }
       else if (d.shfill) shFill();
       else if (d.shclear) { const c = shCfg(); SH.dates(c, todayISO()).forEach(x => { const g = Object.assign({}, c.grid[x] || {}); Object.keys(g).forEach(id => { if (!(c.lock[x] || {})[id] && g[id] !== 'PTO') delete g[id]; }); c.grid[x] = g; }); shSave(c, 'Cleared what Fill in chose'); }

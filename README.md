@@ -22,6 +22,8 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean, Shifts and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
 ## December 14, 2026 changes
+- **Shifts: how strict each rule is.** People & rules → Rules lists each rule with **Must** (a problem if broken), **Try to** (Fill in avoids it, but it's only a note under the day) or **Ignore**: everyone works their days a week (counted Sun–Sat, or from the day you pick in Weeks start on), no day shift the morning after an evening or a night, no evening shift the day after a night (10 hours off), and at most N days in a row (default 6, Try to). A shift with nobody on it is always a problem. The old "allow a night then an evening" box becomes that rule set to Ignore.
+- **Allow one exception**: each problem has **Allow**. That one stops counting (Fill in leaves it alone too) and moves to "N exceptions allowed", where **Undo** counts it again. Kept in `cfg.ok` by rule, date and person.
 - **Shifts on a phone**: each week is a list of days (Day / Evening / Night / Flex / Off / PTO with names) instead of a wide table; tap a day to change it. People & rules and the day sheet fit the screen.
 - **Time off** in People & rules: add vacation or leave per person, from–to with a note. Every working day in the range is PTO (their usual days off stay off) and kept like a cell you set; take it out of the list and those days are free again.
 

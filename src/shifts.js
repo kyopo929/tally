@@ -7,7 +7,11 @@
        can: 2 = first choice for that shift, 1 = only when needed, 0 (or missing) = never. F = Flex (in as needed, no fixed hours).
        off: their usual days off; keepOff: never move them. days: days a week (default week.days).
    - week: { start: 0 (Sunday), days: 5 }
-   - rest: { NE: allow a night then the evening shift the next day (10 hours off) }
+   - rules: how strictly each rule is kept: 'must' (a problem if broken), 'try' (Fill in avoids it, shown as a note), 'off'
+       week: everyone works their days a week (counted per week, from week.start)  rest: no day shift the morning after an evening or a night
+       ne: no evening shift the day after a night (10 hours off)  row: no more than rules.maxRow days in a row (default 6)
+   - ok: { key: true } single exceptions you allowed ("Allow" on a problem): that one isn't counted or shown as a problem again
+     key = kind|date|person (cover: cover|date|shift). (rest.NE from older saves becomes rules.ne 'off'.)
    - from: first day shown (moved back to the start of its week), weeks: how many weeks
    - days: { 'YYYY-MM-DD': { label, note, D, E, N } } per-day changes: a label ("Rehearsal night") and how many are needed
    - grid: { 'YYYY-MM-DD': { personId: 'D'|'E'|'N'|'F'|'off'|'PTO' } }
@@ -30,14 +34,16 @@
   function defaults() {
     return {
       shifts: [{ code: 'D', name: 'Day', time: '05:00–14:00', need: 1 }, { code: 'E', name: 'Evening', time: '15:00–23:00', need: 1 }, { code: 'N', name: 'Night', time: '23:00–05:00', need: 0 }],
-      people: [], week: { start: 0, days: 5 }, rest: { NE: false }, from: '', weeks: 3, days: {}, grid: {}, lock: {}
+      people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'must', ne: 'must', row: 'try', maxRow: 6 }, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
     };
   }
   // Fill in anything missing (older saves, a new install)
   function norm(c) {
-    const d = defaults(); c = Object.assign(d, c || {});
+    const d = defaults(), raw = c || {}; c = Object.assign(d, raw);
     c.shifts = d.shifts.map(s => Object.assign({}, s, (c.shifts || []).find(x => x && x.code === s.code) || {}));
-    c.week = Object.assign({ start: 0, days: 5 }, c.week || {}); c.rest = Object.assign({ NE: false }, c.rest || {});
+    c.week = Object.assign({ start: 0, days: 5 }, c.week || {});
+    const r0 = Object.assign({}, raw.rules || {}); if (r0.ne === undefined && raw.rest && raw.rest.NE) r0.ne = 'off'; delete c.rest;
+    c.rules = Object.assign({ week: 'must', rest: 'must', ne: 'must', row: 'try', maxRow: 6 }, r0); c.ok = c.ok || {};
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
     // Time off: clear the days the list put in before, then put the list's days in again
@@ -68,14 +74,17 @@
   const isOffDay = (p, d) => (p.off || []).includes(weekday(d));
 
   /* ---- the rules, scored: hard problems weigh 1000, soft ones a few points ---- */
-  const W = { cover: 1000, week: 1000, keepOff: 1000, never: 1000, ND: 1000, ED: 1000, NE: 300, over: 30, second: 4, offPref: 20, lone: 6, change: 3, streak: 10, night2: 1 };
+  const W = { cover: 3000, keepOff: 1000, never: 1000, over: 30, second: 4, offPref: 20, lone: 6, change: 3, night2: 1 };
+  const STR = { must: 1000, try: 40, off: 0 }; // how much breaking a rule costs, by how strictly you want it kept (an uncovered shift costs more than any of them)
+  const R = (c, k) => STR[c.rules[k]] !== undefined ? STR[c.rules[k]] : 1000;
+  const RULES = [['week', 'Days a week'], ['rest', 'No day shift the morning after an evening or a night'], ['ne', 'No evening shift the day after a night (10 hours off)'], ['row', 'Days in a row at most']];
   // Split in two so Fill in can rescore only what a change touches: one day's cover, one person's run of days
   function dayScore(c, g, ds, i, list) {
     const P = c.people, d = ds[i], row = g[d] || {}; let s = 0;
     for (let k = 0; k < 3; k++) {
       const code = COVER[k], n = need(c, d, code); let have = 0;
       for (let j = 0; j < P.length; j++) if (row[P[j].id] === code) have++;
-      if (have < n) { s += W.cover * (n - have); if (list) list.push({ d, pid: null, kind: 'cover', hard: true, msg: label(d) + ': ' + shiftOf(c, code).name + ' not covered' }); }
+      if (have < n) { const key = 'cover|' + d + '|' + code, ok = !!c.ok[key]; if (!ok) s += W.cover * (n - have); if (list) list.push({ d, pid: null, kind: 'cover', key, hard: true, allowed: ok, msg: label(d) + ': ' + shiftOf(c, code).name + ' not covered' }); }
       else if (have > n) s += W.over * (have - n);
     }
     return s;
@@ -83,7 +92,8 @@
   function personScore(c, g, ds, j, list) {
     const P = c.people, nd = ds.length, p = P[j], id = p.id, lk = c.lock, offs = p.off || [], can = p.can || {}; let s = 0;
     // msg is a function so the words are only built when the problems are listed
-    const add = (w, d, kind, msg) => { s += w; if (list && w) list.push({ d, pid: id, kind, msg: msg(), hard: w >= 300 }); };
+    // an exception you allowed costs nothing and is listed as allowed
+    const add = (w, d, kind, msg) => { if (!w) return; const key = kind + '|' + d + '|' + id, ok = !!c.ok[key]; if (!ok) s += w; if (list) list.push({ d, pid: id, kind, key, msg: msg(), hard: w >= 300, allowed: ok }); };
     let nights = 0, streak = 0, prevWork = false;
     const vals = new Array(nd); for (let i = 0; i < nd; i++) vals[i] = (g[ds[i]] || {})[id] || 'off';
     for (let i = 0; i < nd; i++) {
@@ -96,19 +106,19 @@
       }
       if (wk && v !== 'PTO' && offs.length && offs.includes(weekday(d)) && !((lk[d] || {})[id] && !p.keepOff)) add(p.keepOff ? W.keepOff : W.offPref, d, 'offday', () => p.name + ' works on a usual day off (' + label(d) + ')');
       if (nx) {
-        if (v === 'N' && nx === 'D') add(W.ND, d, 'rest', () => p.name + ': Night ' + label(d) + ' → Day the next morning');
-        else if (v === 'E' && nx === 'D') add(W.ED, d, 'rest', () => p.name + ': Evening ' + label(d) + ' → Day the next morning');
-        else if (v === 'N' && nx === 'E' && !c.rest.NE) add(W.NE, d, 'ne', () => p.name + ': Night ' + label(d) + ' → Evening the next day (10h off)');
+        if (v === 'N' && nx === 'D') add(R(c, 'rest'), d, 'rest', () => p.name + ': Night ' + label(d) + ' → Day the next morning');
+        else if (v === 'E' && nx === 'D') add(R(c, 'rest'), d, 'rest', () => p.name + ': Evening ' + label(d) + ' → Day the next morning');
+        else if (v === 'N' && nx === 'E') add(R(c, 'ne'), d, 'ne', () => p.name + ': Night ' + label(d) + ' → Evening the next day (10h off)');
         if (v !== nx && (v === 'D' || v === 'E' || v === 'N') && (nx === 'D' || nx === 'E' || nx === 'N')) s += W.change;
       }
-      if (wk) { streak++; if (streak > 6) s += W.streak; } else { streak = 0; if (prevWork && nx && WORK(nx)) s += W.lone; }
+      if (wk) { streak++; const mx = Number(c.rules.maxRow) || 6; if (streak === mx + 1) add(R(c, 'row'), d, 'row', () => p.name + ' works more than ' + mx + ' days in a row (to ' + label(d) + ')'); } else { streak = 0; if (prevWork && nx && WORK(nx)) s += W.lone; }
       prevWork = wk;
     }
     s += W.night2 * nights * nights;
     const want = daysFor(c, p);
     for (let w = 0; w + 7 <= nd; w += 7) {
       let n = 0; for (let i = w; i < w + 7; i++) if (WORK(vals[i])) n++;
-      if (n !== want) add(W.week * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
+      if (n !== want) add(R(c, 'week') * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
     }
     return s;
   }
@@ -117,7 +127,8 @@
     for (let j = 0; j < c.people.length; j++) s += personScore(c, g, ds, j, list);
     return s;
   }
-  // Problems to show: [{ d, pid, kind, msg, hard }]. Soft preferences (second choice, more than needed…) aren't listed.
+  // Problems to show: [{ d, pid, kind, key, msg, hard, allowed }]. hard = a 'must' rule; the rest are notes.
+  // Soft preferences (second choice, more than needed…) aren't listed.
   function check(c, today) {
     c = norm(c); const list = []; score(c, c.grid, dates(c, today), list);
     return list.filter(x => x.msg && x.kind !== 'over');
@@ -214,6 +225,6 @@
     return rows.map(r => r.join('\t')).join('\n');
   }
 
-  const api = { CODES, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  const api = { RULES, CODES, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -38,7 +38,7 @@ ok('an empty roster lists the gaps', () => {
 ok('Fill in: every shift covered, 5 days a week, rules kept, your cells untouched', () => {
   const c = crew(); const r = S.solve(c, { seed: 7 }); c.grid = r.grid;
   // the Dec 30 night runs into the show evening you set for everyone: that one can't be helped
-  const iss = S.check(c).filter(x => x.hard && !(x.kind === 'ne' && x.d === '2026-12-30'));
+  const iss = S.check(c).filter(x => x.hard && !x.allowed && !(x.kind === 'ne' && x.d === '2026-12-30'));
   assert.deepStrictEqual(iss, [], JSON.stringify(iss.filter(x => x.hard), null, 1));
   assert.strictEqual(c.grid['2026-12-15'].d, 'PTO'); assert.strictEqual(c.grid['2026-12-13'].j, 'D'); assert.strictEqual(c.grid['2026-12-31'].b, 'E');
   // first choices win: Ana on days, Sam on evenings, Dee on nights when Sam has the evening
@@ -54,7 +54,24 @@ ok('a night then an evening is a problem unless allowed', () => {
   const c = crew(); c.grid = S.solve(c, { seed: 3 }).grid;
   c.grid['2026-12-16'].d = 'N'; c.grid['2026-12-17'].d = 'E';
   assert.ok(S.check(c).some(x => x.kind === 'ne'));
-  c.rest.NE = true; assert.ok(!S.check(c).some(x => x.kind === 'ne'));
+  c.rules.ne = 'try'; assert.ok(S.check(c).some(x => x.kind === 'ne' && !x.hard)); // still shown, as a note
+  c.rules.ne = 'off'; assert.ok(!S.check(c).some(x => x.kind === 'ne'));
+  assert.strictEqual(S.norm({ rest: { NE: true } }).rules.ne, 'off'); // older saves
+});
+ok('allow one exception: it stops counting, the rest of the rule still applies', () => {
+  const c = crew(); c.grid = S.solve(c, { seed: 3 }).grid;
+  c.grid['2026-12-16'].d = 'N'; c.grid['2026-12-17'].d = 'E'; c.grid['2026-12-23'].d = 'N'; c.grid['2026-12-24'].d = 'E';
+  const iss = S.check(c).filter(x => x.kind === 'ne' && x.pid === 'd'), one = iss.find(x => x.d === '2026-12-16');
+  c.ok[one.key] = true;
+  const after = S.check(c).filter(x => x.kind === 'ne' && x.pid === 'd');
+  assert.ok(after.find(x => x.d === '2026-12-16').allowed); assert.ok(!after.find(x => x.d === '2026-12-23').allowed);
+  assert.ok(S.score(S.norm(c), c.grid, S.dates(c)) < S.score(S.norm(Object.assign({}, c, { ok: {} })), c.grid, S.dates(c)));
+});
+ok('days a week as a preference: Fill in may go over or under, shown as a note', () => {
+  const c = crew(); c.rules.week = 'try'; c.people.forEach(p => { p.days = 6; });
+  c.grid = S.solve(c, { seed: 5, iters: 20000, tries: 2 }).grid;
+  const iss = S.check(c);
+  assert.ok(!iss.some(x => x.kind === 'week' && x.hard));
 });
 ok('paste from Excel (by-shift layout)', () => {
   const t = ['\tSun 27 Dec\tMon 28 Dec\tTue 29 Dec\tWed 30 Dec\tThu 31 Dec\tFri 01 Jan\tSat 02 Jan',
