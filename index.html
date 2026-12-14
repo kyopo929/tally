@@ -2095,6 +2095,16 @@ span.wi-img { background: var(--hover); }
   .sh-awayrow input:not([type=date]) { grid-column: 1 / 4; grid-row: 2; }
   .sh-who label { grid-template-columns: 1fr 160px; }
 }
+.sh-issues li { display: flex; align-items: baseline; gap: 8px; justify-content: space-between; }
+.sh-allow { flex: none; font-size: 11.5px; font-weight: 600; color: var(--accent); border: 1px solid var(--line); border-radius: 6px; padding: 1px 8px; background: var(--surface); }
+.sh-allow:hover { border-color: var(--accent); }
+.sh-allowed { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); font-size: 12.5px; }
+.sh-allowed .linkbtn { font-size: 12.5px; color: var(--muted); }
+.sh-allowed li .linkbtn { color: var(--muted); }
+.sh-rulelist { display: grid; gap: 6px; margin-top: 10px; }
+.sh-rulelist label { display: grid; grid-template-columns: 1fr 120px; align-items: center; gap: 8px; font-size: 13px; }
+.sh-rulelist label span { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sh-rulelist input[type=number] { width: 56px; }
 
 </style>
 </head>
@@ -3836,7 +3846,11 @@ span.wi-img { background: var(--hover); }
        can: 2 = first choice for that shift, 1 = only when needed, 0 (or missing) = never. F = Flex (in as needed, no fixed hours).
        off: their usual days off; keepOff: never move them. days: days a week (default week.days).
    - week: { start: 0 (Sunday), days: 5 }
-   - rest: { NE: allow a night then the evening shift the next day (10 hours off) }
+   - rules: how strictly each rule is kept: 'must' (a problem if broken), 'try' (Fill in avoids it, shown as a note), 'off'
+       week: everyone works their days a week (counted per week, from week.start)  rest: no day shift the morning after an evening or a night
+       ne: no evening shift the day after a night (10 hours off)  row: no more than rules.maxRow days in a row (default 6)
+   - ok: { key: true } single exceptions you allowed ("Allow" on a problem): that one isn't counted or shown as a problem again
+     key = kind|date|person (cover: cover|date|shift). (rest.NE from older saves becomes rules.ne 'off'.)
    - from: first day shown (moved back to the start of its week), weeks: how many weeks
    - days: { 'YYYY-MM-DD': { label, note, D, E, N } } per-day changes: a label ("Rehearsal night") and how many are needed
    - grid: { 'YYYY-MM-DD': { personId: 'D'|'E'|'N'|'F'|'off'|'PTO' } }
@@ -3859,14 +3873,16 @@ span.wi-img { background: var(--hover); }
   function defaults() {
     return {
       shifts: [{ code: 'D', name: 'Day', time: '05:00–14:00', need: 1 }, { code: 'E', name: 'Evening', time: '15:00–23:00', need: 1 }, { code: 'N', name: 'Night', time: '23:00–05:00', need: 0 }],
-      people: [], week: { start: 0, days: 5 }, rest: { NE: false }, from: '', weeks: 3, days: {}, grid: {}, lock: {}
+      people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'must', ne: 'must', row: 'try', maxRow: 6 }, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
     };
   }
   // Fill in anything missing (older saves, a new install)
   function norm(c) {
-    const d = defaults(); c = Object.assign(d, c || {});
+    const d = defaults(), raw = c || {}; c = Object.assign(d, raw);
     c.shifts = d.shifts.map(s => Object.assign({}, s, (c.shifts || []).find(x => x && x.code === s.code) || {}));
-    c.week = Object.assign({ start: 0, days: 5 }, c.week || {}); c.rest = Object.assign({ NE: false }, c.rest || {});
+    c.week = Object.assign({ start: 0, days: 5 }, c.week || {});
+    const r0 = Object.assign({}, raw.rules || {}); if (r0.ne === undefined && raw.rest && raw.rest.NE) r0.ne = 'off'; delete c.rest;
+    c.rules = Object.assign({ week: 'must', rest: 'must', ne: 'must', row: 'try', maxRow: 6 }, r0); c.ok = c.ok || {};
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
     // Time off: clear the days the list put in before, then put the list's days in again
@@ -3897,14 +3913,17 @@ span.wi-img { background: var(--hover); }
   const isOffDay = (p, d) => (p.off || []).includes(weekday(d));
 
   /* ---- the rules, scored: hard problems weigh 1000, soft ones a few points ---- */
-  const W = { cover: 1000, week: 1000, keepOff: 1000, never: 1000, ND: 1000, ED: 1000, NE: 300, over: 30, second: 4, offPref: 20, lone: 6, change: 3, streak: 10, night2: 1 };
+  const W = { cover: 3000, keepOff: 1000, never: 1000, over: 30, second: 4, offPref: 20, lone: 6, change: 3, night2: 1 };
+  const STR = { must: 1000, try: 40, off: 0 }; // how much breaking a rule costs, by how strictly you want it kept (an uncovered shift costs more than any of them)
+  const R = (c, k) => STR[c.rules[k]] !== undefined ? STR[c.rules[k]] : 1000;
+  const RULES = [['week', 'Days a week'], ['rest', 'No day shift the morning after an evening or a night'], ['ne', 'No evening shift the day after a night (10 hours off)'], ['row', 'Days in a row at most']];
   // Split in two so Fill in can rescore only what a change touches: one day's cover, one person's run of days
   function dayScore(c, g, ds, i, list) {
     const P = c.people, d = ds[i], row = g[d] || {}; let s = 0;
     for (let k = 0; k < 3; k++) {
       const code = COVER[k], n = need(c, d, code); let have = 0;
       for (let j = 0; j < P.length; j++) if (row[P[j].id] === code) have++;
-      if (have < n) { s += W.cover * (n - have); if (list) list.push({ d, pid: null, kind: 'cover', hard: true, msg: label(d) + ': ' + shiftOf(c, code).name + ' not covered' }); }
+      if (have < n) { const key = 'cover|' + d + '|' + code, ok = !!c.ok[key]; if (!ok) s += W.cover * (n - have); if (list) list.push({ d, pid: null, kind: 'cover', key, hard: true, allowed: ok, msg: label(d) + ': ' + shiftOf(c, code).name + ' not covered' }); }
       else if (have > n) s += W.over * (have - n);
     }
     return s;
@@ -3912,7 +3931,8 @@ span.wi-img { background: var(--hover); }
   function personScore(c, g, ds, j, list) {
     const P = c.people, nd = ds.length, p = P[j], id = p.id, lk = c.lock, offs = p.off || [], can = p.can || {}; let s = 0;
     // msg is a function so the words are only built when the problems are listed
-    const add = (w, d, kind, msg) => { s += w; if (list && w) list.push({ d, pid: id, kind, msg: msg(), hard: w >= 300 }); };
+    // an exception you allowed costs nothing and is listed as allowed
+    const add = (w, d, kind, msg) => { if (!w) return; const key = kind + '|' + d + '|' + id, ok = !!c.ok[key]; if (!ok) s += w; if (list) list.push({ d, pid: id, kind, key, msg: msg(), hard: w >= 300, allowed: ok }); };
     let nights = 0, streak = 0, prevWork = false;
     const vals = new Array(nd); for (let i = 0; i < nd; i++) vals[i] = (g[ds[i]] || {})[id] || 'off';
     for (let i = 0; i < nd; i++) {
@@ -3925,19 +3945,19 @@ span.wi-img { background: var(--hover); }
       }
       if (wk && v !== 'PTO' && offs.length && offs.includes(weekday(d)) && !((lk[d] || {})[id] && !p.keepOff)) add(p.keepOff ? W.keepOff : W.offPref, d, 'offday', () => p.name + ' works on a usual day off (' + label(d) + ')');
       if (nx) {
-        if (v === 'N' && nx === 'D') add(W.ND, d, 'rest', () => p.name + ': Night ' + label(d) + ' → Day the next morning');
-        else if (v === 'E' && nx === 'D') add(W.ED, d, 'rest', () => p.name + ': Evening ' + label(d) + ' → Day the next morning');
-        else if (v === 'N' && nx === 'E' && !c.rest.NE) add(W.NE, d, 'ne', () => p.name + ': Night ' + label(d) + ' → Evening the next day (10h off)');
+        if (v === 'N' && nx === 'D') add(R(c, 'rest'), d, 'rest', () => p.name + ': Night ' + label(d) + ' → Day the next morning');
+        else if (v === 'E' && nx === 'D') add(R(c, 'rest'), d, 'rest', () => p.name + ': Evening ' + label(d) + ' → Day the next morning');
+        else if (v === 'N' && nx === 'E') add(R(c, 'ne'), d, 'ne', () => p.name + ': Night ' + label(d) + ' → Evening the next day (10h off)');
         if (v !== nx && (v === 'D' || v === 'E' || v === 'N') && (nx === 'D' || nx === 'E' || nx === 'N')) s += W.change;
       }
-      if (wk) { streak++; if (streak > 6) s += W.streak; } else { streak = 0; if (prevWork && nx && WORK(nx)) s += W.lone; }
+      if (wk) { streak++; const mx = Number(c.rules.maxRow) || 6; if (streak === mx + 1) add(R(c, 'row'), d, 'row', () => p.name + ' works more than ' + mx + ' days in a row (to ' + label(d) + ')'); } else { streak = 0; if (prevWork && nx && WORK(nx)) s += W.lone; }
       prevWork = wk;
     }
     s += W.night2 * nights * nights;
     const want = daysFor(c, p);
     for (let w = 0; w + 7 <= nd; w += 7) {
       let n = 0; for (let i = w; i < w + 7; i++) if (WORK(vals[i])) n++;
-      if (n !== want) add(W.week * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
+      if (n !== want) add(R(c, 'week') * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
     }
     return s;
   }
@@ -3946,7 +3966,8 @@ span.wi-img { background: var(--hover); }
     for (let j = 0; j < c.people.length; j++) s += personScore(c, g, ds, j, list);
     return s;
   }
-  // Problems to show: [{ d, pid, kind, msg, hard }]. Soft preferences (second choice, more than needed…) aren't listed.
+  // Problems to show: [{ d, pid, kind, key, msg, hard, allowed }]. hard = a 'must' rule; the rest are notes.
+  // Soft preferences (second choice, more than needed…) aren't listed.
   function check(c, today) {
     c = norm(c); const list = []; score(c, c.grid, dates(c, today), list);
     return list.filter(x => x.msg && x.kind !== 'over');
@@ -4043,7 +4064,7 @@ span.wi-img { background: var(--hover); }
     return rows.map(r => r.join('\t')).join('\n');
   }
 
-  const api = { CODES, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  const api = { RULES, CODES, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -4082,7 +4103,7 @@ span.wi-img { background: var(--hover); }
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-14T03:33:38Z';
+  const BUILT = '2026-12-14T05:43:47Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -13891,7 +13912,8 @@ span.wi-img { background: var(--hover); }
         empty('No crew yet', 'Add people with the shifts they work and their days off, or paste a roster you already made in Excel (dates across, Day / Evening / Night / Flex / Off / PTO down the side).');
       return { title: 'Shifts', sub: 'Crew roster', actions, html: h };
     }
-    const iss = SH.check(c, todayISO()), hard = iss.filter(x => x.hard), soft = iss.filter(x => !x.hard), byDay = {};
+    // Problems: 'must' rules broken (hard), 'try' rules broken (notes), and the exceptions you allowed
+    const all0 = SH.check(c, todayISO()), iss = all0.filter(x => !x.allowed), hard = iss.filter(x => x.hard), allowed = all0.filter(x => x.allowed), byDay = {};
     iss.forEach(x => { (byDay[x.d] = byDay[x.d] || []).push(x); });
     const first = ds[0], last = ds[ds.length - 1];
     let h = '<div class="sp-top sh-top"><span class="sh-range"><button type="button" class="iconbtn" data-shmove="-7" title="A week earlier">' + I.left + '</button><b>' + esc(SH.label(first)) + ' – ' + esc(SH.label(last)) + '</b><button type="button" class="iconbtn" data-shmove="7" title="A week later">' + I.right + '</button>' +
@@ -13899,11 +13921,15 @@ span.wi-img { background: var(--hover); }
       '<span class="sp-topbtns"><button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpaste="1">Paste from Excel</button><button type="button" class="chipbtn" data-shcopy="1">' + I.copy + 'Copy for Excel</button>' +
       '<button type="button" class="chipbtn" data-shauto="1" title="Let Fill in decide every cell from today on (PTO stays)">Make all Auto</button><button type="button" class="chipbtn" data-shclear="1" title="Empty every cell Fill in chose (cells you set stay)">Clear filled-in</button><button type="button" class="chipbtn solid" data-shfill="1" title="Fill every cell you haven’t set, keeping the rules">Fill in</button></span></div>';
     h += '<p class="hint sh-hint">Click a day to set who works what (or leave it on Auto for Fill in), its label and how many each shift needs. <b>Bold</b> names are ones you set; the rest are Fill in’s. Night shift starts on the date shown and ends the next morning.</p>';
+    const issLi = (x, allow) => '<li><button type="button" class="linkbtn" data-shday="' + x.d + '">' + esc(x.msg) + '</button>' +
+      (allow ? '<button type="button" class="sh-allow" data-shok="' + esc(x.key) + '" title="It’s fine this time: stop counting this one">Allow</button>' : '<button type="button" class="sh-allow" data-shunok="' + esc(x.key) + '" title="Count it as a problem again">Undo</button>') + '</li>';
     if (hard.length) {
       const all = ui.shAllIss, xs = all ? hard : hard.slice(0, 6);
-      h += '<div class="sh-issues"><b>' + hard.length + ' problem' + (hard.length === 1 ? '' : 's') + '</b><ul>' + xs.map(x => '<li><button type="button" class="linkbtn" data-shday="' + x.d + '">' + esc(x.msg) + '</button></li>').join('') + '</ul>' +
-        (hard.length > 6 ? '<button type="button" class="linkbtn" data-shalliss="1">' + (all ? 'Show fewer' : 'Show all ' + hard.length) + '</button>' : '') + '</div>';
-    } else h += '<div class="sh-issues ok"><b>All covered.</b> Every shift has someone, everyone works their days a week, and the rest rules are kept.</div>';
+      h += '<div class="sh-issues"><b>' + hard.length + ' problem' + (hard.length === 1 ? '' : 's') + '</b><ul>' + xs.map(x => issLi(x, true)).join('') + '</ul>' +
+        (hard.length > 6 ? '<button type="button" class="linkbtn" data-shalliss="1">' + (all ? 'Show fewer' : 'Show all ' + hard.length) + '</button>' : '');
+    } else h += '<div class="sh-issues ok"><b>All covered.</b> Every shift has someone and every rule you set to Must is kept.';
+    if (allowed.length) h += '<div class="sh-allowed"><button type="button" class="linkbtn" data-shshowok="1">' + allowed.length + ' exception' + (allowed.length === 1 ? '' : 's') + ' allowed' + (ui.shShowOk ? '' : ': show') + '</button>' + (ui.shShowOk ? '<ul>' + allowed.map(x => issLi(x, false)).join('') + '</ul>' : '') + '</div>';
+    h += '</div>';
     const cellNames = (d, code) => P.filter(p => SH.at(c, c.grid, d, p.id) === code).map(p => {
       const mine = code !== 'PTO' && !!((c.lock[d] || {})[p.id]), hit = q && p.name.toLowerCase().includes(q);
       return '<span class="sh-n' + (mine ? ' mine' : '') + (hit ? ' hit' : '') + '">' + esc(p.name) + '</span>';
@@ -13976,8 +14002,9 @@ span.wi-img { background: var(--hover); }
         '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
         '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label></div>').join('') + '</div>' +
         '<h3 class="sh-h3">Rules</h3><div class="sh-rules"><label>Days a week <input class="ctl" type="number" min="1" max="7" id="shDays" value="' + c.week.days + '"></label><label>Weeks start on <select class="ctl" id="shStart">' + SH.WD.map((n, i) => '<option value="' + i + '"' + (i === c.week.start ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
-        '<label class="sh-keep"><input type="checkbox" id="shNE"' + (c.rest.NE ? ' checked' : '') + '>Allow a night, then the evening shift the next day (10 hours off)</label></div>' +
-        '<p class="hint">Always kept: no day shift the morning after an evening or a night. PTO counts as a working day.</p>' +
+        '</div><div class="sh-rulelist">' + SH.RULES.map(([k, t]) => '<label><span>' + esc(k === 'week' ? 'Everyone works their days a week (' + SH.WD[c.week.start] + '–' + SH.WD[(c.week.start + 6) % 7] + ')' : t) + (k === 'row' ? ' <input class="ctl" type="number" min="1" max="14" id="shMaxRow" value="' + (Number(c.rules.maxRow) || 6) + '" aria-label="Most days in a row">' : '') + '</span><select class="ctl" data-shrule="' + k + '">' +
+          [['must', 'Must'], ['try', 'Try to'], ['off', 'Ignore']].map(([v, n]) => '<option value="' + v + '"' + (c.rules[k] === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>').join('') + '</div>' +
+        '<p class="hint"><b>Must</b>: shown as a problem if broken. <b>Try to</b>: Fill in avoids it, but it’s only a note. <b>Ignore</b>: not checked. A shift with nobody on it is always a problem. To make one exception, click <b>Allow</b> next to the problem. PTO counts as a working day.</p>' +
         '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shpSave">Save</button></div></div></div>';
       el.hidden = false;
     };
@@ -13998,7 +14025,8 @@ span.wi-img { background: var(--hover); }
         read(); const n = shCfg();
         n.people = P.filter(p => p.name.trim()).map(p => Object.assign(p, { name: p.name.trim(), away: (p.away || []).filter(a => a.from).map(a => Object.assign(a, { to: a.to && a.to >= a.from ? a.to : a.from })) }));
         el.querySelectorAll('[data-sh]').forEach(x => { const s = n.shifts.find(y => y.code === x.dataset.sh); if (s) s[x.dataset.k] = x.dataset.k === 'need' ? Math.max(0, Number(x.value) || 0) : x.value.trim() || s[x.dataset.k]; });
-        n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0; n.rest.NE = $('#shNE').checked;
+        n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0;
+        el.querySelectorAll('[data-shrule]').forEach(x => { n.rules[x.dataset.shrule] = x.value; }); n.rules.maxRow = Math.max(1, Math.min(14, Number($('#shMaxRow').value) || 6));
         closeSheet(); shSave(n, 'Saved people and rules');
       }
     };
@@ -14044,15 +14072,17 @@ span.wi-img { background: var(--hover); }
     toast('Filling in…');
     setTimeout(() => {
       const r = SH.solve(c, { today: todayISO(), seed: (Date.now() % 100000) + 1 });
-      const n = shCfg(); n.grid = r.grid; const left = SH.check(n, todayISO()).filter(x => x.hard).length;
+      const n = shCfg(); n.grid = r.grid; const left = SH.check(n, todayISO()).filter(x => x.hard && !x.allowed).length;
       shSave(n, left ? 'Filled in. ' + left + ' problem' + (left === 1 ? '' : 's') + ' left: see the list at the top' : 'Filled in: everything covered');
     }, 30);
   }
   function bindShifts() {
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'shifts') return;
-      const b = e.target.closest('[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
+      const b = e.target.closest('[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
       const d = b.dataset;
+      if (d.shok || d.shunok) { const c = shCfg(); if (d.shok) c.ok[d.shok] = true; else delete c.ok[d.shunok]; shSave(c, d.shok ? 'Allowed: Fill in won’t count that one' : 'Counted as a problem again'); return; }
+      if (d.shshowok) { ui.shShowOk = !ui.shShowOk; renderMain(); return; }
       if (d.shmove) { const c = shCfg(); c.from = SH.addDays(SH.start(c, todayISO()), Number(d.shmove)); const it = shItem(true); it.cfg = c; it.updatedAt = Date.now(); save(); renderMain(); }
       else if (d.shfill) shFill();
       else if (d.shclear) { const c = shCfg(); SH.dates(c, todayISO()).forEach(x => { const g = Object.assign({}, c.grid[x] || {}); Object.keys(g).forEach(id => { if (!(c.lock[x] || {})[id] && g[id] !== 'PTO') delete g[id]; }); c.grid[x] = g; }); shSave(c, 'Cleared what Fill in chose'); }
