@@ -174,6 +174,33 @@
     return { d, lo, hi, x: X, y: Y };
   }
 
-  const api = { RULES, DAY, isSteamProfile, parseUrl, cleanUrl, storeOf, linkKey, isAmazonList, amazonDomain, median, isSuspect, stats, shouldStore, decide, money, message, similar, suggestGroups, fromV1, sparkPath };
+  /* How the price now compares with the first price Tally saw (about when you added it).
+     hist: [{at, price, suspect}] oldest first → { first, at, diff, pct } or null (no change worth saying, or too little history) */
+  function sinceAdded(hist, price) {
+    const ok = (hist || []).filter(h => h.price != null && !h.suspect);
+    if (price == null || ok.length < 2) return null;
+    const first = ok[0].price, diff = price - first, pct = diff / first * 100;
+    if (Math.abs(pct) < 1 || Math.abs(diff) < 0.5) return null;
+    return { first, at: ok[0].at, diff, pct };
+  }
+
+  // How much you want it: Need it first, then Want it, then the ones with none set, Someday last
+  const PRIORITY = { need: 'Need it', want: 'Want it', someday: 'Someday' };
+  const prioRank = p => p === 'need' ? 0 : p === 'want' ? 1 : p === 'someday' ? 3 : 2;
+
+  /* What it all comes to at today's best prices: groups [{price, usual, cur}] (price null = unavailable)
+     → per currency { n, total, usual (what the same things usually cost), save } */
+  function totals(gs) {
+    const by = {};
+    (gs || []).forEach(g => {
+      if (g.price == null) return;
+      const t = by[g.cur || 'AED'] || (by[g.cur || 'AED'] = { n: 0, total: 0, usual: 0, save: 0 });
+      t.n++; t.total += g.price; const u = g.usual != null && g.usual > g.price ? g.usual : g.price; t.usual += u; t.save += u - g.price;
+    });
+    Object.values(by).forEach(t => { ['total', 'usual', 'save'].forEach(k => { t[k] = Math.round(t[k] * 100) / 100; }); });
+    return by;
+  }
+
+  const api = { PRIORITY, prioRank, sinceAdded, totals, RULES, DAY, isSteamProfile, parseUrl, cleanUrl, storeOf, linkKey, isAmazonList, amazonDomain, median, isSuspect, stats, shouldStore, decide, money, message, similar, suggestGroups, fromV1, sparkPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyWish = api;
 })(typeof window !== 'undefined' ? window : this);

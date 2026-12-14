@@ -75,14 +75,38 @@ fn notify(app: AppHandle, title: String, body: String) {
     let _ = app.notification().builder().title(title).body(body).show();
 }
 
+/// Where Google Chrome is installed on this computer (the usual places), if it is
+#[cfg(windows)]
+fn chrome_exe() -> Option<PathBuf> {
+    ["PROGRAMFILES", "PROGRAMFILES(X86)", "LOCALAPPDATA"]
+        .iter()
+        .filter_map(|v| std::env::var_os(v))
+        .map(|d| PathBuf::from(d).join("Google").join("Chrome").join("Application").join("chrome.exe"))
+        .find(|p| p.is_file())
+}
+
 /// Opens an outside link (news, links in notes) in the normal browser; the program's own window can't open new windows.
+/// browser "chrome" (Wishlist and Steam listings): Google Chrome if it's installed, otherwise the normal browser.
 #[tauri::command]
-fn open_link(app: AppHandle, url: String) -> Result<(), String> {
+fn open_link(app: AppHandle, url: String, browser: Option<String>) -> Result<(), String> {
     let u = url.trim();
     let low = u.to_ascii_lowercase();
     if !(low.starts_with("https://") || low.starts_with("http://") || low.starts_with("mailto:")) || u.len() > 4000 {
         return Err("Only web and email links".into());
     }
+    #[cfg(windows)]
+    {
+        // Chrome is started directly with the link as its one argument (no shell, so & and ? in links are safe)
+        if browser.as_deref() == Some("chrome") && !low.starts_with("mailto:") {
+            if let Some(exe) = chrome_exe() {
+                if std::process::Command::new(exe).arg(u).spawn().is_ok() {
+                    return Ok(());
+                }
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = browser;
     match app.opener().open_url(u, None::<&str>) {
         Ok(()) => Ok(()),
         Err(e) => {

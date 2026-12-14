@@ -476,7 +476,8 @@
     let u; try { u = new URL(a.getAttribute('href'), location.href); } catch (er) { return; }
     const outside = u.protocol === 'mailto:' || ((u.protocol === 'https:' || u.protocol === 'http:') && (u.origin !== location.origin || a.target === '_blank'));
     if (!outside) return;
-    e.preventDefault(); DESK.invoke('open_link', { url: u.href }).catch(err => toast('Couldn’t open the link' + (err ? ' (' + String(err).slice(0, 90) + ')' : '') + '. Installing the latest Tally for Windows should fix it.'));
+    // Wishlist and Steam listings (data-chrome) open in Google Chrome when it's installed (the program falls back to the normal browser)
+    e.preventDefault(); DESK.invoke('open_link', Object.assign({ url: u.href }, a.closest('[data-chrome]') ? { browser: 'chrome' } : {})).catch(err => toast('Couldn’t open the link' + (err ? ' (' + String(err).slice(0, 90) + ')' : '') + '. Installing the latest Tally for Windows should fix it.'));
   });
   // In the Windows program, the X button only hides Tally to the tray, so the page never closes and the unlock was never forgotten.
   // Closing the window counts as closing Tally: lock now, so opening it again asks for the passphrase.
@@ -9298,7 +9299,8 @@
       const deal = best && typical && !odd ? (typical - best.price) / typical * 100 : 0;
       const high = Math.max(0, ...st.map(s => s.high || 0));
       return { item, links: ls, head, meta: m, name: m.name || head.name || head.url, best, low, typical, deal, odd, atLow: !!(best && !odd && low != null && best.price <= low * 1.005 && high > low * 1.02),
-        target: m.target != null ? +m.target : null, hidden: !!m.hidden,  off: ls.every(l => (l.meta || {}).off), manual: ls.some(l => (l.meta || {}).src === 'manual'),
+        target: m.target != null ? +m.target : null, hidden: !!m.hidden, prio: WI.PRIORITY[m.prio] ? m.prio : '',
+        since: best ? WI.sinceAdded(w.hist.get(best.id) || [], best.price) : null,  off: ls.every(l => (l.meta || {}).off), manual: ls.some(l => (l.meta || {}).src === 'manual'),
         dropAt: best ? wiDropAt(w.hist.get(best.id) || []) : 0,
         sale: Math.max(0, ...ls.map(l => (l.price != null && (l.meta || {}).disc) || 0)),
         saleLink: ls.filter(l => l.price != null && (l.meta || {}).disc > 0).sort((a, b) => b.meta.disc - a.meta.disc)[0] || null,
@@ -9332,7 +9334,7 @@
     return vis;
   }
   function wiSort(gs, s) {
-    const by = { deal: (a, b) => (!!b.best - !!a.best) || (b.deal - a.deal), name: (a, b) => a.name.localeCompare(b.name), price: (a, b) => (a.best ? a.best.price : 1e12) - (b.best ? b.best.price : 1e12), recent: (a, b) => b.changed - a.changed };
+    const by = { deal: (a, b) => (!!b.best - !!a.best) || (b.deal - a.deal), name: (a, b) => a.name.localeCompare(b.name), price: (a, b) => (a.best ? a.best.price : 1e12) - (b.best ? b.best.price : 1e12), recent: (a, b) => b.changed - a.changed, prio: (a, b) => (WI.prioRank(a.prio) - WI.prioRank(b.prio)) || (!!b.best - !!a.best) || (b.deal - a.deal) };
     return gs.slice().sort(by[s] || by.deal);
   }
 
@@ -9392,11 +9394,13 @@
     }
     const counts = Object.fromEntries(wiFilters.map(([k]) => [k, wiFilter(gs, k).length]));
     h += '<div class="wi-bar"><span class="wi-chips">' + wiFilters.filter(([k]) => k === 'all' || (counts[k] && (w.all || !['na', 'off', 'hidden'].includes(k))) || w.filter === k).map(([k, l]) => '<button type="button" class="chipbtn' + (w.filter === k ? ' solid' : '') + '" data-wifilter="' + k + '">' + l + ' <small>' + counts[k] + '</small></button>').join('') + '</span>' +
-      '<select class="ctl wi-sort" id="wiSort" aria-label="Sort">' + [['deal', 'Best deals first'], ['recent', 'Recently changed'], ['price', 'Price, low to high'], ['name', 'Name']].map(([k, l]) => '<option value="' + k + '"' + (w.sort === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
+      '<select class="ctl wi-sort" id="wiSort" aria-label="Sort">' + [['deal', 'Best deals first'], ['prio', 'Need it first'], ['recent', 'Recently changed'], ['price', 'Price, low to high'], ['name', 'Name']].map(([k, l]) => '<option value="' + k + '"' + (w.sort === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></div>';
     const wq = modQ('wish'), wm = g => !wq || [g.name, g.meta.notes, (g.meta.codes || []).join(' ')].concat(g.links.map(l => l.store + ' ' + (l.name || ''))).join(' ').toLowerCase().includes(wq);
     const list = wiSort(wiFilter(gs, w.filter).filter(wm), w.sort);
     if (w.filter === 'na' && list.length) h += '<div class="row-btns"><button type="button" class="chipbtn" data-wicleanup="1">Hide the ones unavailable for 30+ days</button></div>';
     h += '<div class="wi-list">' + (list.length ? list.map(g => wiRowHtml(g, w.open === g.item)).join('') : '<p class="hint" style="padding:14px">' + (w.all ? 'Nothing in this view.' : 'Nothing on sale right now. You’ll get a Telegram message when something drops.') + '</p>') + '</div>';
+    const tot = Object.entries(WI.totals(list.map(g => ({ price: g.best ? g.best.price : null, usual: g.typical, cur: g.cur }))));
+    if (list.length > 1 && tot.length) h += '<p class="wi-total">' + tot.map(([c, t]) => t.n + ' item' + (t.n === 1 ? '' : 's') + ' come to <b>' + esc(wiMoney(t.total, c)) + '</b> at today’s prices' + (t.save >= 1 ? ' (usually ' + esc(wiMoney(t.usual, c)) + ', so ' + esc(wiMoney(t.save, c)) + ' less right now)' : '')).join(' · ') + '</p>';
     const rest = every.filter(g => !g.hidden).length - every.filter(g => !g.hidden && wiOnSale(g)).length;
     h += '<p class="hint wi-foot">' + (w.all ? 'Showing everything you’re watching. <button type="button" class="linkbtn" data-wiall="0">Show only what’s on sale</button>' : 'Only items on sale are shown' + (rest > 0 ? '; ' + rest + ' more are watched quietly for price drops. <button type="button" class="linkbtn" data-wiall="1">Show all</button>' : '.')) + '</p>';
     if (!DESK) h += '<p class="hint wi-foot">Prices are checked every hour by the Tally Windows app on your computer (stores block servers). This page shows what it found.</p>';
@@ -9423,7 +9427,7 @@
     h += '<div class="wi-list st-list">' + (list.length ? list.map(g => {
       const l = g.best || g.links[0], mm = m(g), disc = (g.best && mm.disc) || 0, normal = mm.orig || (g.best ? g.best.price : null);
       const lowNote = g.low != null && g.best && g.best.price <= g.low + 0.004 && (g.links.some(x => (wi().hist.get(x.id) || []).length > 1)) ? '<em class="wi-tag low">Lowest seen</em>' : '';
-      return '<a class="st-row" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + (g.img ? '<img src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="st-img"></span>') +
+      return '<a class="st-row" href="' + esc(l.url) + '" target="_blank" rel="noopener" data-chrome="1">' + (g.img ? '<img src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="st-img"></span>') +
         '<span class="wi-what"><b>' + esc(g.name) + '</b><small>' + (disc && wiEnds(g.best) ? '<em class="wi-tag deal">Sale ' + esc(wiEnds(g.best)) + '</em>' : '') + lowNote + (g.low != null ? 'lowest seen ' + esc(wiMoney(g.low, g.cur)) : '') + (!g.best ? (mm.free ? 'Free' : 'No price yet') : '') + '</small></span>' +
         (disc ? '<span class="st-disc">−' + disc + '%</span>' : '<span></span>') +
         '<span class="st-price">' + (disc && normal ? '<s>' + esc(wiMoney(normal, g.cur)) + '</s>' : '') + '<b>' + (g.best ? esc(wiMoney(g.best.price, g.cur)) : '–') + '</b></span>' +
@@ -9457,6 +9461,7 @@
       if (g.deal >= 10) tags.push('<em class="wi-tag deal">−' + Math.round(g.deal) + '%</em>');
       if (g.target != null && b.price <= g.target) tags.push('<em class="wi-tag tgt">Target</em>');
     }
+    if (g.prio && g.prio !== 'someday') tags.push('<em class="wi-tag' + (g.prio === 'need' ? ' need' : '') + '">' + WI.PRIORITY[g.prio] + '</em>');
     if (g.off) tags.push('<em class="wi-tag">Off list</em>');
     if (g.links.length > 1) tags.push('<em class="wi-tag">' + g.links.length + ' stores</em>');
     const sub = [];
@@ -9464,10 +9469,14 @@
     if (g.typical != null && b && Math.abs(g.typical - b.price) > 0.5) sub.push('usually ' + wiMoney(g.typical, cur));
     if (g.target != null) sub.push('target ' + wiMoney(g.target, cur));
     if (b && g.links.length > 1) sub.push('best at ' + b.store);
-    let h = '<div class="wi-item' + (open ? ' open' : '') + '"><button type="button" class="wi-row" data-wiopen="' + esc(g.item) + '">' +
+    // Amazon already says how much it dropped since you added it (the tag above); for the rest, Tally's first price
+    if (g.since && !(b.meta || {}).since) sub.push((g.since.diff < 0 ? 'down ' : 'up ') + Math.round(Math.abs(g.since.pct)) + '% since added');
+    const go = b || g.head;
+    let h = '<div class="wi-item' + (open ? ' open' : '') + '"><div class="wi-row"><a class="wi-go" href="' + esc(go.url) + '" target="_blank" rel="noopener" data-chrome="1" title="Open on ' + esc(wiStoreName(go.store)) + '">' +
       (g.img ? '<img class="wi-img" src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="wi-img"></span>') +
       '<span class="wi-what"><b>' + esc(g.name) + '</b><small>' + tags.join('') + esc(sub.join(' · ')) + '</small></span>' + wiSpark(g.links, 90, 26) +
-      '<span class="wi-price">' + (b && (b.meta || {}).orig > b.price ? '<s>' + esc(wiMoney(b.meta.orig, cur)) + '</s>' : '') + (b ? esc(wiMoney(b.price, cur)) : '–') + '</span></button>';
+      '<span class="wi-price">' + (b && (b.meta || {}).orig > b.price ? '<s>' + esc(wiMoney(b.meta.orig, cur)) + '</s>' : '') + (b ? esc(wiMoney(b.price, cur)) : '–') + '</span></a>' +
+      '<button type="button" class="iconbtn wi-more" data-wiopen="' + esc(g.item) + '" aria-expanded="' + !!open + '" title="' + (open ? 'Hide details' : 'Price history, target, notes…') + '" aria-label="Details">' + I.chev + '</button></div>';
     if (open) h += wiDetailHtml(g);
     return h + '</div>';
   }
@@ -9479,11 +9488,12 @@
     h += '<div class="wi-links">' + g.links.map(l => {
       const lm = l.meta || {};
       return '<div class="wi-link"><span class="wi-store">' + esc(l.store || '') + (lm.src === 'list' ? ' <small>wishlist</small>' : '') + '</span><span class="wi-lp">' + (l.price != null && l.in_stock !== false ? esc(wiMoney(l.price, l.currency || cur)) : 'Unavailable') + '<small>' + (l.err ? '<span class="wi-warn">' + esc(l.err) + '</span> · ' : '') + 'checked ' + esc(wiAgo(l.checked_at ? Date.parse(l.checked_at) : 0)) + '</small></span>' +
-        '<a class="chipbtn" href="' + esc(l.url) + '" target="_blank" rel="noopener">Open</a>' + (g.links.length > 1 ? '<button type="button" class="chipbtn" data-wisplit="' + esc(l.id) + '" title="Make this its own item">Split</button>' : '') +
+        '<a class="chipbtn" href="' + esc(l.url) + '" target="_blank" rel="noopener" data-chrome="1">Open</a>' + (g.links.length > 1 ? '<button type="button" class="chipbtn" data-wisplit="' + esc(l.id) + '" title="Make this its own item">Split</button>' : '') +
         (lm.src === 'manual' ? '<button type="button" class="chipbtn" data-wirm="' + esc(l.id) + '">Remove</button>' : '') + '</div>';
     }).join('') + '<div class="sp-addrow"><input class="ctl wi-morelink" placeholder="Same thing at another store? Paste its link" autocomplete="off" inputmode="url"><button type="button" class="chipbtn" data-wiaddlink="1">' + I.plus + 'Add store</button></div></div>';
     h += '<div class="wi-fields"><label class="field"><span class="field-label">Tell me when it’s at or under (' + esc(cur) + ')</span><input class="ctl" type="number" inputmode="decimal" min="0" step="0.01" data-wif="target" value="' + (m.target != null ? esc(m.target) : '') + '" placeholder="e.g. ' + (g.low != null ? Math.floor(g.low) : 100) + '"></label>' +
       '<label class="field"><span class="field-label">Discount codes</span><input class="ctl" data-wif="codes" value="' + esc((m.codes || []).join(', ')) + '" placeholder="SAVE10, WELCOME15"></label>' +
+      '<label class="field"><span class="field-label">How much you want it</span><select class="ctl" data-wif="prio"><option value="">—</option>' + Object.entries(WI.PRIORITY).map(([k, l]) => '<option value="' + k + '"' + (m.prio === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
       '<label class="field"><span class="field-label">Name in Tally</span><input class="ctl" data-wif="name" value="' + esc(m.name || '') + '" placeholder="' + esc(g.head.name || '') + '"></label>' +
       '<label class="field wi-notes"><span class="field-label">Notes</span><textarea class="ctl" rows="2" data-wif="notes" placeholder="Size, color, which model…">' + esc(m.notes || '') + '</textarea></label></div>';
     const others = wiGroups().filter(x => x.item !== g.item && !x.hidden).sort((a, b) => a.name.localeCompare(b.name));
@@ -9819,6 +9829,7 @@
       else if (f === 'codes') m.codes = t.value.split(/[,\s]+/).map(x => x.trim()).filter(Boolean);
       else if (f === 'name') { if (t.value.trim()) m.name = t.value.trim(); else delete m.name; }
       else if (f === 'notes') m.notes = t.value;
+      else if (f === 'prio') { if (WI.PRIORITY[t.value]) m.prio = t.value; else delete m.prio; }
       g.head.meta = m;
       try { await wiSaveLinks([g.head]); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); return; }
       if (f !== 'notes') renderMain();
