@@ -2205,6 +2205,7 @@ span.wi-img { background: var(--hover); }
   .sh-awaytr { border: 0 !important; padding: 0 !important; }
 }
 .sh-sum td.muted { color: var(--muted); }
+.sh-sum td.short { color: var(--muted); }
 
 </style>
 </head>
@@ -3951,9 +3952,10 @@ span.wi-img { background: var(--hover); }
        ne: no evening shift the day after a night (10 hours off)  row: no more than rules.maxRow days in a row (default 6)
    - pattern: { personId: [7 codes, by weekday 0=Sun] } the normal week: Fill in sticks to it unless something (a vacation,
        a comp day, a night that's needed) means it can't. Missing or '' = no preference that day.
-   - rules.comp: true (default) = a week with more days than someone's days a week isn't a problem: each extra day earns
-       them a comp day to take later (compBalance). Fewer days is still a problem.
-   - people[].compIn: comp days they already had before this roster
+   - Comp days (code PTO, shown "Comp day"): everyone gets rules.compPerMonth a month (default 1), to take or not. A comp day
+       counts as a working day. Taking more than that in a month is a note. (balances: taken / left per month)
+   - rules.comp: true (default) = days owed: a week with more days than someone's days a week isn't a problem, they're owed
+       those days off; a later week with fewer days takes them back. A short week with nothing owed is a problem.
    - people[].since: the day they were added; weeks starting before it don't count toward their days a week
    - ok: { key: true } single exceptions you allowed ("Allow" on a problem): that one isn't counted or shown as a problem again
      key = kind|date|person (cover: cover|date|shift). (rest.NE from older saves becomes rules.ne 'off'.)
@@ -3966,8 +3968,10 @@ span.wi-img { background: var(--hover); }
    - people[].away: [{ from, to, note }] time off (vacation, leave): every working day from–to is PTO (their usual days off stay off), kept like a cell you set
      (lock value 'away', so taking the dates out of the list frees those days again). */
 (function (root) {
-  const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO', 'VAC'];
-  const AWAY = c => c === 'PTO' || c === 'VAC'; // a comp day or vacation: yours, never moved by Fill in
+  const CODES = ['D', 'E', 'N', 'F', 'off', 'PTO', 'VAC', 'SICK'];
+  // days off: off = their weekend; PTO = comp day, VAC = vacation, SICK = sick (put in afterwards). The last three are
+  // yours (never moved by Fill in) and count as working days.
+  const AWAY = c => c === 'PTO' || c === 'VAC' || c === 'SICK';
   const WORK = c => c === 'D' || c === 'E' || c === 'N' || c === 'F' || AWAY(c); // comp days and vacation count as working days
   const COVER = ['D', 'E', 'N'];
   const DAY = 86400000;
@@ -3975,6 +3979,7 @@ span.wi-img { background: var(--hover); }
   const iso = t => new Date(t).toISOString().slice(0, 10);
   const addDays = (s, n) => iso(ms(s) + n * DAY);
   const weekday = s => new Date(ms(s)).getUTCDay();
+  const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const label = s => WD[weekday(s)] + ' ' + Number(s.slice(8)) + ' ' + MON[Number(s.slice(5, 7)) - 1]; // "Tue 15 Dec"
@@ -3982,7 +3987,7 @@ span.wi-img { background: var(--hover); }
   function defaults() {
     return {
       shifts: [{ code: 'D', name: 'Day', time: '05:00–14:00', need: 1, show: 'always' }, { code: 'E', name: 'Evening', time: '15:00–23:00', need: 1, show: 'always' }, { code: 'N', name: 'Night', time: '23:00–05:00', need: 0, show: 'auto' }],
-      people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true }, pattern: {}, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
+      people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true, compPerMonth: 1 }, pattern: {}, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
     };
   }
   // Fill in anything missing (older saves, a new install)
@@ -3991,11 +3996,12 @@ span.wi-img { background: var(--hover); }
     c.shifts = d.shifts.map(s => Object.assign({}, s, (c.shifts || []).find(x => x && x.code === s.code) || {}));
     c.week = Object.assign({ start: 0, days: 5 }, c.week || {});
     const r0 = Object.assign({}, raw.rules || {}); if (r0.ne === undefined && raw.rest && raw.rest.NE) r0.ne = 'off'; delete c.rest;
-    c.rules = Object.assign({ week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true }, r0); c.ok = c.ok || {}; c.pattern = c.pattern || {};
+    c.rules = Object.assign({ week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true, compPerMonth: 1 }, r0); c.ok = c.ok || {}; c.pattern = c.pattern || {};
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.people.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })); // alphabetical everywhere
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
     c.view = ['month', '3m', 'week'].includes(c.view) ? c.view : 'month';
+    delete c._owed; delete c._sn; // working caches, never saved
     // Time off: clear the days the list put in before, then put the list's days in again
     Object.keys(c.lock).forEach(d => Object.keys(c.lock[d] || {}).forEach(id => { if (c.lock[d][id] === 'away') { delete c.lock[d][id]; if (AWAY((c.grid[d] || {})[id])) delete c.grid[d][id]; } }));
     c.people.forEach(p => { p.away = (p.away || []).filter(a => a && /^\d{4}-\d\d-\d\d$/.test(a.from || ''));
@@ -4087,12 +4093,24 @@ span.wi-img { background: var(--hover); }
     }
     s += W.night2 * nights * nights;
     const want = daysFor(c, p);
+    // Days owed: carried in from the weeks before what's shown, then week by week
+    let owed = c.rules.comp === false ? 0 : owedBefore(c, p, ds[0]);
     for (let w = 0; w + 7 <= nd; w += 7) {
       if (p.since && ds[w] < p.since) continue; // weeks before they joined (or the first, partial one) aren't counted
       let n = 0; for (let i = w; i < w + 7; i++) if (WORK(vals[i])) n++;
-      // more days than their week: fine when it earns a comp day (a note, and Fill in avoids it); fewer is a problem
-      if (n > want && c.rules.comp !== false) add(c.rules.week === 'off' ? 0 : W.extra * (n - want), ds[w], 'extra', () => p.name + ' works ' + n + ' days in the week of ' + label(ds[w]) + ': earns ' + (n - want) + ' comp day' + (n - want === 1 ? '' : 's'));
-      else if (n !== want) add(R(c, 'week') * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
+      const k = ds[w], o0 = owed;
+      if (n > want && c.rules.comp !== false) { // more days: they're owed them (a note, and Fill in avoids it)
+        add(c.rules.week === 'off' ? 0 : W.extra * (n - want), k, 'extra', () => p.name + ' works ' + n + ' days in the week of ' + label(k) + ': owed ' + (n - want) + ' day' + (n - want === 1 ? '' : 's') + ' off later');
+        if (!c.ok['extra|' + k + '|' + id]) owed += n - want;
+      } else if (n < want && c.rules.comp !== false && owed >= want - n) { // fewer days, taking back days they were owed
+        add(W.extra * (want - n), k, 'owedoff', () => p.name + ' works ' + n + ' days in the week of ' + label(k) + ', taking ' + (want - n) + ' owed day' + (want - n === 1 ? '' : 's') + ' off (' + o0 + ' owed)');
+        owed -= want - n;
+      } else if (n !== want) add(R(c, 'week') * Math.abs(n - want), k, 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(k) + ' (needs ' + want + ')');
+    }
+    // Comp days: rules.compPerMonth a month; more than that is a note
+    const per = Number(c.rules.compPerMonth); if (per >= 0 && !isNaN(per)) {
+      const byM = {}; for (let i = 0; i < nd; i++) if (vals[i] === 'PTO') { const m = ds[i].slice(0, 7); byM[m] = (byM[m] || 0) + 1; }
+      Object.keys(byM).forEach(m => { if (byM[m] > per) add(W.extra * (byM[m] - per), m + '-01', 'comp', () => p.name + ' takes ' + byM[m] + ' comp days in ' + MONTHS[Number(m.slice(5)) - 1] + ' (' + per + ' a month)'); });
     }
     return s;
   }
@@ -4149,7 +4167,7 @@ span.wi-img { background: var(--hover); }
   }
 
   /* ---- Paste from Excel: the by-shift layout (dates across, Day / Evening / Night / Flex / Off / PTO down) ---- */
-  const ROWS = [[/^day/i, 'D'], [/^even/i, 'E'], [/^night/i, 'N'], [/^(flex|float)/i, 'F'], [/^off/i, 'off'], [/^pto|^comp/i, 'PTO'], [/^vac|^leave|^time off/i, 'VAC']];
+  const ROWS = [[/^day/i, 'D'], [/^even/i, 'E'], [/^night/i, 'N'], [/^(flex|float)/i, 'F'], [/^off|^weekend/i, 'off'], [/^pto|^comp/i, 'PTO'], [/^vac|^leave|^time off/i, 'VAC'], [/^sick/i, 'SICK']];
   function parseDate(s, year) {
     let m = /(\d{1,2})[\s-]+([A-Za-z]{3})/.exec(s) || null, day, mon;
     if (m) { day = +m[1]; mon = MON.findIndex(x => x.toLowerCase() === m[2].toLowerCase()); }
@@ -4193,29 +4211,31 @@ span.wi-img { background: var(--hover); }
       rows.push([''].concat(wk.map(label)));
       rows.push([''].concat(wk.map(d => (c.days[d] || {}).label || '')));
       c.shifts.forEach(s => rows.push([s.name + (s.time ? ' ' + s.time : '')].concat(wk.map(d => need(c, d, s.code) || nm(d, s.code) ? nm(d, s.code) : '—'))));
-      [['Flex', 'F'], ['Off', 'off'], ['Comp day', 'PTO'], ['Vacation', 'VAC']].forEach(([n, code]) => rows.push([n].concat(wk.map(d => nm(d, code)))));
+      [['Flex', 'F'], ['Weekend', 'off'], ['Comp day', 'PTO'], ['Vacation', 'VAC'], ['Sick', 'SICK']].forEach(([n, code]) => rows.push([n].concat(wk.map(d => nm(d, code)))));
       if (wk.some(d => (c.days[d] || {}).note)) rows.push(['Notes'].concat(wk.map(d => (c.days[d] || {}).note || '')));
       rows.push([]);
     }
     return rows.map(r => r.join('\t')).join('\n');
   }
 
-  // Comp days: earned = days over their week in every full week of the roster (so far, or all), taken = Comp days on it.
-  // { personId: { earned, taken, left } }; compIn (carried in) is added to what's left.
-  function compBalance(c, upTo) {
-    c = norm(c); const all = Object.keys(c.grid).filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && (!upTo || d <= upTo)).sort(), out = {};
-    c.people.forEach(p => { out[p.id] = { earned: 0, taken: 0, left: Number(p.compIn) || 0 }; });
-    if (!all.length) return out;
-    const weeks = {}; all.forEach(d => { const w = toWeekStart(c, d); (weeks[w] = weeks[w] || []).push(d); });
+  // Days owed before `from`: every full week from when the roster starts (or they joined) up to it, extra days minus short weeks
+  function owedBefore(c, p, from) {
+    const key = p.id + '|' + from; c._owed = c._owed || {}; if (key in c._owed) return c._owed[key];
+    const want = daysFor(c, p), all = Object.keys(c.grid).filter(d => d < from && /^\d{4}-\d\d-\d\d$/.test(d)).sort();
+    let owed = 0;
+    if (all.length) for (let w = toWeekStart(c, all[0]); w < from; w = addDays(w, 7)) {
+      if (addDays(w, 6) >= from || (p.since && w < p.since)) continue;
+      let n = 0; for (let i = 0; i < 7; i++) if (WORK(at(c, c.grid, addDays(w, i), p.id))) n++;
+      if (n > want && !c.ok['extra|' + w + '|' + p.id]) owed += n - want; else if (n < want && owed >= want - n) owed -= want - n;
+    }
+    return (c._owed[key] = owed);
+  }
+  // Each person: days owed up to `upTo`, and comp days taken in each month { pid: { owed, comp: { 'YYYY-MM': n } } }
+  function balances(c, upTo) {
+    c = norm(c); const out = {}, end = addDays(toWeekStart(c, addDays(upTo, 1)), 0);
     c.people.forEach(p => {
-      const b = out[p.id], want = daysFor(c, p);
-      Object.keys(weeks).forEach(w => {
-        if (p.since && w < p.since) return;
-        const wk = weeks[w], v = d => at(c, c.grid, d, p.id); b.taken += wk.filter(d => v(d) === 'PTO').length;
-        if (c.rules.comp === false || wk.length < 7) return;
-        const n = wk.filter(d => WORK(v(d))).length; if (n > want && !c.ok['extra|' + w + '|' + p.id]) b.earned += n - want;
-      });
-      b.left += b.earned - b.taken;
+      const comp = {}; Object.keys(c.grid).forEach(d => { if (c.grid[d][p.id] === 'PTO') { const m = d.slice(0, 7); comp[m] = (comp[m] || 0) + 1; } });
+      out[p.id] = { owed: c.rules.comp === false ? 0 : owedBefore(c, p, end), comp };
     });
     return out;
   }
@@ -4232,7 +4252,7 @@ span.wi-img { background: var(--hover); }
     c.people.forEach(p => { out[p.id] = n[first(p).toLowerCase()] > 1 ? p.name : first(p); });
     return out;
   }
-  const api = { shortNames, compBalance, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  const api = { shortNames, balances, owedBefore, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -4271,7 +4291,7 @@ span.wi-img { background: var(--hover); }
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-14T08:51:16Z';
+  const BUILT = '2026-12-14T09:48:35Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -14081,13 +14101,13 @@ span.wi-img { background: var(--hover); }
      Fill in works out the rest from each person's shifts (first choice / if needed / never), days off, days a week and the rest
      rules, and lists anything it couldn't fix. The rules and the search are in src/shifts.js (node tests/shifts.test.js). */
   const SH = window.TallyShifts;
-  const SH_ROWS = [['D', 'Day'], ['E', 'Evening'], ['N', 'Night'], ['F', 'Flex'], ['off', 'Off'], ['PTO', 'Comp day'], ['VAC', 'Vacation']];
+  const SH_ROWS = [['D', 'Day'], ['E', 'Evening'], ['N', 'Night'], ['F', 'Flex'], ['off', 'Weekend'], ['PTO', 'Comp day'], ['VAC', 'Vacation'], ['SICK', 'Sick']];
   function shItem(create) { let it = S.tasks.find(t => t.type === 'shiftcfg'); if (!it && create) it = newTask({ id: 'shiftcfg', type: 'shiftcfg', title: 'Shifts', cfg: SH.defaults() }); return it || null; }
   const shCfg = () => SH.norm(JSON.parse(JSON.stringify((shItem() || {}).cfg || {})));
   // Every change replaces the whole cfg (and stamps updatedAt) so the item-by-item save sees it, however deep the change was
   function shSave(c, msg) { snapshot(); const it = shItem(true); it.cfg = JSON.parse(JSON.stringify(c)); it.updatedAt = Date.now(); save(); renderMain(); if (msg) toast(msg, true); }
   const shName = (c, id) => (c.people.find(p => p.id === id) || {}).name || '?';
-  const shShift = (c, code) => code === 'F' ? 'Flex' : code === 'off' ? 'Off' : code === 'PTO' ? 'Comp day' : code === 'VAC' ? 'Vacation' : (c.shifts.find(s => s.code === code) || {}).name || code;
+  const shShift = (c, code) => code === 'F' ? 'Flex' : code === 'off' ? 'Weekend' : code === 'PTO' ? 'Comp day' : code === 'VAC' ? 'Vacation' : code === 'SICK' ? 'Sick' : (c.shifts.find(s => s.code === code) || {}).name || code;
   function renderShifts() {
     const c = shCfg(), T = todayISO(), ds = SH.dates(c, T), P = c.people, q = modQ('shifts');
     const actions = '';
@@ -14128,7 +14148,7 @@ span.wi-img { background: var(--hover); }
   // into the month still counts); days before today are history, so their gaps aren't listed (a week under way still is)
   function shIssues(c, T) {
     const ms0 = SH.months(c, T), inView = x => c.view === 'week' || x.kind === 'week' || ms0.includes(x.d.slice(0, 7));
-    const live = x => (x.kind === 'week' || x.kind === 'extra' ? SH.addDays(x.d, 6) : x.d) >= T;
+    const live = x => (x.kind === 'week' || x.kind === 'extra' || x.kind === 'owedoff' ? SH.addDays(x.d, 6) : x.kind === 'comp' ? SH.monthEnd(x.d.slice(0, 7)) : x.d) >= T;
     return SH.check(c, T).filter(x => inView(x) && live(x));
   }
   // Which rows a range shows: Day and Evening always; Night (show 'auto') only where it's needed or someone is on it
@@ -14173,7 +14193,7 @@ span.wi-img { background: var(--hover); }
       const out = d.slice(0, 7) !== ym || (only && (d < only[0] || d > only[1])), o = c.days[d] || {}, xs = byDay[d] || [], short = out ? [] : shShort(c, d);
       if (out) { h += '<div class="sh-cday out"><span class="dnum">' + Number(d.slice(8)) + '</span></div>'; continue; }
       const lines = shRowsFor(c, [d]).filter(([code]) => code !== 'off').map(([code]) => { const n = shNames(c, d, code, q), s = c.shifts.find(x => x.code === code), miss = s && short.includes(s.name);
-        return n || miss ? '<span class="sh-cl' + (SH.AWAY(code) || code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(small ? (SH.AWAY(code) ? shShift(c, code).slice(0, code === 'PTO' ? 4 : 3) + '.' : shShift(c, code).slice(0, 1)) : code === 'PTO' ? 'Comp' : shShift(c, code)) + '</i><span>' + (n || 'Needed') + '</span></span>' : ''; }).join('');
+        return n || miss ? '<span class="sh-cl' + (SH.AWAY(code) || code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(small ? (SH.AWAY(code) ? shShift(c, code).slice(0, code === 'PTO' ? 4 : 3) + '.' : shShift(c, code).slice(0, 1)) : code === 'PTO' ? 'Comp' : code === 'VAC' ? 'Vacation' : shShift(c, code)) + '</i><span>' + (n || 'Needed') + '</span></span>' : ''; }).join('');
       const notes = xs.filter(x => x.kind !== 'cover'), MAXN = small ? 1 : 2;
       h += '<div class="sh-cday' + (d === T ? ' today' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-chead"><span class="dnum">' + Number(d.slice(8)) + '</span>' + (o.label ? '<span class="sh-clbl" title="' + esc(o.label) + '">' + esc(o.label) + '</span>' : '') + (hol[d] && !small ? '<span class="sh-chol" title="' + esc(hol[d]) + '">' + esc(hol[d]) + '</span>' : '') + '</span>' + lines +
         (o.note ? '<span class="sh-cnote">' + esc(o.note) + '</span>' : '') +
@@ -14191,12 +14211,13 @@ span.wi-img { background: var(--hover); }
           return names || miss ? '<span class="sh-dline' + (SH.AWAY(code) || code === 'off' || code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(shShift(c, code)) + '</i><span>' + (names || 'Needed') + '</span></span>' : ''; }).join('') +
         (o.note ? '<span class="sh-dnote">' + esc(o.note) + '</span>' : '') + xs.filter(x => x.kind !== 'cover').map(x => '<span class="sh-warn' + (x.hard ? '' : ' soft') + '">' + esc(x.msg) + '</span>').join('') + '</button>'; }).join('') + '</div>';
   }
-  // Who works how much: days each week (flagged when it isn't their days a week), and each shift over the range shown
+  // Who works how much: days each week, each shift and day off over what's shown, and days off owed (extra days
+  // worked, not yet taken back) up to the end of it
   function shSummary(c, ds) {
-    const bal = SH.compBalance(c, ds[ds.length - 1]), P = c.people, wks = Array.from({ length: Math.floor(ds.length / 7) }, (_, w) => ds.slice(w * 7, w * 7 + 7));
-    return '<div class="sh-wrap"><table class="sh-sum"><thead><tr><th>Days worked, week of</th>' + wks.map(wk => '<th>' + esc(SH.label(wk[0]).slice(4)) + '</th>').join('') + '<th class="gap"></th>' + c.shifts.map(s => '<th>' + esc(s.name) + '</th>').join('') + '<th>Flex</th><th>Comp taken</th><th>Vac.</th><th class="gap"></th><th title="Comp days earned (days over their week) minus taken, up to the end of what’s shown">Comp days left</th></tr></thead><tbody>' +
-      P.map(p => { const v = d => SH.at(c, c.grid, d, p.id), want = Number(p.days) || c.week.days, cb = bal[p.id] || { earned: 0, taken: 0, left: 0 }; return '<tr><th>' + esc(p.name) + '</th>' + wks.map(wk => { if (p.since && wk[0] < p.since) return '<td class="muted" title="Before they joined">–</td>'; const n = wk.filter(d => SH.WORK(v(d))).length; return '<td class="' + (n < want && c.rules.week !== 'off' || n > want && c.rules.comp === false ? 'bad' : n > want ? 'extra' : '') + '" title="' + (n > want && c.rules.comp !== false ? 'Earns ' + (n - want) + ' comp day' + (n - want === 1 ? '' : 's') : n !== want ? 'Should be ' + want : '') + '">' + n + (n > want && c.rules.comp !== false ? '<sup>+' + (n - want) + '</sup>' : '') + '</td>'; }).join('') + '<td class="gap"></td>' +
-        ['D', 'E', 'N', 'F', 'PTO', 'VAC'].map(k => '<td>' + (ds.filter(d => v(d) === k).length || '') + '</td>').join('') + '<td class="gap"></td><td class="' + (cb.left < 0 ? 'bad' : '') + '" title="Earned ' + cb.earned + (Number(p.compIn) ? ' + ' + Number(p.compIn) + ' carried in' : '') + ', taken ' + cb.taken + '"><b>' + cb.left + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
+    const bal = SH.balances(c, ds[ds.length - 1]), P = c.people, wks = Array.from({ length: Math.floor(ds.length / 7) }, (_, w) => ds.slice(w * 7, w * 7 + 7));
+    return '<div class="sh-wrap"><table class="sh-sum"><thead><tr><th>Days worked, week of</th>' + wks.map(wk => '<th>' + esc(SH.label(wk[0]).slice(4)) + '</th>').join('') + '<th class="gap"></th>' + c.shifts.map(s => '<th>' + esc(s.name) + '</th>').join('') + '<th>Flex</th><th>Comp</th><th>Vac.</th><th>Sick</th><th class="gap"></th><th title="Extra days worked, not yet taken back">Days off owed</th></tr></thead><tbody>' +
+      P.map(p => { const v = d => SH.at(c, c.grid, d, p.id), want = Number(p.days) || c.week.days, owed = (bal[p.id] || {}).owed || 0; return '<tr><th>' + esc(p.name) + '</th>' + wks.map(wk => { if (p.since && wk[0] < p.since) return '<td class="muted" title="Before they joined">–</td>'; const n = wk.filter(d => SH.WORK(v(d))).length; return '<td class="' + (n !== want ? (c.rules.comp !== false && n > want ? 'extra' : n < want ? 'short' : 'bad') : '') + '" title="' + (n > want ? 'Owed ' + (n - want) + ' day' + (n - want === 1 ? '' : 's') + ' off' : n < want ? 'Short by ' + (want - n) + ' (fine if they were owed it)' : '') + '">' + n + '</td>'; }).join('') + '<td class="gap"></td>' +
+        ['D', 'E', 'N', 'F', 'PTO', 'VAC', 'SICK'].map(k => '<td>' + (ds.filter(d => v(d) === k).length || '') + '</td>').join('') + '<td class="gap"></td><td><b>' + (owed || '–') + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
   }
   // Print: any range, as month calendars or the weekly by-shift tables, in black and white
   function openShPrint() {
@@ -14226,9 +14247,9 @@ span.wi-img { background: var(--hover); }
   // A day: its label and note, how many each shift needs, and who works what (Auto = Fill in decides)
   function openShDay(d) {
     const c = shCfg(), o = c.days[d] || {}, el = $('#sheet');
-    const bal = SH.compBalance(c, d), dayIss = SH.check(c, todayISO()).concat(SH.check(Object.assign({}, c, { view: 'week', from: d, weeks: 1 }))).filter((x, i, a) => x.d === d && a.findIndex(y => y.key === x.key) === i);
+    const bal = SH.balances(c, d), dayIss = SH.check(c, todayISO()).concat(SH.check(Object.assign({}, c, { view: 'week', from: d, weeks: 1 }))).filter((x, i, a) => x.d === d && a.findIndex(y => y.key === x.key) === i);
     const opts = (p, cur) => '<option value="auto"' + (cur === 'auto' ? ' selected' : '') + '>Auto' + (cur === 'auto' && SH.at(c, c.grid, d, p.id) !== 'off' ? ' (now ' + esc(shShift(c, SH.at(c, c.grid, d, p.id))) + ')' : '') + '</option>' +
-      SH_ROWS.map(([k]) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(shShift(c, k)) + (k === 'PTO' && bal[p.id] ? ' (' + bal[p.id].left + ' left)' : '') + ((k === 'D' || k === 'E' || k === 'N' || k === 'F') && !SH.lvl(p, k) ? ' (not usually)' : '') + '</option>').join('');
+      SH_ROWS.map(([k]) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(shShift(c, k)) + (k === 'PTO' && bal[p.id] ? ' (' + ((bal[p.id].comp[d.slice(0, 7)] || 0) - (SH.at(c, c.grid, d, p.id) === 'PTO' ? 1 : 0)) + ' of ' + (Number(c.rules.compPerMonth) || 0) + ' taken this month)' : '') + ((k === 'D' || k === 'E' || k === 'N' || k === 'F') && !SH.lvl(p, k) ? ' (not usually)' : '') + '</option>').join('');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shdTitle"><div class="sheet-head"><h2 id="shdTitle">' + esc(SH.label(d)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       (dayIss.length ? '<div class="sh-dayiss">' + dayIss.map(x => '<div class="' + (x.hard ? 'hard' : '') + '">' + esc(x.msg) + (x.allowed ? ' (allowed)' : '') + '</div>').join('') + '</div>' : '') +
       '<div class="field"><label for="shdLbl">Label</label><input class="ctl" id="shdLbl" value="' + esc(o.label || '') + '" placeholder="Rehearsal night, show night…"></div>' +
@@ -14282,31 +14303,33 @@ span.wi-img { background: var(--hover); }
   }
   // People & rules
   function openShPeople() {
-    const c = shCfg(), el = $('#sheet'), bal = SH.compBalance(c, todayISO()); let P = c.people.map(p => JSON.parse(JSON.stringify(p))), openAway = -1;
+    const c = shCfg(), el = $('#sheet'), T0 = todayISO(), bal = SH.balances(c, T0), MNs = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']; let P = c.people.map(p => JSON.parse(JSON.stringify(p))), openAway = -1;
     const LV = [[2, 'First choice'], [1, 'If needed'], [0, 'Never']];
     const draw = () => {
       el.innerHTML = '<div class="sheet wide sh-psheet" role="dialog" aria-modal="true" aria-labelledby="shpTitle"><div class="sheet-head"><h2 id="shpTitle">People &amp; rules</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form sh-people">' +
-        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered. <b>Keep</b>: never move their usual days off. <b>Time off</b>: vacations and leave.</p>' +
+        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered. <b>Keep</b>: never move their weekend. Days off: <b>Weekend</b> (their usual days off), <b>Comp day</b> (' + (Number(c.rules.compPerMonth) || 0) + ' a month, theirs to take or not), <b>Vacation</b> (add it here) and <b>Sick</b> (put it on the day afterwards).</p>' +
         // one row per person (alphabetical), so a long crew stays a short list; Time off opens under its row
         '<div class="sh-wrap"><table class="sh-ptab"><thead><tr><th>Name</th><th title="Days a week">Days</th>' + c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<th>' + esc(s.name) + '</th>').join('') +
-          '<th>Usual days off</th><th title="Always keep these days off">Keep</th><th>Comp days</th><th>Time off</th><th></th></tr></thead><tbody>' +
+          '<th>Weekend</th><th title="Always keep their weekend">Keep</th><th>Comp, ' + esc(MNs[Number(T0.slice(5, 7)) - 1]) + '</th><th title="Extra days worked, not yet taken back">Owed</th><th>Vacation</th><th></th></tr></thead><tbody>' +
         P.map((p, i) => '<tr><td><input class="ctl" data-pp="' + i + '" data-k="name" value="' + esc(p.name) + '" placeholder="Name" aria-label="Name"></td>' +
           '<td data-l="Days a week"><input class="ctl sh-num" type="number" min="1" max="7" data-pp="' + i + '" data-k="days" value="' + esc(p.days || '') + '" placeholder="' + c.week.days + '" aria-label="Days a week"></td>' +
           c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<td data-l="' + esc(s.name) + '"><select class="ctl" data-pp="' + i + '" data-can="' + s.code + '" aria-label="' + esc(s.name) + '">' + LV.map(([v, t]) => '<option value="' + v + '"' + ((Number((p.can || {})[s.code]) || 0) === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td>').join('') +
-          '<td class="sh-offs" data-l="Usual days off">' + SH.WD.map((n, wd) => { const k = (wd + c.week.start) % 7; return '<label title="' + SH.WD[k] + '"><input type="checkbox" data-pp="' + i + '" data-off="' + k + '"' + ((p.off || []).includes(k) ? ' checked' : '') + '><span>' + SH.WD[k].slice(0, 2) + '</span></label>'; }).join('') + '</td>' +
-          '<td data-l="Always keep them"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + ' aria-label="Always keep these days off"></td>' +
-          '<td class="sh-compc" data-l="Comp days carried in"><input class="ctl sh-num" type="number" min="0" max="99" data-pp="' + i + '" data-k="compIn" value="' + (Number(p.compIn) || '') + '" placeholder="0" title="Carried in"><span title="Earned ' + ((bal[p.id] || {}).earned || 0) + ', taken ' + ((bal[p.id] || {}).taken || 0) + ', to today">' + ((bal[p.id] || {}).left || 0) + ' left</span></td>' +
-          '<td data-l="Time off"><button type="button" class="linkbtn" data-awayopen="' + i + '">' + ((p.away || []).length ? (p.away || []).map(x => SH.label(x.from).slice(4) + (x.to && x.to !== x.from ? '–' + SH.label(x.to).slice(4) : '')).join(', ') : 'Add') + '</button></td>' +
+          '<td class="sh-offs" data-l="Weekend">' + SH.WD.map((n, wd) => { const k = (wd + c.week.start) % 7; return '<label title="' + SH.WD[k] + '"><input type="checkbox" data-pp="' + i + '" data-off="' + k + '"' + ((p.off || []).includes(k) ? ' checked' : '') + '><span>' + SH.WD[k].slice(0, 2) + '</span></label>'; }).join('') + '</td>' +
+          '<td data-l="Always keep their weekend"><input type="checkbox" data-pp="' + i + '" data-k="keepOff"' + (p.keepOff ? ' checked' : '') + ' aria-label="Always keep these days off"></td>' +
+          '<td class="sh-compc" data-l="Comp days, ' + esc(MNs[Number(T0.slice(5, 7)) - 1]) + '">' + ((bal[p.id] || { comp: {} }).comp[T0.slice(0, 7)] || 0) + ' of ' + (Number(c.rules.compPerMonth) || 0) + ' taken</td>' +
+          '<td class="sh-compc" data-l="Days off owed" title="Extra days worked, not yet taken back">' + ((bal[p.id] || {}).owed || '–') + '</td>' +
+          '<td data-l="Vacation"><button type="button" class="linkbtn" data-awayopen="' + i + '">' + ((p.away || []).length ? (p.away || []).map(x => SH.label(x.from).slice(4) + (x.to && x.to !== x.from ? '–' + SH.label(x.to).slice(4) : '')).join(', ') : 'Add') + '</button></td>' +
           '<td><button type="button" class="iconbtn" data-ppdel="' + i + '" title="Remove ' + esc(p.name || 'this person') + '">' + I.trash + '</button></td></tr>' +
-          (openAway === i ? '<tr class="sh-awaytr"><td colspan="' + (c.shifts.length + 8) + '"><div class="sh-away"><span>' + esc(p.name || 'This person') + '’s time off: every working day from–to is Vacation; their usual days off stay off.</span>' + (p.away || []).map((a, k) => '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
+          (openAway === i ? '<tr class="sh-awaytr"><td colspan="' + (c.shifts.length + 9) + '"><div class="sh-away"><span>' + esc(p.name || 'This person') + '’s vacations: every working day from–to is Vacation; their weekend stays their weekend.</span>' + (p.away || []).map((a, k) => '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
             '<button type="button" class="linkbtn" data-awayadd="' + i + '">' + I.plus + 'Add time off</button></div></td></tr>' : '')).join('') + '</tbody></table></div>' +
         '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
         '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label><label>Show <select class="ctl" data-sh="' + s.code + '" data-k="show"><option value="always"' + (s.show !== 'auto' ? ' selected' : '') + '>Always</option><option value="auto"' + (s.show === 'auto' ? ' selected' : '') + '>Only when needed</option></select></label></div>').join('') + '</div>' +
         '<h3 class="sh-h3">Rules</h3><div class="sh-rules"><label>Days a week <input class="ctl" type="number" min="1" max="7" id="shDays" value="' + c.week.days + '"></label><label>Weeks start on <select class="ctl" id="shStart">' + SH.WD.map((n, i) => '<option value="' + i + '"' + (i === c.week.start ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
         '</div><div class="sh-rulelist">' + SH.RULES.map(([k, t]) => '<label><span>' + esc(k === 'week' ? 'Everyone works their days a week (' + SH.WD[c.week.start] + '–' + SH.WD[(c.week.start + 6) % 7] + ')' : t) + (k === 'row' ? ' <input class="ctl" type="number" min="1" max="14" id="shMaxRow" value="' + (Number(c.rules.maxRow) || 6) + '" aria-label="Most days in a row">' : '') + '</span><select class="ctl" data-shrule="' + k + '">' +
           [['must', 'Must'], ['try', 'Try to'], ['off', 'Ignore']].map(([v, n]) => '<option value="' + v + '"' + (c.rules[k] === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>').join('') + '</div>' +
-        '<label class="sh-keep sh-compr"><input type="checkbox" id="shComp"' + (c.rules.comp !== false ? ' checked' : '') + '>A day over someone’s days a week earns them a comp day (not a problem; working fewer days still is)</label>' +
-        '<p class="hint"><b>Must</b>: shown as a problem if broken. <b>Try to</b>: Fill in avoids it, but it’s only a note. <b>Ignore</b>: not checked. A shift with nobody on it is always a problem. To make one exception, click <b>Allow</b> next to the problem. PTO counts as a working day.</p>' +
+        '<div class="sh-rules sh-compr"><label>Comp days a month <input class="ctl" type="number" min="0" max="9" id="shCompPer" value="' + (Number(c.rules.compPerMonth) || 0) + '"></label></div>' +
+        '<label class="sh-keep sh-compr"><input type="checkbox" id="shComp"' + (c.rules.comp !== false ? ' checked' : '') + '>Someone can work an extra day in a week: they’re owed that day off and take it in a later week (a short week only counts as a problem if they’re not owed a day)</label>' +
+        '<p class="hint"><b>Must</b>: shown as a problem if broken. <b>Try to</b>: Fill in avoids it, but it’s only a note. <b>Ignore</b>: not checked. A shift with nobody on it is always a problem. To make one exception, click <b>Allow</b> next to the problem. Comp days, vacation and sick days count as working days.</p>' +
         '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shpSave">Save</button></div></div></div>';
       el.hidden = false;
     };
@@ -14329,7 +14352,7 @@ span.wi-img { background: var(--hover); }
         n.people = P.filter(p => p.name.trim()).map(p => Object.assign(p, { name: p.name.trim(), away: (p.away || []).filter(a => a.from).map(a => Object.assign(a, { to: a.to && a.to >= a.from ? a.to : a.from })) }));
         el.querySelectorAll('[data-sh]').forEach(x => { const s = n.shifts.find(y => y.code === x.dataset.sh); if (s) s[x.dataset.k] = x.dataset.k === 'need' ? Math.max(0, Number(x.value) || 0) : x.value.trim() || s[x.dataset.k]; });
         n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0;
-        el.querySelectorAll('[data-shrule]').forEach(x => { n.rules[x.dataset.shrule] = x.value; }); n.rules.comp = $('#shComp').checked; n.rules.maxRow = Math.max(1, Math.min(14, Number($('#shMaxRow').value) || 6));
+        el.querySelectorAll('[data-shrule]').forEach(x => { n.rules[x.dataset.shrule] = x.value; }); n.rules.comp = $('#shComp').checked; n.rules.compPerMonth = Math.max(0, Math.min(9, Number($('#shCompPer').value) || 0)); n.rules.maxRow = Math.max(1, Math.min(14, Number($('#shMaxRow').value) || 6));
         // someone new: fill in their days straight away (from today on; your own cells stay)
         const added = n.people.filter(p => !c.people.some(q => q.id === p.id));
         closeSheet(); shSave(n, added.length ? null : 'Saved people and rules');

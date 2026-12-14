@@ -120,14 +120,19 @@ ok('normal week: Fill in sticks to it, apply puts it on the days that aren’t y
   const a = S.applyPattern(Object.assign(crew(), { pattern: c.pattern }), S.dates(c));
   assert.strictEqual(a.grid['2026-12-21'].b, 'off'); assert.strictEqual(a.grid['2026-12-15'].d, 'PTO'); // comp day kept
 });
-ok('a 6th day earns a comp day; taking one uses it', () => {
+ok('a 6th day is owed back; a later short week takes it; comp days: 1 a month', () => {
   const c = crew(); const sol = S.solve(c, { seed: 3 }); c.grid = sol.grid;
-  // Ana works her Saturday in the week of Dec 20
   c.grid['2026-12-26'].a = 'D'; c.lock['2026-12-26'] = Object.assign({}, c.lock['2026-12-26'], { a: true });
   let iss = S.check(c).filter(x => x.pid === 'a' && x.kind === 'extra'); assert.strictEqual(iss.length, 1); assert.ok(!iss[0].hard);
-  const b0 = S.compBalance(c).a; assert.strictEqual(b0.earned, 1); assert.strictEqual(b0.left, 0); // she already took one on Dec 25
-  c.grid['2026-12-29'].a = 'PTO'; const b1 = S.compBalance(c).a; assert.strictEqual(b1.taken, 2); // Dec 25 PTO + this one
-  c.rules.comp = false; assert.ok(S.check(c).some(x => x.pid === 'a' && x.kind === 'week' && x.hard));
+  assert.strictEqual(S.balances(c, '2027-01-02').a.owed, 1);
+  c.grid['2026-12-29'].a = 'off'; c.lock['2026-12-29'] = Object.assign({}, c.lock['2026-12-29'], { a: true });
+  iss = S.check(c).filter(x => x.pid === 'a');
+  assert.ok(iss.some(x => x.kind === 'owedoff' && !x.hard)); assert.ok(!iss.some(x => x.kind === 'week'));
+  assert.strictEqual(S.balances(c, '2027-01-02').a.owed, 0);
+  assert.strictEqual(S.balances(c, '2027-01-02').a.comp['2026-12'], 1);
+  c.grid['2026-12-30'].a = 'PTO'; c.lock['2026-12-30'] = Object.assign({}, c.lock['2026-12-30'], { a: true }); c.grid['2026-12-29'].a = 'D';
+  assert.ok(S.check(c).some(x => x.pid === 'a' && x.kind === 'comp' && !x.hard));
+  c.rules.comp = false; c.grid['2026-12-30'].a = 'D'; assert.ok(S.check(c).some(x => x.pid === 'a' && x.kind === 'week' && x.hard));
 });
 ok('a new person goes on their first-choice shift, even when it’s already covered', () => {
   const c = crew(); c.days = {}; c.people.push({ id: 'n', name: 'Nia', can: { D: 2, F: 1 }, off: [5, 6] });
