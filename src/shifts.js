@@ -25,6 +25,8 @@
    - view: 'month' (default), '3m' (three months) or 'week' (`weeks` weeks from `from`); month views start at `from`'s month
    - shifts[].show: 'always' or 'auto' (only shown where it's needed or someone is on it: Night by default)
    - lock: { 'YYYY-MM-DD': { personId: true } } cells you set yourself: Fill in never changes them. PTO is always yours.
+   - final: { 'YYYY-MM-DD': true } days marked final: nothing changes them (Fill in, Paste, Clear, Make all Auto,
+     the vacation list) and the day pop-up is read-only until you unlock it
    - people[].away: [{ from, to, note }] time off (vacation, leave): every working day from–to is PTO (their usual days off stay off), kept like a cell you set
      (lock value 'away', so taking the dates out of the list frees those days again). */
 (function (root) {
@@ -59,15 +61,15 @@
     c.rules = Object.assign({ week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true, compPerMonth: 1 }, r0); c.ok = c.ok || {}; c.pattern = c.pattern || {};
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.people.sort((a, b) => (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' })); // alphabetical everywhere
-    c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
+    c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.final = c.final || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
     c.view = ['month', '3m', 'week'].includes(c.view) ? c.view : 'month';
     delete c._owed; delete c._sn; // working caches, never saved
     // Time off: clear the days the list put in before, then put the list's days in again
-    Object.keys(c.lock).forEach(d => Object.keys(c.lock[d] || {}).forEach(id => { if (c.lock[d][id] === 'away') { delete c.lock[d][id]; if (AWAY((c.grid[d] || {})[id])) delete c.grid[d][id]; } }));
+    Object.keys(c.lock).forEach(d => Object.keys(c.lock[d] || {}).forEach(id => { if (c.lock[d][id] === 'away' && !c.final[d]) { delete c.lock[d][id]; if (AWAY((c.grid[d] || {})[id])) delete c.grid[d][id]; } }));
     c.people.forEach(p => { p.away = (p.away || []).filter(a => a && /^\d{4}-\d\d-\d\d$/.test(a.from || ''));
       p.away.forEach(a => { const to = /^\d{4}-\d\d-\d\d$/.test(a.to || '') && a.to >= a.from ? a.to : a.from;
         // their usual days off stay off: PTO counts as a working day, so it only goes on days they'd work
-        for (let d = a.from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) { if ((p.off || []).includes(weekday(d))) continue; c.grid[d] = Object.assign({}, c.grid[d] || {}, { [p.id]: 'VAC' }); c.lock[d] = Object.assign({}, c.lock[d] || {}, { [p.id]: 'away' }); } }); });
+        for (let d = a.from, n = 0; d <= to && n < 400; d = addDays(d, 1), n++) { if ((p.off || []).includes(weekday(d)) || c.final[d]) continue; c.grid[d] = Object.assign({}, c.grid[d] || {}, { [p.id]: 'VAC' }); c.lock[d] = Object.assign({}, c.lock[d] || {}, { [p.id]: 'away' }); } }); });
     return c;
   }
   // The first day shown: `from` moved back to the start of its week
@@ -98,7 +100,8 @@
     const s = shiftOf(c, code); return s ? Number(s.need) || 0 : 0; // (shifts is a 3-item list)
   }
   const at = (c, g, d, pid) => ((g[d] || {})[pid]) || 'off';
-  const locked = (c, d, pid) => !!((c.lock[d] || {})[pid]) || AWAY(at(c, c.grid, d, pid));
+  const isFinal = (c, d) => !!((c.final || {})[d]);
+  const locked = (c, d, pid) => isFinal(c, d) || !!((c.lock[d] || {})[pid]) || AWAY(at(c, c.grid, d, pid));
   const lvl = (p, code) => code === 'off' ? 2 : Number((p.can || {})[code]) || 0; // 2 first choice, 1 if needed, 0 never
   const daysFor = (c, p) => Number(p.days) || Number(c.week.days) || 5;
   const isOffDay = (p, d) => (p.off || []).includes(weekday(d));
@@ -311,6 +314,6 @@
     c.people.forEach(p => { out[p.id] = n[first(p).toLowerCase()] > 1 ? p.name : first(p); });
     return out;
   }
-  const api = { shortNames, balances, owedBefore, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  const api = { isFinal, shortNames, balances, owedBefore, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
 })(typeof window !== 'undefined' ? window : globalThis);

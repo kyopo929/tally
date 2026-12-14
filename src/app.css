@@ -2209,3 +2209,16 @@ span.wi-img { background: var(--hover); }
 .sh-ur { display: inline-flex; gap: 2px; margin-right: 4px; }
 .sh-ur .iconbtn[disabled] { opacity: .35; cursor: default; }
 @media print { #shPrint .sh-tag { border: 1px solid #999; background: #fff !important; } }
+
+/* Shifts: final days (locked against accidental changes) */
+.sh-lk{width:13px;height:13px;vertical-align:-2px;fill:none;stroke:currentColor;stroke-width:2}
+.sh-lkw{display:inline-flex;color:var(--muted)}
+.sh-lkw svg{width:12px;height:12px;fill:none;stroke:currentColor;stroke-width:2}
+.sh-cday.fin,.sh-week td.fin,.sh-dcard.fin{background-image:repeating-linear-gradient(135deg,transparent 0 7px,color-mix(in srgb,var(--muted) 7%,transparent) 7px 8px)}
+.sh-finbtn{font-size:12px;padding:3px 8px;white-space:nowrap}
+.sh-finbtn svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;margin-right:4px}
+.sh-finbtn.on{background:var(--accent-soft);border-color:transparent}
+.sh-finnote{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border-radius:10px;background:var(--accent-soft);margin-bottom:12px}
+.sh-finnote svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
+.sh-finnote span{flex:1 1 180px}
+@media print{.sh-finbtn{display:none}}

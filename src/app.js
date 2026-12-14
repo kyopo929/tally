@@ -9868,9 +9868,9 @@
       '<button type="button" class="iconbtn" data-shmove="-1" title="Earlier">' + I.left + '</button><button type="button" class="chipbtn" data-shtoday="1">Today</button><button type="button" class="iconbtn" data-shmove="1" title="Later">' + I.right + '</button><b>' + esc(title) + '</b>' +
       (c.view === 'week' ? '<select class="ctl sh-weeks" data-shweeks="1" aria-label="Weeks shown">' + [1, 2, 3, 4, 5, 6, 8, 12].map(n => '<option value="' + n + '"' + (n === c.weeks ? ' selected' : '') + '>' + n + ' week' + (n === 1 ? '' : 's') + '</option>').join('') + '</select>' : '') + '</span>' +
       '<span class="sp-topbtns"><span class="sh-ur"><button type="button" class="iconbtn" data-shundo="1" title="Undo (Ctrl+Z)" aria-label="Undo"' + (canUndo() ? '' : ' disabled') + '>' + I.undo + '</button><button type="button" class="iconbtn" data-shredo="1" title="Redo (Ctrl+Y)" aria-label="Redo"' + (canRedo() ? '' : ' disabled') + '>' + I.redo + '</button></span><button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpattern="1" title="Each person’s normal week: Fill in sticks to it">Normal week</button><button type="button" class="chipbtn" data-shprint="1">' + I.print + 'Print</button>' +
-      '<span class="sh-morewrap"><button type="button" class="chipbtn" data-shmore="1" aria-expanded="' + !!ui.shMore + '">More' + I.chev + '</button>' + (ui.shMore ? '<span class="sh-morepop"><button type="button" data-shpaste="1">Paste from Excel</button><button type="button" data-shcopy="1">Copy for Excel</button><button type="button" data-shauto="1">Make all Auto…</button><button type="button" data-shclear="1">Clear what Fill in chose</button></span>' : '') + '</span>' +
+      '<span class="sh-morewrap"><button type="button" class="chipbtn" data-shmore="1" aria-expanded="' + !!ui.shMore + '">More' + I.chev + '</button>' + (ui.shMore ? '<span class="sh-morepop"><button type="button" data-shpaste="1">Paste from Excel</button><button type="button" data-shcopy="1">Copy for Excel</button><button type="button" data-shauto="1">Make all Auto…</button><button type="button" data-shclear="1">Clear what Fill in chose</button><button type="button" data-shfinal="1">Mark days final…</button></span>' : '') + '</span>' +
       '<button type="button" class="chipbtn solid" data-shfill="1" title="Fill every cell on Auto from today on, following the normal week and the rules">Fill in</button></span></div>';
-    h += '<p class="hint sh-hint"><span>Click a day to change who works what. Anything you set yourself is kept (shown in <b>bold</b>) and Fill in works around it; the box below flags anything that breaks a rule.</span><button type="button" class="chipbtn sh-flextog" data-shflex="1" aria-pressed="' + !c.hideF + '" title="Show or hide who’s on Flex">' + (c.hideF ? 'Show Flex' : 'Hide Flex') + '</button></p>';
+    h += '<p class="hint sh-hint"><span>Click a day to change who works what. Anything you set yourself is kept (shown in <b>bold</b>) and Fill in works around it. Weeks marked final (' + I.lock.replace('<svg', '<svg class="sh-lk"') + ') can’t be changed until you unlock them; the box below flags anything that breaks a rule.</span><button type="button" class="chipbtn sh-flextog" data-shflex="1" aria-pressed="' + !c.hideF + '" title="Show or hide who’s on Flex">' + (c.hideF ? 'Show Flex' : 'Hide Flex') + '</button></p>';
     const issLi = (x, allow) => '<li><button type="button" class="linkbtn" data-shday="' + x.d + '">' + esc(x.msg) + '</button>' +
       (allow ? '<button type="button" class="sh-allow" data-shok="' + esc(x.key) + '" title="It’s fine this time: stop counting this one">Allow</button>' : '<button type="button" class="sh-allow" data-shunok="' + esc(x.key) + '" title="Count it as a problem again">Undo</button>') + '</li>';
     if (hard.length) {
@@ -9911,12 +9911,13 @@
     let h = '';
     for (let w = 0; w * 7 < ds.length; w++) {
       const wk = ds.slice(w * 7, w * 7 + 7), rows = shRowsFor(c, wk);
-      h += '<div class="sh-wrap sh-desk"><table class="sh-week"><thead><tr><th></th>' + wk.map(d => '<th class="' + (d === todayISO() ? 'today' : '') + '"><button type="button" data-shday="' + d + '">' + esc(SH.label(d)) + '</button>' + ((c.days[d] || {}).label ? '<small>' + esc(c.days[d].label) + '</small>' : '') + '</th>').join('') + '</tr></thead><tbody>';
+      const fin = wk.every(d => SH.isFinal(c, d)), fin1 = wk.some(d => SH.isFinal(c, d));
+      h += '<div class="sh-wrap sh-desk"><table class="sh-week' + (fin ? ' fin' : '') + '"><thead><tr><th>' + ('<button type="button" class="chipbtn sh-finbtn' + (fin ? ' on' : '') + '" data-shfinwk="' + wk[0] + '" title="' + (fin ? 'This week is final: click to unlock it' : 'Mark this week final so nothing changes it by accident') + '">' + I.lock + (fin ? 'Final' : fin1 ? 'Part final' : 'Mark final') + '</button>') + '</th>' + wk.map(d => '<th class="' + (d === todayISO() ? 'today' : '') + (SH.isFinal(c, d) ? ' fin' : '') + '"><button type="button" data-shday="' + d + '">' + esc(SH.label(d)) + '</button>' + ((c.days[d] || {}).label ? '<small>' + esc(c.days[d].label) + '</small>' : '') + '</th>').join('') + '</tr></thead><tbody>';
       rows.forEach(([code, nm]) => {
         const s = c.shifts.find(x => x.code === code);
         h += '<tr class="sh-r' + (code === 'off' ? ' quiet' : SH.AWAY(code) ? ' away t-' + code : '') + '"><th>' + esc(shShift(c, code)) + (s && s.time ? '<small>' + esc(s.time) + '</small>' : '') + '</th>' + wk.map(d => {
           const need = s ? SH.need(c, d, code) : 0, names = shNames(c, d, code, q), have = s ? c.people.filter(p => SH.at(c, c.grid, d, p.id) === code).length : 0;
-          return '<td class="' + (s && have < need ? 'short' : '') + '" data-shday="' + d + '">' + (names || (s && have < need ? '<em>Needed</em>' : '')) + '</td>';
+          return '<td class="' + (s && have < need ? 'short' : '') + (SH.isFinal(c, d) ? ' fin' : '') + '" data-shday="' + d + '">' + (names || (s && have < need ? '<em>Needed</em>' : '')) + '</td>';
         }).join('') + '</tr>';
       });
       if (wk.some(d => (c.days[d] || {}).note || (byDay[d] || []).some(x => x.kind !== 'cover'))) h += '<tr class="sh-note"><th>Notes</th>' + wk.map(d => { const o = c.days[d] || {}, xs = (byDay[d] || []).filter(x => x.kind !== 'cover'); return '<td data-shday="' + d + '">' + (o.note ? esc(o.note) : '') + xs.map(x => '<span class="sh-warn' + (x.hard ? '' : ' soft') + '">' + esc(x.msg) + '</span>').join('') + '</td>'; }).join('') + '</tr>';
@@ -9938,7 +9939,7 @@
         if (SH.AWAY(code)) return n ? '<span class="sh-tag t-' + code + '"><i>' + esc(code === 'PTO' ? 'Comp' : shShift(c, code)) + '</i> ' + n + '</span>' : ''; // days off stand out from shifts
         return n || miss ? '<span class="sh-cl' + (code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(small ? (SH.AWAY(code) ? shShift(c, code).slice(0, code === 'PTO' ? 4 : 3) + '.' : shShift(c, code).slice(0, 1)) : code === 'PTO' ? 'Comp' : code === 'VAC' ? 'Vacation' : shShift(c, code)) + '</i><span>' + (n || 'Needed') + '</span></span>' : ''; }).join('');
       const notes = xs.filter(x => x.kind !== 'cover'), MAXN = small ? 1 : 2;
-      h += '<div class="sh-cday' + (d === T ? ' today' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-chead"><span class="dnum">' + Number(d.slice(8)) + '</span>' + (o.label ? '<span class="sh-clbl" title="' + esc(o.label) + '">' + esc(o.label) + '</span>' : '') + (hol[d] && !small ? '<span class="sh-chol" title="' + esc(hol[d]) + '">' + esc(hol[d]) + '</span>' : '') + '</span>' + lines +
+      h += '<div class="sh-cday' + (d === T ? ' today' : '') + (SH.isFinal(c, d) ? ' fin' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-chead"><span class="dnum">' + Number(d.slice(8)) + '</span>' + (SH.isFinal(c, d) ? '<span class="sh-lkw" title="Final">' + I.lock + '</span>' : '') + (o.label ? '<span class="sh-clbl" title="' + esc(o.label) + '">' + esc(o.label) + '</span>' : '') + (hol[d] && !small ? '<span class="sh-chol" title="' + esc(hol[d]) + '">' + esc(hol[d]) + '</span>' : '') + '</span>' + lines +
         (o.note ? '<span class="sh-cnote">' + esc(o.note) + '</span>' : '') +
         (notes.length ? '<span class="sh-cwarns">' + notes.slice(0, MAXN).map(x => '<span class="sh-cwarn' + (x.hard ? ' hard' : '') + '">' + esc(x.msg.replace(/ \((to )?[A-Z][a-z]{2} \d+ [A-Z][a-z]{2}\)$/, '')) + '</span>').join('') + (notes.length > MAXN ? '<span class="sh-cwarn more">+' + (notes.length - MAXN) + ' more</span>' : '') + '</span>' : '') + '</div>';
     }
@@ -9949,7 +9950,7 @@
     const T = todayISO(), past = ds.filter(d => d < T).length, hide = past && !ui.shPast && ds.some(d => d >= T);
     if (hide) ds = ds.filter(d => d >= T);
     return '<div class="sh-days-list">' + (hide ? '<button type="button" class="chipbtn sh-earlier" data-shpast="1">Show ' + past + ' earlier day' + (past === 1 ? '' : 's') + '</button>' : '') + ds.map(d => { const o = c.days[d] || {}, xs = byDay[d] || [], short = shShort(c, d);
-      return '<button type="button" class="sh-dcard' + (d === T ? ' today' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-dhead"><b>' + esc(SH.label(d)) + '</b>' + (o.label ? '<span class="sh-dlbl">' + esc(o.label) + '</span>' : '') + '</span>' +
+      return '<button type="button" class="sh-dcard' + (d === T ? ' today' : '') + (SH.isFinal(c, d) ? ' fin' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-dhead"><b>' + esc(SH.label(d)) + '</b>' + (SH.isFinal(c, d) ? '<span class="sh-lkw" title="Final">' + I.lock + '</span>' : '') + (o.label ? '<span class="sh-dlbl">' + esc(o.label) + '</span>' : '') + '</span>' +
         shRowsFor(c, [d]).map(([code]) => { const s = c.shifts.find(x => x.code === code), names = shNames(c, d, code, q), miss = s && short.includes(s.name);
           if (SH.AWAY(code)) return names ? '<span class="sh-tag t-' + code + '"><i>' + esc(shShift(c, code)) + '</i> ' + names + '</span>' : '';
           return names || miss ? '<span class="sh-dline' + (code === 'off' || code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(shShift(c, code)) + '</i><span>' + (names || 'Needed') + '</span></span>' : ''; }).join('') +
@@ -9988,6 +9989,22 @@
       window.addEventListener('afterprint', done); setTimeout(() => window.print(), 50);
     };
   }
+  // Mark a range of days final (nothing changes them by accident) or unlock them
+  function openShFinal() {
+    const c = shCfg(), T = todayISO(), el = $('#sheet'), ms = SH.months(c, T);
+    const f0 = c.view === 'week' ? SH.dates(c, T)[0] : ms[0] + '-01', t0 = c.view === 'week' ? SH.dates(c, T).slice(-1)[0] : SH.monthEnd(ms[ms.length - 1]);
+    const fins = Object.keys(c.final).sort();
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shfTitle"><div class="sheet-head"><h2 id="shfTitle">Final days</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<p class="hint" style="margin-top:0">Final days can’t be changed by accident: Fill in, Paste from Excel, Clear and Make all Auto skip them, and the day opens read-only. Unlock them any time to make a change (a sick day, say).</p>' +
+      '<div class="pgrid"><div class="field"><label for="shfFrom">From</label><input class="ctl" type="date" id="shfFrom" value="' + f0 + '"></div><div class="field"><label for="shfTo">To</label><input class="ctl" type="date" id="shfTo" value="' + t0 + '"></div></div>' +
+      '<p class="hint">' + (fins.length ? fins.length + ' day' + (fins.length === 1 ? ' is' : 's are') + ' final now, ' + esc(SH.label(fins[0])) + ' to ' + esc(SH.label(fins[fins.length - 1])) + '.' : 'No days are final yet.') + '</p>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shfLock">' + I.lock + 'Mark final</button><button type="button" class="chipbtn" id="shfOpen">Unlock</button></div></div></div>';
+    el.hidden = false;
+    const go = on => { let a = $('#shfFrom').value, z = $('#shfTo').value; if (!a || !z) return; if (z < a) [a, z] = [z, a];
+      const n = shCfg(), ds = SH.datesBetween(n, a, z); ds.forEach(x => { if (on) n.final[x] = true; else delete n.final[x]; });
+      closeSheet(); shSave(n, (on ? 'Final: ' : 'Unlocked: ') + SH.label(a) + ' to ' + SH.label(z)); };
+    $('#shfLock').onclick = () => go(true); $('#shfOpen').onclick = () => go(false);
+  }
   // A day: its label and note, how many each shift needs, and who works what (Auto = Fill in decides)
   function openShDay(d) {
     const c = shCfg(), o = c.days[d] || {}, el = $('#sheet');
@@ -10002,6 +10019,14 @@
       '<div class="field"><label for="shdNote">Note</label><input class="ctl" id="shdNote" value="' + esc(o.note || '') + '" placeholder="Shown under the day"></div>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shdSave">Save</button><button type="button" class="chipbtn" id="shdFill" title="Save, then fill in every cell on Auto">Save and fill in</button></div></div></div>';
     el.hidden = false;
+    if (SH.isFinal(c, d)) { // read-only until unlocked
+      const body = el.querySelector('.sheet-body');
+      body.insertAdjacentHTML('afterbegin', '<div class="sh-finnote">' + I.lock + '<span>This day is final, so it can’t be changed.</span><button type="button" class="chipbtn" id="shdUnlock">Unlock this day</button><button type="button" class="chipbtn" id="shdUnlockWk">Unlock the week</button></div>');
+      body.querySelectorAll('input, select').forEach(x => { x.disabled = true; }); ['#shdAuto', '#shdSave', '#shdFill'].forEach(s => { const x = $(s); if (x) x.hidden = true; });
+      const un = all => { const n = shCfg(); if (all) { const w0 = SH.toWeekStart(n, d); for (let i = 0; i < 7; i++) delete n.final[SH.addDays(w0, i)]; } else delete n.final[d]; shSave(n, all ? 'Unlocked the week' : 'Unlocked ' + SH.label(d)); openShDay(d); };
+      $('#shdUnlock').onclick = () => un(false); $('#shdUnlockWk').onclick = () => un(true);
+      return;
+    }
     const apply = () => {
       const n = shCfg(), day = Object.assign({}, n.days[d] || {}); day.label = $('#shdLbl').value.trim(); day.note = $('#shdNote').value.trim();
       el.querySelectorAll('[data-shneed]').forEach(i => { const k = i.dataset.shneed, v = i.value === '' ? null : Math.max(0, Number(i.value) || 0), def = (n.shifts.find(s => s.code === k) || {}).need || 0; if (v === null || v === def) delete day[k]; else day[k] = v; });
@@ -10131,8 +10156,8 @@
         const top = Object.keys(cnt).filter(k => k !== 'F').sort((a, b) => cnt[b] - cnt[a])[0], can = {}; Object.keys(cnt).forEach(k => { can[k] = k === top || k === 'F' ? 2 : 1; });
         const p = { id: uid(), name: nm, can, off: [], keepOff: false }; n.people.push(p); byName.set(nm.toLowerCase(), p);
       });
-      const all = new Set(ds);
-      ds.forEach(d => {
+      const all = new Set(ds), skip = ds.filter(d => SH.isFinal(n, d));
+      ds.filter(d => !SH.isFinal(n, d)).forEach(d => {
         n.grid[d] = Object.assign({}, n.grid[d] || {}); n.lock[d] = Object.assign({}, n.lock[d] || {});
         n.people.forEach(p => { const v = r.cells[d][Object.keys(r.cells[d]).find(k => who(k) === p)] || 'off'; n.grid[d][p.id] = v; n.lock[d][p.id] = true; });
         const lab = (r.days[d] || {}).label, nightPeople = Object.values(r.cells[d]).filter(v => v === 'N').length;
@@ -10141,7 +10166,7 @@
       // Show what was pasted, and guess each person's usual days off from it
       n.from = ds[0]; n.weeks = Math.max(1, Math.min(12, Math.ceil(SH.datesBetween(n, ds[0], ds[ds.length - 1]).length / 7)));
       n.people.forEach(p => { if ((p.off || []).length) return; const off = {}; ds.forEach(d => { if (n.grid[d][p.id] === 'off') off[SH.weekday(d)] = (off[SH.weekday(d)] || 0) + 1; }); const wks = Math.max(1, Math.floor(all.size / 7)); p.off = Object.keys(off).map(Number).filter(k => off[k] >= wks).sort(); });
-      closeSheet(); shSave(n, 'Added ' + ds.length + ' days from Excel');
+      closeSheet(); shSave(n, 'Added ' + (ds.length - skip.length) + ' days from Excel' + (skip.length ? '. Skipped ' + skip.length + ' final day' + (skip.length === 1 ? '' : 's') + ': unlock them first to paste over them' : ''));
     };
   }
   function shFill() {
@@ -10156,7 +10181,7 @@
   function bindShifts() {
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'shifts') return;
-      const b = e.target.closest('[data-shundo],[data-shredo],[data-shflex],[data-shpattern],[data-shpast],[data-shtoday],[data-shview],[data-shmore],[data-shprint],[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
+      const b = e.target.closest('[data-shundo],[data-shredo],[data-shflex],[data-shpattern],[data-shpast],[data-shtoday],[data-shview],[data-shmore],[data-shprint],[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shfinwk],[data-shfinal],[data-shday]'); if (!b) return;
       const d = b.dataset;
       if (d.shundo) { if (canUndo()) doUndo(); return; }
       if (d.shredo) { if (canRedo()) doRedo(); return; }
@@ -10177,10 +10202,10 @@
       else if (d.shflex) { const c = shCfg(); c.hideF = !c.hideF; const it = shItem(true); it.cfg = c; it.updatedAt = Date.now(); save(); renderMain(); }
       else if (d.shprint) openShPrint();
       else if (d.shfill) shFill();
-      else if (d.shclear) { ui.shMore = false; const c = shCfg(); SH.dates(c, todayISO()).forEach(x => { const g = Object.assign({}, c.grid[x] || {}); Object.keys(g).forEach(id => { if (!(c.lock[x] || {})[id] && !SH.AWAY(g[id])) delete g[id]; }); c.grid[x] = g; }); shSave(c, 'Cleared what Fill in chose'); }
+      else if (d.shclear) { ui.shMore = false; const c = shCfg(); SH.dates(c, todayISO()).filter(x => !SH.isFinal(c, x)).forEach(x => { const g = Object.assign({}, c.grid[x] || {}); Object.keys(g).forEach(id => { if (!(c.lock[x] || {})[id] && !SH.AWAY(g[id])) delete g[id]; }); c.grid[x] = g; }); shSave(c, 'Cleared what Fill in chose'); }
       else if (d.shauto) { ui.shMore = false;
-        const c = shCfg(), t = todayISO(), ds = SH.dates(c, t).filter(x => x >= t); if (!ds.length) return;
-        if (!confirm('Let Fill in decide every cell from ' + SH.label(ds[0]) + ' to ' + SH.label(ds[ds.length - 1]) + '? PTO stays, and days before today aren’t touched. Nothing changes until you click Fill in.')) return;
+        const c = shCfg(), t = todayISO(), ds = SH.dates(c, t).filter(x => x >= t && !SH.isFinal(c, x)); if (!ds.length) { toast('Nothing to change: those days are final'); return; }
+        if (!confirm('Let Fill in decide every cell from ' + SH.label(ds[0]) + ' to ' + SH.label(ds[ds.length - 1]) + '? PTO stays, and days before today and final days aren’t touched. Nothing changes until you click Fill in.')) return;
         ds.forEach(x => { const l = Object.assign({}, c.lock[x] || {}); Object.keys(l).forEach(id => { if (!SH.AWAY((c.grid[x] || {})[id])) delete l[id]; }); c.lock[x] = l; });
         shSave(c, 'Everything from ' + SH.label(ds[0]) + ' is on Auto. Click Fill in.');
       }
@@ -10188,6 +10213,9 @@
       else if (d.shpaste) { ui.shMore = false; openShPaste(); }
       else if (d.shalliss) { ui.shAllIss = !ui.shAllIss; renderMain(); }
       else if (d.shcopy) { ui.shMore = false; renderMain(); const t = SH.toTSV(shCfg(), todayISO()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied: paste into Excel'), () => toast('Couldn’t copy')); }
+      else if (d.shfinwk) { const c = shCfg(), wk = Array.from({ length: 7 }, (_, i) => SH.addDays(d.shfinwk, i)), fin = wk.every(x => c.final[x]);
+        wk.forEach(x => { if (fin) delete c.final[x]; else c.final[x] = true; }); shSave(c, fin ? 'Unlocked the week of ' + SH.label(wk[0]) : 'Week of ' + SH.label(wk[0]) + ' is final'); }
+      else if (d.shfinal) { ui.shMore = false; renderMain(); openShFinal(); }
       else if (d.shday) openShDay(d.shday);
     });
     $('#content').addEventListener('change', e => {
