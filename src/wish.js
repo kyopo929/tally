@@ -113,7 +113,7 @@
       else if (a.beatsLow) lines.push('NEW LOWEST PRICE' + (l.since ? ' since ' + new Date(l.since).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''));
       else if (l.low != null) lines.push('Lowest seen: ' + money(l.low, cur));
     }
-    if (l.disc > 0) lines.push('On sale -' + l.disc + '%' + (l.orig ? ' (normally ' + money(l.orig, cur) + ')' : '') + (l.promo ? ' · ' + l.promo : ''));
+    if (l.disc > 0) lines.push('On sale -' + l.disc + '%' + (l.orig ? ' (normally ' + money(l.orig, cur) + ')' : '') + (l.promo ? ' · ' + l.promo : '') + (l.ends && l.ends > Date.now() ? ' · ends ' + new Date(l.ends).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : ''));
     if (l.codes && l.codes.length) lines.push('Codes: ' + l.codes.join(', '));
     lines.push('', l.url);
     return lines.join('\n');
