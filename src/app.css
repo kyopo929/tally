@@ -2193,3 +2193,19 @@ span.wi-img { background: var(--hover); }
 }
 .sh-sum td.muted { color: var(--muted); }
 .sh-sum td.short { color: var(--muted); }
+/* Shifts: days off (comp, vacation, sick) as tags, so they don't read like another shift */
+.sh-tag { display: inline-flex; align-items: baseline; gap: 4px; align-self: flex-start; max-width: 100%; margin-top: 2px; padding: 1px 7px; border-radius: 999px; font-size: 11px; line-height: 1.5; border: 1px solid var(--line); background: var(--bg); }
+.sh-tag i { font-style: normal; font-weight: 700; text-transform: uppercase; font-size: 9.5px; letter-spacing: .05em; }
+.sh-tag.t-PTO { background: var(--sun-soft); border-color: transparent; }
+.sh-tag.t-VAC { background: var(--accent-soft); border-color: transparent; }
+.sh-tag.t-VAC i { color: var(--accent); }
+.sh-tag.t-SICK { background: rgba(196,55,44,.10); border-color: transparent; }
+.sh-tag.t-SICK i { color: var(--danger); }
+.sh-dcard .sh-tag { font-size: 12px; }
+.sh-r.away th, .sh-r.away td { font-style: italic; }
+.sh-r.away.t-PTO td:not(:empty) { background: var(--sun-soft); }
+.sh-r.away.t-VAC td:not(:empty) { background: var(--accent-soft); }
+.sh-r.away.t-SICK td:not(:empty) { background: rgba(196,55,44,.10); }
+.sh-ur { display: inline-flex; gap: 2px; margin-right: 4px; }
+.sh-ur .iconbtn[disabled] { opacity: .35; cursor: default; }
+@media print { #shPrint .sh-tag { border: 1px solid #999; background: #fff !important; } }
