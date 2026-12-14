@@ -1,5 +1,5 @@
 // GET /api/steam?p=<Steam profile link or SteamID64>&cc=ae → the games on that person's Steam wishlist with today's store price.
-// { steamid, items: [{ appid, name, price, original, discount, currency, img, url }] }   (price null = no price: free, not out yet, or not sold here)
+// { steamid, items: [{ appid, name, price, original, discount, ends, currency, img, url }] }   (ends = when the sale ends, ms)   (price null = no price: free, not out yet, or not sold here)
 // Steam's own pages and APIs refuse calls from other websites' pages, so the Wishlist asks this server instead. No key needed:
 // the wishlist must be public (Steam → Edit Profile → Privacy Settings → Game details: Public).
 'use strict';
@@ -23,6 +23,13 @@ async function wishlist(id) {
   return (((await r.json()).response || {}).items || []).map(i => i.appid).filter(Boolean);
 }
 
+// When today's discount runs out (ms), from Steam's own end date on the active discount; null if Steam doesn't say
+function saleEnds(b) {
+  const ds = [].concat(b.active_discounts || [], b.user_active_discounts || []).filter(d => d && +d.discount_end_date > Date.now() / 1000);
+  const t = ds.map(d => +d.discount_end_date).sort((x, y) => x - y)[0];
+  return t ? t * 1000 : (+b.discount_end_date > Date.now() / 1000 ? +b.discount_end_date * 1000 : null);
+}
+
 async function items(appids, cc) {
   const out = [];
   for (let i = 0; i < appids.length; i += 50) {
@@ -38,7 +45,7 @@ async function items(appids, cc) {
       out.push({
         appid: s.appid, name: s.name || ('App ' + s.appid),
         price: cents != null && cents > 0 ? cents / 100 : null,
-        original: orig ? orig / 100 : null, discount: b.discount_pct || 0,
+        original: orig ? orig / 100 : null, discount: b.discount_pct || 0, ends: saleEnds(b),
         currency: cur, free: cents === 0,
         img: a.asset_url_format && (a.small_capsule || a.header) ? 'https://shared.fastly.steamstatic.com/store_item_assets/' + a.asset_url_format.replace('${FILENAME}', a.small_capsule || a.header) : null,
         url: 'https://store.steampowered.com/app/' + s.appid + '/'

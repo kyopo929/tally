@@ -3872,7 +3872,7 @@ span.wi-img { background: var(--hover); }
       else if (a.beatsLow) lines.push('NEW LOWEST PRICE' + (l.since ? ' since ' + new Date(l.since).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : ''));
       else if (l.low != null) lines.push('Lowest seen: ' + money(l.low, cur));
     }
-    if (l.disc > 0) lines.push('On sale -' + l.disc + '%' + (l.orig ? ' (normally ' + money(l.orig, cur) + ')' : '') + (l.promo ? ' · ' + l.promo : ''));
+    if (l.disc > 0) lines.push('On sale -' + l.disc + '%' + (l.orig ? ' (normally ' + money(l.orig, cur) + ')' : '') + (l.promo ? ' · ' + l.promo : '') + (l.ends && l.ends > Date.now() ? ' · ends ' + new Date(l.ends).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : ''));
     if (l.codes && l.codes.length) lines.push('Codes: ' + l.codes.join(', '));
     lines.push('', l.url);
     return lines.join('\n');
@@ -4271,7 +4271,7 @@ span.wi-img { background: var(--hover); }
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
-  const BUILT = '2026-12-14T07:21:26Z';
+  const BUILT = '2026-12-14T08:51:16Z';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
     const day = D.toISO(t), today = todayISO(), yest = D.toISO(D.addDays(new Date(), -1));
@@ -6426,7 +6426,7 @@ span.wi-img { background: var(--hover); }
         '<button type="button" data-mact="feed">' + I.cal + 'Show tasks in Outlook or Google\u2026</button>' +
         '<button type="button" data-mact="outlook">' + I.cal + (olOn() ? 'Outlook meetings: shown\u2026' : 'Show my Outlook meetings\u2026') + '</button>' +
         '<button type="button" data-mact="icsimport">' + I.cal + 'Import a calendar file (.ics)\u2026</button>' +
-        (newsHost() && !isPhone() ? '<button type="button" data-mact="sidebar">' + I.menu + 'Sidebar boxes (weather, stocks, clocks, news)\u2026</button>' : '') + '<button type="button" data-mact="pages">' + I.menu + 'Pages & swiping\u2026</button><button type="button" data-mact="moregroups">' + I.menu + 'More groups\u2026</button><button type="button" data-mact="backups">' + I.restore + 'Backups\u2026</button><button type="button" data-mact="restore">' + I.inbox + 'Restore from a backup\u2026</button>';
+        (newsHost() && !isPhone() ? '<button type="button" data-mact="sidebar">' + I.menu + 'Sidebar boxes (weather, stocks, clocks, news)\u2026</button>' : '') + '<button type="button" data-mact="pages">' + I.menu + 'Opening page & swiping\u2026</button><button type="button" data-mact="moregroups">' + I.menu + 'More groups\u2026</button><button type="button" data-mact="backups">' + I.restore + 'Backups\u2026</button><button type="button" data-mact="restore">' + I.inbox + 'Restore from a backup\u2026</button>';
     } else if (type === 'task') {
       const t = taskById(id); if (!t) { ui.menu = null; el.hidden = true; return; }
       const md = t.myDay === todayISO();
@@ -13530,8 +13530,17 @@ span.wi-img { background: var(--hover); }
         target: m.target != null ? +m.target : null, hidden: !!m.hidden,  off: ls.every(l => (l.meta || {}).off), manual: ls.some(l => (l.meta || {}).src === 'manual'),
         dropAt: best ? wiDropAt(w.hist.get(best.id) || []) : 0,
         sale: Math.max(0, ...ls.map(l => (l.price != null && (l.meta || {}).disc) || 0)),
+        saleLink: ls.filter(l => l.price != null && (l.meta || {}).disc > 0).sort((a, b) => b.meta.disc - a.meta.disc)[0] || null,
         changed: Math.max(0, ...hs.map(h => h.length ? h[h.length - 1].at : 0)), img: (ls.find(l => l.img) || {}).img || null, cur: (best || head).currency || 'AED' };
     });
+  }
+  // A store's everyday name (steam → Steam, amazon.ae → Amazon)
+  const wiStoreName = st => st === 'steam' ? 'Steam' : /(^|\.)amazon\./.test(st || '') ? 'Amazon' : (st || '');
+  // When a sale ends (Steam tells us; other stores don't), as "ends Dec 18" / "ends today" / "ends tomorrow"; '' if unknown or past
+  function wiEnds(l) {
+    const t = l && (l.meta || {}).ends; if (!t || t < Date.now()) return '';
+    const d = new Date(t), iso = D.toISO(d), today = todayISO(), tmr = D.toISO(D.addDays(D.fromISO(today), 1));
+    return 'ends ' + (iso === today ? 'today ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : iso === tmr ? 'tomorrow' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }));
   }
   // When the price last went down (0 if never): a deal is news when it just happened
   function wiDropAt(h) {
@@ -13644,7 +13653,7 @@ span.wi-img { background: var(--hover); }
       const l = g.best || g.links[0], mm = m(g), disc = (g.best && mm.disc) || 0, normal = mm.orig || (g.best ? g.best.price : null);
       const lowNote = g.low != null && g.best && g.best.price <= g.low + 0.004 && (g.links.some(x => (wi().hist.get(x.id) || []).length > 1)) ? '<em class="wi-tag low">Lowest seen</em>' : '';
       return '<a class="st-row" href="' + esc(l.url) + '" target="_blank" rel="noopener">' + (g.img ? '<img src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span class="st-img"></span>') +
-        '<span class="wi-what"><b>' + esc(g.name) + '</b><small>' + lowNote + (g.low != null ? 'lowest seen ' + esc(wiMoney(g.low, g.cur)) : '') + (!g.best ? (mm.free ? 'Free' : 'No price yet') : '') + '</small></span>' +
+        '<span class="wi-what"><b>' + esc(g.name) + '</b><small>' + (disc && wiEnds(g.best) ? '<em class="wi-tag deal">Sale ' + esc(wiEnds(g.best)) + '</em>' : '') + lowNote + (g.low != null ? 'lowest seen ' + esc(wiMoney(g.low, g.cur)) : '') + (!g.best ? (mm.free ? 'Free' : 'No price yet') : '') + '</small></span>' +
         (disc ? '<span class="st-disc">−' + disc + '%</span>' : '<span></span>') +
         '<span class="st-price">' + (disc && normal ? '<s>' + esc(wiMoney(normal, g.cur)) + '</s>' : '') + '<b>' + (g.best ? esc(wiMoney(g.best.price, g.cur)) : '–') + '</b></span>' +
         '<span class="st-acts"><button type="button" class="chipbtn" data-stbuy="' + esc(g.item) + '" title="Remove it from Tally">Bought it</button></span></a>';
@@ -13741,9 +13750,9 @@ span.wi-img { background: var(--hover); }
     const xs = wiGroups().filter(g => !g.hidden && !g.bought && g.best && !g.odd && ((g.target != null && g.best.price <= g.target) || (fresh(g) && (g.atLow || g.deal >= 10 || g.sale >= 20))))
       .sort((a, b) => ((b.target != null && b.best.price <= b.target) - (a.target != null && a.best.price <= a.target)) || (Math.max(b.deal, b.sale) - Math.max(a.deal, a.sale)));
     if (!xs.length) return '';
-    const why = g => g.target != null && g.best.price <= g.target ? 'at your target' : g.sale >= 20 ? g.sale + '% off on Steam' : g.atLow ? 'lowest price seen' : Math.round(g.deal) + '% under usual';
+    const why = g => g.target != null && g.best.price <= g.target ? 'at your target' : g.sale >= 20 ? g.sale + '% off' + (g.saleLink ? ' on ' + wiStoreName(g.saleLink.store) + (wiEnds(g.saleLink) ? ', ' + wiEnds(g.saleLink) : '') : '') : g.atLow ? 'lowest price seen' : Math.round(g.deal) + '% under usual';
     return '<div class="section"><div class="section-head">Deals on your Wishlist <span class="n">' + xs.length + '</span><span class="wi-mdacts"><button type="button" class="sect-act" data-view="wish">Open Wishlist</button><button type="button" class="sect-act" data-wimdhide="1">Hide for today</button></span></div><div class="wi-md">' +
-      xs.slice(0, 5).map(g => '<button type="button" class="wi-mdrow" data-wigo="' + esc(g.item) + '">' + (g.img ? '<img src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span></span>') + '<span class="wi-mdname">' + esc(g.name) + '<small>' + esc(why(g)) + (g.links.length > 1 ? ' · at ' + esc(g.best.store) : '') + '</small></span><b>' + esc(wiMoney(g.best.price, g.cur)) + '</b></button>').join('') +
+      xs.slice(0, 5).map(g => '<button type="button" class="wi-mdrow" data-wigo="' + esc(g.item) + '">' + (g.img ? '<img src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span></span>') + '<span class="wi-mdname">' + esc(g.name) + '<small>' + esc(why(g)) + (g.links.length > 1 && !(g.sale >= 20 && g.saleLink && g.saleLink.store === g.best.store) ? ' · at ' + esc(wiStoreName(g.best.store)) : '') + '</small></span><b>' + esc(wiMoney(g.best.price, g.cur)) + '</b></button>').join('') +
       (xs.length > 5 ? '<button type="button" class="linkbtn wi-mdmore" data-view="wish">' + (xs.length - 5) + ' more on the Wishlist</button>' : '') + '</div></div>';
   }
 
@@ -13825,7 +13834,7 @@ span.wi-img { background: var(--hover); }
     l.meta = Object.assign({}, l.meta);
     if (a && !hm.hidden && !hm.bought) {
       const codes = (hm.codes || []).concat((w.cfg.storeCodes || {})[l.store] || []);
-      out.alerts.push(WI.message(a, { name: hm.name || l.name, url: l.url, price, prev: prevGood, low: st.low, since: st.since, target: hm.target, currency: l.currency, codes, disc: (l.meta || {}).disc, orig: (l.meta || {}).orig, promo: (l.meta || {}).promo }));
+      out.alerts.push(WI.message(a, { name: hm.name || l.name, url: l.url, price, prev: prevGood, low: st.low, since: st.since, target: hm.target, currency: l.currency, codes, disc: (l.meta || {}).disc, orig: (l.meta || {}).orig, promo: (l.meta || {}).promo, ends: (l.meta || {}).ends }));
       l.meta.lastAlert = { kind: a.kind, price, at: now };
     }
     out.links.push(l);
@@ -13896,7 +13905,7 @@ span.wi-img { background: var(--hover); }
             if (bought.has(id)) continue;
             let l = w.links.find(x => x.id === id);
             if (!l) { l = { id, item: id, url: g.url, store: 'steam', name: g.name, img: g.img, currency: g.currency || 'AED', price: null, in_stock: null, checked_at: null, low: null, low_at: null, err: null, meta: { src: 'steam' } }; w.links.push(l); }
-            l.meta = Object.assign({}, l.meta, { off: false, offCount: 0, disc: g.discount || 0, orig: g.original || null, free: !!g.free, src: (l.meta || {}).src === 'manual' ? 'manual' : 'steam' });
+            l.meta = Object.assign({}, l.meta, { off: false, offCount: 0, disc: g.discount || 0, orig: g.original || null, ends: g.discount && g.ends ? g.ends : null, free: !!g.free, src: (l.meta || {}).src === 'manual' ? 'manual' : 'steam' });
             wiApply(l, { price: g.price, inStock: g.price != null, name: g.name, img: g.img, currency: g.currency || 'AED', src: 'steam' }, now, out2); ok++;
           }
           // Gone from your Steam wishlist two checks in a row (bought, or removed): deleted with its history
@@ -14491,17 +14500,21 @@ span.wi-img { background: var(--hover); }
     const off = new Set(s.off || []);
     return { order, off, list: order.filter(v => !off.has(v)) };
   }
-  const startView = () => PAGE_NAME[S.settings.startView] ? S.settings.startView : 'calendar';
+  // The opening page can also be one of your More pages (Payments, Wishlist, …) that's switched on for you
+  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+  const startView = () => { const v = S.settings.startView; return PAGE_NAME[v] || (VIEWS[v] && moreAvail().includes(v)) ? v : 'calendar'; };
+  const startName = v => PAGE_NAME[v] || (VIEWS[v] ? VIEWS[v].title : v);
   function pagesSheetHtml() {
     const { order, off, list } = swipeOrder(), st = startView(), i = list.indexOf(st);
     const left = i > 0 ? list[i - 1] : null, right = i >= 0 && i < list.length - 1 ? list[i + 1] : null;
-    return '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="pgTitle"><div class="sheet-head"><h2 id="pgTitle">Pages & swiping</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
-      '<div class="field"><label for="pgStart">Tally opens on</label><select class="ctl" id="pgStart">' + PAGE_DEFS.map(([v, n]) => '<option value="' + v + '"' + (v === st ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' +
+    return '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="pgTitle"><div class="sheet-head"><h2 id="pgTitle">Opening page & swiping</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+      '<div class="field"><label for="pgStart">Tally opens on</label><select class="ctl" id="pgStart">' + PAGE_DEFS.map(([v, n]) => '<option value="' + v + '"' + (v === st ? ' selected' : '') + '>' + n + '</option>').join('') +
+        (moreAvail().length ? '<optgroup label="More">' + moreAvail().map(v => '<option value="' + v + '"' + (v === st ? ' selected' : '') + '>' + esc(startName(v)) + '</option>').join('') + '</optgroup>' : '') + '</select></div>' +
       '<div class="field"><span class="field-label">Swipe order</span><p class="hint" style="margin:0 0 6px">Swipe left for the next page, right for the one before. Untick a page to skip it when swiping.</p><div class="pglist">' +
       order.map((v, k) => '<div class="pgrow' + (off.has(v) ? ' off' : '') + (v === st ? ' start' : '') + '"><label class="chk"><input type="checkbox" data-pgon="' + v + '"' + (off.has(v) ? '' : ' checked') + '> ' + PAGE_NAME[v] + (v === st ? ' <span class="pgtag">Opens here</span>' : '') + '</label><span class="spacer"></span>' +
         '<button type="button" class="iconbtn" data-pgmove="' + v + ':-1"' + (k === 0 ? ' disabled' : '') + ' aria-label="Move ' + PAGE_NAME[v] + ' up">' + I.chev + '</button><button type="button" class="iconbtn down" data-pgmove="' + v + ':1"' + (k === order.length - 1 ? ' disabled' : '') + ' aria-label="Move ' + PAGE_NAME[v] + ' down">' + I.chev + '</button></div>').join('') + '</div></div>' +
-      '<div class="pgpreview">' + (i < 0 ? 'Your opening page is skipped when swiping, so swiping starts from whichever included page you are on.'
-        : 'From <b>' + PAGE_NAME[st] + '</b>: swipe right → <b>' + (left ? PAGE_NAME[left] : 'nothing') + '</b>, swipe left → <b>' + (right ? PAGE_NAME[right] : 'nothing') + '</b>.') + '</div>' +
+      '<div class="pgpreview">' + (i < 0 ? (PAGE_NAME[st] ? 'Your opening page is skipped when swiping' : 'Your opening page isn’t one of the swipe pages') + ', so swiping starts from whichever included page you are on.'
+        : 'From <b>' + startName(st) + '</b>: swipe right → <b>' + (left ? PAGE_NAME[left] : 'nothing') + '</b>, swipe left → <b>' + (right ? PAGE_NAME[right] : 'nothing') + '</b>.') + '</div>' +
       '<p class="hint">These settings are just for this device, so your phone and computer can differ.</p><button type="button" class="linkbtn" data-pgreset="1">Back to the standard order</button></div></div>';
   }
   function openPages() { const el = $('#sheet'); el.innerHTML = pagesSheetHtml(); el.hidden = false; }
