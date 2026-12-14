@@ -10190,31 +10190,72 @@
       P.map(p => { const v = d => SH.at(c, c.grid, d, p.id), want = Number(p.days) || c.week.days, owed = (bal[p.id] || {}).owed || 0; return '<tr><th>' + esc(p.name) + '</th>' + wks.map(wk => { if (p.since && wk[0] < p.since) return '<td class="muted" title="Before they joined">–</td>'; const n = wk.filter(d => SH.WORK(v(d))).length; return '<td class="' + (n !== want ? (c.rules.comp !== false && n > want ? 'extra' : n < want ? 'short' : 'bad') : '') + '" title="' + (n > want ? 'Owed ' + (n - want) + ' day' + (n - want === 1 ? '' : 's') + ' off' : n < want ? 'Short by ' + (want - n) + ' (fine if they were owed it)' : '') + '">' + n + '</td>'; }).join('') + '<td class="gap"></td>' +
         ['D', 'E', 'N', 'F', 'PTO', 'VAC', 'SICK'].map(k => '<td>' + (ds.filter(d => v(d) === k).length || '') + '</td>').join('') + '<td class="gap"></td><td><b>' + (owed || '–') + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
   }
-  // Print: any range, as month calendars or the weekly by-shift tables, in black and white
+  // Print: only the dates you pick, on one page (landscape) when it fits. Two layouts: by shift (the Excel roster:
+  // a colored row per shift, a table per week) or a calendar (one grid of just those weeks, not whole months)
+  const SHP_COL = { D: '#fff2cc', E: '#e2efda', N: '#dcdcf5', F: '#ffffff', off: '#ededed', PTO: '#f8cbad', VAC: '#c6e0b4', SICK: '#f4b6b6' };
+  function shPrintHTML(c, a, z, lay, notes) {
+    const w0 = SH.toWeekStart(c, a), all = []; for (let d = w0; d <= z || SH.weekday(d) !== c.week.start; d = SH.addDays(d, 1)) all.push(d);
+    const inR = d => d >= a && d <= z, rng = all.filter(inR), byDay = {};
+    if (notes) { const cc = Object.assign({}, c, { view: 'week', from: w0, weeks: all.length / 7 }); SH.check(cc).filter(x => !x.allowed && x.hard).forEach(x => { (byDay[x.d] = byDay[x.d] || []).push(x.msg); }); }
+    const MS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const who = (d, code) => c.people.filter(p => SH.at(c, c.grid, d, p.id) === code).map(p => esc(p.name.split(/\s+/)[0])).join(', ');
+    const used = code => { const s = c.shifts.find(x => x.code === code); if (s && s.show !== 'auto') return true; return rng.some(d => (s && SH.need(c, d, code) > 0) || c.people.some(p => SH.at(c, c.grid, d, p.id) === code)); };
+    const rows = SH_ROWS.filter(([code]) => !(code === 'F' && c.hideF) && used(code));
+    const rowName = code => { const s = c.shifts.find(x => x.code === code); return esc(code === 'off' ? 'Off' : code === 'PTO' ? 'Comp' : shShift(c, code)) + (s && s.time ? ' <small>' + esc(s.time.replace(/\s/g, '')) + '</small>' : ''); };
+    const noteOf = d => [(c.days[d] || {}).note].concat(byDay[d] || []).filter(Boolean).map(esc).join('<br>');
+    let h = '<div class="shp-head"><h1>Shift Roster</h1><span>' + esc(SH.label(a)) + ' – ' + esc(SH.label(z)) + '</span></div>';
+    if (lay === 'week') {
+      for (let w = 0; w < all.length; w += 7) {
+        const wk = all.slice(w, w + 7); if (!wk.some(inR)) continue;
+        const hasLbl = wk.some(d => inR(d) && (c.days[d] || {}).label), hasNote = wk.some(d => inR(d) && noteOf(d));
+        h += '<table class="shp-wk"><colgroup><col class="shp-c0">' + wk.map(() => '<col>').join('') + '</colgroup><tr class="shp-dates"><th></th>' + wk.map(d => '<th>' + (inR(d) ? esc(SH.label(d)) : '') + '</th>').join('') + '</tr>' +
+          (hasLbl ? '<tr class="shp-lbl"><th></th>' + wk.map(d => { const l = inR(d) && (c.days[d] || {}).label; return '<td' + (l ? ' class="on"' : '') + '>' + (l ? esc(l) : '') + '</td>'; }).join('') + '</tr>' : '') +
+          rows.map(([code]) => '<tr class="shp-r"><th style="background:' + SHP_COL[code] + '">' + rowName(code) + '</th>' + wk.map(d => { if (!inR(d)) return '<td class="x"></td>'; const n = who(d, code), s = c.shifts.find(x => x.code === code), miss = s && SH.need(c, d, code) > (n ? n.split(', ').length : 0);
+            return '<td' + (n && code !== 'off' && code !== 'F' ? ' style="background:' + SHP_COL[code] + '"' : '') + (code === 'off' ? ' class="off"' : '') + '>' + (n || (miss ? '<em>Needed</em>' : '')) + '</td>'; }).join('') + '</tr>').join('') +
+          (hasNote ? '<tr class="shp-note"><th>Notes</th>' + wk.map(d => '<td>' + (inR(d) ? noteOf(d) : '') + '</td>').join('') + '</tr>' : '') + '</table>';
+      }
+    } else {
+      h += '<div class="shp-cal"><div class="shp-calh">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<span>' + SH.WD[(c.week.start + i) % 7] + '</span>').join('') + '</div><div class="shp-calb">';
+      all.forEach((d, i) => {
+        if (!inR(d)) { h += '<div class="shp-day x"></div>'; return; }
+        const o = c.days[d] || {}, first = d === a || Number(d.slice(8)) === 1;
+        h += '<div class="shp-day"><div class="shp-dh"><b>' + Number(d.slice(8)) + (first ? ' ' + MS[Number(d.slice(5, 7)) - 1] : '') + '</b>' + (o.label ? '<span>' + esc(o.label) + '</span>' : '') + '</div>' +
+          rows.filter(([code]) => code !== 'off').map(([code]) => { const n = who(d, code); return n ? '<div class="shp-l" style="background:' + SHP_COL[code] + '"><i>' + esc(code === 'PTO' ? 'Comp' : shShift(c, code)) + '</i>' + n + '</div>' : ''; }).join('') +
+          (noteOf(d) ? '<div class="shp-n">' + noteOf(d) + '</div>' : '') + '</div>';
+      });
+      h += '</div></div>';
+    }
+    return h;
+  }
   function openShPrint() {
     const c = shCfg(), T = todayISO(), ds = SH.dates(c, T), el = $('#sheet');
     const f0 = c.view === 'week' ? ds[0] : SH.months(c, T)[0] + '-01', t0 = c.view === 'week' ? ds[ds.length - 1] : SH.monthEnd(SH.months(c, T).slice(-1)[0]);
+    let lay = ui.shPrLay || 'week';
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shpr"><div class="sheet-head"><h2 id="shpr">Print</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-      '<div class="pgrid"><div class="field"><label for="shpFrom">From</label><input class="ctl" type="date" id="shpFrom" value="' + f0 + '"></div><div class="field"><label for="shpTo">To</label><input class="ctl" type="date" id="shpTo" value="' + t0 + '"></div></div>' +
-      '<div class="field"><label>Layout</label><div class="seg" role="group"><button type="button" data-prl="cal" aria-pressed="true">Calendar</button><button type="button" data-prl="week" aria-pressed="false">By shift (weekly)</button></div></div>' +
-      '<label class="sh-keep"><input type="checkbox" id="shpNotes" checked>Include notes and problems</label>' +
+      '<div class="pgrid"><div class="field"><label for="shpFrom">From</label><input class="ctl" type="date" id="shpFrom" value="' + (ui.shPrFrom || f0) + '"></div><div class="field"><label for="shpTo">To</label><input class="ctl" type="date" id="shpTo" value="' + (ui.shPrTo || t0) + '"></div></div>' +
+      '<div class="field"><label>Layout</label><div class="seg" role="group"><button type="button" data-prl="week" aria-pressed="' + (lay === 'week') + '">By shift (like Excel)</button><button type="button" data-prl="cal" aria-pressed="' + (lay === 'cal') + '">Calendar</button></div></div>' +
+      '<label class="sh-keep"><input type="checkbox" id="shpNotes"' + (ui.shPrNotes ? ' checked' : '') + '>Include notes and problems</label>' +
+      '<p class="hint">Only the dates you pick, landscape, shrunk to fit one page when it can.</p>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shpGo">' + I.print + 'Print</button></div></div></div>';
-    el.hidden = false; let lay = 'cal';
+    el.hidden = false;
     el.querySelectorAll('[data-prl]').forEach(b => { b.onclick = () => { lay = b.dataset.prl; el.querySelectorAll('[data-prl]').forEach(x => x.setAttribute('aria-pressed', x === b)); }; });
     $('#shpGo').onclick = () => {
       let a = $('#shpFrom').value, z = $('#shpTo').value; if (!a || !z) return; if (z < a) [a, z] = [z, a];
-      const notes = $('#shpNotes').checked, byDay = {};
-      if (notes) { const cc = Object.assign({}, c, { view: 'week', from: a, weeks: Math.ceil(SH.datesBetween(c, a, z).length / 7) }); SH.check(cc).filter(x => !x.allowed).forEach(x => { (byDay[x.d] = byDay[x.d] || []).push(x); }); }
-      let body = '<h1>Shifts · ' + esc(SH.label(a)) + ' – ' + esc(SH.label(z)) + '</h1><p class="sub">' + c.shifts.map(s => esc(s.name) + (s.time ? ' ' + esc(s.time) : '')).join(' · ') + '</p>';
-      if (lay === 'week') body += shWeeks(c, SH.datesBetween(c, a, z), byDay, '');
-      else { let ym = a.slice(0, 7); while (ym <= z.slice(0, 7)) { body += shMonth(c, ym, byDay, '', false, [a, z]); const [y, m] = ym.split('-').map(Number); ym = m === 12 ? (y + 1) + '-01' : y + '-' + String(m + 1).padStart(2, '0'); } }
+      const notes = $('#shpNotes').checked; Object.assign(ui, { shPrLay: lay, shPrFrom: a, shPrTo: z, shPrNotes: notes });
       closeSheet();
       let pr = $('#shPrint'); if (!pr) { pr = document.createElement('div'); pr.id = 'shPrint'; document.body.appendChild(pr); }
-      pr.innerHTML = body; document.body.classList.add('sh-printing');
+      pr.innerHTML = '<style>@page { size: A4 landscape; margin: 9mm; }</style><div class="shp">' + shPrintHTML(c, a, z, lay, notes) + '</div>';
+      document.body.classList.add('sh-printing');
+      // fit one landscape A4 page (277 × 192 mm at 96 dpi), a bit larger when there's room; if it would get too small to read, weeks break across pages
+      const box = pr.querySelector('.shp'); box.style.zoom = 1; pr.classList.add('shp-measure');
+      let f = 1; const fmax = lay === 'cal' ? 1.25 : 1.6; while (f < fmax && box.scrollHeight < 690) { f += 0.05; box.style.setProperty('--f', f); } if (box.scrollHeight > 715 && f > 1) { f -= 0.05; box.style.setProperty('--f', f); } // short ranges: bigger text to use the page
+      const k = Math.min(1, 1040 / box.scrollWidth, 715 / box.scrollHeight); pr.classList.remove('shp-measure');
+      box.style.zoom = k >= 0.5 ? k : Math.min(1, 1040 / box.scrollWidth);
       const done = () => { document.body.classList.remove('sh-printing'); pr.innerHTML = ''; window.removeEventListener('afterprint', done); };
       window.addEventListener('afterprint', done); setTimeout(() => window.print(), 50);
     };
   }
+
   // Mark a range of days final (nothing changes them by accident) or unlock them
   function openShFinal() {
     const c = shCfg(), T = todayISO(), el = $('#sheet'), ms = SH.months(c, T);
