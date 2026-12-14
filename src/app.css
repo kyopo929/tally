@@ -1368,6 +1368,8 @@ label.fcrow { grid-template-columns: 22px 1fr auto; cursor: pointer; }
   --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; }
 :root[data-theme="dark"] .fcdash, :root[data-theme="dark"] .stviz { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .fcdash, :root:not([data-theme="light"]) .stviz { --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; } }
+.fcsvg .spbreak { fill: var(--surface); stroke: none; }
+.fcsvg .ax.spcap { font-weight: 700; fill: var(--ink); }
 .fccard { border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 12px 14px 6px; min-width: 0; }
 .fccard h4 { margin: 0 0 6px; font: 600 13px var(--font-body); color: var(--ink); }
 .fcsvg { width: 100%; height: auto; display: block; stroke: none; stroke-width: 1; } /* not the icon outline style */
