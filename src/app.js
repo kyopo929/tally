@@ -9848,11 +9848,7 @@
       return { title: 'Shifts', sub: 'Crew roster', actions, html: h };
     }
     // Problems: 'must' rules broken (hard), 'try' rules broken (notes), and the exceptions you allowed
-    // (a month view counts whole weeks, but only flags days in its month(s); a week that runs into the month still counts)
-    const ms0 = SH.months(c, T), inView = x => c.view === 'week' || x.kind === 'week' || ms0.includes(x.d.slice(0, 7));
-    // days before today are history: their gaps aren't listed (a week still counts while it's under way)
-    const live = x => (x.kind === 'week' || x.kind === 'extra' ? SH.addDays(x.d, 6) : x.d) >= T;
-    const all0 = SH.check(c, T).filter(x => inView(x) && live(x)), iss = all0.filter(x => !x.allowed), hard = iss.filter(x => x.hard), allowed = all0.filter(x => x.allowed), byDay = {};
+    const all0 = shIssues(c, T), iss = all0.filter(x => !x.allowed), hard = iss.filter(x => x.hard), allowed = all0.filter(x => x.allowed), byDay = {};
     iss.forEach(x => { (byDay[x.d] = byDay[x.d] || []).push(x); });
     const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
     const mName = ym => MN[Number(ym.slice(5)) - 1] + ' ' + ym.slice(0, 4), ms = SH.months(c, T);
@@ -9878,6 +9874,13 @@
     h += shDayList(c, c.view === 'week' ? ds : ds.filter(d => ms.includes(d.slice(0, 7))), byDay, q);
     h += shSummary(c, ds);
     return { title: 'Shifts', sub: 'Crew roster', actions, html: h };
+  }
+  // The problems the page lists: a month view counts whole weeks but only flags days in its month(s) (a week that runs
+  // into the month still counts); days before today are history, so their gaps aren't listed (a week under way still is)
+  function shIssues(c, T) {
+    const ms0 = SH.months(c, T), inView = x => c.view === 'week' || x.kind === 'week' || ms0.includes(x.d.slice(0, 7));
+    const live = x => (x.kind === 'week' || x.kind === 'extra' ? SH.addDays(x.d, 6) : x.d) >= T;
+    return SH.check(c, T).filter(x => inView(x) && live(x));
   }
   // Which rows a range shows: Day and Evening always; Night (show 'auto') only where it's needed or someone is on it
   function shRowsFor(c, ds) {
@@ -9943,7 +9946,7 @@
   function shSummary(c, ds) {
     const bal = SH.compBalance(c, ds[ds.length - 1]), P = c.people, wks = Array.from({ length: Math.floor(ds.length / 7) }, (_, w) => ds.slice(w * 7, w * 7 + 7));
     return '<div class="sh-wrap"><table class="sh-sum"><thead><tr><th>Days worked, week of</th>' + wks.map(wk => '<th>' + esc(SH.label(wk[0]).slice(4)) + '</th>').join('') + '<th class="gap"></th>' + c.shifts.map(s => '<th>' + esc(s.name) + '</th>').join('') + '<th>Flex</th><th>Comp taken</th><th>Vac.</th><th class="gap"></th><th title="Comp days earned (days over their week) minus taken, up to the end of what’s shown">Comp days left</th></tr></thead><tbody>' +
-      P.map(p => { const v = d => SH.at(c, c.grid, d, p.id), want = Number(p.days) || c.week.days, cb = bal[p.id] || { earned: 0, taken: 0, left: 0 }; return '<tr><th>' + esc(p.name) + '</th>' + wks.map(wk => { const n = wk.filter(d => SH.WORK(v(d))).length; return '<td class="' + (n < want && c.rules.week !== 'off' || n > want && c.rules.comp === false ? 'bad' : n > want ? 'extra' : '') + '" title="' + (n > want && c.rules.comp !== false ? 'Earns ' + (n - want) + ' comp day' + (n - want === 1 ? '' : 's') : n !== want ? 'Should be ' + want : '') + '">' + n + (n > want && c.rules.comp !== false ? '<sup>+' + (n - want) + '</sup>' : '') + '</td>'; }).join('') + '<td class="gap"></td>' +
+      P.map(p => { const v = d => SH.at(c, c.grid, d, p.id), want = Number(p.days) || c.week.days, cb = bal[p.id] || { earned: 0, taken: 0, left: 0 }; return '<tr><th>' + esc(p.name) + '</th>' + wks.map(wk => { if (p.since && wk[0] < p.since) return '<td class="muted" title="Before they joined">–</td>'; const n = wk.filter(d => SH.WORK(v(d))).length; return '<td class="' + (n < want && c.rules.week !== 'off' || n > want && c.rules.comp === false ? 'bad' : n > want ? 'extra' : '') + '" title="' + (n > want && c.rules.comp !== false ? 'Earns ' + (n - want) + ' comp day' + (n - want === 1 ? '' : 's') : n !== want ? 'Should be ' + want : '') + '">' + n + (n > want && c.rules.comp !== false ? '<sup>+' + (n - want) + '</sup>' : '') + '</td>'; }).join('') + '<td class="gap"></td>' +
         ['D', 'E', 'N', 'F', 'PTO', 'VAC'].map(k => '<td>' + (ds.filter(d => v(d) === k).length || '') + '</td>').join('') + '<td class="gap"></td><td class="' + (cb.left < 0 ? 'bad' : '') + '" title="Earned ' + cb.earned + (Number(p.compIn) ? ' + ' + Number(p.compIn) + ' carried in' : '') + ', taken ' + cb.taken + '"><b>' + cb.left + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
   }
   // Print: any range, as month calendars or the weekly by-shift tables, in black and white
@@ -10067,7 +10070,7 @@
     });
     el.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
-      if (b.dataset.ppadd) { read(); P.push({ id: uid(), name: '', can: { D: 1, E: 1, N: 1, F: 1 }, off: [], keepOff: false }); openAway = -1; draw(); const ins = el.querySelectorAll('[data-k="name"][data-pp]'); ins[ins.length - 1].focus(); }
+      if (b.dataset.ppadd) { read(); P.push({ id: uid(), name: '', can: { D: 1, E: 1, N: 1, F: 1 }, off: [], keepOff: false, since: todayISO() }); openAway = -1; draw(); const ins = el.querySelectorAll('[data-k="name"][data-pp]'); ins[ins.length - 1].focus(); }
       else if (b.dataset.awayopen) { read(); openAway = openAway === +b.dataset.awayopen ? -1 : +b.dataset.awayopen; draw(); }
       else if (b.dataset.awayadd) { read(); openAway = +b.dataset.awayadd; const p = P[+b.dataset.awayadd], t = todayISO(); p.away = (p.away || []).concat([{ from: t, to: t, note: '' }]); draw(); const xs = el.querySelectorAll('[data-pp="' + b.dataset.awayadd + '"][data-ak="from"]'); xs[xs.length - 1].focus(); }
       else if (b.dataset.awaydel) { read(); const [i, k] = b.dataset.awaydel.split(':').map(Number); P[i].away.splice(k, 1); draw(); }
@@ -10078,7 +10081,10 @@
         el.querySelectorAll('[data-sh]').forEach(x => { const s = n.shifts.find(y => y.code === x.dataset.sh); if (s) s[x.dataset.k] = x.dataset.k === 'need' ? Math.max(0, Number(x.value) || 0) : x.value.trim() || s[x.dataset.k]; });
         n.week.days = Math.max(1, Math.min(7, Number($('#shDays').value) || 5)); n.week.start = Number($('#shStart').value) || 0;
         el.querySelectorAll('[data-shrule]').forEach(x => { n.rules[x.dataset.shrule] = x.value; }); n.rules.comp = $('#shComp').checked; n.rules.maxRow = Math.max(1, Math.min(14, Number($('#shMaxRow').value) || 6));
-        closeSheet(); shSave(n, 'Saved people and rules');
+        // someone new: fill in their days straight away (from today on; your own cells stay)
+        const added = n.people.filter(p => !c.people.some(q => q.id === p.id));
+        closeSheet(); shSave(n, added.length ? null : 'Saved people and rules');
+        if (added.length) shFill();
       }
     };
     draw();
@@ -10123,7 +10129,7 @@
     toast('Filling in…');
     setTimeout(() => {
       const r = SH.solve(c, { today: todayISO(), from: todayISO(), seed: (Date.now() % 100000) + 1 }); // days before today are history
-      const n = shCfg(); n.grid = r.grid; const left = SH.check(n, todayISO()).filter(x => x.hard && !x.allowed).length;
+      const n = shCfg(); n.grid = r.grid; const left = shIssues(n, todayISO()).filter(x => x.hard && !x.allowed).length;
       shSave(n, left ? 'Filled in. ' + left + ' problem' + (left === 1 ? '' : 's') + ' left: see the list at the top' : 'Filled in: everything covered');
     }, 30);
   }
