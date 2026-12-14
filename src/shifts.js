@@ -10,6 +10,11 @@
    - rules: how strictly each rule is kept: 'must' (a problem if broken), 'try' (Fill in avoids it, shown as a note), 'off'
        week: everyone works their days a week (counted per week, from week.start)  rest: no day shift the morning after an evening or a night
        ne: no evening shift the day after a night (10 hours off)  row: no more than rules.maxRow days in a row (default 6)
+   - pattern: { personId: [7 codes, by weekday 0=Sun] } the normal week: Fill in sticks to it unless something (a vacation,
+       a comp day, a night that's needed) means it can't. Missing or '' = no preference that day.
+   - rules.comp: true (default) = a week with more days than someone's days a week isn't a problem: each extra day earns
+       them a comp day to take later (compBalance). Fewer days is still a problem.
+   - people[].compIn: comp days they already had before this roster
    - ok: { key: true } single exceptions you allowed ("Allow" on a problem): that one isn't counted or shown as a problem again
      key = kind|date|person (cover: cover|date|shift). (rest.NE from older saves becomes rules.ne 'off'.)
    - from: first day shown (moved back to the start of its week), weeks: how many weeks
@@ -37,7 +42,7 @@
   function defaults() {
     return {
       shifts: [{ code: 'D', name: 'Day', time: '05:00–14:00', need: 1, show: 'always' }, { code: 'E', name: 'Evening', time: '15:00–23:00', need: 1, show: 'always' }, { code: 'N', name: 'Night', time: '23:00–05:00', need: 0, show: 'auto' }],
-      people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'must', ne: 'must', row: 'try', maxRow: 6 }, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
+      people: [], week: { start: 0, days: 5 }, rules: { week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true }, pattern: {}, ok: {}, from: '', weeks: 3, days: {}, grid: {}, lock: {}
     };
   }
   // Fill in anything missing (older saves, a new install)
@@ -46,7 +51,7 @@
     c.shifts = d.shifts.map(s => Object.assign({}, s, (c.shifts || []).find(x => x && x.code === s.code) || {}));
     c.week = Object.assign({ start: 0, days: 5 }, c.week || {});
     const r0 = Object.assign({}, raw.rules || {}); if (r0.ne === undefined && raw.rest && raw.rest.NE) r0.ne = 'off'; delete c.rest;
-    c.rules = Object.assign({ week: 'must', rest: 'must', ne: 'must', row: 'try', maxRow: 6 }, r0); c.ok = c.ok || {};
+    c.rules = Object.assign({ week: 'must', rest: 'try', ne: 'try', row: 'try', maxRow: 6, comp: true }, r0); c.ok = c.ok || {}; c.pattern = c.pattern || {};
     c.people = (c.people || []).filter(p => p && p.id).map(p => Object.assign({ name: '', can: {}, off: [], keepOff: false }, p));
     c.days = c.days || {}; c.grid = c.grid || {}; c.lock = c.lock || {}; c.weeks = Math.max(1, Math.min(12, Number(c.weeks) || 3));
     c.view = ['month', '3m', 'week'].includes(c.view) ? c.view : 'month';
@@ -92,9 +97,11 @@
   const isOffDay = (p, d) => (p.off || []).includes(weekday(d));
 
   /* ---- the rules, scored: hard problems weigh 1000, soft ones a few points ---- */
-  const W = { cover: 3000, keepOff: 1000, never: 1000, over: 30, second: 4, offPref: 20, lone: 6, change: 3, night2: 1 };
+  const W = { cover: 3000, keepOff: 1000, never: 1000, over: 30, second: 4, offPref: 20, lone: 6, change: 3, night2: 1, pat: 12, extra: 60 };
   const STR = { must: 1000, try: 40, off: 0 }; // how much breaking a rule costs, by how strictly you want it kept (an uncovered shift costs more than any of them)
-  const R = (c, k) => STR[c.rules[k]] !== undefined ? STR[c.rules[k]] : 1000;
+  // back-to-back shifts on Try to are allowed but kept rare: they cost far more than other Try to rules
+  const TRYW = { rest: 250, ne: 250 };
+  const R = (c, k) => c.rules[k] === 'try' ? TRYW[k] || STR.try : STR[c.rules[k]] !== undefined ? STR[c.rules[k]] : 1000;
   const RULES = [['week', 'Days a week'], ['rest', 'No day shift the morning after an evening or a night'], ['ne', 'No evening shift the day after a night (10 hours off)'], ['row', 'Days in a row at most']];
   // Split in two so Fill in can rescore only what a change touches: one day's cover, one person's run of days
   function dayScore(c, g, ds, i, list) {
@@ -111,12 +118,13 @@
     const P = c.people, nd = ds.length, p = P[j], id = p.id, lk = c.lock, offs = p.off || [], can = p.can || {}; let s = 0;
     // msg is a function so the words are only built when the problems are listed
     // an exception you allowed costs nothing and is listed as allowed
-    const add = (w, d, kind, msg) => { if (!w) return; const key = kind + '|' + d + '|' + id, ok = !!c.ok[key]; if (!ok) s += w; if (list) list.push({ d, pid: id, kind, key, msg: msg(), hard: w >= 300, allowed: ok }); };
-    let nights = 0, streak = 0, prevWork = false;
+    const add = (w, d, kind, msg) => { if (!w) return; const key = kind + '|' + d + '|' + id, ok = !!c.ok[key]; if (!ok) s += w; if (list) list.push({ d, pid: id, kind, key, msg: msg(), hard: w >= 1000, allowed: ok }); };
+    let nights = 0, streak = 0, prevWork = false; const pat = (c.pattern || {})[id];
     const vals = new Array(nd); for (let i = 0; i < nd; i++) vals[i] = (g[ds[i]] || {})[id] || 'off';
     for (let i = 0; i < nd; i++) {
       const d = ds[i], v = vals[i], nx = i + 1 < nd ? vals[i + 1] : null, wk = WORK(v);
       if (v === 'N') nights++;
+      if (pat) { const want = pat[weekday(d)]; if (want && v !== want && !AWAY(v)) s += W.pat; }
       if (v === 'D' || v === 'E' || v === 'N' || v === 'F') {
         const l = Number(can[v]) || 0, mine = (lk[d] || {})[id];
         if (!l && !mine) add(W.never, d, 'never', () => p.name + ' doesn’t work ' + (v === 'F' ? 'Flex' : shiftOf(c, v).name) + ' (' + label(d) + ')');
@@ -136,7 +144,9 @@
     const want = daysFor(c, p);
     for (let w = 0; w + 7 <= nd; w += 7) {
       let n = 0; for (let i = w; i < w + 7; i++) if (WORK(vals[i])) n++;
-      if (n !== want) add(R(c, 'week') * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
+      // more days than their week: fine when it earns a comp day (a note, and Fill in avoids it); fewer is a problem
+      if (n > want && c.rules.comp !== false) add(c.rules.week === 'off' ? 0 : W.extra * (n - want), ds[w], 'extra', () => p.name + ' works ' + n + ' days in the week of ' + label(ds[w]) + ': earns ' + (n - want) + ' comp day' + (n - want === 1 ? '' : 's'));
+      else if (n !== want) add(R(c, 'week') * Math.abs(n - want), ds[w], 'week', () => p.name + ' works ' + n + ' day' + (n === 1 ? '' : 's') + ' in the week of ' + label(ds[w]) + ' (needs ' + want + ')');
     }
     return s;
   }
@@ -158,13 +168,14 @@
     c = norm(JSON.parse(JSON.stringify(c))); opts = opts || {};
     const ds = dates(c, opts.today), P = c.people, rnd = rng(opts.seed || 1), iters = opts.iters || 60000, tries = opts.tries || 4;
     const opt = p => ['off'].concat(['D', 'E', 'N', 'F'].filter(k => lvl(p, k) > 0));
-    const free = []; ds.forEach((d, di) => P.forEach((p, pi) => { if (!locked(c, d, p.id)) free.push([di, pi]); }));
-    const base = {}; ds.forEach(d => { base[d] = {}; P.forEach(p => { if (locked(c, d, p.id)) base[d][p.id] = at(c, c.grid, d, p.id); }); });
+    // opts.from: days before it are history and stay as they are
+    const free = []; ds.forEach((d, di) => P.forEach((p, pi) => { if (!locked(c, d, p.id) && !(opts.from && d < opts.from)) free.push([di, pi]); }));
+    const base = {}; ds.forEach(d => { base[d] = {}; P.forEach(p => { if (locked(c, d, p.id) || (opts.from && d < opts.from)) base[d][p.id] = at(c, c.grid, d, p.id); }); });
     let best = null, bestS = Infinity;
     for (let t = 0; t < tries && free.length; t++) {
       // start: everyone works their usual pattern, on their first-choice shift
       const g = JSON.parse(JSON.stringify(base));
-      free.forEach(([di, pi]) => { const p = P[pi], d = ds[di], o = opt(p); const first = o.filter(k => k !== 'off' && lvl(p, k) === 2); g[d][p.id] = isOffDay(p, d) ? 'off' : (first.length ? first[Math.floor(rnd() * first.length)] : o[Math.floor(rnd() * o.length)]); });
+      free.forEach(([di, pi]) => { const p = P[pi], d = ds[di], o = opt(p); const first = o.filter(k => k !== 'off' && lvl(p, k) === 2); const pw = ((c.pattern || {})[p.id] || [])[weekday(d)]; g[d][p.id] = pw && o.includes(pw) ? pw : isOffDay(p, d) ? 'off' : (first.length ? first[Math.floor(rnd() * first.length)] : o[Math.floor(rnd() * o.length)]); });
       const dS = ds.map((d, i) => dayScore(c, g, ds, i)), pS = P.map((p, j) => personScore(c, g, ds, j)), idx = {}; P.forEach((p, j) => { idx[p.id] = j; });
       let cur = dS.reduce((a, b) => a + b, 0) + pS.reduce((a, b) => a + b, 0), T = 400;
       for (let k = 0; k < iters; k++) {
@@ -243,6 +254,30 @@
     return rows.map(r => r.join('\t')).join('\n');
   }
 
-  const api = { RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
+  // Comp days: earned = days over their week in every full week of the roster (so far, or all), taken = Comp days on it.
+  // { personId: { earned, taken, left } }; compIn (carried in) is added to what's left.
+  function compBalance(c, upTo) {
+    c = norm(c); const all = Object.keys(c.grid).filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && (!upTo || d <= upTo)).sort(), out = {};
+    c.people.forEach(p => { out[p.id] = { earned: 0, taken: 0, left: Number(p.compIn) || 0 }; });
+    if (!all.length) return out;
+    const weeks = {}; all.forEach(d => { const w = toWeekStart(c, d); (weeks[w] = weeks[w] || []).push(d); });
+    c.people.forEach(p => {
+      const b = out[p.id], want = daysFor(c, p);
+      Object.keys(weeks).forEach(w => {
+        const wk = weeks[w], v = d => at(c, c.grid, d, p.id); b.taken += wk.filter(d => v(d) === 'PTO').length;
+        if (c.rules.comp === false || wk.length < 7) return;
+        const n = wk.filter(d => WORK(v(d))).length; if (n > want && !c.ok['extra|' + w + '|' + p.id]) b.earned += n - want;
+      });
+      b.left += b.earned - b.taken;
+    });
+    return out;
+  }
+  // Put the normal week on these days: every cell that isn't yours (and isn't a comp day or vacation) gets the pattern
+  function applyPattern(c, ds) {
+    c = norm(JSON.parse(JSON.stringify(c)));
+    ds.forEach(d => { c.grid[d] = Object.assign({}, c.grid[d] || {}); c.people.forEach(p => { const pw = ((c.pattern || {})[p.id] || [])[weekday(d)]; if (pw && !locked(c, d, p.id)) c.grid[d][p.id] = pw; }); });
+    return c;
+  }
+  const api = { compBalance, applyPattern, RULES, CODES, AWAY, months, monthEnd, datesBetween, toWeekStart, WORK, defaults, norm, start, dates, need, at, locked, lvl, label, weekday, addDays, score, check, solve, parsePaste, toTSV, WD, MON };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyShifts = api;
 })(typeof window !== 'undefined' ? window : globalThis);

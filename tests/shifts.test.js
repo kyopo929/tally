@@ -7,7 +7,7 @@ const ok = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAIL: '
 
 // A crew of five over three weeks with rehearsal nights (made-up names)
 function crew() {
-  const c = S.norm({ from: '2026-12-13', weeks: 3, view: 'week' });
+  const c = S.norm({ from: '2026-12-13', weeks: 3, view: 'week', rules: { rest: 'must', ne: 'must' } });
   c.people = [
     { id: 'a', name: 'Ana', can: { D: 2 }, off: [6, 0], keepOff: true },
     { id: 'b', name: 'Ben', can: { D: 1, N: 1, F: 2 }, off: [] },
@@ -49,6 +49,9 @@ ok('Fill in: every shift covered, 5 days a week, rules kept, your cells untouche
     if (![5, 6].includes(wd) && v('s') !== 'PTO') assert.strictEqual(v('s'), 'E', d);
     assert.ok(['off', 'D', 'PTO'].includes(v('a')));
   });
+});
+ok('back-to-back shifts: allowed but rare by default (a note), a problem on Must', () => {
+  const d = S.norm({}); assert.strictEqual(d.rules.ne, 'try'); assert.strictEqual(d.rules.rest, 'try');
 });
 ok('a night then an evening is a problem unless allowed', () => {
   const c = crew(); c.grid = S.solve(c, { seed: 3 }).grid;
@@ -108,5 +111,22 @@ ok('month views: whole weeks around the month(s)', () => {
   const t = S.norm({ from: '2026-12-14', view: '3m' }); const d3 = S.dates(t);
   assert.deepStrictEqual(S.months(t), ['2026-12', '2027-01', '2027-02']); assert.strictEqual(d3[d3.length - 1], '2027-03-06');
   assert.deepStrictEqual(S.datesBetween(c, '2026-12-15', '2026-12-20').length, 14);
+});
+ok('normal week: Fill in sticks to it, apply puts it on the days that aren’t yours', () => {
+  const c = crew(); c.days = {}; // no nights
+  c.pattern = { a: ['off', 'D', 'D', 'D', 'D', 'D', 'off'], s: ['E', 'E', 'E', 'E', 'E', 'off', 'off'], d: ['off', 'off', 'F', 'F', 'F', 'E', 'E'], b: ['D', 'off', 'off', 'F', 'F', 'F', 'D'], j: ['off', 'off', 'F', 'F', 'F', 'D', 'D'] };
+  const r = S.solve(c, { seed: 9, iters: 30000, tries: 2 }); c.grid = r.grid;
+  assert.strictEqual(c.grid['2026-12-22'].d, 'F'); assert.strictEqual(c.grid['2026-12-26'].d, 'E'); assert.strictEqual(c.grid['2026-12-20'].b, 'D');
+  const a = S.applyPattern(Object.assign(crew(), { pattern: c.pattern }), S.dates(c));
+  assert.strictEqual(a.grid['2026-12-21'].b, 'off'); assert.strictEqual(a.grid['2026-12-15'].d, 'PTO'); // comp day kept
+});
+ok('a 6th day earns a comp day; taking one uses it', () => {
+  const c = crew(); const sol = S.solve(c, { seed: 3 }); c.grid = sol.grid;
+  // Ana works her Saturday in the week of Dec 20
+  c.grid['2026-12-26'].a = 'D'; c.lock['2026-12-26'] = Object.assign({}, c.lock['2026-12-26'], { a: true });
+  let iss = S.check(c).filter(x => x.pid === 'a' && x.kind === 'extra'); assert.strictEqual(iss.length, 1); assert.ok(!iss[0].hard);
+  const b0 = S.compBalance(c).a; assert.strictEqual(b0.earned, 1); assert.strictEqual(b0.left, 0); // she already took one on Dec 25
+  c.grid['2026-12-29'].a = 'PTO'; const b1 = S.compBalance(c).a; assert.strictEqual(b1.taken, 2); // Dec 25 PTO + this one
+  c.rules.comp = false; assert.ok(S.check(c).some(x => x.pid === 'a' && x.kind === 'week' && x.hard));
 });
 console.log('shifts: ' + n + ' passed');

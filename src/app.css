@@ -2139,3 +2139,16 @@ span.wi-img { background: var(--hover); }
   #shPrint .sh-week { min-width: 0; } #shPrint .sh-week th, #shPrint .sh-week td { border-color: #999; font-size: 10px; background: #fff !important; color: #000; box-shadow: none; }
   #shPrint .sh-n.mine { font-weight: 400; }
 }
+/* Normal week, comp days */
+.sh-pat { border-collapse: collapse; width: 100%; min-width: 640px; }
+.sh-pat th, .sh-pat td { border: 1px solid var(--line); padding: 4px; font-size: 12.5px; text-align: center; }
+.sh-pat th:first-child { text-align: left; width: 90px; }
+.sh-pat select { padding: 3px 4px; font-size: 12px; }
+.sh-pat td.bad { color: var(--danger); font-weight: 700; }
+.sh-comp { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12.5px; }
+.sh-comp > span:first-child { color: var(--muted); font-size: 11.5px; font-weight: 600; }
+.sh-comp label { display: inline-flex; align-items: center; gap: 6px; }
+.sh-comp input { width: 56px; }
+.sh-compr { margin-top: 8px; white-space: normal !important; }
+.sh-sum td.extra { color: var(--accent); font-weight: 700; }
+.sh-sum sup { font-size: 9px; margin-left: 1px; }
