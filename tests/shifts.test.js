@@ -129,4 +129,11 @@ ok('a 6th day earns a comp day; taking one uses it', () => {
   c.grid['2026-12-29'].a = 'PTO'; const b1 = S.compBalance(c).a; assert.strictEqual(b1.taken, 2); // Dec 25 PTO + this one
   c.rules.comp = false; assert.ok(S.check(c).some(x => x.pid === 'a' && x.kind === 'week' && x.hard));
 });
+ok('a new person goes on their first-choice shift, even when it’s already covered', () => {
+  const c = crew(); c.days = {}; c.people.push({ id: 'n', name: 'Nia', can: { D: 2, F: 1 }, off: [5, 6] });
+  c.grid = S.solve(c, { seed: 6, iters: 30000, tries: 2 }).grid;
+  const ds = S.dates(c).filter(d => ![5, 6].includes(S.weekday(d)));
+  const onDay = ds.filter(d => c.grid[d].n === 'D').length;
+  assert.ok(onDay >= ds.length - 2, 'Nia on Day ' + onDay + ' of ' + ds.length);
+});
 console.log('shifts: ' + n + ' passed');

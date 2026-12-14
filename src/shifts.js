@@ -15,6 +15,7 @@
    - rules.comp: true (default) = a week with more days than someone's days a week isn't a problem: each extra day earns
        them a comp day to take later (compBalance). Fewer days is still a problem.
    - people[].compIn: comp days they already had before this roster
+   - people[].since: the day they were added; weeks starting before it don't count toward their days a week
    - ok: { key: true } single exceptions you allowed ("Allow" on a problem): that one isn't counted or shown as a problem again
      key = kind|date|person (cover: cover|date|shift). (rest.NE from older saves becomes rules.ne 'off'.)
    - from: first day shown (moved back to the start of its week), weeks: how many weeks
@@ -98,7 +99,10 @@
   const isOffDay = (p, d) => (p.off || []).includes(weekday(d));
 
   /* ---- the rules, scored: hard problems weigh 1000, soft ones a few points ---- */
-  const W = { cover: 3000, keepOff: 1000, never: 1000, over: 30, second: 4, offPref: 20, lone: 6, change: 3, night2: 1, pat: 12, extra: 60 };
+  // over: an extra person on a shift is fine (several people can share one), it only spreads people out a little.
+  // Flex is for someone who can't be on their own shift that day (after nights, say) but still needs their days:
+  // cheap for people whose first choice it is, otherwise used only when nothing else fits.
+  const W = { cover: 3000, keepOff: 1000, never: 1000, over: 2, second: 4, flex1: 2, flex2: 9, offPref: 20, lone: 6, change: 3, night2: 1, pat: 12, extra: 60 };
   const STR = { must: 1000, try: 40, off: 0 }; // how much breaking a rule costs, by how strictly you want it kept (an uncovered shift costs more than any of them)
   // back-to-back shifts on Try to are allowed but kept rare: they cost far more than other Try to rules
   const TRYW = { rest: 250, ne: 250 };
@@ -129,7 +133,8 @@
       if (v === 'D' || v === 'E' || v === 'N' || v === 'F') {
         const l = Number(can[v]) || 0, mine = (lk[d] || {})[id];
         if (!l && !mine) add(W.never, d, 'never', () => p.name + ' doesn’t work ' + (v === 'F' ? 'Flex' : shiftOf(c, v).name) + ' (' + label(d) + ')');
-        else if (l === 1 && v !== 'F') s += W.second;
+        else if (v === 'F') s += l === 2 ? W.flex1 : W.flex2;
+        else if (l === 1) s += W.second;
       }
       if (wk && !AWAY(v) && offs.length && offs.includes(weekday(d)) && !((lk[d] || {})[id] && !p.keepOff)) add(p.keepOff ? W.keepOff : W.offPref, d, 'offday', () => p.name + ' works on a usual day off (' + label(d) + ')');
       if (nx) {
@@ -144,6 +149,7 @@
     s += W.night2 * nights * nights;
     const want = daysFor(c, p);
     for (let w = 0; w + 7 <= nd; w += 7) {
+      if (p.since && ds[w] < p.since) continue; // weeks before they joined (or the first, partial one) aren't counted
       let n = 0; for (let i = w; i < w + 7; i++) if (WORK(vals[i])) n++;
       // more days than their week: fine when it earns a comp day (a note, and Fill in avoids it); fewer is a problem
       if (n > want && c.rules.comp !== false) add(c.rules.week === 'off' ? 0 : W.extra * (n - want), ds[w], 'extra', () => p.name + ' works ' + n + ' days in the week of ' + label(ds[w]) + ': earns ' + (n - want) + ' comp day' + (n - want === 1 ? '' : 's'));
@@ -265,6 +271,7 @@
     c.people.forEach(p => {
       const b = out[p.id], want = daysFor(c, p);
       Object.keys(weeks).forEach(w => {
+        if (p.since && w < p.since) return;
         const wk = weeks[w], v = d => at(c, c.grid, d, p.id); b.taken += wk.filter(d => v(d) === 'PTO').length;
         if (c.rules.comp === false || wk.length < 7) return;
         const n = wk.filter(d => WORK(v(d))).length; if (n > want && !c.ok['extra|' + w + '|' + p.id]) b.earned += n - want;

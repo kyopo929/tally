@@ -2191,3 +2191,4 @@ span.wi-img { background: var(--hover); }
   .sh-ptab select { min-width: 150px; }
   .sh-awaytr { border: 0 !important; padding: 0 !important; }
 }
+.sh-sum td.muted { color: var(--muted); }
