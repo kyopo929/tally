@@ -37,8 +37,7 @@ ok('an empty roster lists the gaps', () => {
 });
 ok('Fill in: every shift covered, 5 days a week, rules kept, your cells untouched', () => {
   const c = crew(); const r = S.solve(c, { seed: 7 }); c.grid = r.grid;
-  // the Dec 30 night runs into the show evening you set for everyone: that one can't be helped
-  const iss = S.check(c).filter(x => x.hard && !x.allowed && !(x.kind === 'ne' && x.d === '2026-12-30'));
+  const iss = S.check(c).filter(x => x.hard && !x.allowed);
   assert.deepStrictEqual(iss, [], JSON.stringify(iss.filter(x => x.hard), null, 1));
   assert.strictEqual(c.grid['2026-12-15'].d, 'PTO'); assert.strictEqual(c.grid['2026-12-13'].j, 'D'); assert.strictEqual(c.grid['2026-12-31'].b, 'E');
   // first choices win: Ana on days, Sam on evenings, Dee on nights when Sam has the evening
@@ -50,24 +49,23 @@ ok('Fill in: every shift covered, 5 days a week, rules kept, your cells untouche
     assert.ok(['off', 'D', 'PTO'].includes(v('a')));
   });
 });
-ok('back-to-back shifts: allowed but rare by default (a note), a problem on Must', () => {
-  const d = S.norm({}); assert.strictEqual(d.rules.ne, 'try'); assert.strictEqual(d.rules.rest, 'try');
-});
-ok('a night then an evening is a problem unless allowed', () => {
+ok('one shift in between is enough: a night then an evening is fine; an evening then a day is a note by default', () => {
+  const d = S.norm({}); assert.strictEqual(d.rules.rest, 'try');
   const c = crew(); c.grid = S.solve(c, { seed: 3 }).grid;
   c.grid['2026-12-16'].d = 'N'; c.grid['2026-12-17'].d = 'E';
-  assert.ok(S.check(c).some(x => x.kind === 'ne'));
-  c.rules.ne = 'try'; assert.ok(S.check(c).some(x => x.kind === 'ne' && !x.hard)); // still shown, as a note
-  c.rules.ne = 'off'; assert.ok(!S.check(c).some(x => x.kind === 'ne'));
-  assert.strictEqual(S.norm({ rest: { NE: true } }).rules.ne, 'off'); // older saves
+  assert.ok(!S.check(c).some(x => x.pid === 'd' && x.d === '2026-12-16' && x.kind === 'rest'));
+  c.grid['2026-12-22'].b = 'E'; c.grid['2026-12-23'].b = 'D';
+  assert.ok(S.check(c).some(x => x.kind === 'rest' && x.pid === 'b' && x.hard)); // crew() sets rest to Must
+  c.rules.rest = 'try'; assert.ok(S.check(c).some(x => x.kind === 'rest' && x.pid === 'b' && !x.hard));
+  c.rules.rest = 'off'; assert.ok(!S.check(c).some(x => x.kind === 'rest' && x.pid === 'b'));
 });
 ok('allow one exception: it stops counting, the rest of the rule still applies', () => {
   const c = crew(); c.grid = S.solve(c, { seed: 3 }).grid;
-  c.grid['2026-12-16'].d = 'N'; c.grid['2026-12-17'].d = 'E'; c.grid['2026-12-23'].d = 'N'; c.grid['2026-12-24'].d = 'E';
-  const iss = S.check(c).filter(x => x.kind === 'ne' && x.pid === 'd'), one = iss.find(x => x.d === '2026-12-16');
+  c.grid['2026-12-15'].b = 'E'; c.grid['2026-12-16'].b = 'D'; c.grid['2026-12-22'].b = 'E'; c.grid['2026-12-23'].b = 'D';
+  const iss = S.check(c).filter(x => x.kind === 'rest' && x.pid === 'b'), one = iss.find(x => x.d === '2026-12-15');
   c.ok[one.key] = true;
-  const after = S.check(c).filter(x => x.kind === 'ne' && x.pid === 'd');
-  assert.ok(after.find(x => x.d === '2026-12-16').allowed); assert.ok(!after.find(x => x.d === '2026-12-23').allowed);
+  const after = S.check(c).filter(x => x.kind === 'rest' && x.pid === 'b');
+  assert.ok(after.find(x => x.d === '2026-12-15').allowed); assert.ok(!after.find(x => x.d === '2026-12-22').allowed);
   assert.ok(S.score(S.norm(c), c.grid, S.dates(c)) < S.score(S.norm(Object.assign({}, c, { ok: {} })), c.grid, S.dates(c)));
 });
 ok('days a week as a preference: Fill in may go over or under, shown as a note', () => {

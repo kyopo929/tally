@@ -88,6 +88,8 @@
     meet: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3"/><path d="M3.5 19a5.5 5.5 0 0111 0"/><circle cx="16.5" cy="9.5" r="2.4"/><path d="M15.6 14.3a4.5 4.5 0 015 4.2"/></svg>',
     chat: '<svg viewBox="0 0 24 24"><path d="M4 5.5h16v11H9l-4.5 3.5V5.5z"/><path d="M8 9.5h8M8 12.5h5"/></svg>',
     snail: '<svg viewBox="0 0 24 24"><path d="M3 18.5h12.5a5.5 5.5 0 10-5.5-5.5 3 3 0 006 0 1.2 1.2 0 00-1.2-1.2"/><path d="M3 18.5c0-2.4.8-4.2 2.4-5.3M5.4 13.2L4.3 9.4M7.3 12.6l.2-3.9"/></svg>',
+    undo: '<svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>',
+    redo: '<svg viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg>',
     print: '<svg viewBox="0 0 24 24"><path d="M7 9V3.5h10V9M7 17.5H5a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4.5a2 2 0 0 1-2 2h-2"/><rect x="7" y="14" width="10" height="6.5" rx="1"/></svg>',
     shifts: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4M7 13.5h4M7 16.5h2.5M14 13.5h3M14 16.5h3"/></svg>',
     shield: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5.5c0 4.4-3 8.2-7 9.5-4-1.3-7-5.1-7-9.5V6l7-3z"/><path d="M12 9v6M9 12h6"/></svg>',
@@ -9865,7 +9867,7 @@
     let h = '<div class="sp-top sh-top"><span class="sh-range"><span class="seg sh-view" role="group" aria-label="Show">' + [['week', 'Week'], ['month', 'Month'], ['3m', '3 months']].map(([k, n]) => '<button type="button" data-shview="' + k + '" aria-pressed="' + (c.view === k) + '">' + n + '</button>').join('') + '</span>' +
       '<button type="button" class="iconbtn" data-shmove="-1" title="Earlier">' + I.left + '</button><button type="button" class="chipbtn" data-shtoday="1">Today</button><button type="button" class="iconbtn" data-shmove="1" title="Later">' + I.right + '</button><b>' + esc(title) + '</b>' +
       (c.view === 'week' ? '<select class="ctl sh-weeks" data-shweeks="1" aria-label="Weeks shown">' + [1, 2, 3, 4, 5, 6, 8, 12].map(n => '<option value="' + n + '"' + (n === c.weeks ? ' selected' : '') + '>' + n + ' week' + (n === 1 ? '' : 's') + '</option>').join('') + '</select>' : '') + '</span>' +
-      '<span class="sp-topbtns"><button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpattern="1" title="Each person’s normal week: Fill in sticks to it">Normal week</button><button type="button" class="chipbtn" data-shprint="1">' + I.print + 'Print</button>' +
+      '<span class="sp-topbtns"><span class="sh-ur"><button type="button" class="iconbtn" data-shundo="1" title="Undo (Ctrl+Z)" aria-label="Undo"' + (canUndo() ? '' : ' disabled') + '>' + I.undo + '</button><button type="button" class="iconbtn" data-shredo="1" title="Redo (Ctrl+Y)" aria-label="Redo"' + (canRedo() ? '' : ' disabled') + '>' + I.redo + '</button></span><button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpattern="1" title="Each person’s normal week: Fill in sticks to it">Normal week</button><button type="button" class="chipbtn" data-shprint="1">' + I.print + 'Print</button>' +
       '<span class="sh-morewrap"><button type="button" class="chipbtn" data-shmore="1" aria-expanded="' + !!ui.shMore + '">More' + I.chev + '</button>' + (ui.shMore ? '<span class="sh-morepop"><button type="button" data-shpaste="1">Paste from Excel</button><button type="button" data-shcopy="1">Copy for Excel</button><button type="button" data-shauto="1">Make all Auto…</button><button type="button" data-shclear="1">Clear what Fill in chose</button></span>' : '') + '</span>' +
       '<button type="button" class="chipbtn solid" data-shfill="1" title="Fill every cell on Auto from today on, following the normal week and the rules">Fill in</button></span></div>';
     h += '<p class="hint sh-hint"><span>Click a day to change who works what. Anything you set yourself is kept (shown in <b>bold</b>) and Fill in works around it; the box below flags anything that breaks a rule.</span><button type="button" class="chipbtn sh-flextog" data-shflex="1" aria-pressed="' + !c.hideF + '" title="Show or hide who’s on Flex">' + (c.hideF ? 'Show Flex' : 'Hide Flex') + '</button></p>';
@@ -9912,7 +9914,7 @@
       h += '<div class="sh-wrap sh-desk"><table class="sh-week"><thead><tr><th></th>' + wk.map(d => '<th class="' + (d === todayISO() ? 'today' : '') + '"><button type="button" data-shday="' + d + '">' + esc(SH.label(d)) + '</button>' + ((c.days[d] || {}).label ? '<small>' + esc(c.days[d].label) + '</small>' : '') + '</th>').join('') + '</tr></thead><tbody>';
       rows.forEach(([code, nm]) => {
         const s = c.shifts.find(x => x.code === code);
-        h += '<tr class="sh-r' + (SH.AWAY(code) || code === 'off' ? ' quiet' : '') + '"><th>' + esc(shShift(c, code)) + (s && s.time ? '<small>' + esc(s.time) + '</small>' : '') + '</th>' + wk.map(d => {
+        h += '<tr class="sh-r' + (code === 'off' ? ' quiet' : SH.AWAY(code) ? ' away t-' + code : '') + '"><th>' + esc(shShift(c, code)) + (s && s.time ? '<small>' + esc(s.time) + '</small>' : '') + '</th>' + wk.map(d => {
           const need = s ? SH.need(c, d, code) : 0, names = shNames(c, d, code, q), have = s ? c.people.filter(p => SH.at(c, c.grid, d, p.id) === code).length : 0;
           return '<td class="' + (s && have < need ? 'short' : '') + '" data-shday="' + d + '">' + (names || (s && have < need ? '<em>Needed</em>' : '')) + '</td>';
         }).join('') + '</tr>';
@@ -9933,7 +9935,8 @@
       const out = d.slice(0, 7) !== ym || (only && (d < only[0] || d > only[1])), o = c.days[d] || {}, xs = byDay[d] || [], short = out ? [] : shShort(c, d);
       if (out) { h += '<div class="sh-cday out"><span class="dnum">' + Number(d.slice(8)) + '</span></div>'; continue; }
       const lines = shRowsFor(c, [d]).filter(([code]) => code !== 'off').map(([code]) => { const n = shNames(c, d, code, q), s = c.shifts.find(x => x.code === code), miss = s && short.includes(s.name);
-        return n || miss ? '<span class="sh-cl' + (SH.AWAY(code) || code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(small ? (SH.AWAY(code) ? shShift(c, code).slice(0, code === 'PTO' ? 4 : 3) + '.' : shShift(c, code).slice(0, 1)) : code === 'PTO' ? 'Comp' : code === 'VAC' ? 'Vacation' : shShift(c, code)) + '</i><span>' + (n || 'Needed') + '</span></span>' : ''; }).join('');
+        if (SH.AWAY(code)) return n ? '<span class="sh-tag t-' + code + '"><i>' + esc(code === 'PTO' ? 'Comp' : shShift(c, code)) + '</i> ' + n + '</span>' : ''; // days off stand out from shifts
+        return n || miss ? '<span class="sh-cl' + (code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(small ? (SH.AWAY(code) ? shShift(c, code).slice(0, code === 'PTO' ? 4 : 3) + '.' : shShift(c, code).slice(0, 1)) : code === 'PTO' ? 'Comp' : code === 'VAC' ? 'Vacation' : shShift(c, code)) + '</i><span>' + (n || 'Needed') + '</span></span>' : ''; }).join('');
       const notes = xs.filter(x => x.kind !== 'cover'), MAXN = small ? 1 : 2;
       h += '<div class="sh-cday' + (d === T ? ' today' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-chead"><span class="dnum">' + Number(d.slice(8)) + '</span>' + (o.label ? '<span class="sh-clbl" title="' + esc(o.label) + '">' + esc(o.label) + '</span>' : '') + (hol[d] && !small ? '<span class="sh-chol" title="' + esc(hol[d]) + '">' + esc(hol[d]) + '</span>' : '') + '</span>' + lines +
         (o.note ? '<span class="sh-cnote">' + esc(o.note) + '</span>' : '') +
@@ -9948,7 +9951,8 @@
     return '<div class="sh-days-list">' + (hide ? '<button type="button" class="chipbtn sh-earlier" data-shpast="1">Show ' + past + ' earlier day' + (past === 1 ? '' : 's') + '</button>' : '') + ds.map(d => { const o = c.days[d] || {}, xs = byDay[d] || [], short = shShort(c, d);
       return '<button type="button" class="sh-dcard' + (d === T ? ' today' : '') + (xs.some(x => x.hard) || short.length ? ' bad' : '') + '" data-shday="' + d + '"><span class="sh-dhead"><b>' + esc(SH.label(d)) + '</b>' + (o.label ? '<span class="sh-dlbl">' + esc(o.label) + '</span>' : '') + '</span>' +
         shRowsFor(c, [d]).map(([code]) => { const s = c.shifts.find(x => x.code === code), names = shNames(c, d, code, q), miss = s && short.includes(s.name);
-          return names || miss ? '<span class="sh-dline' + (SH.AWAY(code) || code === 'off' || code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(shShift(c, code)) + '</i><span>' + (names || 'Needed') + '</span></span>' : ''; }).join('') +
+          if (SH.AWAY(code)) return names ? '<span class="sh-tag t-' + code + '"><i>' + esc(shShift(c, code)) + '</i> ' + names + '</span>' : '';
+          return names || miss ? '<span class="sh-dline' + (code === 'off' || code === 'F' ? ' quiet' : '') + (miss ? ' short' : '') + '"><i>' + esc(shShift(c, code)) + '</i><span>' + (names || 'Needed') + '</span></span>' : ''; }).join('') +
         (o.note ? '<span class="sh-dnote">' + esc(o.note) + '</span>' : '') + xs.filter(x => x.kind !== 'cover').map(x => '<span class="sh-warn' + (x.hard ? '' : ' soft') + '">' + esc(x.msg) + '</span>').join('') + '</button>'; }).join('') + '</div>';
   }
   // Who works how much: days each week, each shift and day off over what's shown, and days off owed (extra days
@@ -10116,6 +10120,10 @@
     $('#shxGo').onclick = () => {
       const r = parse(), ds = Object.keys(r.cells).sort(); if (!ds.length) return;
       const n = shCfg(), byName = new Map(n.people.map(p => [p.name.toLowerCase(), p]));
+      // "Byron" in the sheet is Byron Vournazos here, as long as only one person has that first name
+      const firsts = {}; n.people.forEach(p => { const f = p.name.split(/\s+/)[0].toLowerCase(); firsts[f] = firsts[f] ? null : p; });
+      Object.keys(firsts).forEach(f => { if (firsts[f] && !byName.has(f)) byName.set(f, firsts[f]); });
+      const who = nm => byName.get(nm.toLowerCase());
       r.names.forEach(nm => {
         if (byName.has(nm.toLowerCase())) return;
         // A new person: first choice for the shift they're on most, "if needed" for the others they appear on
@@ -10126,7 +10134,7 @@
       const all = new Set(ds);
       ds.forEach(d => {
         n.grid[d] = Object.assign({}, n.grid[d] || {}); n.lock[d] = Object.assign({}, n.lock[d] || {});
-        n.people.forEach(p => { const v = r.cells[d][Object.keys(r.cells[d]).find(k => k.toLowerCase() === p.name.toLowerCase())] || 'off'; n.grid[d][p.id] = v; n.lock[d][p.id] = true; });
+        n.people.forEach(p => { const v = r.cells[d][Object.keys(r.cells[d]).find(k => who(k) === p)] || 'off'; n.grid[d][p.id] = v; n.lock[d][p.id] = true; });
         const lab = (r.days[d] || {}).label, nightPeople = Object.values(r.cells[d]).filter(v => v === 'N').length;
         if (lab || nightPeople) { const day = Object.assign({}, n.days[d] || {}); if (lab) day.label = lab; if (nightPeople || /rehears|night/i.test(lab || '')) day.N = Math.max(1, nightPeople); n.days[d] = day; }
       });
@@ -10148,8 +10156,10 @@
   function bindShifts() {
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'shifts') return;
-      const b = e.target.closest('[data-shflex],[data-shpattern],[data-shpast],[data-shtoday],[data-shview],[data-shmore],[data-shprint],[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
+      const b = e.target.closest('[data-shundo],[data-shredo],[data-shflex],[data-shpattern],[data-shpast],[data-shtoday],[data-shview],[data-shmore],[data-shprint],[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shday]'); if (!b) return;
       const d = b.dataset;
+      if (d.shundo) { if (canUndo()) doUndo(); return; }
+      if (d.shredo) { if (canRedo()) doRedo(); return; }
       if (d.shok || d.shunok) { const c = shCfg(); if (d.shok) c.ok[d.shok] = true; else delete c.ok[d.shunok]; shSave(c, d.shok ? 'Allowed: Fill in won’t count that one' : 'Counted as a problem again'); return; }
       if (d.shshowok) { ui.shShowOk = !ui.shShowOk; renderMain(); return; }
       if (d.shmove || d.shtoday || d.shview) { // move a week or a month (keeps your place; not an undo step)

@@ -9,7 +9,7 @@
    - week: { start: 0 (Sunday), days: 5 }
    - rules: how strictly each rule is kept: 'must' (a problem if broken), 'try' (Fill in avoids it, shown as a note), 'off'
        week: everyone works their days a week (counted per week, from week.start)  rest: no day shift the morning after an evening or a night
-       ne: no evening shift the day after a night (10 hours off)  row: no more than rules.maxRow days in a row (default 6)
+       row: no more than rules.maxRow days in a row (default 6)
    - pattern: { personId: [7 codes, by weekday 0=Sun] } the normal week: Fill in sticks to it unless something (a vacation,
        a comp day, a night that's needed) means it can't. Missing or '' = no preference that day.
    - Comp days (code PTO, shown "Comp day"): everyone gets rules.compPerMonth a month (default 1), to take or not. A comp day
@@ -112,7 +112,7 @@
   // back-to-back shifts on Try to are allowed but kept rare: they cost far more than other Try to rules
   const TRYW = { rest: 250, ne: 250 };
   const R = (c, k) => c.rules[k] === 'try' ? TRYW[k] || STR.try : STR[c.rules[k]] !== undefined ? STR[c.rules[k]] : 1000;
-  const RULES = [['week', 'Days a week'], ['rest', 'No day shift the morning after an evening or a night'], ['ne', 'No evening shift the day after a night (10 hours off)'], ['row', 'Days in a row at most']];
+  const RULES = [['week', 'Days a week'], ['rest', 'No day shift the morning after an evening or a night'], ['row', 'Days in a row at most']];
   // Split in two so Fill in can rescore only what a change touches: one day's cover, one person's run of days
   function dayScore(c, g, ds, i, list) {
     const P = c.people, d = ds[i], row = g[d] || {}; let s = 0;
@@ -145,7 +145,6 @@
       if (nx) {
         if (v === 'N' && nx === 'D') add(R(c, 'rest'), d, 'rest', () => p.name + ': Night ' + label(d) + ' → Day the next morning');
         else if (v === 'E' && nx === 'D') add(R(c, 'rest'), d, 'rest', () => p.name + ': Evening ' + label(d) + ' → Day the next morning');
-        else if (v === 'N' && nx === 'E') add(R(c, 'ne'), d, 'ne', () => p.name + ': Night ' + label(d) + ' → Evening the next day (10h off)');
         if (v !== nx && (v === 'D' || v === 'E' || v === 'N') && (nx === 'D' || nx === 'E' || nx === 'N')) s += W.change;
       }
       if (wk) { streak++; const mx = Number(c.rules.maxRow) || 6; if (streak === mx + 1) add(R(c, 'row'), d, 'row', () => p.name + ' works more than ' + mx + ' days in a row (to ' + label(d) + ')'); } else { streak = 0; if (prevWork && nx && WORK(nx)) s += W.lone; }

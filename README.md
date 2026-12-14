@@ -22,6 +22,10 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 Copies of Tally (Byron's and any other) show only the base sidebar: My Day, Calendar, All tasks, Notes, Journal. Payments, Spending, Korean, Shifts and ONI are original-site only (`api/_cfg.js` `ORIGINAL_ONLY`), with no setting to turn them on in a copy. **Rule: anything new that isn't part of the base goes behind a feature name in `ORIGINAL_ONLY`.**
 
 ## December 14, 2026 changes
+- **Shifts: Undo and Redo buttons** at the top of the page (same as Ctrl+Z / Ctrl+Y).
+- **Days off stand out**: comp days, vacation and sick show as small colored tags in the calendar and day list (and a tinted row in the weekly tables) instead of looking like another shift.
+- **One shift in between is enough rest**: a night followed by the evening shift the next day (10 hours off) is no longer a rule or a note. An evening followed by a day shift the next morning still is (Try to).
+- **Paste from Excel matches first names**: "Byron" in the sheet is Byron Vournazos in Tally when only one person has that first name.
 - **Shifts: four kinds of day off.** **Weekend** (their usual days off; "Off" is now called Weekend), **Comp day**, **Vacation** and **Sick** (new: put it on the day afterwards; never planned by Fill in). Comp days, vacation and sick days count as working days.
 - **Comp days are an allowance**: everyone gets **Comp days a month** (default 1) to take or not. People & rules shows "1 of 1 taken" for this month; taking more than the allowance in a month is a note; the day pop-up shows how many they've taken that month.
 - **Days off owed** replaces "earned comp days": a week where someone works more than their days a week isn't a problem, they're owed those days off; a later short week takes them back (a note, not a problem). A short week with nothing owed is still a problem. Shown as **Owed** in People & rules and **Days off owed** in the summary. "Comp days carried in" is gone.
