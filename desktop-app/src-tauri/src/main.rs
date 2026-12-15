@@ -3,6 +3,7 @@
 // Wishlist price checks (a store page opened in a hidden window, read by scan.js), and updates itself:
 // it checks GitHub for a newer signed version, downloads it, and installs it while it's in the tray
 // (or when you click Restart in Tally), then starts again on its own.
+// The window has no Windows title bar: Tally draws its own thin bar (move, minimize, maximize, full screen with F11, close).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::{
@@ -350,6 +351,41 @@ fn app_version(app: AppHandle) -> String {
     app.package_info().version.to_string()
 }
 
+/* ---------- The window: no Windows title bar, so Tally's page draws its own and uses these ---------- */
+
+/// Tells the page this program has no title bar, so it should draw its own (older programs don't have this command)
+#[tauri::command]
+fn window_frame() -> &'static str {
+    "own"
+}
+
+#[tauri::command]
+fn win_min(window: tauri::WebviewWindow) {
+    let _ = window.minimize();
+}
+
+/// Maximize, or back to normal size if it already is. Returns whether it's maximized now.
+#[tauri::command]
+fn win_max(window: tauri::WebviewWindow) -> bool {
+    let m = window.is_maximized().unwrap_or(false);
+    let _ = if m { window.unmaximize() } else { window.maximize() };
+    !m
+}
+
+/// Full screen on or off (`on` missing: switch). Returns whether it's full screen now.
+#[tauri::command]
+fn win_full(window: tauri::WebviewWindow, on: Option<bool>) -> bool {
+    let want = on.unwrap_or(!window.is_fullscreen().unwrap_or(false));
+    let _ = window.set_fullscreen(want);
+    window.is_fullscreen().unwrap_or(want)
+}
+
+/// The page's X button: same as the old title bar's X (asks to close, which hides Tally to the tray)
+#[tauri::command]
+fn win_close(window: tauri::WebviewWindow) {
+    let _ = window.close();
+}
+
 fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -382,7 +418,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version])
+        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close])
         .setup(|app| {
             let handle = app.handle().clone();
 
@@ -399,6 +435,10 @@ fn main() {
 
             // Started by Windows (or again right after an update made in the tray): stay in the tray. Opened by you: show the window.
             let after_update = hidden_flag(&handle).map(|f| f.exists() && fs::remove_file(&f).is_ok()).unwrap_or(false);
+            // Tally starts maximized (also set in tauri.conf.json); after that it keeps whatever size you give it
+            if let Some(w) = handle.get_webview_window("main") {
+                let _ = w.maximize();
+            }
             if !std::env::args().any(|a| a == "--hidden") && !after_update {
                 show(&handle);
             }

@@ -2265,3 +2265,27 @@ span.wi-img { background: var(--hover); }
 .bktest p { margin: 0; }
 :root[data-theme="dark"] .bktest.ok > b { color: #7bc47f; }
 .nmore { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 18px 0 8px; }
+
+/* Windows program without the Windows title bar: Tally's own thin bar (made in app.js when the program says window_frame = own) */
+.winbar { display: none; }
+html.deskframe body { display: flex; flex-direction: column; }
+html.deskframe .app { flex: 1 1 0; height: auto; min-height: 0; }
+html.deskframe .winbar { display: flex; flex: none; height: 32px; justify-content: flex-end; align-items: stretch; position: relative; z-index: 26; user-select: none;
+  background: linear-gradient(90deg, var(--side, var(--surface)) 263px, var(--line) 263px 264px, var(--bg) 264px); }
+html.deskframe .head { padding-top: 8px; }
+html.deskframe .brand { padding-top: 4px; }
+.wb { width: 46px; display: grid; place-items: center; color: var(--muted); border-radius: 0; }
+.wb svg { width: 14px; height: 14px; stroke-width: 1.5; }
+.wb:hover { background: var(--hover); color: var(--ink); }
+.wb-x:hover { background: #c42b1c; color: #fff; }
+.wb:focus-visible { outline-offset: -2px; border-radius: 0; }
+@media (max-width: 1100px) { html.deskframe .detail { top: 32px; } }
+@media (max-width: 760px) {
+  html.deskframe .winbar { background: var(--bg); }
+  html.deskframe .side { top: 32px; }
+}
+/* Full screen (F11): the bar hides, and slides back while the mouse is at the very top */
+html.deskframe.fullscr .winbar { position: fixed; top: 0; left: 0; right: 0; height: 32px; transform: translateY(-28px); opacity: 0; transition: transform .15s, opacity .15s; z-index: 60; }
+html.deskframe.fullscr .winbar:hover { transform: none; opacity: 1; box-shadow: var(--shadow); }
+html.deskframe.fullscr .head { padding-top: 18px; }
+html.deskframe.fullscr .brand { padding-top: 18px; }
