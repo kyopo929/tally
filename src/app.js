@@ -32,7 +32,7 @@
   const VAC_ON = feat('vacation'); // Vacation (staff start dates and unused days) under More → Work: original site only (api/_cfg.js)
   const isVac = t => !!t && t.type === 'vacp';
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
-  // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
+  // When this copy of the app was built (build.js fills it in), shown on the lock screen and the sign-in sheet
   const BUILT = '/*BUILT*/';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';
@@ -476,8 +476,9 @@
     let u; try { u = new URL(a.getAttribute('href'), location.href); } catch (er) { return; }
     const outside = u.protocol === 'mailto:' || ((u.protocol === 'https:' || u.protocol === 'http:') && (u.origin !== location.origin || a.target === '_blank'));
     if (!outside) return;
-    // Wishlist and Steam listings (data-chrome) open in Google Chrome when it's installed (the program falls back to the normal browser)
-    e.preventDefault(); DESK.invoke('open_link', Object.assign({ url: u.href }, a.closest('[data-chrome]') ? { browser: 'chrome' } : {})).catch(err => toast('Couldn’t open the link' + (err ? ' (' + String(err).slice(0, 90) + ')' : '') + '. Installing the latest Tally for Windows should fix it.'));
+    // Wishlist and Steam listings (data-chrome) open in Google Chrome when it's installed, Steam store pages in the Steam app
+    // when that's installed (the program falls back to Chrome, then the normal browser)
+    e.preventDefault(); DESK.invoke('open_link', Object.assign({ url: u.href }, a.closest('[data-chrome]') ? { browser: /^(store\.steampowered|steamcommunity)\.com$/.test(u.hostname) ? 'steam' : 'chrome' } : {})).catch(err => toast('Couldn’t open the link' + (err ? ' (' + String(err).slice(0, 90) + ')' : '') + '. Installing the latest Tally for Windows should fix it.'));
   });
   // In the Windows program, the X button only hides Tally to the tray, so the page never closes and the unlock was never forgotten.
   // Closing the window counts as closing Tally: lock now, so opening it again asks for the passphrase.
@@ -7984,6 +7985,7 @@
     who = (who || '').replace(/^\[\[|\]\]$/g, '').trim(); if (!who) return;
     days = days === 0 ? 0 : days || (t.waiting && t.waiting.every) || 3;
     const T = todayISO(), keepSince = t.waiting && t.waiting.who.toLowerCase() === who.toLowerCase(), hadNudge = nudgeRem(t);
+    if (t.waiting && !keepSince) waitLog(t); // the ball moved to someone else: remember who had it before
     t.waiting = { who, since: keepSince ? t.waiting.since : T, every: days, nudge: days ? D.toISO(D.addDays(D.fromISO(T), days)) : null, count: keepSince ? (t.waiting.count || 0) : 0 };
     if (days) { t.reminder = t.waiting.nudge + AM; t.remindedFor = null; } else if (hadNudge) { t.reminder = null; t.remindedFor = null; }
   }
@@ -7994,7 +7996,23 @@
     t.waiting.nudge = D.toISO(D.addDays(new Date(), t.waiting.every || 3));
     t.reminder = t.waiting.nudge + AM; t.remindedFor = null;
   }
-  function stopWaiting(t) { if (!t.waiting) return; if (nudgeRem(t)) { t.reminder = null; t.remindedFor = null; } delete t.waiting; }
+  function stopWaiting(t) { if (!t.waiting) return; waitLog(t); if (nudgeRem(t)) { t.reminder = null; t.remindedFor = null; } delete t.waiting; }
+  /* A task can wait on several people in turn (Axl replies, you answer, now it's on Ravi): each one it waited on is kept in
+     t.waitPast [{who, since, until, count}] (last 12), shown as "Before: Axl, Dec 3 → Dec 8" in the task */
+  function waitLog(t) {
+    const w = t.waiting; if (!w || !w.who) return;
+    t.waitPast = (t.waitPast || []).concat([{ who: w.who, since: w.since, until: todayISO(), count: w.count || 0 }]).slice(-12);
+  }
+  function waitTrail(t) {
+    const ps = t.waitPast || []; if (!ps.length) return '';
+    return '<div class="hint waittrail">Before: ' + ps.map(p => '<button type="button" class="jlink" data-jlink="' + esc(p.who) + '">' + esc(p.who) + '</button> ' + esc(shortDate(p.since)) + (p.until && p.until !== p.since ? ' → ' + esc(shortDate(p.until)) : '')).join(' · ') + '</div>';
+  }
+  // Who and when to nudge; the same form starts waiting, or passes it on to the next person
+  function waitFormHtml(label, btn, defDays) {
+    const names = linkNames().slice(0, 40);
+    return '<div class="field waitform"><label for="wWho">' + label + '</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who? e.g. Axl" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + (d === defDays ? ' selected' : '') + '>' + (d === 1 ? 'Follow up tomorrow, then daily' : d ? 'Follow up in ' + n : 'Don’t nudge me: it’s on them') + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
+      '<div class="row-btns"><button type="button" class="chipbtn solid" data-wait="set">' + btn + '</button><button type="button" class="chipbtn" data-wait="cancel">Cancel</button></div></div>';
+  }
   function waitChip(t) {
     if (!isWaiting(t)) return '';
     const w = t.waiting, days = D.diffDays(D.fromISO(todayISO()), D.fromISO(w.since));
@@ -8002,16 +8020,17 @@
     return '<span class="waitchip' + (nudgeDue(t) ? ' due' : '') + '">' + I.clock + (nudgeDue(t) ? 'Follow up with ' : 'Waiting on ') + '<b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · for ' + days + ' day' + (days === 1 ? '' : 's') : ' · since today') + (w.count ? ' · nudged ' + w.count + '×' : '') + '</span>';
   }
   function waitingField(t) {
-    const names = linkNames().slice(0, 40);
     if (!isWaiting(t)) {
-      if (ui.waitForm !== t.id) return '<button type="button" class="toggle-row" data-wait="open">' + I.clock + 'Waiting on someone…</button>';
-      return '<div class="field waitform"><label for="wWho">Waiting on</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who? e.g. Axl" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + (d === 3 ? ' selected' : '') + '>' + (d === 1 ? 'Follow up tomorrow, then daily' : d ? 'Follow up in ' + n : 'Don’t nudge me: it’s on them') + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
-        '<div class="row-btns"><button type="button" class="chipbtn solid" data-wait="set">Start waiting</button><button type="button" class="chipbtn" data-wait="cancel">Cancel</button></div></div>';
+      if (ui.waitForm !== t.id) return '<button type="button" class="toggle-row" data-wait="open">' + I.clock + 'Waiting on someone…</button>' + waitTrail(t);
+      return waitFormHtml('Waiting on', 'Start waiting', 3) + waitTrail(t);
     }
     const w = t.waiting;
     return '<div class="field waitbox' + (nudgeDue(t) ? ' due' : '') + '"><span class="field-label">' + I.clock + 'Waiting on <button type="button" class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</button> since ' + esc(shortDate(w.since)) + '</span>' +
       '<div class="hint">' + (!w.every ? 'No nudges: it’s on them. It sits folded under <b>On them</b> at the bottom of All tasks until they get back to you.' : nudgeDue(t) ? 'Time to follow up.' : 'Next nudge ' + esc(D.dueLabel(w.nudge)) + '.') + (w.count ? ' Followed up ' + w.count + ' time' + (w.count === 1 ? '' : 's') + (w.last ? ', last ' + esc(shortDate(w.last)) : '') + '.' : '') + '</div>' +
-      '<div class="row-btns"><button type="button" class="chipbtn' + (nudgeDue(t) ? ' solid' : '') + '" data-wait="nudged">Followed up</button><select class="ctl" id="wEvery" aria-label="Nudge every">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + ((w.every || 0) === d ? ' selected' : '') + '>' + (d ? 'Nudge every ' + n : 'No nudges: on them') + '</option>').join('') + '</select><button type="button" class="chipbtn" data-wait="stop">Stop waiting</button></div></div>';
+      (ui.waitForm === t.id ? waitFormHtml('They got back to you. Now waiting on', 'Switch', w.every || 0) :
+      '<div class="row-btns"><button type="button" class="chipbtn' + (nudgeDue(t) ? ' solid' : '') + '" data-wait="nudged">Followed up</button><select class="ctl" id="wEvery" aria-label="Nudge every">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + ((w.every || 0) === d ? ' selected' : '') + '>' + (d ? 'Nudge every ' + n : 'No nudges: on them') + '</option>').join('') + '</select>' +
+      '<button type="button" class="chipbtn" data-wait="open" title="' + esc(w.who) + ' got back to you and now it’s on someone else: switch who you’re waiting on (the task keeps who it waited on before)">Now waiting on someone else…</button>' +
+      '<button type="button" class="chipbtn" data-wait="stop" title="' + esc(w.who) + ' got back to you and nobody else is needed">Done waiting</button></div>') + waitTrail(t) + '</div>';
   }
   /* ---------- Texts in My Day ----------
      The Tally Android app sends each new message to /api/msg; the server files one item per sender
@@ -10576,7 +10595,7 @@
       const a = b.dataset.wait;
       if (a === 'open') { ui.waitForm = t.id; renderDetail(); setTimeout(() => $('#wWho') && $('#wWho').focus(), 20); return; }
       if (a === 'cancel') { ui.waitForm = null; renderDetail(); return; }
-      if (a === 'set') { const who = $('#wWho').value.trim(); if (!who) { $('#wWho').focus(); return; } snapshot(); setWaiting(t, who, Number($('#wDays').value)); ui.waitForm = null; save(); render(); toast(t.waiting.every ? 'Waiting on ' + who + '. Tally will nudge you ' + D.dueLabel(t.waiting.nudge) + '.' : 'On ' + who + ': no nudges. It’s folded under On them in All tasks.', true); return; }
+      if (a === 'set') { const who = $('#wWho').value.trim(); if (!who) { $('#wWho').focus(); return; } const prev = isWaiting(t) ? t.waiting.who : ''; snapshot(); setWaiting(t, who, Number($('#wDays').value)); ui.waitForm = null; save(); render(); toast((prev && prev.toLowerCase() !== who.toLowerCase() ? 'Off ' + prev + '. ' : '') + (t.waiting.every ? 'Waiting on ' + who + '. Tally will nudge you ' + D.dueLabel(t.waiting.nudge) + '.' : 'On ' + who + ': no nudges. It’s folded under On them in All tasks.'), true); return; }
       if (a === 'nudged') { snapshot(); followedUp(t); save(); render(); toast(t.waiting.nudge ? 'Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.' : 'Noted.', true); return; }
       if (a === 'stop') { snapshot(); stopWaiting(t); save(); render(); toast('No longer waiting', true); }
     });

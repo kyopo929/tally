@@ -1013,6 +1013,9 @@ button.ol-dot.folded { background: var(--accent); opacity: 1; box-shadow: 0 0 0 
 .row-btns select.ctl { width: auto; padding: 4px 8px; font-size: 12.5px; }
 .waitform .row2 { grid-template-columns: 1fr auto; display: grid; gap: 8px; }
 .waitform select.ctl { width: auto; }
+.waitbox .waitform { margin-top: 8px; }
+.waittrail { margin-top: 6px; }
+.waittrail .jlink { font-weight: 600; }
 /* Settings → Pages & swiping */
 .pglist { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .pgrow { display: flex; align-items: center; gap: 6px; padding: 6px 8px 6px 12px; border-top: 1px solid var(--line); font-size: 14px; }

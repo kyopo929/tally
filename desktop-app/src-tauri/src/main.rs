@@ -85,8 +85,23 @@ fn chrome_exe() -> Option<PathBuf> {
         .find(|p| p.is_file())
 }
 
+/// Whether the Steam app is installed (it registers steam:// links with Windows)
+#[cfg(windows)]
+fn steam_installed() -> bool {
+    use std::os::windows::process::CommandExt;
+    std::process::Command::new("reg")
+        .args(["query", r"HKEY_CLASSES_ROOT\steam\Shell\Open\Command"])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(0x0800_0000) // CREATE_NO_WINDOW: no console flashing up
+        .status()
+        .map(|s| s.success())
+        .unwrap_or(false)
+}
+
 /// Opens an outside link (news, links in notes) in the normal browser; the program's own window can't open new windows.
-/// browser "chrome" (Wishlist and Steam listings): Google Chrome if it's installed, otherwise the normal browser.
+/// browser "chrome" (Wishlist listings): Google Chrome if it's installed, otherwise the normal browser.
+/// browser "steam" (Steam store pages): the Steam app if it's installed, otherwise Chrome, otherwise the normal browser.
 #[tauri::command]
 fn open_link(app: AppHandle, url: String, browser: Option<String>) -> Result<(), String> {
     let u = url.trim();
@@ -96,8 +111,16 @@ fn open_link(app: AppHandle, url: String, browser: Option<String>) -> Result<(),
     }
     #[cfg(windows)]
     {
+        // A Steam store page opens in the Steam app: steam://openurl/<the page> shows that exact page there
+        if browser.as_deref() == Some("steam")
+            && (low.starts_with("https://store.steampowered.com/") || low.starts_with("https://steamcommunity.com/"))
+            && steam_installed()
+            && app.opener().open_url(format!("steam://openurl/{u}"), None::<&str>).is_ok()
+        {
+            return Ok(());
+        }
         // Chrome is started directly with the link as its one argument (no shell, so & and ? in links are safe)
-        if browser.as_deref() == Some("chrome") && !low.starts_with("mailto:") {
+        if matches!(browser.as_deref(), Some("chrome") | Some("steam")) && !low.starts_with("mailto:") {
             if let Some(exe) = chrome_exe() {
                 if std::process::Command::new(exe).arg(u).spawn().is_ok() {
                     return Ok(());
