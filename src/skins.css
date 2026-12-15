@@ -1,0 +1,212 @@
+/* ===== Bold themes =====
+   A bold theme sets data-skin on <html> (applyTheme in app.js) and its colors, including --pop1..--pop4.
+   Everything here is CSS only (no extra work while the app runs), and its fonts load only when one is picked.
+   Shared look first, then each skin's own type, borders and decorations. */
+
+:root[data-skin] {
+  --bw: 2px;                 /* border width for cards, boxes and buttons */
+  --edge: var(--ink);        /* color of those borders */
+  --rad: 16px;               /* card corners */
+  --hard: 4px 4px 0 var(--edge); /* flat offset shadow */
+  --font-mono: "Space Mono", ui-monospace, Consolas, monospace;
+}
+
+/* Type */
+:root[data-skin] body { font-family: var(--font-body); }
+:root[data-skin] .head h1 { font-size: 40px; line-height: 1; letter-spacing: -.03em; }
+:root[data-skin] .brand { font-size: 22px; }
+:root[data-skin] .group-head,
+:root[data-skin] .section-head,
+:root[data-skin] .cal-dow,
+:root[data-skin] .menu .mlabel,
+:root[data-skin] .news-head { font-family: var(--font-mono); letter-spacing: .04em; }
+:root[data-skin] .section-head { text-transform: uppercase; font-size: 11.5px; }
+:root[data-skin] .qa kbd, :root[data-skin] .search kbd { font-family: var(--font-mono); }
+
+/* Boxes: thick edge + flat shadow */
+:root[data-skin] .qa,
+:root[data-skin] .tasks,
+:root[data-skin] .cal,
+:root[data-skin] .search,
+:root[data-skin] .sheet,
+:root[data-skin] .menu,
+:root[data-skin] .alarm,
+:root[data-skin] .multibar { border: var(--bw) solid var(--edge); border-radius: var(--rad); box-shadow: var(--hard); }
+:root[data-skin] .search { border-radius: 999px; }
+:root[data-skin] .qa { border-radius: calc(var(--rad) + 2px); }
+:root[data-skin] .qa:focus-within { border-color: var(--edge); box-shadow: 6px 6px 0 var(--pop1); }
+:root[data-skin] .tasks { overflow: hidden; }
+:root[data-skin] .task { border-top-width: 1.5px; }
+:root[data-skin] .toast { border-radius: 999px; font-weight: 600; }
+:root[data-skin] .toast button { color: var(--pop1); }
+:root[data-skin][data-skin-mode="dark"] .toast button { color: var(--accent); }
+
+/* Buttons become pills */
+:root[data-skin] .chipbtn,
+:root[data-skin] .qamode,
+:root[data-skin] .qa .help { border: var(--bw) solid var(--edge); border-radius: 999px; font-weight: 600; }
+:root[data-skin] .chipbtn.solid, :root[data-skin] .chipbtn.on { background: var(--pop1); color: var(--on-pop); border-color: var(--edge); }
+:root[data-skin] .chipbtn:active, :root[data-skin] .qamode:active { transform: translate(1px, 1px); }
+
+/* Sidebar */
+:root[data-skin] .nav-item { border-radius: 999px; border: var(--bw) solid transparent; font-weight: 500; }
+:root[data-skin] .nav-item[aria-current="true"] { background: var(--accent); color: #fff; border-color: var(--edge); box-shadow: 3px 3px 0 var(--edge); }
+:root[data-skin] .nav-item[aria-current="true"] svg, :root[data-skin] .nav-item[aria-current="true"] .count { color: inherit; }
+:root[data-skin] .scope { border: var(--bw) solid var(--edge); border-radius: 999px; }
+:root[data-skin] .scope button { border-radius: 999px; }
+:root[data-skin] .scope button[aria-pressed="true"] { background: var(--pop1); color: var(--on-pop); box-shadow: none; font-weight: 700; }
+:root[data-skin] .group-head .area { font-family: var(--font-mono); }
+
+/* Checkboxes: chunky */
+:root[data-skin] .check { border-width: 2.5px; border-color: var(--edge); }
+:root[data-skin] .task.done .check { background: var(--pop3); border-color: var(--edge); color: var(--on-pop); }
+
+/* Calendar */
+:root[data-skin] .cal-day.today .dnum { background: var(--pop1); color: var(--on-pop); box-shadow: 0 0 0 2px var(--edge); }
+:root[data-skin] .cal-day.today { box-shadow: inset 0 0 0 2.5px var(--edge); background: color-mix(in srgb, var(--pop1) 14%, var(--surface)); }
+:root[data-skin] .cal-week .cal-day.today::after { font-family: var(--font-mono); color: var(--ink); }
+
+/* Quick add preview tokens: little mono stickers */
+:root[data-skin] .tok { font-family: var(--font-mono); font-size: 11.5px; border: 1.5px solid currentColor; }
+
+/* Theme picker swatch shows four colors */
+:root[data-skin] .swatch { border: var(--bw) solid var(--edge); border-radius: 999px; }
+.swatch i:nth-child(4) { width: 10px; }
+
+/* Phones: keep it readable, a bit lighter */
+@media (max-width: 600px) {
+  :root[data-skin] .head h1 { font-size: 26px; }
+  :root[data-skin] .qa, :root[data-skin] .tasks, :root[data-skin] .cal { box-shadow: 3px 3px 0 var(--edge); }
+  :root[data-skin] .head::before, :root[data-skin] .head::after, :root[data-skin] .main::before, :root[data-skin] .side::after { display: none; }
+}
+
+
+/* ---------- Confetti: chunky display type, colored shapes, mono date stickers ---------- */
+:root[data-skin="confetti"] {
+  --font-display: "Bricolage Grotesque", "Segoe UI Variable Display", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --rad: 18px;
+}
+:root[data-skin="confetti"][data-skin-mode="dark"] { --edge: #0b0a18; --hard: 4px 4px 0 #0b0a18; }
+:root[data-skin="confetti"] .head h1 { font-weight: 800; font-size: 46px; letter-spacing: -.045em;
+  background: linear-gradient(transparent 58%, var(--pop2) 58%, var(--pop2) 92%, transparent 92%) no-repeat; padding: 0 4px; margin-left: -4px; }
+:root[data-skin="confetti"] .brand { font-weight: 800; }
+:root[data-skin="confetti"] .brand-mark { background: var(--pop1); border: var(--bw) solid var(--edge); border-radius: 50%; }
+/* shapes behind the top-right corner, like a poster */
+:root[data-skin="confetti"] .head { position: relative; }
+:root[data-skin="confetti"] .head > * { position: relative; z-index: 1; }
+:root[data-skin="confetti"] .head::before { content: ''; position: absolute; z-index: 0; right: 60px; top: -70px; width: 150px; height: 150px; border-radius: 50%; background: var(--accent); pointer-events: none; }
+:root[data-skin="confetti"] .head::after { content: ''; position: absolute; z-index: 0; right: 230px; top: 4px; width: 62px; height: 54px; background: var(--pop3); clip-path: polygon(50% 0, 100% 100%, 0 100%); pointer-events: none; }
+:root[data-skin="confetti"] .main { position: relative; overflow: hidden; }
+:root[data-skin="confetti"] .main::before { content: ''; position: absolute; right: 8px; top: 10px; width: 28px; height: 28px; background: #9b6bff; clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%); pointer-events: none; z-index: 2; }
+:root[data-skin="confetti"] .side::after { content: ''; display: block; height: 60px; margin: 0 16px 10px; pointer-events: none;
+  background: radial-gradient(circle, var(--muted) 1.6px, transparent 2px) 0 0 / 14px 14px; opacity: .45; }
+:root[data-skin="confetti"] .search { background: var(--pop1); color: var(--on-pop); }
+:root[data-skin="confetti"] .search input::placeholder { color: color-mix(in srgb, var(--on-pop) 65%, transparent); }
+:root[data-skin="confetti"] .search kbd { border-color: var(--on-pop); color: var(--on-pop); }
+:root[data-skin="confetti"] .qa .help { background: var(--pop1); color: var(--on-pop); }
+:root[data-skin="confetti"] .qa svg { color: var(--pop2); }
+:root[data-skin="confetti"] .section-head { color: var(--ink); }
+:root[data-skin="confetti"] .section-head::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--pop2); border: 2px solid var(--edge); }
+:root[data-skin="confetti"] .section:nth-child(3n+2) .section-head::before { background: var(--pop1); border-radius: 2px; }
+:root[data-skin="confetti"] .section:nth-child(3n) .section-head::before { background: var(--pop3); clip-path: polygon(50% 0, 100% 100%, 0 100%); border: 0; width: 12px; }
+:root[data-skin="confetti"] .tasks { border-left: 8px solid var(--pop1); }
+:root[data-skin="confetti"] .section:nth-child(3n+2) .tasks { border-left-color: var(--pop2); }
+:root[data-skin="confetti"] .section:nth-child(3n) .tasks { border-left-color: var(--accent); }
+:root[data-skin="confetti"] .cal-dow { background: var(--ink); color: var(--surface); }
+:root[data-skin="confetti"] .cal-bar h2 { font-weight: 800; font-size: 22px; }
+
+
+/* ---------- Brutal: paper, thick black lines, hard shadows, square corners ---------- */
+:root[data-skin="brutal"] {
+  --font-display: "Archivo Black", "Arial Black", system-ui, sans-serif;
+  --font-body: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+  --rad: 4px; --bw: 2.5px; --hard: 5px 5px 0 var(--edge);
+}
+:root[data-skin="brutal"] .head h1 { font-weight: 400; text-transform: uppercase; font-size: 38px; letter-spacing: -.01em; }
+:root[data-skin="brutal"] .brand { font-weight: 400; text-transform: uppercase; }
+:root[data-skin="brutal"] .brand-mark { background: var(--pop1); border: var(--bw) solid var(--edge); border-radius: 0; }
+:root[data-skin="brutal"] .side { border-right: var(--bw) solid var(--edge); }
+:root[data-skin="brutal"] .detail { border-left: var(--bw) solid var(--edge); }
+:root[data-skin="brutal"] .nav-item, :root[data-skin="brutal"] .chipbtn, :root[data-skin="brutal"] .qamode,
+:root[data-skin="brutal"] .qa .help, :root[data-skin="brutal"] .search, :root[data-skin="brutal"] .scope,
+:root[data-skin="brutal"] .scope button, :root[data-skin="brutal"] .toast, :root[data-skin="brutal"] .qa kbd, :root[data-skin="brutal"] .search kbd, :root[data-skin="brutal"] .swatch { border-radius: 0; }
+:root[data-skin="brutal"] .nav-item[aria-current="true"] { background: var(--pop1); color: #0a0a0a; }
+:root[data-skin="brutal"] .nav-item:not([aria-current="true"]):hover { background: var(--hover); border-color: var(--edge); }
+:root[data-skin="brutal"] .check { border-radius: 3px; }
+:root[data-skin="brutal"] .task { border-top: var(--bw) solid var(--edge); }
+:root[data-skin="brutal"] .task:hover { background: var(--pop1); color: #0a0a0a; }
+:root[data-skin="brutal"] .task:hover .tmeta { color: #333; }
+:root[data-skin="brutal"] .section-head { background: var(--ink); color: var(--bg); display: inline-flex; padding: 3px 10px; margin-bottom: 8px; }
+:root[data-skin="brutal"] .section-head.overdue { background: var(--pop2); color: #0a0a0a; }
+:root[data-skin="brutal"] .cal { gap: var(--bw); background: var(--edge); }
+:root[data-skin="brutal"] .cal-day.today .dnum { border-radius: 0; }
+:root[data-skin="brutal"] .qa .help { background: var(--pop2); color: #0a0a0a; }
+:root[data-skin="brutal"] .chipbtn:hover { box-shadow: 3px 3px 0 var(--edge); transform: translate(-1px, -1px); }
+:root[data-skin="brutal"] .toast { background: var(--pop1); color: #0a0a0a; border: var(--bw) solid #0a0a0a; box-shadow: 4px 4px 0 #0a0a0a; }
+:root[data-skin="brutal"] .toast button { color: #0a0a0a; text-decoration: underline; }
+
+
+/* ---------- Neon: arcade glow, grid floor, pink and cyan ---------- */
+:root[data-skin="neon"] {
+  --font-display: "Chakra Petch", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --edge: var(--line); --bw: 1.5px; --rad: 12px;
+  --glow: 0 0 0 1px color-mix(in srgb, var(--accent) 60%, transparent), 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
+  --hard: var(--glow);
+}
+:root[data-skin="neon"] body {
+  background:
+    linear-gradient(color-mix(in srgb, var(--pop3) 10%, transparent) 1px, transparent 1px) 0 0 / 100% 36px,
+    linear-gradient(90deg, color-mix(in srgb, var(--pop3) 10%, transparent) 1px, transparent 1px) 0 0 / 36px 100%,
+    var(--bg);
+}
+:root[data-skin="neon"] .side, :root[data-skin="neon"] .detail { background: color-mix(in srgb, var(--side) 88%, transparent); }
+:root[data-skin="neon"] .head h1 { font-weight: 700; text-transform: uppercase; letter-spacing: .02em;
+  background: linear-gradient(90deg, var(--pop2), var(--pop3) 55%, var(--pop1)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+:root[data-skin="neon"] .brand { font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+:root[data-skin="neon"] .brand-mark { background: transparent; box-shadow: 0 0 0 1.5px var(--pop1), 0 0 12px var(--pop1); }
+:root[data-skin="neon"] .nav-item[aria-current="true"] { background: color-mix(in srgb, var(--accent) 18%, transparent); color: var(--ink); border-color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }
+:root[data-skin="neon"] .nav-item[aria-current="true"] svg { color: var(--pop1); }
+:root[data-skin="neon"] .qa:focus-within { box-shadow: 0 0 0 1.5px var(--pop1), 0 0 24px color-mix(in srgb, var(--pop1) 45%, transparent); border-color: var(--pop1); }
+:root[data-skin="neon"] .qa svg { color: var(--pop1); }
+:root[data-skin="neon"] .qa .help { border-color: var(--pop1); color: var(--pop1); background: transparent; }
+:root[data-skin="neon"] .chipbtn.solid, :root[data-skin="neon"] .chipbtn.on { background: var(--accent); color: #fff; border-color: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent); }
+:root[data-skin="neon"] .check { border-color: var(--pop1); box-shadow: 0 0 6px color-mix(in srgb, var(--pop1) 50%, transparent); }
+:root[data-skin="neon"] .task.done .check { background: var(--pop1); border-color: var(--pop1); }
+:root[data-skin="neon"] .section-head { color: var(--pop1); }
+:root[data-skin="neon"] .cal-day.today .dnum { background: var(--accent); color: #fff; box-shadow: 0 0 12px var(--accent); }
+:root[data-skin="neon"] .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--accent), inset 0 0 22px color-mix(in srgb, var(--accent) 25%, transparent); background: var(--surface); }
+:root[data-skin="neon"] .cal-week .cal-day.today::after { color: var(--accent); }
+
+
+/* ---------- Riso: printed zine, serif headlines, halftone dots, two ink colors ---------- */
+:root[data-skin="riso"] {
+  --font-display: "DM Serif Display", Georgia, serif;
+  --font-body: "DM Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "DM Mono", ui-monospace, Consolas, monospace;
+  --edge: var(--ink); --bw: 1.5px; --rad: 6px; --hard: 3px 3px 0 var(--pop1);
+}
+:root[data-skin="riso"] .head h1 { font-weight: 400; font-size: 46px; letter-spacing: -.01em; color: var(--pop2); text-shadow: 3px 2px 0 color-mix(in srgb, var(--pop1) 75%, transparent); }
+:root[data-skin="riso"] .brand { font-weight: 400; font-size: 24px; color: var(--pop2); }
+:root[data-skin="riso"] .brand-mark { background: var(--pop1); border-radius: 50%; }
+:root[data-skin="riso"] .head { position: relative; }
+:root[data-skin="riso"] .head > * { position: relative; z-index: 1; }
+:root[data-skin="riso"] .head::before { content: ''; position: absolute; z-index: 0; right: 300px; top: 8px; width: 120px; height: 64px; pointer-events: none;
+  background: radial-gradient(circle, var(--pop1) 2.2px, transparent 2.6px) 0 0 / 10px 10px; opacity: .55; }
+:root[data-skin="riso"] .head::after { content: ''; position: absolute; z-index: 0; right: 360px; top: 26px; width: 54px; height: 54px; border-radius: 50%; background: var(--pop2); mix-blend-mode: multiply; opacity: .8; pointer-events: none; }
+:root[data-skin="riso"][data-skin-mode="dark"] .head::after { mix-blend-mode: screen; }
+:root[data-skin="riso"] .nav-item[aria-current="true"] { background: var(--pop2); color: var(--surface); box-shadow: 3px 3px 0 var(--pop1); border-color: transparent; }
+:root[data-skin="riso"] .chipbtn, :root[data-skin="riso"] .qamode, :root[data-skin="riso"] .qa .help { border-color: var(--pop2); color: var(--pop2); }
+:root[data-skin="riso"] .chipbtn.solid, :root[data-skin="riso"] .chipbtn.on { background: var(--pop1); color: var(--surface); border-color: var(--pop1); }
+:root[data-skin="riso"] .qa svg { color: var(--pop1); }
+:root[data-skin="riso"] .section-head { color: var(--pop1); }
+:root[data-skin="riso"] .check { border-color: var(--pop2); }
+:root[data-skin="riso"] .task.done .check { background: var(--pop1); border-color: var(--pop1); }
+:root[data-skin="riso"] .cal-dow { color: var(--pop2); }
+:root[data-skin="riso"] .cal-day.today .dnum { background: var(--pop1); color: var(--surface); box-shadow: 2px 2px 0 var(--pop2); }
+:root[data-skin="riso"] .cal-day.today { box-shadow: inset 0 0 0 2px var(--pop2); background: color-mix(in srgb, var(--pop1) 8%, var(--surface)); }
+:root[data-skin="riso"] .cal-bar h2 { font-weight: 400; font-size: 24px; color: var(--pop2); }
+:root[data-skin="confetti"][data-skin-mode="dark"] .check { border-color: var(--muted); }
+:root[data-skin][data-skin-mode="dark"] .cal-day.today { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
