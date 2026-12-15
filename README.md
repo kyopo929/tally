@@ -4,7 +4,7 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 
 ## How it's built
 - `src/` — the source: `parser.js` (quick-add language and date math), `app.js` (the app), `app.css`, `shell.html`.
-- `python3 build.py` combines them into `index.html` (and copies the Wishlist scanner to `scan.js`), the files that get served. **Vercel runs it on every deploy** (`buildCommand` in `vercel.json`), so `index.html` and `scan.js` are not kept in the repo (`.gitignore`): a change only touches `src/`, and two pull requests no longer clash over the built file. Run it yourself only to try the app locally.
+- `node build.js` combines them into `index.html` (and copies the Wishlist scanner to `scan.js`), the files that get served. **Vercel runs it on every deploy** (`buildCommand` in `vercel.json`), so `index.html` and `scan.js` are not kept in the repo (`.gitignore`): a change only touches `src/`, and two pull requests no longer clash over the built file. Run it yourself only to try the app locally.
 - What changed and when: each pull request says it; older notes are in `docs/CHANGES.md`. Don't add dated change notes to this README.
 - `manifest.webmanifest`, `sw.js`, `icons/` — make it installable and usable offline.
 

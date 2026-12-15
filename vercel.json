@@ -1,6 +1,5 @@
 {
-  "buildCommand": "python3 build.py",
-  "outputDirectory": ".",
+  "buildCommand": "node build.js",
   "rewrites": [
     {
       "source": "/feed/:file",

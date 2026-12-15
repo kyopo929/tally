@@ -32,7 +32,7 @@
   const VAC_ON = feat('vacation'); // Vacation (staff start dates and unused days) under More → Work: original site only (api/_cfg.js)
   const isVac = t => !!t && t.type === 'vacp';
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
-  // When this copy of the app was built (build.py fills it in), shown on the lock screen and the sign-in sheet
+  // When this copy of the app was built (build.js fills it in), shown on the lock screen and the sign-in sheet
   const BUILT = '/*BUILT*/';
   function builtLabel() {
     const t = new Date(BUILT); if (isNaN(t)) return '';

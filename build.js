@@ -1,0 +1,14 @@
+// Builds Tally: puts src/ together into index.html (and copies the Windows app's Wishlist scanner to scan.js).
+// Vercel runs it on every deploy (vercel.json buildCommand); run `node build.js` yourself only to try the app locally.
+const fs = require('fs');
+const read = f => fs.readFileSync(f, 'utf8');
+let s = read('src/shell.html');
+[['/*CSS*/', 'src/app.css'], ['/*PARSER*/', 'src/parser.js'], ['/*KOREAN*/', 'src/korean.js'], ['/*KOPACKS*/', 'src/korean-packs.js'],
+ ['/*SPEND*/', 'src/spend.js'], ['/*SALARY*/', 'src/salary.js'], ['/*INVEST*/', 'src/invest.js'], ['/*WISH*/', 'src/wish.js'],
+ ['/*SHIFTS*/', 'src/shifts.js'], ['/*VACATION*/', 'src/vacation.js'], ['/*APP*/', 'src/app.js']]
+  .forEach(([mark, file]) => { s = s.split(mark).join(read(file)); }); // split/join: every copy of the mark, and no $ surprises
+s = s.split('/*BUILT*/').join(new Date().toISOString().slice(0, 19) + 'Z');
+fs.writeFileSync('index.html', s);
+console.log(s.length);
+// The Windows app's Wishlist scanner, also served at /scan.js so it can use the newest one without a reinstall
+fs.writeFileSync('scan.js', read('desktop-app/src-tauri/src/scan.js'));

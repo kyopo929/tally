@@ -2,6 +2,6 @@
 __pycache__/
 node_modules/
 .env
-# Built by build.py on every Vercel deploy (see README: How it's built)
+# Built by build.js on every Vercel deploy (see README: How it's built)
 /index.html
 /scan.js
