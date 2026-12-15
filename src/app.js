@@ -692,7 +692,6 @@
     spans.sort((a, b) => a.e.localeCompare(b.e));
     return { singles, spans };
   }
-  const eventsOn = iso => dayItems(iso).singles;
   // ---- birthdays & anniversaries: age / years from an optional starting year
   const BDAY_WORDS = /\b(birthday|bday|b-day)\b/i;
   const isYearly = t => !!(t.recur && t.recur.freq === 'year' && (t.recur.interval || 1) === 1);
@@ -758,7 +757,6 @@
   const inMyDayView = () => ui.view === 'myday' && !ui.search;
   const isMyDay = t => !notStarted(t) && !hidToday(t) && (t.myDay === todayISO() || t.due === todayISO() || isLate(t) || nudgeDue(t) || t.start === todayISO());
   const tagsOf = t => t.tags || [];
-  function allTags() { const c = {}; open().forEach(t => tagsOf(t).forEach(g => c[g] = (c[g] || 0) + 1)); return Object.keys(c).sort().map(g => [g, c[g]]); }
 
   /* ---------- recycle bin ---------- */
   const TRASH_DAYS = 30;
@@ -1206,7 +1204,6 @@
   const MORE_KEY = 'tally-more-open';
   // The order of the pages under More: yours (drag them), kept in a synced item 'appcfg'; pages added later go at the end
   const appCfgItem = create => { let it = S.tasks.find(t => t.type === 'appcfg'); if (!it && create) it = newTask({ id: 'appcfg', type: 'appcfg', title: 'App settings', cfg: {} }); return it || null; };
-  function moreSorted(vs) { const o = ((appCfgItem() || {}).cfg || {}).moreOrder || []; return vs.slice().sort((a, b) => (o.includes(a) ? o.indexOf(a) : 99 + vs.indexOf(a)) - (o.includes(b) ? o.indexOf(b) : 99 + vs.indexOf(b))); }
   // Drag (mouse) or press and hold, then drag (touch) a page under More to move it
   function bindMoreDrag() {
     const side = $('#sideBody'); let d = null, eat = false;
@@ -1746,19 +1743,6 @@
   }
 
   function shortRange(a, b) { const A = D.fromISO(a), B = D.fromISO(b); const f = d => D.MON_SHORT[d.getMonth()] + ' ' + d.getDate(); return f(A) + ' \u2013 ' + (A.getMonth() === B.getMonth() && A.getFullYear() === B.getFullYear() ? B.getDate() : f(B)) + (A.getFullYear() !== B.getFullYear() ? ', ' + B.getFullYear() : ''); }
-  function awayPanelHtml() {
-    const base = ui.calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-    const a = D.toISO(base), b = D.toISO(new Date(base.getFullYear(), base.getMonth() + 1, 0));
-    const list = [];
-    S.tasks.forEach(t => { if (isEvent(t) && spanLen(t)) spansIn(t, a, b).forEach(sp => list.push(sp)); });
-    list.sort((x, y) => x.s.localeCompare(y.s) || x.e.localeCompare(y.e));
-    const ov = sp => list.filter(o => o !== sp && o.s <= sp.e && o.e >= sp.s).map(o => o.t.title);
-    return '<div class="d-scroll"><div class="d-title"><div class="daytitle">Who’s away in ' + D.MON_SHORT[base.getMonth()] + ' ' + base.getFullYear() + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
-      (list.length ? '<div class="tasks">' + list.map(sp => { const o = ov(sp); const n = D.diffDays(D.fromISO(sp.e), D.fromISO(sp.s)) + 1;
-        return '<div class="task awayrow" data-id="' + sp.t.id + '"><span class="dot" style="background:' + eventColor(sp.t) + ';margin-top:6px"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(sp.t.title) + '</div><div class="tmeta"><span>' + esc(D.dueLabel(sp.s)) + ' – ' + esc(D.dueLabel(sp.e)) + ' · ' + n + ' day' + (n === 1 ? '' : 's') + '</span>' + (o.length ? '<span class="ovl">Overlaps ' + esc(o.join(', ')) + '</span>' : '') + '</div></div></div>'; }).join('') + '</div>'
-        : '<p class="hint">No multi-day events this month.</p>') +
-      '<p class="hint">Add time off by typing a range, e.g. “Ali vacation dec 20 - dec 31”.</p></div>';
-  }
   function dayPanelHtml(iso) {
     const di = dayItems(iso), T = todayISO();
     const tasks = S.tasks.filter(t => !t.type && t.due && (t.done && !t.recur ? doneDay(t) : t.due) === iso && taskInScope(t)).sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
@@ -4406,11 +4390,6 @@
       save(); render(); toast(n.toLocaleString() + ' technical and old-fashioned word' + (n === 1 ? '' : 's') + ' removed', true);
     } catch (e) { if (btn) { btn.disabled = false; btn.textContent = 'Remove them'; } toast('Couldn’t load the word lists. Check you’re online and try again.'); }
   }
-  function koMyDay() {
-    if (!koOn()) return '';
-    const n = koCount(); if (!n) return '';
-    return '<div class="ko-nudge"><span class="ko-badge" lang="ko">한</span><div><b>Korean</b><span>' + n + ' card' + (n === 1 ? '' : 's') + ' to review · about ' + Math.max(1, Math.round(n * 8 / 60)) + ' min</span></div><span class="spacer"></span><button type="button" class="chipbtn solid" data-kogo="1">Review</button></div>';
-  }
   function bindKorean() {
     if (!KO_ON) return;
     ui.ko = ui.ko || { tab: 'home', q: null };
@@ -5031,7 +5010,6 @@
     el.textContent = two.length + ' every 2 weeks: AED ' + money(two.reduce((s, r) => s + perPay(r, rate), 0)) + ' · per year $' + money0(on.reduce((s, r) => s + annUSD(r), 0));
   }
   /* ---- A person's salary story: pay now, raises, the history (editable) and what they were paid ---- */
-  const stDate = d => d ? payDate(d) : 'Before records';
   const pctTxt = v => v == null ? '' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1) + '%';
   function storyChart(r) {
     const hs = SAL.sorted(r.hist).filter(e => e.date), today = todayISO();
@@ -9243,7 +9221,6 @@
   const wiAgo = t => { if (!t) return 'never'; const m = Math.round((Date.now() - t) / 60000); if (m < 1) return 'just now'; if (m < 60) return m + ' min ago'; const h = Math.round(m / 60); return h < 36 ? h + ' h ago' : Math.round(h / 24) + ' days ago'; };
   const wiDate = t => t ? new Date(t).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: new Date(t).getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }) : '';
   const wiMoney = (v, c) => WI.money(v, c);
-  const wiSql = () => toast('The Wishlist needs its tables in Supabase first: SQL Editor → paste supabase/wish.sql from the Tally repo → Run.');
 
   async function wiPaged(q) { // Supabase returns 1000 rows at a time
     const out = [];
