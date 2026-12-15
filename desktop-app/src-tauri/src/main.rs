@@ -151,7 +151,8 @@ fn open_link(app: AppHandle, url: String, browser: Option<String>) -> Result<(),
 
 /* ---------- Wishlist: read a store page's price in a hidden window ---------- */
 
-const SCAN_JS: &str = include_str!("scan.js");
+// The scanner lives in src/scan.js (with the app, so the Vercel build can serve it at /scan.js)
+const SCAN_JS: &str = include_str!("../../../src/scan.js");
 static SCAN_N: AtomicU64 = AtomicU64::new(0);
 static SCAN_LOCK: Mutex<()> = Mutex::new(());
 
