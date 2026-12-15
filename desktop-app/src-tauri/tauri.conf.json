@@ -41,6 +41,18 @@
       "nsis": {
         "installMode": "currentUser"
       }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDYzMDFBNDdDRDE1Rjk0MDgKUldRSWxGL1JmS1FCWTNNbG1mTjBIeGcxT2xWK2FZczJvZTVmM254YTRNQnRINkdadnlJeWM3ZkoK",
+      "endpoints": [
+        "https://github.com/kyopo929/tally/releases/download/windows/latest.json"
+      ],
+      "windows": {
+        "installMode": "quiet"
+      }
     }
   }
 }

@@ -32,13 +32,40 @@ jobs:
         with:
           workspaces: 'desktop-app/src-tauri -> target'
 
+      # Updates are signed with the key in the repo secret TAURI_SIGNING_PRIVATE_KEY; the program only installs
+      # updates signed with it (its public half is in tauri.conf.json → plugins.updater.pubkey)
       - name: Build
         working-directory: desktop-app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          RUN: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
         run: |
           npm install
           npx tauri icon ../icons/icon-512.png
-          npx tauri build --config '{"version":"1.0.${{ github.run_number }}"}'
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npx tauri build --config '{"version":"1.0.${{ github.run_number }}"}'
+          else
+            echo "No signing key: building without automatic updates"
+            npx tauri build --config '{"version":"1.0.${{ github.run_number }}","bundle":{"createUpdaterArtifacts":false}}'
+          fi
           cp src-tauri/target/release/bundle/nsis/*-setup.exe "$GITHUB_WORKSPACE/tally-setup.exe"
+          SIG=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe.sig 2>/dev/null | head -1)
+          if [ -n "$SIG" ]; then
+            # What installed copies read to see there's a newer version (and check it's really from this repo)
+            node -e '
+              const fs = require("fs");
+              fs.writeFileSync(process.env.GITHUB_WORKSPACE + "/latest.json", JSON.stringify({
+                version: "1.0." + process.env.RUN,
+                notes: "Tally for Windows 1.0." + process.env.RUN,
+                pub_date: new Date().toISOString(),
+                platforms: { "windows-x86_64": {
+                  signature: fs.readFileSync(process.argv[1], "utf8").trim(),
+                  url: "https://github.com/" + process.env.REPO + "/releases/download/windows/tally-setup.exe"
+                } }
+              }, null, 2));' "$SIG"
+          fi
 
       # A run on any other branch only checks that it builds (the installer is kept with the run, not published)
       - name: Keep the test build with the run
@@ -60,3 +87,5 @@ jobs:
             gh release create windows --title "Tally for Windows" --notes "$NOTES" --latest=false
           fi
           gh release upload windows tally-setup.exe --clobber
+          # latest.json last, so installed copies only see the new version once its installer is in place
+          if [ -f latest.json ]; then gh release upload windows latest.json --clobber; fi

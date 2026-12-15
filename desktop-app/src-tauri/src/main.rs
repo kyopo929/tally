@@ -1,6 +1,8 @@
 // Tally for Windows: a window on the live Tally site, plus a tray icon, start with Windows,
 // Ctrl+Alt+T to add a task from anywhere, weekly backups to Documents\Tally backups, notifications,
-// and Wishlist price checks (a store page opened in a hidden window, read by scan.js).
+// Wishlist price checks (a store page opened in a hidden window, read by scan.js), and updates itself:
+// it checks GitHub for a newer signed version, downloads it, and installs it while it's in the tray
+// (or when you click Restart in Tally), then starts again on its own.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::{
@@ -22,6 +24,7 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
+use tauri_plugin_updater::{Update, UpdaterExt};
 
 const KEEP_BACKUPS: usize = 13; // about 3 months of weekly backups
 
@@ -56,6 +59,35 @@ fn save_backup(app: AppHandle, name: String, content: String) -> Result<String, 
         let _ = fs::remove_file(d.join(old));
     }
     Ok(p.to_string_lossy().into_owned())
+}
+
+/// The backups in the folder, newest first: [[name, size in bytes], ...] (for "Test a backup")
+#[tauri::command]
+fn list_backups(app: AppHandle) -> Result<Vec<(String, u64)>, String> {
+    let d = backup_dir(&app)?;
+    let mut out: Vec<(String, u64)> = fs::read_dir(&d)
+        .map_err(|e| e.to_string())?
+        .filter_map(|e| e.ok())
+        .filter_map(|e| {
+            let n = e.file_name().into_string().ok()?;
+            if !is_backup_name(&n) {
+                return None;
+            }
+            Some((n, e.metadata().map(|m| m.len()).unwrap_or(0)))
+        })
+        .collect();
+    out.sort();
+    out.reverse();
+    Ok(out)
+}
+
+/// One backup file's text, to check it can be restored (nothing is changed)
+#[tauri::command]
+fn read_backup(app: AppHandle, name: String) -> Result<String, String> {
+    if !is_backup_name(&name) {
+        return Err("Not a Tally backup name".into());
+    }
+    fs::read_to_string(backup_dir(&app)?.join(&name)).map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -249,6 +281,75 @@ async fn wish_show(app: AppHandle, url: String) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/* ---------- Updates: a newer signed version from GitHub (releases/download/windows/latest.json) ---------- */
+
+/// A downloaded update waiting to be installed: installed when the window goes to the tray, or on Restart in Tally
+static PENDING: Mutex<Option<(Update, Vec<u8>)>> = Mutex::new(None);
+
+/// Marks that the next start (right after an update) should stay in the tray, like before the update
+fn hidden_flag(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("start-hidden-once"))
+}
+
+fn window_visible(app: &AppHandle) -> bool {
+    app.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false)
+}
+
+/// Runs the downloaded installer (quietly) and quits; the installer starts Tally again when it's done
+fn install_now(app: &AppHandle, stay_hidden: bool) -> bool {
+    let Some((upd, bytes)) = PENDING.lock().ok().and_then(|mut p| p.take()) else { return false };
+    if stay_hidden {
+        if let Some(f) = hidden_flag(app) {
+            let _ = fs::create_dir_all(f.parent().unwrap_or(&f));
+            let _ = fs::write(&f, "1");
+        }
+    }
+    match upd.install(bytes) {
+        Ok(()) => true, // on Windows this doesn't come back: the program quits for the installer
+        Err(_) => {
+            if let Some(f) = hidden_flag(app) {
+                let _ = fs::remove_file(f);
+            }
+            false
+        }
+    }
+}
+
+/// Looks for a newer version and downloads it. Some(version) when one is ready to install.
+async fn check_update(app: &AppHandle) -> Result<Option<String>, String> {
+    let waiting = PENDING.lock().ok().and_then(|p| p.as_ref().map(|(u, _)| u.version.clone()));
+    if waiting.is_some() {
+        return Ok(waiting);
+    }
+    let Some(upd) = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())? else { return Ok(None) };
+    let bytes = upd.download(|_, _| {}, || {}).await.map_err(|e| e.to_string())?; // checked against the signature
+    let v = upd.version.clone();
+    *PENDING.lock().map_err(|e| e.to_string())? = Some((upd, bytes));
+    Ok(Some(v))
+}
+
+/// Downloaded: install now if Tally is in the tray, otherwise offer "Restart to update" in Tally
+fn update_ready(app: &AppHandle, version: &str) {
+    if !window_visible(app) {
+        install_now(app, true);
+    } else if let Some(w) = app.get_webview_window("main") {
+        let v = version.replace(|c: char| !(c.is_ascii_alphanumeric() || c == '.' || c == '-'), "");
+        let _ = w.eval(&format!("window.tallyUpdateReady && window.tallyUpdateReady('{v}')"));
+    }
+}
+
+/// Tally's Restart button: install the downloaded update now and come back with the window open
+#[tauri::command]
+fn install_update(app: AppHandle) -> Result<(), String> {
+    if install_now(&app, false) { Ok(()) } else { Err("No update is ready".into()) }
+}
+
+/// This program's version (1.0.<build number>), shown in Settings
+#[tauri::command]
+fn app_version(app: AppHandle) -> String {
+    app.package_info().version.to_string()
+}
+
 fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -271,6 +372,7 @@ fn main() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, _shortcut, event| {
@@ -280,7 +382,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show])
+        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version])
         .setup(|app| {
             let handle = app.handle().clone();
 
@@ -295,10 +397,23 @@ fn main() {
                 }
             }
 
-            // Started by Windows: stay in the tray. Opened by you: show the window.
-            if !std::env::args().any(|a| a == "--hidden") {
+            // Started by Windows (or again right after an update made in the tray): stay in the tray. Opened by you: show the window.
+            let after_update = hidden_flag(&handle).map(|f| f.exists() && fs::remove_file(&f).is_ok()).unwrap_or(false);
+            if !std::env::args().any(|a| a == "--hidden") && !after_update {
                 show(&handle);
             }
+
+            // Updates: a first look 2 minutes after starting, then every 6 hours
+            let up = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                tokio::time::sleep(Duration::from_secs(120)).await;
+                loop {
+                    if let Ok(Some(v)) = check_update(&up).await {
+                        update_ready(&up, &v);
+                    }
+                    tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+                }
+            });
 
             // Ctrl+Alt+T from anywhere
             let _ = app
@@ -309,9 +424,10 @@ fn main() {
             let open_i = MenuItem::with_id(app, "open", "Open Tally", true, None::<&str>)?;
             let add_i = MenuItem::with_id(app, "add", "Add a task (Ctrl+Alt+T)", true, None::<&str>)?;
             let auto_i = CheckMenuItem::with_id(app, "auto", "Start with Windows", true, auto.is_enabled().unwrap_or(false), None::<&str>)?;
+            let upd_i = MenuItem::with_id(app, "update", format!("Check for updates (version {})", app.package_info().version), true, None::<&str>)?;
             let sep = PredefinedMenuItem::separator(app)?;
             let quit_i = MenuItem::with_id(app, "quit", "Quit Tally", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&open_i, &add_i, &auto_i, &sep, &quit_i])?;
+            let menu = Menu::with_items(app, &[&open_i, &add_i, &auto_i, &upd_i, &sep, &quit_i])?;
             let auto_c = auto_i.clone();
             TrayIconBuilder::with_id("tally")
                 .icon(app.default_window_icon().cloned().expect("app icon"))
@@ -326,6 +442,21 @@ fn main() {
                         let on = a.is_enabled().unwrap_or(false);
                         let _ = if on { a.disable() } else { a.enable() };
                         let _ = auto_c.set_checked(a.is_enabled().unwrap_or(!on));
+                    }
+                    "update" => {
+                        let a = app.clone();
+                        tauri::async_runtime::spawn(async move {
+                            let r = check_update(&a).await;
+                            let (title, body) = match &r {
+                                Ok(Some(v)) => (format!("Tally {v} is ready"), "Tally restarts to update when you close its window, or click Restart in Tally.".to_string()),
+                                Ok(None) => ("Tally is up to date".to_string(), format!("Version {}", a.package_info().version)),
+                                Err(e) => ("Couldn't check for updates".to_string(), e.chars().take(120).collect()),
+                            };
+                            let _ = a.notification().builder().title(title).body(body).show();
+                            if let Ok(Some(v)) = r {
+                                update_ready(&a, &v); // in the tray: installs now; window open: offers Restart in Tally
+                            }
+                        });
                     }
                     "quit" => app.exit(0),
                     _ => {}
@@ -346,8 +477,11 @@ fn main() {
                 }
                 api.prevent_close();
                 let _ = w.hide();
+                // An update was waiting for you to be done: install it now, and start again in the tray
+                install_now(w.app_handle(), true);
             }
         })
         .run(tauri::generate_context!())
         .expect("error while running Tally");
 }
+
