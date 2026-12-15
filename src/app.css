@@ -2289,3 +2289,10 @@ html.deskframe.fullscr .winbar { position: fixed; top: 0; left: 0; right: 0; hei
 html.deskframe.fullscr .winbar:hover { transform: none; opacity: 1; box-shadow: var(--shadow); }
 html.deskframe.fullscr .head { padding-top: 18px; }
 html.deskframe.fullscr .brand { padding-top: 18px; }
+
+/* "A newer Tally for Windows / app is out" (checkAppVersion in app.js) */
+.newver-bg { position: fixed; inset: 0; z-index: 9100; background: rgba(10,14,20,.4); display: grid; place-items: center; padding: 16px; }
+.newver { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); width: min(420px, 100%); padding: 18px 20px 16px; }
+.newver h2 { margin: 0 0 8px; font: 600 18px/1.3 var(--font-display); }
+.newver p { margin: 0 0 14px; color: var(--muted); }
+.newver .row { display: flex; justify-content: flex-end; gap: 8px; }

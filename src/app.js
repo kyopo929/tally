@@ -562,6 +562,47 @@
     $('#updGo').onclick = () => { $('#updGo').disabled = true; $('#updGo').textContent = 'Restarting…'; DESK.invoke('install_update').catch(err => { el.remove(); toast('Couldn’t update: ' + String(err).slice(0, 100)); }); };
   };
   window.tallyQuickAdd = () => { try { if (!$('#sheet').hidden) closeSheet(); let q = $('#qa'); if (!q || !q.offsetParent) { setView('myday'); q = $('#qa'); } if (q) { q.focus(); q.select(); } } catch (e) { } };
+  /* ---------- Is this the newest Windows program / Android app? ----------
+     The installers sit at fixed GitHub release links, and each release's notes say its version ("version 1.0.18").
+     The program or app says its own version; if a newer one is out, a box offers the download.
+     Older programs and apps that can't say their version count as old (all new ones can). "Later" waits a day. */
+  const APP_REPO = (window.TALLY_CONFIG || {}).repo || 'kyopo929/tally';
+  const ANDROID_APP = (() => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform && C.getPlatform() === 'android'); } catch (e) { return false; } })();
+  const verNum = v => (String(v || '').match(/\d+(?:\.\d+)*/) || ['0'])[0].split('.').map(Number);
+  const verOlder = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0; } return false; };
+  async function myAppVersion() {
+    try {
+      if (DESK) return String(await DESK.invoke('app_version'));
+      const A = window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.App;
+      if (A && A.getInfo) return String((await A.getInfo()).version || '');
+    } catch (e) { }
+    return ''; // can't say: an older program or app
+  }
+  async function checkAppVersion() {
+    const kind = DESK ? 'windows' : ANDROID_APP ? 'android' : null;
+    if (!kind || !navigator.onLine || document.getElementById('newVer') || document.getElementById('updBar')) return;
+    let rel; try { const r = await fetch('https://api.github.com/repos/' + APP_REPO + '/releases/tags/' + kind, { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) return; rel = await r.json(); } catch (e) { return; }
+    const m = String(rel.body || '').match(/version (\d+\.\d+(?:\.\d+)?)/); if (!m) return;
+    const latest = m[1], mine = await myAppVersion();
+    if (mine && !verOlder(mine, latest)) return;
+    let later = {}; try { later = JSON.parse(localStorage.getItem('tally.newver.later') || '{}'); } catch (e) { }
+    if (later.v === latest && Date.now() - (later.at || 0) < 864e5) return;
+    const url = 'https://github.com/' + APP_REPO + '/releases/download/' + kind + '/' + (kind === 'windows' ? 'tally-setup.exe' : 'tally.apk');
+    const bg = document.createElement('div'); bg.id = 'newVer'; bg.className = 'newver-bg';
+    bg.innerHTML = '<div class="newver" role="dialog" aria-modal="true" aria-labelledby="newVerT"><h2 id="newVerT">A newer Tally ' + (kind === 'windows' ? 'for Windows' : 'app') + ' is out</h2>' +
+      '<p>Version ' + esc(latest) + (mine ? ' (you have ' + esc(mine) + ')' : '') + '. ' + (kind === 'windows' ? 'Download it and run it: it installs over this one and keeps everything.' : 'Download it, then open it to install over this one. Everything stays.') + '</p>' +
+      '<div class="row"><button type="button" class="chipbtn" data-nv="later">Later</button><button type="button" class="chipbtn solid" data-nv="get">Download</button></div></div>';
+    document.body.appendChild(bg);
+    bg.addEventListener('click', e => {
+      const b = e.target.closest('[data-nv]'); if (!b && e.target !== bg) return;
+      if (b && b.dataset.nv === 'get') {
+        if (DESK) DESK.invoke('open_link', { url }).catch(() => { location.href = url; });
+        else location.href = url; // the Android app hands outside links to the phone's browser, which downloads it
+      } else try { localStorage.setItem('tally.newver.later', JSON.stringify({ v: latest, at: Date.now() })); } catch (er) { }
+      bg.remove();
+    });
+  }
+  if (DESK || ANDROID_APP) { setTimeout(checkAppVersion, 20000); setInterval(checkAppVersion, 6 * 3600e3); }
   const open = () => S.tasks.filter(t => !t.done && !t.type && taskInScope(t));
   /* ---------- Public holidays: UAE, US, South Korea (auto-updated daily from /api/holidays, built-in fallback) ---------- */
   const HOL_KEY = 'tally.holidays.v2';
