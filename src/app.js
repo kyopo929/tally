@@ -489,6 +489,16 @@
     else if (window.__TAURI__.event) window.__TAURI__.event.listen('tauri://close-requested', () => window.tallyClosed());
   } catch (e) { }
   // Ctrl+Alt+T (or the tray's "Add a task") in the Windows program lands here
+  // The Windows program downloaded a newer version while Tally's window is open: offer a restart now. Otherwise it installs
+  // by itself the next time the window goes to the tray, and comes back there.
+  window.tallyUpdateReady = v => {
+    if (document.getElementById('updBar')) return;
+    const el = document.createElement('div'); el.id = 'updBar'; el.className = 'updbar'; el.setAttribute('role', 'status');
+    el.innerHTML = '<span>Tally for Windows ' + esc(String(v || '')) + ' is ready.</span><button type="button" class="chipbtn solid" id="updGo">Restart to update</button><button type="button" class="iconbtn" id="updLater" aria-label="Later" title="Later: it updates the next time you close the window">' + I.x + '</button>';
+    document.body.appendChild(el);
+    $('#updLater').onclick = () => { el.remove(); toast('It updates the next time you close Tally’s window.'); };
+    $('#updGo').onclick = () => { $('#updGo').disabled = true; $('#updGo').textContent = 'Restarting…'; DESK.invoke('install_update').catch(err => { el.remove(); toast('Couldn’t update: ' + String(err).slice(0, 100)); }); };
+  };
   window.tallyQuickAdd = () => { try { if (!$('#sheet').hidden) closeSheet(); let q = $('#qa'); if (!q || !q.offsetParent) { setView('myday'); q = $('#qa'); } if (q) { q.focus(); q.select(); } } catch (e) { } };
   const open = () => S.tasks.filter(t => !t.done && !t.type && taskInScope(t));
   /* ---------- Public holidays: UAE, US, South Korea (auto-updated daily from /api/holidays, built-in fallback) ---------- */
@@ -2399,7 +2409,7 @@
   }
   function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-target').forEach(x => x.classList.remove('drop-before', 'drop-target')); }
   function openTaskMenu(id, rect, occ) { ui.menu = { key: 'task:' + id, rect, occ: occ || null }; renderMenu(); }
-  function setView(v) { if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); }
+  function setView(v) { if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); }
 
   function bind() {
     $('#qa').addEventListener('input', updatePreview);
@@ -6456,6 +6466,7 @@
   }
 
   // ---- views
+  const NOTES_FIRST = 60;
   function renderNotes(arch) {
     const all = S.tasks.filter(arch ? isPaper : isKNote);
     const ns = all.filter(n => !!n.archived === arch).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.editedAt || b.createdAt) - (a.editedAt || a.createdAt));
@@ -6466,7 +6477,10 @@
     html += syncHint();
     const pinned = ns.filter(n => n.pinned), rest = ns.filter(n => !n.pinned);
     if (pinned.length && rest.length) html += '<div class="nlabel">Pinned</div><div class="ngrid">' + pinned.map(n => isDoc(n) ? docCard(n) : noteCard(n)).join('') + '</div><div class="nlabel">Others</div>';
-    html += '<div class="ngrid">' + (pinned.length && rest.length ? rest : ns).map(n => isDoc(n) ? docCard(n) : noteCard(n)).join('') + '</div>';
+    // Hundreds of notes: the newest 60 first (building every card made the page slow to open); the rest on Show all
+    const list = pinned.length && rest.length ? rest : ns, cut = list.length > NOTES_FIRST + 20 && ui.notesAll !== ui.view;
+    html += '<div class="ngrid">' + (cut ? list.slice(0, NOTES_FIRST) : list).map(n => isDoc(n) ? docCard(n) : noteCard(n)).join('') + '</div>';
+    if (cut) html += '<div class="nmore"><button type="button" class="chipbtn" data-nall="1">Show all ' + list.length.toLocaleString() + (pinned.length && rest.length ? ' others' : ' notes') + '</button><span class="hint">Search finds every note either way.</span></div>';
     if (!arch) html = expiredBanner() + html;
     if (!ns.length) html += empty(arch ? 'Nothing archived' : 'No notes yet', arch ? 'Archive a note to tuck it away here.' : 'Type above, or drop a photo or PDF here.');
     const actions = lockBtn();
@@ -6879,13 +6893,16 @@
       ? (dir ? '<p>Every week Tally saves a backup file, with your photos and PDFs, to the folder <b>' + esc(dir.name) + '</b>. The last ' + LB.KEEP + ' are kept (about 3 months).' + (last ? ' Last one: ' + esc(fmtLong(D.toISO(new Date(last)))) + '.' : '') + '</p><p class="hint">If Chrome asks whether Tally may save to the folder, choose <b>Allow on every visit</b> so it happens on its own.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="chipbtn solid" id="lbNow">Back up now</button><button type="button" class="chipbtn" id="lbPick">Change folder</button></div>'
         : '<p>Pick a folder (for example a new <b>Tally backups</b> folder in Documents, or in OneDrive). Tally then saves a backup file there every week, photos and PDFs included, and keeps the last ' + LB.KEEP + ' (about 3 months).</p><button type="button" class="chipbtn solid" id="lbPick">Choose a folder…</button>')
       : '<p>Download a backup file (photos and PDFs included). It goes to your Downloads.</p><button type="button" class="chipbtn solid" id="lbDown">Download backup</button>') +
-      '<p class="hint" style="margin-top:10px">To restore one: Settings → Restore from a backup → Choose the backup file.</p>';
-    if (!syncReady()) { el.innerHTML = head + local + '<h3>Online</h3><p>Online backups need sync. Turn on sync to also get a weekly copy in your private storage.</p></div></div>'; el.hidden = false; return; }
+      '<p class="hint" style="margin-top:10px">To restore one: Settings → Restore from a backup → Choose the backup file.</p>' +
+      '<h3>Test a backup</h3><p class="hint">Opens a backup without changing anything and checks it could really be restored.</p><div id="bkLocal"></div>' +
+      '<div class="row-btns"><button type="button" class="chipbtn" id="bkTestFile">Test a backup file…</button></div><div id="bkTest"></div>';
+    const fillLocal = () => localBackupFiles().then(fs => { const box = $('#bkLocal'); if (!box || !fs || !fs.length) return; ui.bkLocal = fs; box.innerHTML = '<div class="bklist">' + fs.slice(0, 4).map((f, i) => '<div class="bkrow"><span>' + esc(fmtLong(f.name.match(LB.RX)[1])) + ' <span class="hint">' + Math.max(1, Math.round(f.size / 1048576 * 10) / 10) + ' MB</span></span><button type="button" class="chipbtn" data-bktestlocal="' + i + '">Test</button></div>').join('') + '</div>'; });
+    if (!syncReady()) { el.innerHTML = head + local + '<h3>Online</h3><p>Online backups need sync. Turn on sync to also get a weekly copy in your private storage.</p></div></div>'; el.hidden = false; fillLocal(); return; }
     el.innerHTML = head + local + '<h3>Online</h3><p>Once a week Tally saves a full copy of your tasks, notes and documents to your private storage. The last 8 are kept. Photos and PDFs aren’t copied again; they stay in storage for 30 days after you delete them, so a restore can still show them.</p><div id="bkList" class="hint">Loading…</div><div style="margin-top:12px"><button type="button" class="chipbtn" id="bkNow">Back up online now</button></div></div></div>';
-    el.hidden = false;
+    el.hidden = false; fillLocal();
     try {
       const files = await listBackups();
-      $('#bkList').outerHTML = files.length ? '<div class="bklist">' + files.map(o => '<div class="bkrow"><span>' + esc(fmtLong(o.name.slice(0, 10))) + (o.metadata && o.metadata.size ? ' <span class="hint">' + Math.max(1, Math.round(o.metadata.size / 1024)) + ' KB</span>' : '') + '</span><button type="button" class="chipbtn" data-bkrestore="' + esc(o.name) + '">Restore</button></div>').join('') + '</div>' : '<p class="hint" id="bkList">No backups yet. The first one is made automatically within an hour, or click Back up now.</p>';
+      $('#bkList').outerHTML = files.length ? '<div class="bklist">' + files.map(o => '<div class="bkrow"><span>' + esc(fmtLong(o.name.slice(0, 10))) + (o.metadata && o.metadata.size ? ' <span class="hint">' + Math.max(1, Math.round(o.metadata.size / 1024)) + ' KB</span>' : '') + '</span><button type="button" class="chipbtn" data-bktestonline="' + esc(o.name) + '">Test</button><button type="button" class="chipbtn" data-bkrestore="' + esc(o.name) + '">Restore</button></div>').join('') + '</div>' : '<p class="hint" id="bkList">No backups yet. The first one is made automatically within an hour, or click Back up now.</p>';
     } catch (e) { $('#bkList').textContent = 'Couldn’t read backups: ' + (e.message || e) + (/bucket/i.test(e.message || '') ? ' (run the photo storage setup in Supabase)' : ''); }
   }
   async function restoreBackup(name, btn) {
@@ -6898,6 +6915,65 @@
       ui.selected = null; vault.plain = {}; vault.json = {}; vault.sealedAs = {}; if (vault.key) openPlain();
       save(); applyTheme(); render(); closeSheet(); toast('Restored the backup from ' + fmtLong(name.slice(0, 10)), true);
     } catch (e) { toast('Couldn’t restore: ' + (e.message || e)); }
+  }
+
+  /* ---- Test a backup: opens it read-only and checks it could really be restored (nothing in Tally changes) ----
+     Damaged or cut-short files, a wrong shape, photos/PDFs missing from the file, what's in it, and how it compares with now. */
+  const BK_KINDS = { task: 'tasks', event: 'events', note: 'notes', daynote: 'journal days', doc: 'documents', payment: 'payments', spend: 'spending entries', kocard: 'Korean cards', ins: 'insurance policies', vacp: 'vacation records', msg: 'texts' };
+  function checkBackup(text, from) {
+    const r = { from, problems: [], notes: [] };
+    let d;
+    try { d = JSON.parse(text); } catch (e) { r.problems.push('The file is damaged or cut short, so it can’t be read.'); return r; }
+    const full = !!(d && d.tally === 'backup'), data = full ? d.data : d;
+    if (!data || data.version !== 1 || !Array.isArray(data.tasks) || !Array.isArray(data.lists)) { r.problems.push('This isn’t a Tally backup that Tally can restore.'); return r; }
+    r.made = full && d.made ? d.made.slice(0, 10) : null;
+    const kinds = {}; data.tasks.forEach(t => { const k = BK_KINDS[t.type || 'task'] || 'settings and other'; kinds[k] = (kinds[k] || 0) + 1; });
+    r.kinds = Object.entries(kinds).sort((a, b) => b[1] - a[1]); r.items = data.tasks.length; r.lists = data.lists.length;
+    // Photos and PDFs: the files on this computer carry them; online copies leave them in your storage
+    const atts = []; data.tasks.concat((data.trash && data.trash.tasks) || []).forEach(t => (t.attachments || []).forEach(a => atts.push(a)));
+    r.atts = atts.length;
+    if (full) {
+      const files = d.files || {};
+      const bad = Object.values(files).filter(v => typeof v !== 'string' || !/^data:[^,]*;base64,[A-Za-z0-9+/]/.test(v)).length;
+      r.missing = atts.filter(a => !files[a.id]).length;
+      if (bad) r.problems.push(bad + ' photo' + (bad === 1 ? ' or file is' : 's or files are') + ' damaged in the backup.');
+      if (WI_ON) r.wish = d.wish && Array.isArray(d.wish.links) ? d.wish.links.length : null;
+    }
+    // Compared with Tally right now
+    const now = new Set(S.tasks.map(t => t.id)), then = new Set(data.tasks.map(t => t.id));
+    r.gone = data.tasks.filter(t => !now.has(t.id)).length; r.added = S.tasks.filter(t => !then.has(t.id)).length;
+    return r;
+  }
+  function backupReport(r) {
+    const ok = !r.problems.length;
+    let h = '<div class="bktest ' + (ok ? 'ok' : 'bad') + '"><b>' + (ok ? I.check + 'This backup can be restored' : I.x + 'This backup has a problem') + '</b><span class="hint">' + esc(r.from) + (r.made ? ' · made ' + esc(fmtLong(r.made)) : '') + '</span>';
+    r.problems.forEach(x => { h += '<p>' + esc(x) + '</p>'; });
+    if (r.kinds) {
+      h += '<p>' + r.items.toLocaleString() + ' items in ' + r.lists + ' list' + (r.lists === 1 ? '' : 's') + ': ' + r.kinds.map(([k, n]) => n.toLocaleString() + ' ' + esc(n !== 1 ? k : k === 'spending entries' ? 'spending entry' : k === 'settings and other' ? k : k.replace(/s$/, ''))).join(', ') + '.</p>';
+      if (r.atts) h += '<p>' + (r.missing == null ? r.atts + ' photos and PDFs (kept in your storage)' : !r.missing ? 'All ' + r.atts + ' photos and PDFs included' : (r.atts - r.missing) + ' of ' + r.atts + ' photos and PDFs included; the other ' + r.missing + ' couldn’t be read when the backup was made') + '.</p>';
+      if (r.wish != null) h += '<p>' + r.wish + ' Wishlist link' + (r.wish === 1 ? '' : 's') + ' with their price history.</p>';
+      h += '<p class="hint">Compared with now: ' + (!r.gone && !r.added ? 'the same items as Tally has now.' : (r.added ? r.added + ' item' + (r.added === 1 ? '' : 's') + ' added since (restoring this would lose them)' : '') + (r.added && r.gone ? '; ' : '') + (r.gone ? r.gone + ' item' + (r.gone === 1 ? '' : 's') + ' deleted since (restoring this would bring them back)' : '') + '.') + '</p>';
+    }
+    r.notes.forEach(x => { h += '<p class="hint">' + esc(x) + '</p>'; });
+    return h + '</div>';
+  }
+  async function testBackup(get, from, btn) {
+    const box = $('#bkTest'); if (!box) return;
+    if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
+    try { box.innerHTML = backupReport(checkBackup(await get(), from)); }
+    catch (e) { box.innerHTML = backupReport({ from, problems: ['Couldn’t open it: ' + String((e && e.message) || e).slice(0, 120)], notes: [] }); }
+    if (btn) { btn.disabled = false; btn.textContent = 'Test'; }
+    box.scrollIntoView({ block: 'nearest' });
+  }
+  // The files to test on this device: the Windows program's folder, or the folder you picked
+  async function localBackupFiles() {
+    if (DESK) { try { return (await DESK.invoke('list_backups')).map(([name, size]) => ({ name, size })); } catch (e) { return null; } } // older program: choose the file instead
+    const dir = folderOK() && await lbDir(); if (!dir) return null;
+    try { if ((await dir.queryPermission({ mode: 'read' })) !== 'granted') return null; const out = []; for await (const [name, h] of dir.entries()) if (h.kind === 'file' && LB.RX.test(name)) out.push({ name, size: (await h.getFile()).size, h }); return out.sort((a, b) => b.name.localeCompare(a.name)); } catch (e) { return null; }
+  }
+  async function readLocalBackup(f) {
+    if (DESK) return DESK.invoke('read_backup', { name: f.name });
+    return (await f.h.getFile()).text();
   }
 
   // ---- events (bound once)
@@ -6942,6 +7018,7 @@
       }
       if (e.target.closest('[data-dnew]')) { pickFiles(null, 'doc'); return; }
       const nv = e.target.closest('.ntab[data-nview]'); if (nv) { setView(nv.dataset.nview); return; }
+      if (e.target.closest('[data-nall]')) { const st = content.scrollTop; ui.notesAll = ui.view; renderMain(); content.scrollTop = st; return; }
       const on = e.target.closest('[data-opennote]'); if (on) { openNote(on.dataset.opennote); return; }
       if (e.target.closest('a.nurl')) return; // a web link on a note card opens the link, not the note
       const card = e.target.closest('.ncard[data-note]'); if (card) { cardClick(card.dataset.note); return; }
@@ -7150,6 +7227,9 @@
       if (e.target.id === 'vGo') vaultSubmit();
       if (e.target.id === 'bkNow') { e.target.disabled = true; e.target.textContent = 'Backing up…'; weeklyBackup(true).then(ok => { toast(ok ? 'Backup saved' : 'Backup didn’t work. Is sync on?'); openBackups(); }); }
       const br = e.target.closest('[data-bkrestore]'); if (br) restoreBackup(br.dataset.bkrestore, br);
+      const bl = e.target.closest('[data-bktestlocal]'); if (bl && ui.bkLocal) { const f = ui.bkLocal[+bl.dataset.bktestlocal]; if (f) testBackup(() => readLocalBackup(f), f.name, bl); }
+      const bo = e.target.closest('[data-bktestonline]'); if (bo) { const n = bo.dataset.bktestonline; testBackup(async () => { const { data, error } = await sync.client.storage.from('attachments').download(bkDir() + '/' + n); if (error) throw error; return data.text(); }, 'Online copy ' + fmtLong(n.slice(0, 10)), bo); }
+      if (e.target.closest('#bkTestFile')) { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.onchange = () => { const f = inp.files && inp.files[0]; if (f) testBackup(() => f.text(), f.name); }; inp.click(); }
       if (e.target.closest('#lbPick')) pickBackupFolder();
       if (e.target.closest('#lbDeskOpen')) DESK.invoke('open_backup_folder').catch(err => toast('Couldn’t open it: ' + (err.message || err)));
       if (e.target.closest('#lbDeskNow')) { const b = e.target.closest('#lbDeskNow'); b.disabled = true; b.textContent = 'Saving…'; deskBackup().then(() => { toast('Backup saved to Documents\\Tally backups'); openBackups(); }, err => { toast('Couldn’t save: ' + (err.message || err)); openBackups(); }); }

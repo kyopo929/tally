@@ -2251,3 +2251,17 @@ span.wi-img { background: var(--hover); }
 .shp-l { display: flex; gap: 5px; padding: calc(1px * var(--f, 1)) 4px; margin-bottom: 2px; border-radius: 3px; font-weight: 700; font-size: calc(11px * var(--f, 1)); }
 .shp-l i { font-style: normal; font-weight: 400; color: #444; min-width: calc(50px * var(--f, 1)); flex: none; white-space: nowrap; }
 .shp-n { font-size: 9.5px; color: #333; margin-top: 2px; }
+
+/* Windows program: an update is ready */
+.updbar { position: fixed; right: 16px; bottom: 16px; z-index: 9000; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); display: flex; gap: 10px; align-items: center; font-size: 14px; }
+/* Test a backup */
+.bktest { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
+.bktest > b { display: flex; align-items: center; gap: 6px; }
+.bktest > b svg { width: 16px; height: 16px; }
+.bktest.ok { border-color: color-mix(in srgb, #2e7d32 45%, var(--line)); background: color-mix(in srgb, #2e7d32 7%, var(--surface)); }
+.bktest.ok > b { color: #2e7d32; }
+.bktest.bad { border-color: color-mix(in srgb, var(--danger) 45%, var(--line)); background: color-mix(in srgb, var(--danger) 7%, var(--surface)); }
+.bktest.bad > b { color: var(--danger); }
+.bktest p { margin: 0; }
+:root[data-theme="dark"] .bktest.ok > b { color: #7bc47f; }
+.nmore { display: flex; gap: 12px; align-items: center; justify-content: center; margin: 18px 0 8px; }
