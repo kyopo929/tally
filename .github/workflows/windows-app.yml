@@ -51,7 +51,7 @@ jobs:
             npx tauri build --config '{"version":"1.0.${{ github.run_number }}","bundle":{"createUpdaterArtifacts":false}}'
           fi
           cp src-tauri/target/release/bundle/nsis/*-setup.exe "$GITHUB_WORKSPACE/tally-setup.exe"
-          SIG=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe.sig 2>/dev/null | head -1)
+          SIG=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe.sig 2>/dev/null | head -1 || true)
           if [ -n "$SIG" ]; then
             # What installed copies read to see there's a newer version (and check it's really from this repo)
             node -e '
