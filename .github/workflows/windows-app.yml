@@ -1,11 +1,11 @@
 # Builds the Tally program for Windows and puts the installer at a fixed download link:
 #   https://github.com/kyopo929/tally/releases/download/windows/tally-setup.exe
-# Runs when anything in desktop-app/ changes, or from Actions → "Windows app" → Run workflow.
+# Runs when anything in desktop-app/ (or the Wishlist scanner, src/scan.js) changes, or from Actions → "Windows app" → Run workflow.
 name: Windows app
 on:
   push:
     branches: [main]
-    paths: ['desktop-app/**', '.github/workflows/windows-app.yml']
+    paths: ['desktop-app/**', 'src/scan.js', '.github/workflows/windows-app.yml']
   workflow_dispatch: {}
 permissions:
   contents: write

@@ -1,5 +1,5 @@
 /* Wishlist: price tracking for things you want to buy. Pure functions, no DOM (the page is in src/app.js).
-   Prices are read by the Tally Windows app (desktop-app/src-tauri/src/scan.js) in a hidden window on your computer,
+   Prices are read by the Tally Windows app (src/scan.js, built into the program) in a hidden window on your computer,
    kept in Supabase tables wish_links (one row per store link) and wish_prices (history), and alerts go to Telegram. */
 (function (root) {
   const DAY = 86400000;

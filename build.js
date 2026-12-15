@@ -11,4 +11,4 @@ s = s.split('/*BUILT*/').join(new Date().toISOString().slice(0, 19) + 'Z');
 fs.writeFileSync('index.html', s);
 console.log(s.length);
 // The Windows app's Wishlist scanner, also served at /scan.js so it can use the newest one without a reinstall
-fs.writeFileSync('scan.js', read('desktop-app/src-tauri/src/scan.js'));
+fs.writeFileSync('scan.js', read('src/scan.js')); // kept in src/: Vercel doesn't upload desktop-app/ (.vercelignore)
