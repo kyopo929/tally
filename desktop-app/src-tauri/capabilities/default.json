@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the live Tally site may ask the program to do: save, list and read backups, show notifications, open outside links in the browser, check Wishlist prices, install a downloaded update, say its version",
+  "description": "What the live Tally site may ask the program to do: save, list and read backups, show notifications, open outside links in the browser, check Wishlist prices, install a downloaded update, say its version, and run its own window (move, minimize, maximize, full screen, close to the tray: the window has no Windows title bar)",
   "windows": [
     "main"
   ],
@@ -23,6 +23,13 @@
     "allow-list-backups",
     "allow-read-backup",
     "allow-install-update",
-    "allow-app-version"
+    "allow-app-version",
+    "allow-window-frame",
+    "allow-win-min",
+    "allow-win-max",
+    "allow-win-full",
+    "allow-win-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-internal-toggle-maximize"
   ]
 }

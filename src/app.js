@@ -528,6 +528,28 @@
     if (win && win.onCloseRequested) win.onCloseRequested(e => { e.preventDefault(); window.tallyClosed(); }); // preventDefault: the program still hides to the tray as before
     else if (window.__TAURI__.event) window.__TAURI__.event.listen('tauri://close-requested', () => window.tallyClosed());
   } catch (e) { }
+  // The Windows program has no Windows title bar (newer versions say so with window_frame): Tally draws its own thin bar
+  // in its own colors to move the window (drag it, double-click to maximize), with full screen, minimize, maximize and close.
+  // F11 switches full screen; in full screen the bar hides and slides down when the mouse goes to the top edge.
+  if (DESK) DESK.invoke('window_frame').then(f => {
+    if (f !== 'own' || document.getElementById('winbar')) return;
+    const root = document.documentElement, ic = d => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>';
+    const bar = document.createElement('div'); bar.id = 'winbar'; bar.className = 'winbar'; bar.setAttribute('data-tauri-drag-region', '');
+    bar.innerHTML = '<button type="button" class="wb" data-wb="full" title="Full screen (F11)" aria-label="Full screen">' + ic('M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5') + '</button>' +
+      '<button type="button" class="wb" data-wb="min" title="Minimize" aria-label="Minimize">' + ic('M5 12h14') + '</button>' +
+      '<button type="button" class="wb" data-wb="max" title="Maximize" aria-label="Maximize">' + ic('M6 6h12v12H6z') + '</button>' +
+      '<button type="button" class="wb wb-x" data-wb="close" title="Close (Tally stays in the tray)" aria-label="Close">' + ic('M6 6l12 12M18 6L6 18') + '</button>';
+    document.body.insertBefore(bar, document.body.firstChild);
+    root.classList.add('deskframe');
+    const setFull = v => { root.classList.toggle('fullscr', !!v); };
+    const full = on => DESK.invoke('win_full', on === undefined ? {} : { on }).then(v => { setFull(v); if (v) toast('Full screen. Press F11 to leave it.'); }).catch(() => { });
+    bar.addEventListener('click', e => {
+      const b = e.target.closest('[data-wb]'); if (!b) return;
+      const k = b.dataset.wb;
+      if (k === 'full') full(); else if (k === 'min') DESK.invoke('win_min'); else if (k === 'max') DESK.invoke('win_max'); else if (k === 'close') DESK.invoke('win_close');
+    });
+    document.addEventListener('keydown', e => { if (e.key === 'F11' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); full(); } }, true);
+  }).catch(() => { }); // older program: it still has the Windows title bar
   // Ctrl+Alt+T (or the tray's "Add a task") in the Windows program lands here
   // The Windows program downloaded a newer version while Tally's window is open: offer a restart now. Otherwise it installs
   // by itself the next time the window goes to the tray, and comes back there.
