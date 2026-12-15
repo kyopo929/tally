@@ -123,7 +123,15 @@
       dark: { bg: '#1a1215', surface: '#251a1e', side: '#20161a', ink: '#f2e7ea', muted: '#b39da5', line: '#3d2c32', accent: '#f07ea3', 'accent-soft': '#452131', hover: '#2e2126' } },
     graphite: { name: 'Graphite', note: 'Black and white, no fuss',
       light: { bg: '#e4e4e7', surface: '#ffffff', side: '#f4f4f5', ink: '#18181b', muted: '#5f5f68', line: '#d4d4d8', accent: '#27272a', 'accent-soft': '#e4e4e7', hover: '#f1f1f3' },
-      dark: { bg: '#0c0c0d', surface: '#1a1a1c', side: '#141416', ink: '#f0f0f2', muted: '#a1a1aa', line: '#2e2e32', accent: '#e4e4e7', 'accent-soft': '#2e2e32', hover: '#252528' } }
+      dark: { bg: '#0c0c0d', surface: '#1a1a1c', side: '#141416', ink: '#f0f0f2', muted: '#a1a1aa', line: '#2e2e32', accent: '#e4e4e7', 'accent-soft': '#2e2e32', hover: '#252528' } },
+    hanji: { name: 'Hanji', note: 'Korean paper, ink, red seal', skin: 'hanji',
+      fonts: 'family=Gowun+Batang:wght@400;700',
+      light: { bg: '#e9e2d2', surface: '#f8f4ea', side: '#f1ebdd', ink: '#1c1a17', muted: '#6b6457', line: '#dcd2bf', accent: '#b3302a', 'accent-soft': '#f2dcd4', hover: '#efe8d8' },
+      dark: { bg: '#151311', surface: '#1e1b18', side: '#191714', ink: '#ece5d6', muted: '#a1998a', line: '#332f29', accent: '#df5a4c', 'accent-soft': '#3d201c', hover: '#26231f' } },
+    paper: { name: 'Paper', note: 'E-reader calm, almost no color', skin: 'paper',
+      fonts: 'family=Literata:opsz,wght@7..72,400;7..72,600',
+      light: { bg: '#e7e7e2', surface: '#f4f4ef', side: '#edede8', ink: '#141414', muted: '#5a5a56', line: '#cfcfc8', accent: '#141414', 'accent-soft': '#dcdcd5', hover: '#e9e9e3' },
+      dark: { bg: '#121212', surface: '#1a1a19', side: '#161615', ink: '#d6d3cc', muted: '#8c8a84', line: '#2d2c2a', accent: '#d6d3cc', 'accent-soft': '#2a2a28', hover: '#212120' } }
   };
   const POPULAR = {
     github: { name: 'GitHub', note: 'Clean and crisp',
@@ -201,6 +209,7 @@
     for (const k in vars) st.setProperty('--' + k, vars[k]);
     st.setProperty('color-scheme', mode);
     if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
+    if (th.bold) root.setAttribute('data-bold', ''); else root.removeAttribute('data-bold'); // shared bold look (thick lines, pills) in skins.css
   }
 
   /* ---------- state ---------- */

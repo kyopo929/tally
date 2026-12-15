@@ -1,9 +1,10 @@
-/* ===== Bold themes =====
-   A bold theme sets data-skin on <html> (applyTheme in app.js) and its colors, including --pop1..--pop4.
+/* ===== Themes with a skin =====
+   A theme with a skin sets data-skin="<name>" on <html> (applyTheme in app.js). Bold themes also set data-bold,
+   which turns on the shared bold look below, and their colors include --pop1..--pop4. Calm skins (Hanji, Paper) are at the end.
    Everything here is CSS only (no extra work while the app runs), and its fonts load only when one is picked.
    Shared look first, then each skin's own type, borders and decorations. */
 
-:root[data-skin] {
+:root[data-bold] {
   --bw: 2px;                 /* border width for cards, boxes and buttons */
   --edge: var(--ink);        /* color of those borders */
   --rad: 16px;               /* card corners */
@@ -12,72 +13,72 @@
 }
 
 /* Type */
-:root[data-skin] body { font-family: var(--font-body); }
-:root[data-skin] .head h1 { font-size: 40px; line-height: 1; letter-spacing: -.03em; }
-:root[data-skin] .brand { font-size: 22px; }
-:root[data-skin] .group-head,
-:root[data-skin] .section-head,
-:root[data-skin] .cal-dow,
-:root[data-skin] .menu .mlabel,
-:root[data-skin] .news-head { font-family: var(--font-mono); letter-spacing: .04em; }
-:root[data-skin] .section-head { text-transform: uppercase; font-size: 11.5px; }
-:root[data-skin] .qa kbd, :root[data-skin] .search kbd { font-family: var(--font-mono); }
+:root[data-bold] body { font-family: var(--font-body); }
+:root[data-bold] .head h1 { font-size: 40px; line-height: 1; letter-spacing: -.03em; }
+:root[data-bold] .brand { font-size: 22px; }
+:root[data-bold] .group-head,
+:root[data-bold] .section-head,
+:root[data-bold] .cal-dow,
+:root[data-bold] .menu .mlabel,
+:root[data-bold] .news-head { font-family: var(--font-mono); letter-spacing: .04em; }
+:root[data-bold] .section-head { text-transform: uppercase; font-size: 11.5px; }
+:root[data-bold] .qa kbd, :root[data-bold] .search kbd { font-family: var(--font-mono); }
 
 /* Boxes: thick edge + flat shadow */
-:root[data-skin] .qa,
-:root[data-skin] .tasks,
-:root[data-skin] .cal,
-:root[data-skin] .search,
-:root[data-skin] .sheet,
-:root[data-skin] .menu,
-:root[data-skin] .alarm,
-:root[data-skin] .multibar { border: var(--bw) solid var(--edge); border-radius: var(--rad); box-shadow: var(--hard); }
-:root[data-skin] .search { border-radius: 999px; }
-:root[data-skin] .qa { border-radius: calc(var(--rad) + 2px); }
-:root[data-skin] .qa:focus-within { border-color: var(--edge); box-shadow: 6px 6px 0 var(--pop1); }
-:root[data-skin] .tasks { overflow: hidden; }
-:root[data-skin] .task { border-top-width: 1.5px; }
-:root[data-skin] .toast { border-radius: 999px; font-weight: 600; }
-:root[data-skin] .toast button { color: var(--pop1); }
-:root[data-skin][data-skin-mode="dark"] .toast button { color: var(--accent); }
+:root[data-bold] .qa,
+:root[data-bold] .tasks,
+:root[data-bold] .cal,
+:root[data-bold] .search,
+:root[data-bold] .sheet,
+:root[data-bold] .menu,
+:root[data-bold] .alarm,
+:root[data-bold] .multibar { border: var(--bw) solid var(--edge); border-radius: var(--rad); box-shadow: var(--hard); }
+:root[data-bold] .search { border-radius: 999px; }
+:root[data-bold] .qa { border-radius: calc(var(--rad) + 2px); }
+:root[data-bold] .qa:focus-within { border-color: var(--edge); box-shadow: 6px 6px 0 var(--pop1); }
+:root[data-bold] .tasks { overflow: hidden; }
+:root[data-bold] .task { border-top-width: 1.5px; }
+:root[data-bold] .toast { border-radius: 999px; font-weight: 600; }
+:root[data-bold] .toast button { color: var(--pop1); }
+:root[data-bold][data-skin-mode="dark"] .toast button { color: var(--accent); }
 
 /* Buttons become pills */
-:root[data-skin] .chipbtn,
-:root[data-skin] .qamode,
-:root[data-skin] .qa .help { border: var(--bw) solid var(--edge); border-radius: 999px; font-weight: 600; }
-:root[data-skin] .chipbtn.solid, :root[data-skin] .chipbtn.on { background: var(--pop1); color: var(--on-pop); border-color: var(--edge); }
-:root[data-skin] .chipbtn:active, :root[data-skin] .qamode:active { transform: translate(1px, 1px); }
+:root[data-bold] .chipbtn,
+:root[data-bold] .qamode,
+:root[data-bold] .qa .help { border: var(--bw) solid var(--edge); border-radius: 999px; font-weight: 600; }
+:root[data-bold] .chipbtn.solid, :root[data-bold] .chipbtn.on { background: var(--pop1); color: var(--on-pop); border-color: var(--edge); }
+:root[data-bold] .chipbtn:active, :root[data-bold] .qamode:active { transform: translate(1px, 1px); }
 
 /* Sidebar */
-:root[data-skin] .nav-item { border-radius: 999px; border: var(--bw) solid transparent; font-weight: 500; }
-:root[data-skin] .nav-item[aria-current="true"] { background: var(--accent); color: #fff; border-color: var(--edge); box-shadow: 3px 3px 0 var(--edge); }
-:root[data-skin] .nav-item[aria-current="true"] svg, :root[data-skin] .nav-item[aria-current="true"] .count { color: inherit; }
-:root[data-skin] .scope { border: var(--bw) solid var(--edge); border-radius: 999px; }
-:root[data-skin] .scope button { border-radius: 999px; }
-:root[data-skin] .scope button[aria-pressed="true"] { background: var(--pop1); color: var(--on-pop); box-shadow: none; font-weight: 700; }
-:root[data-skin] .group-head .area { font-family: var(--font-mono); }
+:root[data-bold] .nav-item { border-radius: 999px; border: var(--bw) solid transparent; font-weight: 500; }
+:root[data-bold] .nav-item[aria-current="true"] { background: var(--accent); color: #fff; border-color: var(--edge); box-shadow: 3px 3px 0 var(--edge); }
+:root[data-bold] .nav-item[aria-current="true"] svg, :root[data-bold] .nav-item[aria-current="true"] .count { color: inherit; }
+:root[data-bold] .scope { border: var(--bw) solid var(--edge); border-radius: 999px; }
+:root[data-bold] .scope button { border-radius: 999px; }
+:root[data-bold] .scope button[aria-pressed="true"] { background: var(--pop1); color: var(--on-pop); box-shadow: none; font-weight: 700; }
+:root[data-bold] .group-head .area { font-family: var(--font-mono); }
 
 /* Checkboxes: chunky */
-:root[data-skin] .check { border-width: 2.5px; border-color: var(--edge); }
-:root[data-skin] .task.done .check { background: var(--pop3); border-color: var(--edge); color: var(--on-pop); }
+:root[data-bold] .check { border-width: 2.5px; border-color: var(--edge); }
+:root[data-bold] .task.done .check { background: var(--pop3); border-color: var(--edge); color: var(--on-pop); }
 
 /* Calendar */
-:root[data-skin] .cal-day.today .dnum { background: var(--pop1); color: var(--on-pop); box-shadow: 0 0 0 2px var(--edge); }
-:root[data-skin] .cal-day.today { box-shadow: inset 0 0 0 2.5px var(--edge); background: color-mix(in srgb, var(--pop1) 14%, var(--surface)); }
-:root[data-skin] .cal-week .cal-day.today::after { font-family: var(--font-mono); color: var(--ink); }
+:root[data-bold] .cal-day.today .dnum { background: var(--pop1); color: var(--on-pop); box-shadow: 0 0 0 2px var(--edge); }
+:root[data-bold] .cal-day.today { box-shadow: inset 0 0 0 2.5px var(--edge); background: color-mix(in srgb, var(--pop1) 14%, var(--surface)); }
+:root[data-bold] .cal-week .cal-day.today::after { font-family: var(--font-mono); color: var(--ink); }
 
 /* Quick add preview tokens: little mono stickers */
-:root[data-skin] .tok { font-family: var(--font-mono); font-size: 11.5px; border: 1.5px solid currentColor; }
+:root[data-bold] .tok { font-family: var(--font-mono); font-size: 11.5px; border: 1.5px solid currentColor; }
 
 /* Theme picker swatch shows four colors */
-:root[data-skin] .swatch { border: var(--bw) solid var(--edge); border-radius: 999px; }
+:root[data-bold] .swatch { border: var(--bw) solid var(--edge); border-radius: 999px; }
 .swatch i:nth-child(4) { width: 10px; }
 
 /* Phones: keep it readable, a bit lighter */
 @media (max-width: 600px) {
-  :root[data-skin] .head h1 { font-size: 26px; }
-  :root[data-skin] .qa, :root[data-skin] .tasks, :root[data-skin] .cal { box-shadow: 3px 3px 0 var(--edge); }
-  :root[data-skin] .head::before, :root[data-skin] .head::after, :root[data-skin] .main::before, :root[data-skin] .side::after { display: none; }
+  :root[data-bold] .head h1 { font-size: 26px; }
+  :root[data-bold] .qa, :root[data-bold] .tasks, :root[data-bold] .cal { box-shadow: 3px 3px 0 var(--edge); }
+  :root[data-bold] .head::before, :root[data-bold] .head::after, :root[data-bold] .main::before, :root[data-bold] .side::after { display: none; }
 }
 
 
@@ -91,7 +92,7 @@
 :root[data-skin="confetti"] .head h1 { font-weight: 800; font-size: 46px; letter-spacing: -.045em;
   background: linear-gradient(transparent 58%, var(--pop2) 58%, var(--pop2) 92%, transparent 92%) no-repeat; padding: 0 4px; margin-left: -4px; }
 :root[data-skin="confetti"] .brand { font-weight: 800; }
-:root[data-skin="confetti"] .brand-mark { background: var(--pop1); border: var(--bw) solid var(--edge); border-radius: 50%; }
+:root[data-skin="confetti"] .brand-mark { background: var(--pop1) !important; border: var(--bw) solid var(--edge); border-radius: 50%; }
 /* shapes behind the top-right corner, like a poster */
 :root[data-skin="confetti"] .head { position: relative; }
 :root[data-skin="confetti"] .head > * { position: relative; z-index: 1; }
@@ -126,7 +127,7 @@
 }
 :root[data-skin="brutal"] .head h1 { font-weight: 400; text-transform: uppercase; font-size: 38px; letter-spacing: -.01em; }
 :root[data-skin="brutal"] .brand { font-weight: 400; text-transform: uppercase; }
-:root[data-skin="brutal"] .brand-mark { background: var(--pop1); border: var(--bw) solid var(--edge); border-radius: 0; }
+:root[data-skin="brutal"] .brand-mark { background: var(--pop1) !important; border: var(--bw) solid var(--edge); border-radius: 0; }
 :root[data-skin="brutal"] .side { border-right: var(--bw) solid var(--edge); }
 :root[data-skin="brutal"] .detail { border-left: var(--bw) solid var(--edge); }
 :root[data-skin="brutal"] .nav-item, :root[data-skin="brutal"] .chipbtn, :root[data-skin="brutal"] .qamode,
@@ -190,7 +191,7 @@
 }
 :root[data-skin="riso"] .head h1 { font-weight: 400; font-size: 46px; letter-spacing: -.01em; color: var(--pop2); text-shadow: 3px 2px 0 color-mix(in srgb, var(--pop1) 75%, transparent); }
 :root[data-skin="riso"] .brand { font-weight: 400; font-size: 24px; color: var(--pop2); }
-:root[data-skin="riso"] .brand-mark { background: var(--pop1); border-radius: 50%; }
+:root[data-skin="riso"] .brand-mark { background: var(--pop1) !important; border-radius: 50%; }
 :root[data-skin="riso"] .head { position: relative; }
 :root[data-skin="riso"] .head > * { position: relative; z-index: 1; }
 :root[data-skin="riso"] .head::before { content: ''; position: absolute; z-index: 0; right: 300px; top: 8px; width: 120px; height: 64px; pointer-events: none;
@@ -209,4 +210,66 @@
 :root[data-skin="riso"] .cal-day.today { box-shadow: inset 0 0 0 2px var(--pop2); background: color-mix(in srgb, var(--pop1) 8%, var(--surface)); }
 :root[data-skin="riso"] .cal-bar h2 { font-weight: 400; font-size: 24px; color: var(--pop2); }
 :root[data-skin="confetti"][data-skin-mode="dark"] .check { border-color: var(--muted); }
-:root[data-skin][data-skin-mode="dark"] .cal-day.today { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+:root[data-bold][data-skin-mode="dark"] .cal-day.today { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
+
+
+/* ===== Calm skins: small touches only, no thick lines or shapes ===== */
+
+/* ---------- Hanji: Korean mulberry paper, sumi ink, a red seal for "you are here" ---------- */
+:root[data-skin="hanji"] {
+  --font-display: "Gowun Batang", "Batang", Georgia, serif;
+  /* paper fibers: one small tile of noise, drawn once and repeated */
+  --fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .42 0 0 0 0 .34 0 0 0 0 .2 0 0 0 .22 -.07'/%3E%3C/filter%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='1' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .4 0 0 0 0 .33 0 0 0 0 .2 0 0 0 .06 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3C/svg%3E");
+}
+:root[data-skin="hanji"][data-skin-mode="dark"] {
+  --fiber: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012 .35' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .9 0 0 0 0 .85 0 0 0 0 .75 0 0 0 .06 -.02'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+}
+:root[data-skin="hanji"] body,
+:root[data-skin="hanji"] .side,
+:root[data-skin="hanji"] .tasks,
+:root[data-skin="hanji"] .qa,
+:root[data-skin="hanji"] .detail,
+:root[data-skin="hanji"] .sheet,
+:root[data-skin="hanji"] .menu,
+:root[data-skin="hanji"] .cal-day:not(.out) { background-image: var(--fiber); }
+:root[data-skin="hanji"] .head h1 { font-weight: 700; font-size: 32px; letter-spacing: -.01em; }
+:root[data-skin="hanji"] .brand { font-weight: 700; letter-spacing: 0; }
+/* the logo becomes a red seal (dojang) */
+:root[data-skin="hanji"] .brand-mark { background: var(--accent) !important; border-color: transparent; border-radius: 4px; transform: rotate(-4deg); }
+:root[data-skin="hanji"] .brand-mark path { stroke: #fbf3ea; }
+:root[data-skin="hanji"] .nav-item[aria-current="true"] { box-shadow: inset 3px 0 0 var(--accent); border-radius: 2px 8px 8px 2px; }
+:root[data-skin="hanji"] .section-head { font: 700 14px var(--font-display); color: var(--ink); letter-spacing: 0; }
+:root[data-skin="hanji"] .section-head::before { content: ''; width: 7px; height: 7px; background: var(--accent); border-radius: 1.5px; transform: rotate(-6deg); }
+:root[data-skin="hanji"] .section-head.overdue { color: var(--danger); }
+:root[data-skin="hanji"] .tasks, :root[data-skin="hanji"] .cal { border-radius: 4px; }
+:root[data-skin="hanji"] .qa { border-radius: 4px; box-shadow: 0 1px 0 var(--line); }
+:root[data-skin="hanji"] .task.done .check { background: var(--accent); border-color: var(--accent); color: #fbf3ea; }
+:root[data-skin="hanji"] .cal-dow, :root[data-skin="hanji"] .cal-bar h2 { font-family: var(--font-display); }
+:root[data-skin="hanji"] .cal-day.today { background-color: color-mix(in srgb, var(--accent) 6%, var(--surface)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 60%, transparent); }
+:root[data-skin="hanji"] .cal-day.today .dnum { border-radius: 4px; transform: rotate(-4deg); }
+:root[data-skin="hanji"] .chipbtn.solid { border-radius: 4px; }
+
+
+/* ---------- Paper: like an e-reader. No shadows, no motion, colors turned way down ---------- */
+:root[data-skin="paper"] {
+  --font-display: "Literata", Georgia, serif;
+}
+:root[data-skin="paper"] *, :root[data-skin="paper"] *::before, :root[data-skin="paper"] *::after { box-shadow: none !important; transition: none !important; animation: none !important; }
+:root[data-skin="paper"] .head h1 { font-weight: 600; font-size: 30px; letter-spacing: -.01em; }
+:root[data-skin="paper"] .brand { font-weight: 600; letter-spacing: 0; }
+:root[data-skin="paper"] .ttitle, :root[data-skin="paper"] .daytitle, :root[data-skin="paper"] .d-title textarea { font-family: var(--font-display); font-size: 15px; }
+:root[data-skin="paper"] .brand-mark { background: transparent !important; }
+:root[data-skin="paper"] .brand-mark path { stroke: var(--ink); }
+:root[data-skin="paper"] .nav-item[aria-current="true"] { background: transparent; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 1.5px; }
+:root[data-skin="paper"] .tasks, :root[data-skin="paper"] .cal, :root[data-skin="paper"] .qa { border-radius: 4px; }
+:root[data-skin="paper"] .qa:focus-within { border-color: var(--ink); }
+:root[data-skin="paper"] .check { border-color: var(--ink); border-width: 1.5px; }
+:root[data-skin="paper"] .check.p1, :root[data-skin="paper"] .check.p2, :root[data-skin="paper"] .check.p3 { background: none; border-width: 2.5px; }
+/* colors stay a hint so event types can still be told apart */
+:root[data-skin="paper"] .cal-bars, :root[data-skin="paper"] .cchip, :root[data-skin="paper"] .dot,
+:root[data-skin="paper"] .evicon, :root[data-skin="paper"] .nav-item svg, :root[data-skin="paper"] .spanpill,
+:root[data-skin="paper"] .cal-legend, :root[data-skin="paper"] .tok { filter: saturate(.2); }
+:root[data-skin="paper"] .cal-day.today { outline: 2px solid var(--ink); outline-offset: -2px; background: var(--surface); }
+:root[data-skin="paper"] .cal-day.today .dnum { background: var(--ink); color: var(--surface); }
+:root[data-skin="paper"] .cal-week .cal-day.today::after { color: var(--ink); }
+:root[data-skin="paper"] .qa-wrap { backdrop-filter: none; }
