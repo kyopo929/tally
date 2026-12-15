@@ -152,6 +152,35 @@
       dark: { bg: '#232a2e', surface: '#2d353b', side: '#293136', ink: '#d3c6aa', muted: '#9da9a0', line: '#3d484d', accent: '#a7c080', 'accent-soft': '#3c4841', hover: '#343f44' } }
   };
   Object.keys(POPULAR).forEach(k => { POPULAR[k].popular = true; THEMES[k] = POPULAR[k]; });
+  // Bold themes: colors plus a "skin" (src/skins.css, under :root[data-skin]) that changes type, shapes and borders.
+  // pop1-pop4 are the extra loud colors a skin uses for chips, shapes and highlights. Fonts load only when one is picked.
+  const BOLD = {
+    confetti: { name: 'Confetti', note: 'Chunky type, shapes, loud colors', skin: 'confetti',
+      fonts: 'family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;500;600;700&family=Space+Mono:wght@400;700',
+      light: { bg: '#fff4e0', surface: '#ffffff', side: '#fffaf0', ink: '#1b1a2e', muted: '#5f5a78', line: '#eadfc8', accent: '#3d6bff', 'accent-soft': '#dfe7ff', hover: '#fff0d4', pop1: '#ffc93c', pop2: '#ff6fa3', pop3: '#22a565', pop4: '#ff7a3d', 'on-pop': '#1b1a2e' },
+      dark: { bg: '#15142a', surface: '#22213b', side: '#1b1a32', ink: '#f6f4ff', muted: '#a9a5c8', line: '#3b3960', accent: '#4a77ff', 'accent-soft': '#2b3270', hover: '#2a2948', pop1: '#ffc93c', pop2: '#ff6fa3', pop3: '#2fbf75', pop4: '#ff7a3d', 'on-pop': '#15142a' } },
+    brutal: { name: 'Brutal', note: 'Thick black lines, hard shadows', skin: 'brutal',
+      fonts: 'family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700',
+      light: { bg: '#f3efe4', surface: '#ffffff', side: '#f3efe4', ink: '#0a0a0a', muted: '#4a4a4a', line: '#0a0a0a', accent: '#0a0a0a', 'accent-soft': '#d7ff3a', hover: '#ebe5d4', pop1: '#d7ff3a', pop2: '#ff5c39', pop3: '#7aa7ff', pop4: '#ffd23f', 'on-pop': '#0a0a0a', 'on-accent': '#d7ff3a' },
+      dark: { bg: '#0c0c0c', surface: '#171717', side: '#0c0c0c', ink: '#f5f5f0', muted: '#a3a39b', line: '#f5f5f0', accent: '#d7ff3a', 'accent-soft': '#2c3510', hover: '#222222', pop1: '#d7ff3a', pop2: '#ff6b4a', pop3: '#7aa7ff', pop4: '#ffd23f', 'on-pop': '#0c0c0c', 'on-accent': '#0c0c0c' } },
+    neon: { name: 'Neon', note: 'Arcade glow, pink and cyan', skin: 'neon',
+      fonts: 'family=Chakra+Petch:wght@600;700&family=Figtree:wght@400;500;600;700&family=Space+Mono:wght@400;700',
+      light: { bg: '#f1ecff', surface: '#ffffff', side: '#f7f4ff', ink: '#1d1238', muted: '#655a86', line: '#dcd2f5', accent: '#d61f8c', 'accent-soft': '#fbe0f0', hover: '#f1ebff', pop1: '#00a3c4', pop2: '#d61f8c', pop3: '#7b3df0', pop4: '#ff8a00', 'on-pop': '#ffffff' },
+      dark: { bg: '#0b0618', surface: '#150d29', side: '#100920', ink: '#f2ecff', muted: '#9d8fc4', line: '#2c1f4d', accent: '#ff3fb4', 'accent-soft': '#3a1440', hover: '#1d1336', pop1: '#22e6ff', pop2: '#ff3fb4', pop3: '#a970ff', pop4: '#ffb02e', 'on-pop': '#0b0618' } },
+    riso: { name: 'Riso', note: 'Printed zine, pink and blue ink', skin: 'riso',
+      fonts: 'family=DM+Serif+Display&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Mono:wght@500',
+      light: { bg: '#efe8d8', surface: '#faf6ec', side: '#f4eee0', ink: '#1f2a5c', muted: '#5b6388', line: '#d3c9b2', accent: '#ff3c8e', 'accent-soft': '#ffd9e8', hover: '#f1eadb', pop1: '#ff3c8e', pop2: '#2f52c9', pop3: '#ffd23f', pop4: '#00a88f', 'on-pop': '#faf6ec' },
+      dark: { bg: '#141a3a', surface: '#1c2450', side: '#171e44', ink: '#f2ead8', muted: '#a9b0d2', line: '#2f3a72', accent: '#ff5ca0', 'accent-soft': '#4a2350', hover: '#232c5c', pop1: '#ff5ca0', pop2: '#6f8dff', pop3: '#ffd23f', pop4: '#2fd1b4', 'on-pop': '#141a3a' } }
+  };
+  Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
+  const skinFontsLoaded = {};
+  function loadSkinFonts(th) {
+    if (!th.fonts || skinFontsLoaded[th.skin]) return;
+    skinFontsLoaded[th.skin] = true;
+    const l = document.createElement('link'); l.rel = 'stylesheet';
+    l.href = 'https://fonts.googleapis.com/css2?' + th.fonts + '&display=swap';
+    document.head.appendChild(l);
+  }
   const SEMANTIC = {
     light: { danger: '#c4372c', p1: '#d1372b', p2: '#e07b12', p3: '#2f6fd6', sun: '#d99100', 'sun-soft': '#fdf3dc', 'on-accent': '#ffffff', shadow: '0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.08)' },
     dark: { danger: '#ef6b5f', p1: '#ef6b5f', p2: '#f0a04b', p3: '#7c9cf5', sun: '#f0b43c', 'sun-soft': '#2e2615', 'on-accent': '#10131a', shadow: '0 1px 2px rgba(0,0,0,.3), 0 8px 24px rgba(0,0,0,.35)' }
@@ -166,10 +195,12 @@
   }
   function applyTheme() {
     const th = THEMES[S.settings.theme] || THEMES.harbor, mode = resolvedMode();
-    const vars = Object.assign({}, th[mode], SEMANTIC[mode]);
-    const st = document.documentElement.style;
+    const vars = Object.assign({}, SEMANTIC[mode], th[mode]); // a theme may set its own on-accent
+    const root = document.documentElement, st = root.style;
+    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme
     for (const k in vars) st.setProperty('--' + k, vars[k]);
     st.setProperty('color-scheme', mode);
+    if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
   }
 
   /* ---------- state ---------- */
@@ -2172,11 +2203,12 @@
     } else if (type === 'settings') {
       const mode = S.settings.mode || 'system';
       const opt = ([k, th]) => {
-        const c = th[resolvedMode()];
-        return '<button type="button" class="theme-opt" data-theme-pick="' + k + '" aria-pressed="' + (S.settings.theme === k) + '"><span class="swatch"><i style="background:' + c.bg + '"></i><i style="background:' + c.surface + '"></i><i style="background:' + c.accent + '"></i></span><span>' + esc(th.name) + '<small>' + esc(th.note) + '</small></span></button>';
+        const c = th[resolvedMode()], sw = th.bold ? [c.bg, c.pop1, c.pop2, c.accent] : [c.bg, c.surface, c.accent];
+        return '<button type="button" class="theme-opt" data-theme-pick="' + k + '" aria-pressed="' + (S.settings.theme === k) + '"><span class="swatch">' + sw.map(x => '<i style="background:' + x + '"></i>').join('') + '</span><span>' + esc(th.name) + '<small>' + esc(th.note) + '</small></span></button>';
       };
       const all = Object.entries(THEMES);
-      h += '<div class="mlabel">Tally themes</div><div class="themes">' + all.filter(([, th]) => !th.popular).map(opt).join('') + '</div>' +
+      h += '<div class="mlabel">Tally themes</div><div class="themes">' + all.filter(([, th]) => !th.popular && !th.bold).map(opt).join('') + '</div>' +
+        '<div class="mlabel">Bold themes (new type, shapes and borders)</div><div class="themes">' + all.filter(([, th]) => th.bold).map(opt).join('') + '</div>' +
         '<div class="mlabel">Popular color schemes</div><div class="themes">' + all.filter(([, th]) => th.popular).map(opt).join('') + '</div><div class="mlabel">Light or dark</div><div class="seg" role="group" aria-label="Light or dark">' +
         [['system', IS_ANDROID ? 'Match phone' : 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => '<button type="button" data-mode="' + k + '" aria-pressed="' + (mode === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
