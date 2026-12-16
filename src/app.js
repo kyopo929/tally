@@ -735,7 +735,8 @@
   const events = () => S.tasks.filter(t => isEvent(t) && taskInScope(t)).concat(holidayEvents(), outlookEvents(), vacEvents());
   const extHidden = (t, hide) => !!(t.holiday && (t.outlook ? hide.outlook : t.vac ? hide.vac : hide.hol)); // holidays, Outlook meetings and staff vacations can each be hidden from the legend
   // Dates (YYYY-MM-DD) on which an event happens between a and b, following its repeat.
-  // One date of a repeating event canceled: t.off = { 'YYYY-MM-DD': true }. The date stays on the calendar, crossed out, with no reminder.
+  // Canceled: t.off = { 'YYYY-MM-DD': true }, for one date of a repeating event or a one-time event (its own date).
+  // It stays on the calendar, crossed out, with no reminder, so there's a record it was planned and called off.
   const evOff = (t, iso) => !!(t && t.off && iso && t.off[iso]);
   // Which date "Cancel this one" means: the one you clicked, or else the next one from today
   function evOccFor(t, occ) { if (occ) return occ; if (!t.due) return null; let d = t.due, n = 0; while (d < todayISO() && t.recur && n++ < 800) d = D.nextOccurrence(d, t.recur); return d; }
@@ -745,7 +746,7 @@
     Object.keys(off).forEach(d => { if (d < old) delete off[d]; }); // forget ones over a year old
     if (Object.keys(off).length) t.off = off; else delete t.off;
     t.updatedAt = Date.now();
-    toast(was ? D.dueLabel(oc) + ' is back on' : 'Canceled ' + D.dueLabel(oc) + ' only. The rest of the series stays.', true);
+    toast(was ? (t.recur ? D.dueLabel(oc) : 'It') + ' is back on' : t.recur ? 'Canceled ' + D.dueLabel(oc) + ' only. The rest of the series stays.' : 'Marked canceled. It stays on the calendar, crossed out.', true);
   }
   function occursIn(t, a, b) {
     const out = []; if (!t.due) return out;
@@ -1781,7 +1782,7 @@
       const dayLanes = [0, 0, 0, 0, 0, 0, 0];
       wk.forEach(x => { if (x.lane < MAXLANES) for (let c = x.c0; c <= x.c1; c++) dayLanes[c] = Math.max(dayLanes[c], x.lane + 1); });
       h += '<div class="cal-week" style="--lanes:' + lanes + '"><div class="cal-bars">' + wk.filter(x => x.lane < MAXLANES).map(x =>
-        '<button type="button" class="cbar' + (x.sp.s < wsISO ? ' cl' : '') + (x.sp.e > weISO ? ' cr' : '') + '" ' + (x.sp.t.holiday ? 'data-dayopen="' + x.sp.s + '"' : 'data-open="' + x.sp.t.id + '" draggable="true" data-drag="' + x.sp.t.id + '" data-from="' + x.sp.s + '"') + ' style="grid-column:' + (x.c0 + 1) + ' / ' + (x.c1 + 2) + ';grid-row:' + (x.lane + 1) + ';--c:' + eventColor(x.sp.t) + '" title="' + esc(plainLinks(x.sp.t.title)) + ': ' + esc(D.dueLabel(x.sp.s)) + ' to ' + esc(D.dueLabel(x.sp.e)) + (x.sp.t.holiday ? '' : '. Drag to move, drag the right edge to change the end date') + '">' + esc(plainLinks(x.sp.t.title)) + '<span class="brange">' + esc(shortRange(x.sp.s, x.sp.e)) + '</span>' + (!x.sp.t.holiday && x.sp.e <= weISO ? '<span class="grip" draggable="true" data-resize="' + x.sp.t.id + '" title="Drag to change the end date"></span>' : '') + '</button>').join('') + '</div>';
+        '<button type="button" class="cbar' + (!x.sp.t.recur && evOff(x.sp.t, x.sp.t.due) ? ' evoff' : '') + (x.sp.s < wsISO ? ' cl' : '') + (x.sp.e > weISO ? ' cr' : '') + '" ' + (x.sp.t.holiday ? 'data-dayopen="' + x.sp.s + '"' : 'data-open="' + x.sp.t.id + '" draggable="true" data-drag="' + x.sp.t.id + '" data-from="' + x.sp.s + '"') + ' style="grid-column:' + (x.c0 + 1) + ' / ' + (x.c1 + 2) + ';grid-row:' + (x.lane + 1) + ';--c:' + eventColor(x.sp.t) + '" title="' + esc(plainLinks(x.sp.t.title)) + ': ' + esc(D.dueLabel(x.sp.s)) + ' to ' + esc(D.dueLabel(x.sp.e)) + (x.sp.t.holiday ? '' : '. Drag to move, drag the right edge to change the end date') + '">' + esc(plainLinks(x.sp.t.title)) + '<span class="brange">' + esc(shortRange(x.sp.s, x.sp.e)) + '</span>' + (!x.sp.t.holiday && x.sp.e <= weISO ? '<span class="grip" draggable="true" data-resize="' + x.sp.t.id + '" title="Drag to change the end date"></span>' : '') + '</button>').join('') + '</div>';
       for (let i = 0; i < 7; i++) {
         const d = D.addDays(ws, i), iso = D.toISO(d);
         const items = (byDay[iso] || []).sort(calOrder);
@@ -1940,9 +1941,14 @@
     if (t.recur && occursIn(t, T, T).length) return T;
     return t.due || T;
   }
-  // A repeating event: cancel just the date you clicked (it stays on the calendar, crossed out, with no reminder)
+  // Cancel an event, or just the date you clicked of a repeating one (it stays on the calendar, crossed out, with no reminder)
   function offField(t) {
-    if (!isEvent(t) || !t.recur || !t.due || t.holiday) return '';
+    if (!isEvent(t) || !t.due || t.holiday) return '';
+    if (!t.recur) {
+      const on = evOff(t, t.due);
+      return '<div class="field"><span class="field-label">Status</span><button type="button" class="toggle-row' + (on ? ' evoff-on' : '') + '" data-dact="evoff" data-day="' + t.due + '">' + (on ? I.restore + 'Canceled. It\u2019s on after all' : I.x + 'Mark as canceled') + '</button>' +
+        '<span class="hint">' + (on ? 'Crossed out on the calendar, no reminder.' : 'Keeps it on the calendar, crossed out, so you have a record it was called off.') + '</span></div>';
+    }
     const day = evOccDay(t), d = D.fromISO(day), lbl = D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate(), on = evOff(t, day);
     return '<div class="field"><span class="field-label">This date</span><button type="button" class="toggle-row' + (on ? ' evoff-on' : '') + '" data-dact="evoff" data-day="' + day + '">' + (on ? I.restore + lbl + ' is canceled. Put it back' : I.x + 'Cancel ' + lbl + ' only') + '</button>' +
       '<span class="hint">' + (on ? 'Crossed out on the calendar, no reminder.' : 'The rest of the series stays. It stays on the calendar, crossed out.') + '</span></div>';
@@ -2302,8 +2308,8 @@
       const t = taskById(id); if (!t) { ui.menu = null; el.hidden = true; return; }
       const md = t.myDay === todayISO();
       if (isEvent(t)) {
-        const oc = t.recur ? evOccFor(t, ui.menu.occ) : null;
-        h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div>' + (oc ? '<button type="button" data-tact="evoff" data-occ="' + oc + '">' + (evOff(t, oc) ? I.restore + 'It’s on after all (' + esc(D.dueLabel(oc)) + ')' : I.x + 'Cancel this one (' + esc(D.dueLabel(oc)) + ')') + '</button>' : '') + (inMyDayView() && !t.holiday && dayItems(todayISO()).singles.concat(dayItems(todayISO()).spans.map(x => x.t)).includes(t) ? '<button type="button" data-tact="' + (hidToday(t) ? 'mdshow">' + I.sun + 'Bring back to My Day' : 'mdhide">' + I.eyeoff + 'Hide from My Day for today') + '</button>' : '') + '<button type="button" data-tact="totask">' + I.check + 'Make it a task</button><button type="button" data-tact="dup">' + I.steps + 'Duplicate</button><button type="button" class="danger" data-tact="del">' + I.trash + 'Delete event</button>';
+        const oc = t.holiday ? null : evOccFor(t, ui.menu.occ);
+        h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div>' + (oc ? '<button type="button" data-tact="evoff" data-occ="' + oc + '">' + (evOff(t, oc) ? I.restore + 'It’s on after all' + (t.recur ? ' (' + esc(D.dueLabel(oc)) + ')' : '') : I.x + (t.recur ? 'Cancel this one (' + esc(D.dueLabel(oc)) + ')' : 'Mark as canceled')) + '</button>' : '') + (inMyDayView() && !t.holiday && dayItems(todayISO()).singles.concat(dayItems(todayISO()).spans.map(x => x.t)).includes(t) ? '<button type="button" data-tact="' + (hidToday(t) ? 'mdshow">' + I.sun + 'Bring back to My Day' : 'mdhide">' + I.eyeoff + 'Hide from My Day for today') + '</button>' : '') + '<button type="button" data-tact="totask">' + I.check + 'Make it a task</button><button type="button" data-tact="dup">' + I.steps + 'Duplicate</button><button type="button" class="danger" data-tact="del">' + I.trash + 'Delete event</button>';
       } else
       h += '<div class="mlabel">' + esc(trunc(unbr(t.title), 34)) + '</div>' +
         '<button type="button" data-tact="today">' + I.sun + 'Due today</button><button type="button" data-tact="tomorrow">' + I.cal + 'Due tomorrow</button>' +

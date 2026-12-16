@@ -1742,7 +1742,7 @@ body.ononi .qa-wrap { display: none; }
 
 
 /* One date of a repeating event, canceled */
-.task.evoff .ttitle, .cchip.evoff { text-decoration: line-through; opacity: .6; }
+.task.evoff .ttitle, .cchip.evoff, .cbar.evoff { text-decoration: line-through; opacity: .6; }
 .evoff-tag { color: var(--danger); font-weight: 600; }
 .toggle-row.evoff-on { color: var(--danger); }
 
