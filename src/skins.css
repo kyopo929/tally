@@ -431,3 +431,17 @@
 }
 @keyframes tl-flicker { 0%, 95%, 100% { opacity: 1; } 96% { opacity: .35; } 97% { opacity: 1; } 98% { opacity: .5; } }
 @keyframes tl-sweep { from { transform: translateY(-120px); } to { transform: translateY(100vh); } }
+
+/* ===== Phones: smaller titles and shadows for every bold theme (this comes last so it beats each theme's desktop sizes) ===== */
+@media (max-width: 600px) {
+  :root[data-bold] .head h1 { font-size: 28px !important; }
+  :root[data-skin="comic"] .head h1 { font-size: 32px !important; text-shadow: 2px 2px 0 var(--pop1); }
+  :root[data-bold] .cal-bar h2 { font-size: 19px !important; }
+  :root[data-bold] .qa, :root[data-bold] .tasks, :root[data-bold] .cal, :root[data-bold] .search { box-shadow: 2px 2px 0 var(--edge); }
+  :root[data-skin="neon"] .qa, :root[data-skin="neon"] .tasks, :root[data-skin="neon"] .cal, :root[data-skin="neon"] .search, :root[data-skin="cyber"] .search { box-shadow: none; }
+  :root[data-skin="pixel"] .qa, :root[data-skin="pixel"] .tasks, :root[data-skin="pixel"] .cal { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pop1) 55%, transparent), 2px 2px 0 #0d0e24; }
+  :root[data-skin="comic"] .section-head { font-size: 14px; padding: 1px 10px; }
+  :root[data-skin="comic"] .head::before { width: 60%; }
+  :root[data-bold] .tasks { margin-right: 2px; }
+  :root[data-skin="pixel"] .section-head { font-size: 10px; }
+}
