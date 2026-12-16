@@ -7777,6 +7777,9 @@
     if (!has) { if (bk) { bk.remove(); el._hl = null; el.classList.remove('hl-on'); } return; }
     if (!bk || !bk.isConnected) {
       if (!el._hlInk) { const cs = getComputedStyle(el); el._hlInk = { color: cs.color, deco: cs.textDecorationLine, bg: cs.backgroundColor }; }
+      // The copy is placed by the box's offsetLeft/Top, which only lines up if the box's own parent is what it's placed in.
+      // Otherwise, inside a panel that scrolls (the event/task panel), the copy stayed put while the box scrolled: text showed outside the box.
+      if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       bk = el._hl = document.createElement('div'); bk.className = 'hl-back'; bk.setAttribute('aria-hidden', 'true'); host.insertBefore(bk, el);
       const cs = getComputedStyle(el);
       ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight', 'paddingTop', 'paddingLeft', 'paddingRight', 'paddingBottom', 'borderTopWidth', 'borderLeftWidth', 'borderRightWidth', 'borderBottomWidth', 'boxSizing', 'wordSpacing', 'textTransform'].forEach(k => bk.style[k] = cs[k]);
