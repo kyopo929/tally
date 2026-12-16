@@ -178,7 +178,19 @@
     riso: { name: 'Riso', note: 'Printed zine, pink and blue ink', skin: 'riso',
       fonts: 'family=DM+Serif+Display&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=DM+Mono:wght@500',
       light: { bg: '#efe8d8', surface: '#faf6ec', side: '#f4eee0', ink: '#1f2a5c', muted: '#5b6388', line: '#d3c9b2', accent: '#ff3c8e', 'accent-soft': '#ffd9e8', hover: '#f1eadb', pop1: '#ff3c8e', pop2: '#2f52c9', pop3: '#ffd23f', pop4: '#00a88f', 'on-pop': '#faf6ec' },
-      dark: { bg: '#141a3a', surface: '#1c2450', side: '#171e44', ink: '#f2ead8', muted: '#a9b0d2', line: '#2f3a72', accent: '#ff5ca0', 'accent-soft': '#4a2350', hover: '#232c5c', pop1: '#ff5ca0', pop2: '#6f8dff', pop3: '#ffd23f', pop4: '#2fd1b4', 'on-pop': '#141a3a' } }
+      dark: { bg: '#141a3a', surface: '#1c2450', side: '#171e44', ink: '#f2ead8', muted: '#a9b0d2', line: '#2f3a72', accent: '#ff5ca0', 'accent-soft': '#4a2350', hover: '#232c5c', pop1: '#ff5ca0', pop2: '#6f8dff', pop3: '#ffd23f', pop4: '#2fd1b4', 'on-pop': '#141a3a' } },
+    pixel: { name: 'Pixel', note: 'Retro RPG: pixel type, dialog boxes', skin: 'pixel',
+      fonts: 'family=Pixelify+Sans:wght@500;700&family=Silkscreen&family=Figtree:wght@400;500;600;700',
+      light: { bg: '#efe4c4', surface: '#fff8e3', side: '#2b2a4c', ink: '#272238', muted: '#6a607e', line: '#d8cba4', accent: '#d8432f', 'accent-soft': '#f7d9c9', hover: '#f6ecd0', pop1: '#f5c542', pop2: '#d8432f', pop3: '#3aa346', pop4: '#4a6cd8', 'on-pop': '#272238' },
+      dark: { bg: '#1c1f45', surface: '#242858', side: '#121433', ink: '#f2eede', muted: '#a7a6c9', line: '#3a3f7a', accent: '#e8513f', 'accent-soft': '#4a2340', hover: '#2c3166', pop1: '#f5c542', pop2: '#e8513f', pop3: '#4ccf55', pop4: '#6f8cff', 'on-pop': '#121433' } },
+    comic: { name: 'Comic', note: 'Halftone dots, ink outlines, POW', skin: 'comic',
+      fonts: 'family=Bangers&family=Figtree:wght@400;500;600;700;800&family=Space+Mono:wght@700',
+      light: { bg: '#f3ead3', surface: '#fffbf0', side: '#ffcd05', ink: '#111111', muted: '#5b5546', line: '#e2d6b6', accent: '#e3262d', 'accent-soft': '#fbd9d6', hover: '#f6eedb', pop1: '#ffcd05', pop2: '#e3262d', pop3: '#1f66e0', pop4: '#111111', 'on-pop': '#111111' },
+      dark: { bg: '#141414', surface: '#1f1e1b', side: '#231f0c', ink: '#f6f1e3', muted: '#a9a290', line: '#3a372f', accent: '#ff4148', 'accent-soft': '#45191b', hover: '#29271f', pop1: '#ffd21f', pop2: '#ff4148', pop3: '#4b8bff', pop4: '#f6f1e3', 'on-pop': '#111111' } },
+    cyber: { name: 'Cyberpunk', note: 'Neon yellow, glitches, scanlines', skin: 'cyber',
+      fonts: 'family=Orbitron:wght@700;800&family=Share+Tech+Mono&family=Figtree:wght@400;500;600;700',
+      light: { bg: '#efefe6', surface: '#ffffff', side: '#fcee0a', ink: '#0b0b12', muted: '#55556a', line: '#d4d4c8', accent: '#d10063', 'accent-soft': '#fbd3e5', hover: '#f4f4ea', pop1: '#fcee0a', pop2: '#d10063', pop3: '#008b9a', pop4: '#6b2bd9', 'on-pop': '#0b0b12' },
+      dark: { bg: '#07070c', surface: '#101018', side: '#0b0b12', ink: '#e6f7ff', muted: '#7f8aa6', line: '#24243a', accent: '#fcee0a', 'accent-soft': '#2b2a08', hover: '#161624', pop1: '#fcee0a', pop2: '#ff2a6d', pop3: '#05d9e8', pop4: '#9d4edd', 'on-pop': '#07070c', 'on-accent': '#07070c' } }
   };
   Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
   const skinFontsLoaded = {};
@@ -209,7 +221,8 @@
     for (const k in vars) st.setProperty('--' + k, vars[k]);
     st.setProperty('color-scheme', mode);
     if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
-    if (th.bold) root.setAttribute('data-bold', ''); else root.removeAttribute('data-bold'); // shared bold look (thick lines, pills) in skins.css
+    if (th.bold) root.setAttribute('data-bold', ''); else root.removeAttribute('data-bold');
+    if (S.settings.themeAnim === false) root.setAttribute('data-calm', ''); else root.removeAttribute('data-calm'); // bold themes' small animations (skins.css) // shared bold look (thick lines, pills) in skins.css
   }
 
   /* ---------- state ---------- */
@@ -2287,6 +2300,7 @@
       const all = Object.entries(THEMES);
       h += '<div class="mlabel">Tally themes</div><div class="themes">' + all.filter(([, th]) => !th.popular && !th.bold).map(opt).join('') + '</div>' +
         '<div class="mlabel">Bold themes (new type, shapes and borders)</div><div class="themes">' + all.filter(([, th]) => th.bold).map(opt).join('') + '</div>' +
+        '<button type="button" data-mact="themeanim">' + I.repeat + (S.settings.themeAnim === false ? 'Bold theme animation: off' : 'Bold theme animation: on') + '</button>' +
         '<div class="mlabel">Popular color schemes</div><div class="themes">' + all.filter(([, th]) => th.popular).map(opt).join('') + '</div><div class="mlabel">Light or dark</div><div class="seg" role="group" aria-label="Light or dark">' +
         [['system', IS_ANDROID ? 'Match phone' : 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => '<button type="button" data-mode="' + k + '" aria-pressed="' + (mode === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
@@ -2645,6 +2659,7 @@
       if (ma && ma.dataset.mact === 'bdayrem') { S.settings.bdayRemind = S.settings.bdayRemind === false ? true : false; save(); renderMenu(); pushRefresh(false); return; }
       if (ma && ma.dataset.mact === 'emailtasks') { ui.menu = null; renderMenu(); openEmailTasks(); return; }
       if (ma && ma.dataset.mact === 'applock') { const on = !appLockWanted(); if (!on && !vault.key) { ui.menu = null; renderMenu(); toast('Unlock first, then turn the lock off.'); return; } try { localStorage.setItem(APPLOCK_KEY, on ? '1' : '0'); } catch (x) { } renderMenu(); toast(on ? 'Tally will ask for your passphrase when it opens' : 'Tally opens without a passphrase on this device'); return; }
+      if (ma && ma.dataset.mact === 'themeanim') { S.settings.themeAnim = S.settings.themeAnim === false; save(); applyTheme(); renderMenu(); return; }
       if (ma && ma.dataset.mact === 'donesound') { S.settings.doneSound = S.settings.doneSound === false; save(); renderMenu(); if (S.settings.doneSound) playDone(); return; }
       if (ma && ma.dataset.mact === 'autorem') { S.settings.autoRemind = !S.settings.autoRemind; save(); renderMenu(); pushRefresh(false); return; }
       if (ma && ma.dataset.mact === 'notif') { askNotif(); return; }
