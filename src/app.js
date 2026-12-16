@@ -6105,11 +6105,21 @@
     content.addEventListener('pointercancel', rhStop);
     content.addEventListener('dragend', () => { if (!ui.payDrag) return; ui.payDrag = null; clearMarks(); document.querySelectorAll('.dragging').forEach(x => x.classList.remove('dragging')); });
     $('#content').addEventListener('input', e => { if (e.target.id === 'payFind') { ui.payFind = e.target.value; ui.paySel = new Set(); const pos = e.target.selectionStart; renderMain(); const f = $('#payFind'); if (f) { f.focus(); f.setSelectionRange(pos, pos); } } });
-    $('#content').addEventListener('change', e => {
-      if (!e.target.closest || !e.target.closest('table.sheet')) return;
-      sheetCell(e.target);
+    // A date box sends "change" after every part you type (typing 1 of 12 already makes a valid January date), and redrawing
+    // the sheet then restarted the box, so a two-digit month or day couldn't be typed. Dates are saved when you leave the box instead.
+    const sheetCommit = target => {
+      sheetCell(target);
       setTimeout(() => { const a = document.activeElement, tr = a && a.closest && a.closest('tr[data-sid]'), cls = tr && [...a.classList].find(c => c.startsWith('s-')), id = tr && tr.dataset.sid, wrap = $('.sheetwrap'), top = wrap ? wrap.scrollTop : 0, y = $('#content').scrollTop;
         renderMain(); $('#content').scrollTop = y; if ($('.sheetwrap')) $('.sheetwrap').scrollTop = top; if (id && cls) { const n = document.querySelector('tr[data-sid="' + id + '"] .' + cls); if (n) n.focus(); } }, 0);
+    };
+    $('#content').addEventListener('change', e => {
+      if (!e.target.closest || !e.target.closest('table.sheet')) return;
+      if (e.target.type === 'date' && document.activeElement === e.target) { e.target.dataset.dirty = '1'; return; }
+      sheetCommit(e.target);
+    });
+    $('#content').addEventListener('focusout', e => {
+      if (e.target.type !== 'date' || !e.target.dataset.dirty || !e.target.closest('table.sheet')) return;
+      delete e.target.dataset.dirty; sheetCommit(e.target);
     });
     $('#content').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('table.sheet') && e.target.matches('input')) { e.preventDefault(); const tr = e.target.closest('tr'), cls = [...e.target.classList].find(c => c.startsWith('s-')), nx = tr.nextElementSibling; e.target.blur(); if (nx && cls && $('.' + cls, nx)) $('.' + cls, nx).focus(); } });
     $('#content').addEventListener('change', async e => {
