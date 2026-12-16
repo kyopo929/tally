@@ -10932,7 +10932,8 @@
      (moved to another time) updates the event instead of adding a second one. */
   const MON_RE = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
   function inviteFrom(text) {
-    text = String(text || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+    // Outlook's copy brings its icons along as symbols that show as empty boxes (and zero-width marks): drop them
+    text = String(text || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ').replace(/[\ue000-\uf8ff\ufffd\u200b-\u200f\u2060\ufeff]|\ud83c[\udf00-\udfff]|\ud83d[\ude00-\udfff]/g, '');
     const hm = (h, mi, ap) => { h = +h; if (ap) { ap = ap.toUpperCase(); if (ap === 'PM' && h < 12) h += 12; if (ap === 'AM' && h === 12) h = 0; } return String(h).padStart(2, '0') + ':' + mi; };
     const T = '(\\d{1,2}):(\\d{2})\\s*([AaPp][Mm])?', DASH = '\\s*[-\u2013\u2014]\\s*';
     let m = text.match(new RegExp('(\\d{1,2})/(\\d{1,2})/(\\d{4}),?\\s+' + T + DASH + '(?:\\d{1,2}/\\d{1,2}/\\d{4},?\\s+)?' + T)), due, a, b;
@@ -10944,14 +10945,15 @@
     }
     if (!D.fromISO(due) || isNaN(D.fromISO(due))) return null;
     const lines = text.split('\n').map(x => x.trim());
-    const junk = /^(summarize this email|accept|tentative|decline|propose new time|rsvp|reply|reply all|forward|join|join now|microsoft teams( meeting)?|need help\?.*|for organizers:.*|meeting options|system reference|_{3,}|-{3,}|={3,}|to:.*|cc:.*|from:.*|sent:.*|required:.*|optional:.*|when:.*|where:.*|.*updated the meeting time|.*\d{1,2}:\d{2}\s*[ap]m\s*[-\u2013].*)$/i;
+    const junk = /^(summarize this email|accept|tentative|decline|propose new time|rsvp|reply|reply all|forward|join|join now|microsoft teams( meeting)?|need help\?.*|for organizers:.*|meeting options|system reference|_{3,}|-{3,}|={3,}|to:.*|cc:.*|from:.*|sent:.*|required:.*|optional:.*|when:.*|where:.*|.*updated the meeting time|follow|unfollow|copilot|(\d{1,2}\s*[ap]m\s*){4,}|.*\d{1,2}:\d{2}\s*[ap]m\s*[-\u2013].*)$/i;
     const subj = (text.match(/^\s*subject:\s*(.+)$/im) || [])[1];
     const title = (subj || lines.find(x => x && !junk.test(x)) || 'Meeting').trim().slice(0, 140);
     const join = (text.match(/https:\/\/teams\.microsoft\.com\/\S+/i) || [])[0], id = (text.match(/meeting id:\s*([\d ]{6,})/i) || [])[1], pass = (text.match(/passcode:\s*(\S+)/i) || [])[1];
     const place = (text.match(/^\s*where:\s*(.+)$/im) || [])[1];
     // the message: lines after the date, without the headers, Teams boilerplate and the person who sent it (the line right after the date)
     const at = lines.findIndex(x => x.includes(m[0].split('\n')[0].trim().slice(0, 12))), body = [];
-    lines.slice(at + 1).forEach((x, i) => { if (!x || junk.test(x) || x === title || /^(meeting id|passcode|dial in|phone conference id)/i.test(x) || /teams\.microsoft\.com/i.test(x) || (i === 0 && x.split(' ').length <= 4)) return; body.push(x); });
+    const sender = lines.findIndex(x => /^to:/i.test(x)) - 1; // the line just above "To:" is who sent it
+    lines.slice(at + 1).forEach((x, i) => { if (!x || junk.test(x) || at + 1 + i === sender || !/[\p{L}\p{N}]/u.test(x) || x === title || /^(meeting id|passcode|dial in|phone conference id)/i.test(x) || /teams\.microsoft\.com/i.test(x) || (i === 0 && x.split(' ').length <= 4)) return; body.push(x); });
     const mins = Math.round((new Date('2000-01-01T' + b) - new Date('2000-01-01T' + a)) / 60000);
     const notes = [
       ['Until ' + D.fmtTime(b) + (mins > 0 ? ', ' + (mins >= 60 ? Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '') : mins + ' min') : ''), place ? 'Place: ' + place.trim() : ''].filter(Boolean).join('\n'),
