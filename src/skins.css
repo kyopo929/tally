@@ -273,3 +273,161 @@
 :root[data-skin="paper"] .cal-day.today .dnum { background: var(--ink); color: var(--surface); }
 :root[data-skin="paper"] .cal-week .cal-day.today::after { color: var(--ink); }
 :root[data-skin="paper"] .qa-wrap { backdrop-filter: none; }
+
+
+/* ---------- Pixel: retro RPG. Pixel headlines, dialog-box frames, a blinking menu cursor ---------- */
+:root[data-skin="pixel"] {
+  --font-display: "Pixelify Sans", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Silkscreen", ui-monospace, Consolas, monospace;
+  --rad: 0px; --bw: 3px; --edge: #0d0e24; --hard: 4px 4px 0 #0d0e24;
+  /* stair-step corners, like a sprite */
+  --stair: polygon(0 4px, 4px 4px, 4px 0, calc(100% - 4px) 0, calc(100% - 4px) 4px, 100% 4px, 100% calc(100% - 4px), calc(100% - 4px) calc(100% - 4px), calc(100% - 4px) 100%, 4px 100%, 4px calc(100% - 4px), 0 calc(100% - 4px));
+}
+:root[data-skin="pixel"][data-skin-mode="light"] .side { --ink: #f3ecd6; --muted: #b6b2d8; --line: #45447a; --hover: #3a3962; --surface: #2b2a4c; color: var(--ink); }
+:root[data-skin="pixel"] .head h1 { font-weight: 700; font-size: 40px; color: var(--pop1); text-shadow: 3px 3px 0 #0d0e24; letter-spacing: 0; }
+:root[data-skin="pixel"][data-skin-mode="light"] .head h1 { color: var(--accent); text-shadow: 3px 3px 0 var(--pop1); }
+:root[data-skin="pixel"] .head h1::after { content: '_'; margin-left: 4px; color: var(--pop3); text-shadow: none; }
+:root[data-skin="pixel"] .brand { font-weight: 700; color: var(--pop1); }
+:root[data-skin="pixel"] .brand-mark { background: var(--pop1) !important; border-radius: 0; clip-path: var(--stair); }
+/* dialog boxes: dark outline, light inner frame */
+:root[data-skin="pixel"] .qa, :root[data-skin="pixel"] .tasks, :root[data-skin="pixel"] .cal, :root[data-skin="pixel"] .menu, :root[data-skin="pixel"] .sheet {
+  border-radius: 0; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pop1) 55%, transparent), var(--hard); }
+:root[data-skin="pixel"] .search, :root[data-skin="pixel"] .chipbtn, :root[data-skin="pixel"] .qamode, :root[data-skin="pixel"] .qa .help,
+:root[data-skin="pixel"] .scope, :root[data-skin="pixel"] .scope button, :root[data-skin="pixel"] .toast, :root[data-skin="pixel"] .swatch { border-radius: 0; }
+:root[data-skin="pixel"] .chipbtn, :root[data-skin="pixel"] .qamode, :root[data-skin="pixel"] .qa .help { clip-path: var(--stair); }
+:root[data-skin="pixel"] .chipbtn.solid, :root[data-skin="pixel"] .chipbtn.on { background: var(--accent); color: #fff; }
+/* the menu: the page you're on gets the ▶ cursor */
+:root[data-skin="pixel"] .nav-item { border-radius: 0; font-family: var(--font-display); font-weight: 500; }
+:root[data-skin="pixel"] .nav-item[aria-current="true"] { background: var(--pop3); color: #0d0e24; box-shadow: 3px 3px 0 #0d0e24; clip-path: none; }
+:root[data-skin="pixel"] .nav-item[aria-current="true"]::before { content: '\25B6'; position: absolute; left: -14px; font-size: 10px; color: var(--pop1); }
+:root[data-skin="pixel"] .check { border-radius: 0; border-color: var(--ink); border-width: 2.5px; }
+:root[data-skin="pixel"] .task.done .check { background: var(--pop3); }
+:root[data-skin="pixel"] .section-head { font: 400 12px var(--font-mono); color: var(--pop1); text-transform: uppercase; }
+:root[data-skin="pixel"][data-skin-mode="light"] .section-head { color: var(--accent); }
+:root[data-skin="pixel"] .cal-day.today .dnum { border-radius: 0; background: var(--pop1); clip-path: var(--stair); box-shadow: none; }
+:root[data-skin="pixel"] .cal-bar h2 { font-family: var(--font-display); }
+:root[data-skin="pixel"] .toast { font-family: var(--font-display); border: 3px solid #0d0e24; background: #0d0e24; color: #f2eede; box-shadow: inset 0 0 0 2px var(--pop1); }
+
+
+/* ---------- Comic: halftone dots, thick ink outlines, speech-bubble labels ---------- */
+:root[data-skin="comic"] {
+  --font-display: "Bangers", "Impact", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --rad: 6px; --bw: 3px; --edge: #111; --hard: 5px 5px 0 #111;
+  --dots: radial-gradient(circle, color-mix(in srgb, var(--pop2) 55%, transparent) 1.4px, transparent 1.7px) 0 0 / 9px 9px;
+}
+:root[data-skin="comic"][data-skin-mode="dark"] { --edge: #000; --hard: 5px 5px 0 #000; }
+:root[data-skin="comic"] .head { position: relative; }
+:root[data-skin="comic"] .head > * { position: relative; z-index: 1; }
+:root[data-skin="comic"] .head::before { content: ''; position: absolute; z-index: 0; right: 0; top: 0; width: 46%; height: 100%; background: var(--dots); pointer-events: none;
+  -webkit-mask: linear-gradient(90deg, transparent, #000 60%); mask: linear-gradient(90deg, transparent, #000 60%); }
+:root[data-skin="comic"] .head h1 { font-weight: 400; font-size: 48px; letter-spacing: .02em; text-transform: uppercase; transform: skew(-6deg); color: var(--ink); text-shadow: 3px 3px 0 var(--pop1); }
+:root[data-skin="comic"] .brand { font: 400 26px var(--font-display); letter-spacing: .03em; text-transform: uppercase; }
+:root[data-skin="comic"] .brand-mark { background: var(--pop2) !important; border: 3px solid #111; }
+:root[data-skin="comic"] .brand-mark path { stroke: #fff; }
+:root[data-skin="comic"] .side { border-right: 3px solid var(--edge); }
+:root[data-skin="comic"] .nav-item { font-weight: 600; }
+:root[data-skin="comic"] .nav-item[aria-current="true"] { background: var(--surface); color: var(--ink); border-color: #111; box-shadow: 3px 3px 0 #111; }
+:root[data-skin="comic"][data-skin-mode="dark"] .nav-item[aria-current="true"] { background: var(--pop1); color: #111; }
+/* section labels as speech bubbles */
+:root[data-skin="comic"] .section-head { position: relative; display: inline-flex; font: 400 17px var(--font-display); letter-spacing: .05em; text-transform: uppercase; color: #111;
+  background: #fff; border: 2.5px solid #111; border-radius: 14px; padding: 2px 12px; margin: 0 0 12px 2px; }
+:root[data-skin="comic"] .section-head::after { content: ''; position: absolute; left: 16px; bottom: -9px; width: 12px; height: 9px; background: #111; clip-path: polygon(0 0, 100% 0, 15% 100%); }
+:root[data-skin="comic"] .section-head.overdue { background: var(--pop2); color: #fff; }
+:root[data-skin="comic"] .tasks { background-image: linear-gradient(var(--surface), var(--surface)); }
+:root[data-skin="comic"] .chipbtn.solid, :root[data-skin="comic"] .chipbtn.on, :root[data-skin="comic"] .qa .help { background: var(--pop2); color: #fff; border-color: #111; }
+:root[data-skin="comic"] .search { background: var(--surface); }
+:root[data-skin="comic"] .check { border-width: 3px; }
+:root[data-skin="comic"] .task.done .check { background: var(--pop1); color: #111; }
+:root[data-skin="comic"] .cal-dow { font: 400 15px var(--font-display); letter-spacing: .06em; background: var(--pop1); color: #111; }
+:root[data-skin="comic"] .cal { gap: 2.5px; background: #111; }
+:root[data-skin="comic"] .cal-day.today { background: var(--surface); background-image: var(--dots); }
+:root[data-skin="comic"] .cal-day.today .dnum { background: var(--pop2); color: #fff; border-radius: 50%; box-shadow: 0 0 0 2.5px #111; }
+:root[data-skin="comic"] .cal-bar h2 { font: 400 26px var(--font-display); letter-spacing: .03em; text-transform: uppercase; }
+:root[data-skin="comic"] .toast { font: 400 18px var(--font-display); letter-spacing: .05em; background: var(--pop1); color: #111; border: 3px solid #111; box-shadow: 4px 4px 0 #111; }
+:root[data-skin="comic"] .toast button { color: var(--pop2); }
+
+
+/* ---------- Cyberpunk: neon yellow on black, cut corners, scanlines, a glitching title ---------- */
+:root[data-skin="cyber"] {
+  --font-display: "Orbitron", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "Share Tech Mono", ui-monospace, Consolas, monospace;
+  --rad: 0px; --bw: 1.5px; --edge: var(--line); --hard: none;
+  --cut: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  --cut-s: polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 0 100%);
+}
+:root[data-skin="cyber"][data-skin-mode="light"] { --edge: var(--ink); }
+:root[data-skin="cyber"][data-skin-mode="dark"] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 70;
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); }
+:root[data-skin="cyber"] .head h1 { font-weight: 800; font-size: 32px; text-transform: uppercase; letter-spacing: .06em; color: var(--pop1);
+  text-shadow: 2px 0 color-mix(in srgb, var(--pop2) 70%, transparent), -2px 0 color-mix(in srgb, var(--pop3) 60%, transparent); }
+:root[data-skin="cyber"][data-skin-mode="light"] .head h1 { color: var(--ink); }
+:root[data-skin="cyber"] .brand { font: 800 18px var(--font-display); text-transform: uppercase; letter-spacing: .1em; }
+:root[data-skin="cyber"] .brand-mark { background: var(--pop1) !important; border-radius: 0; clip-path: var(--cut-s); }
+:root[data-skin="cyber"] .brand-mark path { stroke: #07070c; }
+:root[data-skin="cyber"] .qa, :root[data-skin="cyber"] .tasks, :root[data-skin="cyber"] .cal { clip-path: var(--cut); border-left: 3px solid var(--pop1); }
+:root[data-skin="cyber"][data-skin-mode="light"] .qa, :root[data-skin="cyber"][data-skin-mode="light"] .tasks { border-left-color: var(--pop2); }
+:root[data-skin="cyber"] .qa:focus-within { box-shadow: none; border-color: var(--pop3); border-left-color: var(--pop1); }
+:root[data-skin="cyber"] .search, :root[data-skin="cyber"] .chipbtn, :root[data-skin="cyber"] .qamode, :root[data-skin="cyber"] .qa .help,
+:root[data-skin="cyber"] .scope, :root[data-skin="cyber"] .scope button, :root[data-skin="cyber"] .swatch, :root[data-skin="cyber"] .toast { border-radius: 0; }
+:root[data-skin="cyber"] .chipbtn, :root[data-skin="cyber"] .qamode, :root[data-skin="cyber"] .qa .help, :root[data-skin="cyber"] .search { clip-path: var(--cut-s); }
+:root[data-skin="cyber"] .chipbtn.solid, :root[data-skin="cyber"] .chipbtn.on, :root[data-skin="cyber"] .qa .help { background: var(--pop1); color: #07070c; border-color: var(--pop1); }
+:root[data-skin="cyber"] .nav-item { border-radius: 0; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .05em; font-size: 13.5px; }
+:root[data-skin="cyber"] .nav-item[aria-current="true"] { background: var(--pop1); color: #07070c; border-color: transparent; box-shadow: none; clip-path: var(--cut-s); }
+:root[data-skin="cyber"][data-skin-mode="light"] .nav-item[aria-current="true"] { background: #07070c; color: var(--pop1); }
+:root[data-skin="cyber"] .section-head { font: 400 13px var(--font-mono); text-transform: uppercase; letter-spacing: .12em; color: var(--pop3); }
+:root[data-skin="cyber"] .section-head::before { content: '//'; color: var(--pop2); margin-right: 2px; }
+:root[data-skin="cyber"] .check { border-radius: 0; border-color: var(--pop3); }
+:root[data-skin="cyber"] .task.done .check { background: var(--pop3); border-color: var(--pop3); color: #07070c; }
+:root[data-skin="cyber"] .cal-dow { font-family: var(--font-mono); letter-spacing: .1em; color: var(--pop3); }
+:root[data-skin="cyber"] .cal-day.today .dnum { border-radius: 0; background: var(--pop1); color: #07070c; box-shadow: none; clip-path: var(--cut-s); }
+:root[data-skin="cyber"] .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--pop1); background: color-mix(in srgb, var(--pop1) 6%, var(--surface)); }
+:root[data-skin="cyber"] .cal-bar h2 { font: 700 18px var(--font-display); text-transform: uppercase; letter-spacing: .06em; }
+:root[data-skin="cyber"] .toast { font-family: var(--font-mono); background: #07070c; color: var(--pop1); border: 1.5px solid var(--pop1); }
+:root[data-skin="cyber"] .toast button { color: var(--pop3); }
+
+
+/* ===== Animation (bold themes only): small, looping, only transform/opacity/text-shadow, so it stays light.
+   Off when Windows or the phone is set to reduce motion, and in Settings → "Theme animation: off" (data-calm). ===== */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-bold]:not([data-calm]) .chipbtn, :root[data-bold]:not([data-calm]) .nav-item { transition: transform .12s, box-shadow .12s, background-color .12s; }
+  :root[data-bold]:not([data-calm]) .task { transition: transform .15s; }
+  :root[data-bold]:not([data-calm]) .task:hover { transform: translateX(3px); }
+
+  /* Confetti: the shapes drift */
+  :root[data-skin="confetti"]:not([data-calm]) .head::before { animation: tl-float 7s ease-in-out infinite; }
+  :root[data-skin="confetti"]:not([data-calm]) .head::after { animation: tl-tilt 5s ease-in-out infinite; }
+  :root[data-skin="confetti"]:not([data-calm]) .main::before { animation: tl-spin 14s linear infinite; }
+  /* Neon: the logo and the page you're on breathe */
+  :root[data-skin="neon"]:not([data-calm]) .brand-mark, :root[data-skin="neon"]:not([data-calm]) .nav-item[aria-current="true"] { animation: tl-breathe 3.2s ease-in-out infinite; }
+  /* Pixel: blinking cursor after the title, bobbing menu arrow */
+  :root[data-skin="pixel"]:not([data-calm]) .head h1::after { animation: tl-blink 1s steps(1) infinite; }
+  :root[data-skin="pixel"]:not([data-calm]) .nav-item[aria-current="true"]::before { animation: tl-bob .8s steps(2) infinite; }
+  /* Comic: the dots slide, buttons squash when pressed */
+  :root[data-skin="comic"]:not([data-calm]) .head::before { animation: tl-slide 9s linear infinite; }
+  :root[data-skin="comic"]:not([data-calm]) .chipbtn:active, :root[data-skin="comic"]:not([data-calm]) .check:active { transform: scale(.9) rotate(-3deg); }
+  :root[data-skin="comic"]:not([data-calm]) .task:hover { transform: rotate(-.4deg) translateX(3px); }
+  /* Cyberpunk: the title glitches every few seconds, a scan line sweeps down, the menu cursor flickers */
+  :root[data-skin="cyber"]:not([data-calm]) .head h1 { animation: tl-glitch 6s infinite; }
+  :root[data-skin="cyber"]:not([data-calm]) .nav-item[aria-current="true"] { animation: tl-flicker 7s infinite; }
+  :root[data-skin="cyber"][data-skin-mode="dark"]:not([data-calm]) .main::after { content: ''; position: fixed; left: 0; right: 0; top: 0; height: 120px; pointer-events: none; z-index: 2;
+    background: linear-gradient(transparent, color-mix(in srgb, var(--pop3) 7%, transparent), transparent); animation: tl-sweep 8s linear infinite; }
+}
+@keyframes tl-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(10px); } }
+@keyframes tl-tilt { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(8deg) translateY(-4px); } }
+@keyframes tl-spin { to { transform: rotate(360deg); } }
+@keyframes tl-breathe { 0%, 100% { opacity: 1; } 50% { opacity: .72; } }
+@keyframes tl-blink { 50% { opacity: 0; } }
+@keyframes tl-bob { 50% { transform: translateX(3px); } }
+@keyframes tl-slide { to { transform: translateX(-9px); } }
+@keyframes tl-glitch {
+  /* every step names clip-path: it can't blend from "none", so a missing one would stay cut for half the loop */
+  0%, 90%, 94%, 100% { transform: none; clip-path: inset(0 0 0 0); }
+  91% { transform: translate(-3px, 1px) skewX(-8deg); text-shadow: 4px 0 var(--pop2), -4px 0 var(--pop3); clip-path: inset(0 0 0 0); }
+  92% { transform: translate(3px, -1px); text-shadow: -3px 0 var(--pop2), 3px 0 var(--pop3); clip-path: inset(10% 0 40% 0); }
+  93% { transform: translate(-1px, 0); clip-path: inset(55% 0 5% 0); }
+}
+@keyframes tl-flicker { 0%, 95%, 100% { opacity: 1; } 96% { opacity: .35; } 97% { opacity: 1; } 98% { opacity: .5; } }
+@keyframes tl-sweep { from { transform: translateY(-120px); } to { transform: translateY(100vh); } }
