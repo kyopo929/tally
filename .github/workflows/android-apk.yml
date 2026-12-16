@@ -1,5 +1,6 @@
 # Builds the Tally Android app and puts it at a fixed download link, so no laptop is needed:
 #   https://github.com/kyopo929/tally/releases/download/android/tally.apk
+# Each new app is opened on an Android emulator first; one that crashes on opening is never published.
 # Runs when anything in android-app/ changes, or from Actions → "Android app" → Run workflow.
 # Needs one secret (Settings → Secrets and variables → Actions): TALLY_KEY_PASSWORD, any long password you make up.
 # The first build makes the signing key, locked with that password, and saves it in android-app/signing/.
@@ -80,6 +81,31 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon assembleRelease
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/tally.apk"
+
+      # Before publishing: install the new app on an Android emulator and open it. If it crashes or closes
+      # within 30 seconds, the run fails here and the download link keeps the previous (working) app.
+      - name: Let the emulator use hardware speed-up
+        if: steps.chk.outputs.ok == 'true'
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+
+      - name: Open it on a test phone
+        if: steps.chk.outputs.ok == 'true'
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r tally.apk
+            adb logcat -c
+            adb shell monkey -p app.tally.jino -c android.intent.category.LAUNCHER 1
+            sleep 30
+            adb logcat -d -b crash > crash.txt || true
+            if grep -q "FATAL EXCEPTION" crash.txt || ! adb shell pidof app.tally.jino; then echo "::error::The new app crashed or closed right after opening, so it wasn't published. Crash log:"; cat crash.txt; exit 1; fi
+            echo "Opened fine and still running after 30 seconds."
 
       - name: Put it at the download link
         if: steps.chk.outputs.ok == 'true'
