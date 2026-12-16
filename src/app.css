@@ -2296,3 +2296,7 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .newver h2 { margin: 0 0 8px; font: 600 18px/1.3 var(--font-display); }
 .newver p { margin: 0 0 14px; color: var(--muted); }
 .newver .row { display: flex; justify-content: flex-end; gap: 8px; }
+/* "Add this meeting?" after pasting an invite into the add box */
+.icswhen { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 4px 0 8px; }
+.icswhen svg { width: 16px; height: 16px; color: var(--accent); }
+.icsnotes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); background: var(--hover); border-radius: 8px; padding: 10px 12px; max-height: 220px; overflow: auto; }

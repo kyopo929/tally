@@ -7306,6 +7306,13 @@
       if (!n) { n = tg.make === 'doc' ? newDoc({ title: files[0].name.replace(/\.[a-z0-9]+$/i, '') }) : newNote({}); ui.selected = n.id; }
       addFilesUI(n, files);
     });
+    // pasting a whole meeting invite (Outlook, Teams) into the add box: offer it as an event
+    document.addEventListener('paste', e => {
+      if (e.target.id !== 'qa' || !e.clipboardData) return;
+      const text = String(e.clipboardData.getData('text/plain') || '');
+      if (!text.trim().includes('\n') || !pasteInvite(text)) return; // one line, or no meeting date in it: pastes as usual
+      e.preventDefault(); e.stopPropagation();
+    }, true);
     // pasting a longer note into the one-line "Take a note…" box: open it as a full note (a one-line box would squash it into a title)
     content.addEventListener('paste', e => {
       if (e.target.id !== 'nNew' || !e.clipboardData || (e.clipboardData.files && e.clipboardData.files.length)) return;
@@ -10900,14 +10907,65 @@
   function icsSheetHtml() {
     const p = icsPending, n = p.items.filter(x => x.on).length;
     const have = new Map(S.tasks.filter(t => t.icsUid).map(t => [t.icsUid, t]));
+    if (p.paste) { // a pasted meeting invite: check the name, see when, add (or update the one already there)
+      const it = p.items[0], d = D.fromISO(it.due), old = have.get(it.uid);
+      return '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="icsTitle"><div class="sheet-head"><h2 id="icsTitle">' + (old ? 'Update this meeting?' : 'Add this meeting?') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+        '<div class="field"><label for="icsPT">Name</label><input class="ctl" id="icsPT" value="' + esc(old ? old.title : it.title) + '"></div>' +
+        '<p class="icswhen">' + I.cal + ' ' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + (it.due.slice(0, 4) !== todayISO().slice(0, 4) ? ', ' + it.due.slice(0, 4) : '') + ' \u00b7 ' + esc(D.fmtTime(it.time)) + '</p>' +
+        (old ? '<p class="hint">You already have this meeting (' + esc(D.dueLabel(old.due)) + (old.time ? ' ' + esc(D.fmtTime(old.time)) : '') + '). It moves to the new date and time, and its notes are replaced.</p>' : '') +
+        (it.notes ? '<div class="icsnotes">' + esc(it.notes) + '</div>' : '') +
+        '<div class="row" style="gap:8px;margin-top:12px"><button type="button" class="chipbtn solid" data-icsgo="1">' + (old ? 'Update it' : 'Add to calendar') + '</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
+    }
     const gone = p.cal ? S.tasks.filter(t => t.icsFrom && t.icsFrom === p.cal && !p.items.some(x => x.uid === t.icsUid)) : [];
     const row = it => { const d = D.fromISO(it.due); return '<label class="icsrow' + (it.on ? '' : ' off') + '"><input type="checkbox" data-icson="' + it.k + '"' + (it.on ? ' checked' : '') + '><span class="icsd">' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '') + '</span><span class="icst">' + (it.time ? D.fmtTime(it.time) : it.end ? 'to ' + D.dueLabel(it.end) : 'All day') + '</span><span class="icsn">' + esc(it.title) + (have.has(it.uid) ? ' <em>update</em>' : '') + '</span></label>'; };
-    return '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="icsTitle"><div class="sheet-head"><h2 id="icsTitle">Import ' + esc(p.cal || p.file) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+    return '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="icsTitle"><div class="sheet-head"><h2 id="icsTitle">' + (p.paste ? (have.has(p.items[0].uid) ? 'Update this meeting?' : 'Add this meeting?') : 'Import ' + esc(p.cal || p.file)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
       (p.items.length ? '<p>' + p.items.length + ' event' + (p.items.length === 1 ? '' : 's') + ' in the file. Untick any you don’t want. They come in as events, with their notes and reminders.' + (p.items.some(x => have.has(x.uid)) ? ' Ones marked <em>update</em> are already in Tally and will be updated.' : '') + '</p>' +
         '<div class="icsall"><button type="button" class="linkbtn" data-icsall="1">Tick all</button> · <button type="button" class="linkbtn" data-icsall="0">Untick all</button></div><div class="icslist">' + p.items.map(row).join('') + '</div>' : '<p>No events found in this file.</p>') +
       (gone.length ? '<label class="chk icsgone"><input type="checkbox" id="icsGone"' + (p.dropGone !== false ? ' checked' : '') + '> Also remove ' + gone.length + ' event' + (gone.length === 1 ? '' : 's') + ' from an earlier import of “' + esc(p.cal) + '” that ' + (gone.length === 1 ? 'is' : 'are') + ' no longer in this file</label>' : '') +
       '<p class="hint">Events Tally sends to Outlook include these too, so there’s no need to import the same file into Outlook as well.</p>' +
       '<div class="row" style="gap:8px;margin-top:10px"><button type="button" class="chipbtn solid" data-icsgo="1"' + (n || gone.length ? '' : ' disabled') + '>Import ' + n + ' event' + (n === 1 ? '' : 's') + '</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
+  }
+  /* ---------- paste a meeting invite (Outlook, Teams) into the add box ----------
+     Copy the whole invite (Ctrl+A, Ctrl+C in the email) and paste it into the add box: Tally finds the date and time
+     ("Thu 12/17/2026 8:00 AM - 8:30 AM" or "Thursday, December 17, 2026 8:00 AM-8:30 AM"), the subject, the Teams link,
+     meeting ID and passcode, and the message, and offers it as an event. Pasting a later invite for the same Teams meeting
+     (moved to another time) updates the event instead of adding a second one. */
+  const MON_RE = 'jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec';
+  function inviteFrom(text) {
+    text = String(text || '').replace(/\r\n?/g, '\n').replace(/\u00a0/g, ' ');
+    const hm = (h, mi, ap) => { h = +h; if (ap) { ap = ap.toUpperCase(); if (ap === 'PM' && h < 12) h += 12; if (ap === 'AM' && h === 12) h = 0; } return String(h).padStart(2, '0') + ':' + mi; };
+    const T = '(\\d{1,2}):(\\d{2})\\s*([AaPp][Mm])?', DASH = '\\s*[-\u2013\u2014]\\s*';
+    let m = text.match(new RegExp('(\\d{1,2})/(\\d{1,2})/(\\d{4}),?\\s+' + T + DASH + '(?:\\d{1,2}/\\d{1,2}/\\d{4},?\\s+)?' + T)), due, a, b;
+    if (m) { due = m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0'); a = hm(m[4], m[5], m[6] || m[9]); b = hm(m[7], m[8], m[9]); }
+    else {
+      m = text.match(new RegExp('\\b(' + MON_RE + ')[a-z]*\\.?\\s+(\\d{1,2}),?\\s+(\\d{4}),?\\s+' + T + DASH + T, 'i'));
+      if (!m) return null;
+      due = m[3] + '-' + String(MON_RE.split('|').indexOf(m[1].toLowerCase().slice(0, 3)) + 1).padStart(2, '0') + '-' + m[2].padStart(2, '0'); a = hm(m[4], m[5], m[6] || m[9]); b = hm(m[7], m[8], m[9]);
+    }
+    if (!D.fromISO(due) || isNaN(D.fromISO(due))) return null;
+    const lines = text.split('\n').map(x => x.trim());
+    const junk = /^(summarize this email|accept|tentative|decline|propose new time|rsvp|reply|reply all|forward|join|join now|microsoft teams( meeting)?|need help\?.*|for organizers:.*|meeting options|system reference|_{3,}|-{3,}|={3,}|to:.*|cc:.*|from:.*|sent:.*|required:.*|optional:.*|when:.*|where:.*|.*updated the meeting time|.*\d{1,2}:\d{2}\s*[ap]m\s*[-\u2013].*)$/i;
+    const subj = (text.match(/^\s*subject:\s*(.+)$/im) || [])[1];
+    const title = (subj || lines.find(x => x && !junk.test(x)) || 'Meeting').trim().slice(0, 140);
+    const join = (text.match(/https:\/\/teams\.microsoft\.com\/\S+/i) || [])[0], id = (text.match(/meeting id:\s*([\d ]{6,})/i) || [])[1], pass = (text.match(/passcode:\s*(\S+)/i) || [])[1];
+    const place = (text.match(/^\s*where:\s*(.+)$/im) || [])[1];
+    // the message: lines after the date, without the headers, Teams boilerplate and the person who sent it (the line right after the date)
+    const at = lines.findIndex(x => x.includes(m[0].split('\n')[0].trim().slice(0, 12))), body = [];
+    lines.slice(at + 1).forEach((x, i) => { if (!x || junk.test(x) || x === title || /^(meeting id|passcode|dial in|phone conference id)/i.test(x) || /teams\.microsoft\.com/i.test(x) || (i === 0 && x.split(' ').length <= 4)) return; body.push(x); });
+    const mins = Math.round((new Date('2000-01-01T' + b) - new Date('2000-01-01T' + a)) / 60000);
+    const notes = [
+      ['Until ' + D.fmtTime(b) + (mins > 0 ? ', ' + (mins >= 60 ? Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '') : mins + ' min') : ''), place ? 'Place: ' + place.trim() : ''].filter(Boolean).join('\n'),
+      body.join('\n'),
+      [join ? 'Join: ' + join : '', id ? 'Meeting ID: ' + id.trim() : '', pass ? 'Passcode: ' + pass : ''].filter(Boolean).join('\n')
+    ].filter(Boolean).join('\n\n');
+    const uid = id ? 'teams:' + id.replace(/\D/g, '') : join ? 'teams:' + join.split('?')[0] : 'paste:' + title.toLowerCase() + '|' + due;
+    return { uid, title, due, time: a, notes, recur: null, alarm: null, on: true, k: 0 };
+  }
+  function pasteInvite(text) {
+    const it = inviteFrom(text); if (!it) return false;
+    icsPending = { file: 'meeting', cal: '', paste: true, items: [it] };
+    const el = $('#sheet'); el.innerHTML = icsSheetHtml(); el.hidden = false;
+    return true;
   }
   function openIcsPicker() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.ics,text/calendar'; inp.hidden = true; document.body.appendChild(inp);
@@ -10923,6 +10981,8 @@
   }
   function doIcsImport() {
     const p = icsPending; if (!p) return; snapshot();
+    const pt = $('#icsPT'); if (p.paste && pt && pt.value.trim()) p.items[0].title = pt.value.trim();
+    let last = null;
     const byUid = new Map(S.tasks.filter(t => t.icsUid).map(t => [t.icsUid, t]));
     let added = 0, updated = 0, removed = 0;
     for (const it of p.items.filter(x => x.on)) {
@@ -10930,11 +10990,15 @@
       if (t) updated++; else { t = newTask({ type: 'event', listId: 'inbox', icsUid: it.uid }); added++; }
       Object.assign(t, { title: it.title, due: it.due, time: it.time, notes: it.notes, recur: it.recur, icsFrom: p.cal });
       if (it.end) t.end = it.end; else delete t.end;
+      last = t;
       t.reminder = it.alarm != null && it.time ? D.toLocalDT(new Date(D.parseLocalDT(it.due + 'T' + it.time).getTime() - it.alarm * 60000)) : null; t.remindedFor = null;
     }
     const chk = $('#icsGone');
     if (chk && chk.checked) S.tasks.filter(t => t.icsFrom === p.cal && !p.items.some(x => x.uid === t.icsUid)).forEach(t => { trashTask(t); removed++; });
-    icsPending = null; closeSheet(); save(); render();
+    icsPending = null; closeSheet();
+    if (p.paste && last) { delete last.off; ui.selected = last.id; } // a pasted meeting opens, so you can check it (and a re-sent invite un-cancels it)
+    save(); render();
+    if (p.paste && last) { toast((updated ? 'Moved to ' : 'Added for ') + D.dueLabel(last.due) + ' ' + D.fmtTime(last.time), true); return; }
     toast([added && added + ' added', updated && updated + ' updated', removed && removed + ' removed'].filter(Boolean).join(', ') + (added + updated + removed ? '' : 'Nothing imported'), true);
   }
   function bindIcs() {
