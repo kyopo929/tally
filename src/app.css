@@ -2300,3 +2300,17 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .icswhen { display: flex; align-items: center; gap: 8px; font-weight: 600; margin: 4px 0 8px; }
 .icswhen svg { width: 16px; height: 16px; color: var(--accent); }
 .icsnotes { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; color: var(--muted); background: var(--hover); border-radius: 8px; padding: 10px 12px; max-height: 220px; overflow: auto; }
+
+/* Right-hand column on wide screens: My Day and All tasks (railHtml in app.js); the Journal's side column uses the same pieces */
+.mlayout { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 24px; align-items: start; }
+.mside { display: grid; gap: 10px; min-width: 0; }
+.rail-ahead { display: grid; gap: 3px; }
+.rail-day { font-size: 12px; font-weight: 600; color: var(--muted); margin: 6px 2px 1px; }
+.rail-day:first-child { margin-top: 0; }
+.rail-row { display: flex; gap: 8px; align-items: baseline; text-align: left; padding: 6px 10px; border-radius: 9px; background: var(--surface); border: 1px solid var(--line); font-size: 12.5px; min-width: 0; }
+.rail-row:hover { border-color: var(--accent); }
+.rail-row b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.rail-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-row.ev { border-left: 3px solid var(--ev, #3b82f6); }
+.rail-news { border-top: 0; padding: 4px 0 0; overflow: visible; min-height: 0; flex: none; }
+.rail-news .news-head { background: var(--bg); position: static; }
