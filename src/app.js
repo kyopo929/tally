@@ -190,7 +190,11 @@
     cyber: { name: 'Cyberpunk', note: 'Neon yellow, glitches, scanlines', skin: 'cyber',
       fonts: 'family=Orbitron:wght@700;800&family=Share+Tech+Mono&family=Figtree:wght@400;500;600;700',
       light: { bg: '#efefe6', surface: '#ffffff', side: '#fcee0a', ink: '#0b0b12', muted: '#55556a', line: '#d4d4c8', accent: '#d10063', 'accent-soft': '#fbd3e5', hover: '#f4f4ea', pop1: '#fcee0a', pop2: '#d10063', pop3: '#008b9a', pop4: '#6b2bd9', 'on-pop': '#0b0b12' },
-      dark: { bg: '#07070c', surface: '#101018', side: '#0b0b12', ink: '#e6f7ff', muted: '#7f8aa6', line: '#24243a', accent: '#fcee0a', 'accent-soft': '#2b2a08', hover: '#161624', pop1: '#fcee0a', pop2: '#ff2a6d', pop3: '#05d9e8', pop4: '#9d4edd', 'on-pop': '#07070c', 'on-accent': '#07070c' } }
+      dark: { bg: '#07070c', surface: '#101018', side: '#0b0b12', ink: '#e6f7ff', muted: '#7f8aa6', line: '#24243a', accent: '#fcee0a', 'accent-soft': '#2b2a08', hover: '#161624', pop1: '#fcee0a', pop2: '#ff2a6d', pop3: '#05d9e8', pop4: '#9d4edd', 'on-pop': '#07070c', 'on-accent': '#07070c' } },
+    colony: { name: 'Colony', note: 'Space-colony sim: slate panels, title bars', skin: 'colony',
+      fonts: 'family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700',
+      light: { bg: '#dcdfe8', surface: '#f3f4f8', side: '#353a52', ink: '#23263a', muted: '#5f6480', line: '#c5c9d8', accent: '#b93d63', 'accent-soft': '#f3d6df', hover: '#e7e9f0', pop1: '#e7b43a', pop2: '#b93d63', pop3: '#4fb262', pop4: '#4b9fd6', 'on-pop': '#23263a' },
+      dark: { bg: '#262938', surface: '#363a52', side: '#1f2230', ink: '#f2f1f7', muted: '#a8abc4', line: '#4a4f6c', accent: '#e7b43a', 'accent-soft': '#4a4230', hover: '#3f4460', pop1: '#e7b43a', pop2: '#c2456b', pop3: '#5bbf6a', pop4: '#56a9e0', 'on-pop': '#1f2230', 'on-accent': '#1f2230' } }
   };
   Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
   const skinFontsLoaded = {};
