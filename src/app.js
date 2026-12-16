@@ -10945,7 +10945,7 @@
     }
     if (!D.fromISO(due) || isNaN(D.fromISO(due))) return null;
     const lines = text.split('\n').map(x => x.trim());
-    const junk = /^(summarize this email|accept|tentative|decline|propose new time|rsvp|reply|reply all|forward|join|join now|microsoft teams( meeting)?|need help\?.*|for organizers:.*|meeting options|system reference|_{3,}|-{3,}|={3,}|to:.*|cc:.*|from:.*|sent:.*|required:.*|optional:.*|when:.*|where:.*|.*updated the meeting time|follow|unfollow|copilot|(\d{1,2}\s*[ap]m\s*){4,}|.*\d{1,2}:\d{2}\s*[ap]m\s*[-\u2013].*)$/i;
+    const junk = /^(summarize this email|accept|tentative|decline|propose new time|rsvp|reply|reply all|forward|join|join now|microsoft teams( meeting)?|need help\?.*|for organizers:.*|meeting options|system reference|_{3,}|-{3,}|={3,}|to:.*|cc:.*|from:.*|sent:.*|required:.*|optional:.*|when:.*|where:.*|.*updated the meeting time|follow|unfollow|copilot|chat|no location added|.*invited you.*|(didn.t respond|accepted|tentative|declined|no response)( \d+)?|required|optional|organizer|attendees|(\d{1,2}\s*[ap]m\s*){4,}|.*\d{1,2}:\d{2}\s*[ap]m\s*[-\u2013].*)$/i;
     const subj = (text.match(/^\s*subject:\s*(.+)$/im) || [])[1];
     const title = (subj || lines.find(x => x && !junk.test(x)) || 'Meeting').trim().slice(0, 140);
     const join = (text.match(/https:\/\/teams\.microsoft\.com\/\S+/i) || [])[0], id = (text.match(/meeting id:\s*([\d ]{6,})/i) || [])[1], pass = (text.match(/passcode:\s*(\S+)/i) || [])[1];
@@ -10953,10 +10953,21 @@
     // the message: lines after the date, without the headers, Teams boilerplate and the person who sent it (the line right after the date)
     const at = lines.findIndex(x => x.includes(m[0].split('\n')[0].trim().slice(0, 12))), body = [];
     const sender = lines.findIndex(x => /^to:/i.test(x)) - 1; // the line just above "To:" is who sent it
-    lines.slice(at + 1).forEach((x, i) => { if (!x || junk.test(x) || at + 1 + i === sender || !/[\p{L}\p{N}]/u.test(x) || x === title || /^(meeting id|passcode|dial in|phone conference id)/i.test(x) || /teams\.microsoft\.com/i.test(x) || (i === 0 && x.split(' ').length <= 4)) return; body.push(x); });
+    // Who's in it: the organizer ("X invited you", or the sender) and the attendees ("To: a; b; c", or one per line ending in ";")
+    const nameLike = x => /^[\p{L}'.\-]+( [\p{L}'.\-]+){0,3}$/u.test(x);
+    const org = ((text.match(/^\s*(.+?) (?:invited you|updated the meeting time|has invited you)/im) || [])[1] || (sender >= 0 && nameLike(lines[sender]) ? lines[sender] : '')).trim();
+    const people = [], peopleAt = new Set();
+    lines.forEach((x, i) => {
+      const to = x.match(/^to:\s*(.+)$/i);
+      if (to) { to[1].split(/;\s*/).map(n => n.trim()).filter(nameLike).forEach(n => people.push(n)); return; }
+      if (/;$/.test(x) && nameLike(x.slice(0, -1).trim())) { people.push(x.slice(0, -1).trim()); peopleAt.add(i); if (lines[i + 1] && !/;$/.test(lines[i + 1]) && nameLike(lines[i + 1])) { people.push(lines[i + 1]); peopleAt.add(i + 1); } }
+    });
+    const others = [...new Set(people)].filter(n => n !== org && !isMe(n));
+    const withLine = org || others.length ? 'With ' + [org && !isMe(org) ? org + ' (organizer)' : '', ...others].filter(Boolean).join(', ') : '';
+    lines.slice(at + 1).forEach((x, i) => { if (!x || junk.test(x) || at + 1 + i === sender || peopleAt.has(at + 1 + i) || x === org || body.includes(x) || !/[\p{L}\p{N}]/u.test(x) || x === title || /^(meeting id|passcode|dial in|phone conference id)/i.test(x) || /teams\.microsoft\.com/i.test(x) || (i === 0 && x.split(' ').length <= 4)) return; body.push(x); });
     const mins = Math.round((new Date('2000-01-01T' + b) - new Date('2000-01-01T' + a)) / 60000);
     const notes = [
-      ['Until ' + D.fmtTime(b) + (mins > 0 ? ', ' + (mins >= 60 ? Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '') : mins + ' min') : ''), place ? 'Place: ' + place.trim() : ''].filter(Boolean).join('\n'),
+      ['Until ' + D.fmtTime(b) + (mins > 0 ? ', ' + (mins >= 60 ? Math.floor(mins / 60) + ' h' + (mins % 60 ? ' ' + (mins % 60) + ' min' : '') : mins + ' min') : ''), place ? 'Place: ' + place.trim() : '', withLine].filter(Boolean).join('\n'),
       body.join('\n'),
       [join ? 'Join: ' + join : '', id ? 'Meeting ID: ' + id.trim() : '', pass ? 'Passcode: ' + pass : ''].filter(Boolean).join('\n')
     ].filter(Boolean).join('\n\n');
