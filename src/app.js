@@ -1460,7 +1460,8 @@
       if (addingList) h += '<input class="nav-input" id="navEdit" placeholder="List name" aria-label="New list name">';
     }
     h += '</nav>'; // New list, Completed and Recently deleted are at the top of All tasks
-    if (newsShown()) h = h.replace('<nav class="nav">', '<nav class="nav has-news">') + '<section class="news" id="newsBox" aria-label="Sidebar boxes">' + newsHtml() + '</section>';
+    sideRight = railFits() && newsShown();
+    if (newsShown() && !sideRight) h = h.replace('<nav class="nav">', '<nav class="nav has-news">') + '<section class="news" id="newsBox" aria-label="Sidebar boxes">' + newsHtml() + '</section>';
     h += '<div class="side-foot"><div id="syncLine" class="syncline">' + syncLineHtml() + '</div><div class="row"><button type="button" class="chipbtn" id="settingsBtn" data-menu="settings:">Settings</button><button type="button" class="chipbtn" id="copyBackup" title="Save a backup file now">Back up</button></div></div>';
     $('#sideBody').innerHTML = h;
     updateBadge();
@@ -1548,6 +1549,53 @@
   }
   function empty(title, body) { return '<div class="empty"><strong>' + esc(title) + '</strong>' + esc(body) + '</div>'; }
 
+  /* ---------- right-hand column on wide screens (My Day, All tasks; Journal has its own) ----------
+     A small month calendar, what's coming up in the next 7 days, and the sidebar boxes (weather, clocks, stocks,
+     prayer times, news), which move here from the left sidebar while the column shows. Only when the page is wide
+     enough (it hides when a task panel opens and the page gets narrow). */
+  const RAIL_VIEWS = ['myday', 'all', 'journal'];
+  let lastRail = false, sideRight = false;
+  function railFits() {
+    if (isPhone() || gSearch() || !RAIL_VIEWS.includes(ui.view)) return false;
+    if (ui.view === 'journal') return innerWidth >= 1280; // same width as the journal's own side column (app.css)
+    const c = $('#content'); return (c ? c.clientWidth : innerWidth - 264) >= 980;
+  }
+  function syncRail() { // the page got wider or narrower (window resized, a panel opened): move things if the column comes or goes
+    const r = railFits();
+    if (r !== lastRail) renderMain();
+    if ((r && newsShown()) !== sideRight) renderSide();
+  }
+  const railNews = () => '<section class="news rail-news" id="newsBox" aria-label="Sidebar boxes">' + newsHtml() + '</section>';
+  function railHtml() { return '<aside class="mside">' + railCal() + railAhead() + (newsShown() ? railNews() : '') + '</aside>'; }
+  function railCal() {
+    const T = todayISO(), base = ui.rMonth || D.fromISO(T), y = base.getFullYear(), m = base.getMonth();
+    const WS = S.settings.weekStart === 1 ? 1 : 0, first = new Date(y, m, 1), lead = (first.getDay() - WS + 7) % 7, n = new Date(y, m + 1, 0).getDate();
+    const a = D.toISO(first), b = D.toISO(new Date(y, m, n)), busy = new Set();
+    open().forEach(t => { if (t.due && t.due >= a && t.due <= b) busy.add(t.due); });
+    for (let dd = 1; dd <= n; dd++) { const iso = D.toISO(new Date(y, m, dd)), it = dayItems(iso); if (it.singles.some(e => !evOff(e, iso)) || it.spans.length) busy.add(iso); }
+    let h = '<div class="jcal"><div class="jcal-head"><button type="button" class="iconbtn" data-rmonth="-1" aria-label="Previous month">' + I.left + '</button><b>' + D.MON_SHORT[m] + ' ' + y + '</b><button type="button" class="iconbtn" data-rmonth="1" aria-label="Next month">' + I.right + '</button></div><div class="jcal-grid">';
+    for (let k = 0; k < 7; k++) h += '<span class="jcal-wd">' + 'SMTWTFS'[(k + WS) % 7] + '</span>';
+    for (let k = 0; k < lead; k++) h += '<span></span>';
+    for (let dd = 1; dd <= n; dd++) { const iso = D.toISO(new Date(y, m, dd)); h += '<button type="button" class="jcal-d' + (iso === T ? ' today' : '') + (busy.has(iso) ? ' has' : '') + '" data-rday="' + iso + '" title="Open ' + esc(D.dueLabel(iso)) + ' in the Calendar">' + dd + '</button>'; }
+    return h + '</div></div>';
+  }
+  function railAhead() {
+    const rows = [], o = open();
+    for (let k = 1; k <= 7 && rows.length < 10; k++) {
+      const iso = D.toISO(D.addDays(D.fromISO(todayISO()), k)), it = dayItems(iso), d = D.fromISO(iso);
+      const xs = it.spans.filter(sp => sp.s === iso).map(sp => ({ t: sp.t, time: '' })).concat(it.singles.filter(e => !evOff(e, iso)).map(e => ({ t: e, time: e.time || '' })), o.filter(t => t.due === iso).map(t => ({ t, time: t.time || '' })));
+      if (!xs.length) continue;
+      rows.push('<div class="rail-day">' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + '</div>');
+      xs.sort((p, q) => (p.time || '').localeCompare(q.time || '')).slice(0, 5).forEach(x => rows.push('<button type="button" class="rail-row' + (isEvent(x.t) ? ' ev' : '') + '" data-open="' + x.t.id + '"' + (isEvent(x.t) ? ' data-from="' + iso + '"' : '') + '>' + (x.time ? '<b>' + esc(D.fmtTime(x.time)) + '</b>' : '') + '<span>' + esc(trunc(unbr(x.t.title || ''), 70)) + '</span></button>'));
+    }
+    return '<div class="jside-head">Coming up</div>' + (rows.length ? '<div class="rail-ahead">' + rows.join('') + '</div>' : '<p class="hint">Nothing in the next 7 days.</p>');
+  }
+  // clicks in the column (month arrows, a day), and moving things when the page gets wider or narrower
+  $('#content').addEventListener('click', e => {
+    const rm = e.target.closest('[data-rmonth]'); if (rm) { e.stopPropagation(); const b = ui.rMonth || D.fromISO(todayISO()); ui.rMonth = new Date(b.getFullYear(), b.getMonth() + Number(rm.dataset.rmonth), 1); renderMain(); return; }
+    const rd = e.target.closest('[data-rday]'); if (rd) { e.stopPropagation(); const d = D.fromISO(rd.dataset.rday); setView('calendar'); ui.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); ui.selected = null; ui.dayPanel = rd.dataset.rday; renderMain(); renderDetail(); }
+  }, true);
+  try { let rq = false; new ResizeObserver(() => { if (rq) return; rq = true; requestAnimationFrame(() => { rq = false; syncRail(); }); }).observe($('#content')); } catch (e) { }
   function renderMain() {
     // don't redraw the journal under your fingers while you type in it
     if ((ui.view === 'journal' || ui.view === 'jlink') && !ui.search && document.activeElement && document.activeElement.matches && document.activeElement.matches('#content .ol-in')) return;
@@ -1726,6 +1774,8 @@
       const done = S.tasks.filter(t => t.done && t.listId === l.id).sort((a, b) => b.doneAt - a.doneAt);
       html += section('Completed', done, { key: l.id });
     }
+    lastRail = railFits();
+    if ((v === 'myday' || v === 'all') && !gSearch() && lastRail) html = '<div class="mlayout"><div class="mmain">' + html + '</div>' + railHtml() + '</div>';
     $('#viewTitle').textContent = title;
     $('#viewSub').textContent = sub;
     $('#viewActions').innerHTML = actions;
@@ -7590,7 +7640,7 @@
     const side = '<aside class="jside">' + jMiniCal(ed) +
       '<button type="button" class="chipbtn jplan" data-jopen="' + tmr + '">' + I.plus + 'Plan tomorrow</button>' +
       '<div class="jside-head">Coming up</div>' + (ahead.length ? '<div class="jahead">' + ahead.map(iso => { const d = D.fromISO(iso); return '<button type="button" class="jahead-row" data-jopen="' + iso + '"><b>' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + '</b><span>' + esc(firstLine(iso)) + '</span></button>'; }).join('') + '</div>' : '<p class="hint jside-none">Nothing planned yet. Pick a day above, or Plan tomorrow, and write in it the same way.</p>') +
-      '<p class="hint jside-none">Ctrl+O jumps to anything.</p></aside>';
+      '<p class="hint jside-none">Ctrl+O jumps to anything.</p>' + (railFits() && newsShown() ? railNews() : '') + '</aside>';
     const html = '<datalist id="meetNames">' + meetNames().map(x => '<option value="' + esc(x) + '">').join('') + '</datalist><div class="jlayout"><div class="jmain"><div class="jtop"><button type="button" class="chipbtn jtmr" data-jopen="' + tmr + '">' + I.plus + 'Tomorrow</button><label class="hint" for="jDate">Go to a day</label><input type="date" class="ctl" id="jDate" value="' + ed + '"></div>' +
       days.map(iso => jEntry(iso, iso === ed)).join('') + (more ? '<button type="button" class="chipbtn jmore" data-jmore="1">Show earlier days</button>' : '') + '</div>' + side + '</div>';
     return { title: 'Journal', sub: '', html, actions: '' };
