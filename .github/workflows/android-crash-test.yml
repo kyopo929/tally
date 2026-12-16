@@ -1,0 +1,29 @@
+# Temporary: installs the published tally.apk on an Android emulator, opens it, and prints the crash log.
+name: Android crash test
+on:
+  push:
+    branches: [android-crash-test]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: curl -sSL -o tally.apk https://github.com/${{ github.repository }}/releases/download/android/tally.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            adb install -r tally.apk
+            adb logcat -c
+            adb shell monkey -p app.tally.jino -c android.intent.category.LAUNCHER 1
+            sleep 25
+            adb logcat -d -b crash > crash.txt || true
+            adb logcat -d | grep -E "AndroidRuntime|FATAL|Capacitor|chromium|tally" | tail -150 > log.txt || true
+            echo "===== CRASH =====" ; cat crash.txt ; echo "===== LOG =====" ; cat log.txt
+            adb shell pidof app.tally.jino && echo "STILL RUNNING" || echo "NOT RUNNING"
