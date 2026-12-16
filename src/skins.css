@@ -507,3 +507,248 @@
   :root[data-skin="colony"]:not([data-calm]) .head::after { animation: tl-bubbles 6s linear infinite; }
 }
 @keyframes tl-bubbles { 0% { transform: translateY(14px); opacity: 0; } 15% { opacity: .55; } 85% { opacity: .55; } 100% { transform: translateY(-22px); opacity: 0; } }
+
+
+/* ===== Seven more bold themes. Each is an original look in the spirit of a classic game or comic:
+   colors, type, frames and motion only (no characters, ships, aliens or emblems). ===== */
+
+/* shared by the three arcade ones: 8-bit headlines and labels, square corners */
+:root[data-skin="starfighter"], :root[data-skin="invasion"], :root[data-skin="maze"] {
+  --font-display: "Press Start 2P", ui-monospace, monospace; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; --font-mono: "Press Start 2P", ui-monospace, monospace;
+}
+:root[data-skin="starfighter"] .head h1, :root[data-skin="invasion"] .head h1, :root[data-skin="maze"] .head h1 { font-weight: 400; font-size: 26px; line-height: 1.3; letter-spacing: 0; }
+:root[data-skin="starfighter"] .brand, :root[data-skin="invasion"] .brand, :root[data-skin="maze"] .brand { font-weight: 400; font-size: 15px; letter-spacing: 0; }
+:root[data-skin="starfighter"] .section-head, :root[data-skin="invasion"] .section-head, :root[data-skin="maze"] .section-head { font: 400 10px/1.6 var(--font-mono); letter-spacing: .02em; text-transform: uppercase; }
+:root[data-skin="starfighter"] .cal-bar h2, :root[data-skin="invasion"] .cal-bar h2, :root[data-skin="maze"] .cal-bar h2 { font: 400 15px var(--font-display); }
+:root[data-skin="starfighter"] .cal-dow, :root[data-skin="invasion"] .cal-dow, :root[data-skin="maze"] .cal-dow { font-size: 9px; }
+:root[data-skin="starfighter"] .nav-item, :root[data-skin="invasion"] .nav-item { border-radius: 0; }
+:root[data-skin="starfighter"] .jside-head, :root[data-skin="invasion"] .jside-head, :root[data-skin="maze"] .jside-head { font: 400 9px var(--font-mono); }
+
+/* ---------- Wasteland: a green phosphor terminal ---------- */
+:root[data-skin="wasteland"] {
+  --font-display: "VT323", ui-monospace, monospace; --font-body: "Share Tech Mono", ui-monospace, Consolas, monospace; --font-mono: "VT323", ui-monospace, monospace;
+  --rad: 2px; --bw: 1.5px; --edge: var(--ink); --hard: none;
+}
+:root[data-skin="wasteland"] body { font-size: 15px; }
+:root[data-skin="wasteland"][data-skin-mode="dark"] body { text-shadow: 0 0 6px color-mix(in srgb, var(--ink) 35%, transparent); }
+:root[data-skin="wasteland"][data-skin-mode="dark"] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 70;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.45)); }
+:root[data-skin="wasteland"] .head h1 { font-weight: 400; font-size: 52px; line-height: .9; letter-spacing: .02em; text-transform: uppercase; }
+:root[data-skin="wasteland"] .head h1::after { content: '\2588'; margin-left: 6px; font-size: .7em; }
+:root[data-skin="wasteland"] .brand { font: 400 30px var(--font-display); text-transform: uppercase; }
+:root[data-skin="wasteland"] .brand-mark { background: transparent !important; border: 1.5px solid var(--ink); border-radius: 2px; }
+:root[data-skin="wasteland"] .brand-mark path { stroke: var(--ink); }
+:root[data-skin="wasteland"] .nav-item { border-radius: 0; font-family: var(--font-display); font-size: 21px; text-transform: uppercase; }
+:root[data-skin="wasteland"] .nav-item[aria-current="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); box-shadow: none; text-shadow: none; }
+:root[data-skin="wasteland"] .nav-item[aria-current="true"] svg, :root[data-skin="wasteland"] .nav-item[aria-current="true"] .count { color: var(--bg); }
+/* section labels as inverted tabs, boxes with corner brackets */
+:root[data-skin="wasteland"] .section-head { display: inline-flex; font: 400 20px var(--font-display); text-transform: uppercase; letter-spacing: .04em; background: var(--ink); color: var(--bg); padding: 0 10px; text-shadow: none; }
+:root[data-skin="wasteland"] .section-head .n { background: var(--bg); color: var(--ink); }
+:root[data-skin="wasteland"] .tasks, :root[data-skin="wasteland"] .qa, :root[data-skin="wasteland"] .cal, :root[data-skin="wasteland"] .jcal { border-radius: 0; background-color: var(--surface); }
+:root[data-skin="wasteland"] .chipbtn, :root[data-skin="wasteland"] .qamode, :root[data-skin="wasteland"] .qa .help, :root[data-skin="wasteland"] .search, :root[data-skin="wasteland"] .scope, :root[data-skin="wasteland"] .scope button, :root[data-skin="wasteland"] .toast, :root[data-skin="wasteland"] .swatch { border-radius: 0; }
+:root[data-skin="wasteland"] .chipbtn.solid, :root[data-skin="wasteland"] .chipbtn.on, :root[data-skin="wasteland"] .qa .help { background: var(--ink); color: var(--bg); text-shadow: none; }
+:root[data-skin="wasteland"] .chipbtn::before { content: '['; margin-right: 2px; } :root[data-skin="wasteland"] .chipbtn::after { content: ']'; margin-left: 2px; }
+:root[data-skin="wasteland"] .check { border-radius: 0; border-color: var(--ink); }
+:root[data-skin="wasteland"] .task.done .check { background: var(--ink); color: var(--bg); }
+:root[data-skin="wasteland"] .tmeta, :root[data-skin="wasteland"] .tmeta * { color: var(--muted); }
+:root[data-skin="wasteland"] .cal-dow { font: 400 18px var(--font-display); }
+:root[data-skin="wasteland"] .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--ink); background: var(--hover); }
+:root[data-skin="wasteland"] .cal-day.today .dnum { background: var(--ink); color: var(--bg); border-radius: 0; text-shadow: none; }
+:root[data-skin="wasteland"] .cal-bar h2 { font: 400 28px var(--font-display); text-transform: uppercase; }
+:root[data-skin="wasteland"] .jside-head { font: 400 18px var(--font-display); color: var(--ink); }
+:root[data-skin="wasteland"] .toast { background: var(--bg); color: var(--ink); border: 1.5px solid var(--ink); font-family: var(--font-body); }
+:root[data-skin="wasteland"] .toast button { color: var(--pop2); }
+
+/* ---------- Starfighter: arcade shooter in deep space ---------- */
+:root[data-skin="starfighter"] { --rad: 0px; --bw: 2px; --edge: var(--line); --hard: none; }
+:root[data-skin="starfighter"][data-skin-mode="light"] .side { --ink: #f2f2ff; --muted: #9a9ac8; --line: #2a2a5a; --hover: #1d1d4a; --surface: #1a1a44; color: var(--ink); }
+/* two layers of stars, the near one drifting down */
+:root[data-skin="starfighter"][data-skin-mode="dark"] body { background:
+    radial-gradient(1px 1px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 140px 90px, #ffd93b, transparent),
+    radial-gradient(1px 1px at 90px 160px, #3bb8ff, transparent), radial-gradient(1.5px 1.5px at 200px 220px, #fff, transparent),
+    radial-gradient(1px 1px at 260px 60px, #ff3b3b, transparent) 0 0 / 300px 260px, var(--bg); }
+:root[data-skin="starfighter"][data-skin-mode="dark"] .main::before { content: ''; position: fixed; inset: -260px 0 0 264px; pointer-events: none; z-index: 0;
+  background: radial-gradient(1.5px 1.5px at 50px 40px, rgba(255,255,255,.8), transparent), radial-gradient(1px 1px at 170px 150px, rgba(255,255,255,.7), transparent),
+    radial-gradient(1px 1px at 240px 210px, rgba(59,184,255,.8), transparent) 0 0 / 280px 260px; }
+:root[data-skin="starfighter"] .main > * { position: relative; z-index: 1; }
+:root[data-skin="starfighter"] .side, :root[data-skin="starfighter"] .tasks, :root[data-skin="starfighter"] .qa, :root[data-skin="starfighter"] .cal, :root[data-skin="starfighter"] .detail { background-color: color-mix(in srgb, var(--surface) 92%, transparent); }
+:root[data-skin="starfighter"] .head h1 { color: var(--pop2); text-shadow: 3px 3px 0 var(--pop3); }
+:root[data-skin="starfighter"][data-skin-mode="dark"] .head h1 { color: var(--pop1); text-shadow: 3px 3px 0 var(--pop2); }
+:root[data-skin="starfighter"] .brand { color: var(--pop1); }
+:root[data-skin="starfighter"] .brand-mark { background: var(--pop2) !important; border-radius: 0; }
+:root[data-skin="starfighter"] .brand-mark path { stroke: #fff; }
+:root[data-skin="starfighter"] .nav-item[aria-current="true"] { background: transparent; color: var(--pop1); border-color: var(--pop1); box-shadow: none; }
+:root[data-skin="starfighter"] .nav-item[aria-current="true"]::before { content: '\25B8'; position: absolute; left: -12px; color: var(--pop2); }
+:root[data-skin="starfighter"] .section-head { color: var(--pop3); }
+:root[data-skin="starfighter"] .section-head.overdue { color: var(--pop2); }
+:root[data-skin="starfighter"] .tasks, :root[data-skin="starfighter"] .qa { border-top: 2px solid var(--pop2); }
+:root[data-skin="starfighter"] .chipbtn, :root[data-skin="starfighter"] .qamode, :root[data-skin="starfighter"] .qa .help, :root[data-skin="starfighter"] .search, :root[data-skin="starfighter"] .toast, :root[data-skin="starfighter"] .swatch { border-radius: 0; }
+:root[data-skin="starfighter"] .chipbtn.solid, :root[data-skin="starfighter"] .chipbtn.on, :root[data-skin="starfighter"] .qa .help { background: var(--pop2); color: #fff; border-color: var(--pop2); }
+:root[data-skin="starfighter"] .check { border-radius: 0; border-color: var(--pop3); }
+:root[data-skin="starfighter"] .task.done .check { background: var(--pop1); border-color: var(--pop1); color: #000; }
+:root[data-skin="starfighter"] .cal-day.today .dnum { border-radius: 0; background: var(--pop2); color: #fff; }
+:root[data-skin="starfighter"] .cal-dow { color: var(--pop3); }
+:root[data-skin="starfighter"] .toast { font-family: var(--font-mono); font-size: 10px; background: #00000a; color: var(--pop1); border: 2px solid var(--pop2); }
+
+/* ---------- Invasion: black-and-white arcade, green ground line ---------- */
+:root[data-skin="invasion"] { --rad: 0px; --bw: 2px; --edge: var(--ink); --hard: none; }
+:root[data-skin="invasion"] .head h1 { color: var(--ink); padding-bottom: 8px; border-bottom: 4px solid var(--pop1); display: inline-block; }
+:root[data-skin="invasion"] .brand-mark { background: var(--pop1) !important; border-radius: 0; }
+:root[data-skin="invasion"] .brand-mark path { stroke: var(--bg); }
+/* a row of blocky "defense bunkers" under the header, made of plain squares */
+:root[data-skin="invasion"] .head { position: relative; }
+:root[data-skin="invasion"] .head::after { content: ''; position: absolute; right: 360px; top: 18px; width: 120px; height: 16px; pointer-events: none;
+  background: linear-gradient(var(--pop1) 0 0) 0 0 / 16px 16px no-repeat, linear-gradient(var(--pop1) 0 0) 34px 0 / 16px 16px no-repeat, linear-gradient(var(--pop1) 0 0) 68px 0 / 16px 16px no-repeat, linear-gradient(var(--pop1) 0 0) 102px 0 / 16px 16px no-repeat; opacity: .85; }
+:root[data-skin="invasion"] .nav-item[aria-current="true"] { background: var(--ink); color: var(--bg); border-color: var(--ink); box-shadow: none; }
+:root[data-skin="invasion"] .nav-item[aria-current="true"] svg, :root[data-skin="invasion"] .nav-item[aria-current="true"] .count { color: var(--bg); }
+:root[data-skin="invasion"] .tasks, :root[data-skin="invasion"] .qa, :root[data-skin="invasion"] .cal { border-bottom: 4px solid var(--pop1); }
+:root[data-skin="invasion"] .section-head { color: var(--ink); }
+:root[data-skin="invasion"] .section-head.overdue { color: var(--pop2); }
+:root[data-skin="invasion"] .chipbtn, :root[data-skin="invasion"] .qamode, :root[data-skin="invasion"] .qa .help, :root[data-skin="invasion"] .search, :root[data-skin="invasion"] .scope, :root[data-skin="invasion"] .scope button, :root[data-skin="invasion"] .toast, :root[data-skin="invasion"] .swatch { border-radius: 0; }
+:root[data-skin="invasion"] .chipbtn.solid, :root[data-skin="invasion"] .chipbtn.on, :root[data-skin="invasion"] .qa .help { background: var(--pop1); color: var(--on-accent, #000); border-color: var(--pop1); }
+:root[data-skin="invasion"][data-skin-mode="light"] .chipbtn.solid, :root[data-skin="invasion"][data-skin-mode="light"] .qa .help { color: #fff; }
+:root[data-skin="invasion"] .check { border-radius: 0; border-color: var(--ink); }
+:root[data-skin="invasion"] .task.done .check { background: var(--pop1); border-color: var(--pop1); color: #000; }
+:root[data-skin="invasion"] .cal-day.today .dnum { border-radius: 0; background: var(--pop1); color: #000; }
+:root[data-skin="invasion"] .cal-day.today { box-shadow: inset 0 0 0 2px var(--pop1); }
+:root[data-skin="invasion"] .toast { font-family: var(--font-mono); font-size: 10px; background: #000; color: #f2f2f2; border: 2px solid var(--pop1); }
+
+/* ---------- Maze: double blue walls, yellow, a row of pellets ---------- */
+:root[data-skin="maze"] { --rad: 14px; --bw: 3px; --edge: var(--line); --hard: none; }
+:root[data-skin="maze"] .tasks, :root[data-skin="maze"] .qa, :root[data-skin="maze"] .cal, :root[data-skin="maze"] .jcal, :root[data-skin="maze"] .menu, :root[data-skin="maze"] .sheet { border: 4px double var(--line); }
+:root[data-skin="maze"] .search { border: 3px double var(--line); border-radius: 999px; }
+:root[data-skin="maze"] .head h1 { color: var(--pop1); }
+:root[data-skin="maze"][data-skin-mode="light"] .head h1 { color: var(--line); text-shadow: 2px 2px 0 var(--pop1); }
+:root[data-skin="maze"] .head h1::after { content: ''; display: inline-block; width: 12px; height: 12px; margin-left: 12px; border-radius: 50%; background: var(--pop2); vertical-align: middle; }
+:root[data-skin="maze"] .brand-mark { background: var(--pop1) !important; border-radius: 50%; }
+:root[data-skin="maze"] .brand-mark path { stroke: #000; }
+:root[data-skin="maze"] .nav-item[aria-current="true"] { background: transparent; color: var(--pop1); border: 3px double var(--line); box-shadow: none; }
+:root[data-skin="maze"][data-skin-mode="light"] .nav-item[aria-current="true"] { color: var(--line); }
+/* pellets trailing each section label */
+:root[data-skin="maze"] .section-head { color: var(--pop1); }
+:root[data-skin="maze"][data-skin-mode="light"] .section-head { color: var(--line); }
+:root[data-skin="maze"] .section-head::after { content: ''; flex: 1; height: 6px; margin-left: 10px; min-width: 40px; max-width: 220px;
+  background: radial-gradient(circle, color-mix(in srgb, var(--pop1) 90%, #fff) 0 2px, transparent 2.5px) 0 50% / 16px 6px repeat-x; }
+:root[data-skin="maze"] .chipbtn, :root[data-skin="maze"] .qamode, :root[data-skin="maze"] .qa .help { border-radius: 999px; }
+:root[data-skin="maze"] .chipbtn.solid, :root[data-skin="maze"] .chipbtn.on, :root[data-skin="maze"] .qa .help { background: var(--pop1); color: #000; border-color: var(--pop1); }
+:root[data-skin="maze"] .task.done .check { background: var(--pop1); border-color: var(--pop1); color: #000; }
+:root[data-skin="maze"] .cal { gap: 2px; background: var(--line); }
+:root[data-skin="maze"] .cal-dow { color: var(--pop1); }
+:root[data-skin="maze"][data-skin-mode="light"] .cal-dow { color: #fff; background: var(--line); }
+:root[data-skin="maze"] .cal-day.today .dnum { background: var(--pop1); color: #000; }
+:root[data-skin="maze"] .toast { font-family: var(--font-mono); font-size: 10px; background: #000; color: var(--pop1); border: 4px double #2121de; border-radius: 14px; }
+
+/* ---------- Emerald: green energy glow ---------- */
+:root[data-skin="emerald"] {
+  --font-display: "Exo 2", "Segoe UI", system-ui, sans-serif; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --rad: 14px; --bw: 1.5px; --edge: color-mix(in srgb, var(--accent) 45%, var(--line));
+  --hard: 0 0 0 1px color-mix(in srgb, var(--accent) 30%, transparent), 0 0 22px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+:root[data-skin="emerald"][data-skin-mode="light"] { --hard: 0 2px 14px color-mix(in srgb, var(--accent) 18%, transparent); }
+:root[data-skin="emerald"] .head { position: relative; }
+:root[data-skin="emerald"] .head > * { position: relative; z-index: 1; }
+:root[data-skin="emerald"] .head::before { content: ''; position: absolute; left: -40px; top: -60px; width: 420px; height: 200px; pointer-events: none; z-index: 0;
+  background: radial-gradient(ellipse at center, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%); }
+:root[data-skin="emerald"] .head h1 { font-weight: 800; font-style: italic; font-size: 40px; letter-spacing: -.01em; color: var(--accent); text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 55%, transparent); }
+:root[data-skin="emerald"][data-skin-mode="light"] .head h1 { text-shadow: none; }
+:root[data-skin="emerald"] .brand { font-weight: 800; font-style: italic; }
+/* the logo becomes a glowing ring */
+:root[data-skin="emerald"] .brand-mark { background: transparent !important; border: 3px solid var(--accent); border-radius: 50%; box-shadow: 0 0 10px var(--accent), inset 0 0 6px var(--accent); }
+:root[data-skin="emerald"] .brand-mark path { stroke: var(--accent); }
+:root[data-skin="emerald"] .nav-item[aria-current="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--ink); border-color: var(--accent); box-shadow: 0 0 14px color-mix(in srgb, var(--accent) 40%, transparent); }
+:root[data-skin="emerald"] .nav-item[aria-current="true"] svg { color: var(--accent); }
+:root[data-skin="emerald"] .section-head { color: var(--accent); font-family: var(--font-display); font-style: italic; font-weight: 800; text-transform: uppercase; letter-spacing: .04em; }
+:root[data-skin="emerald"] .chipbtn.solid, :root[data-skin="emerald"] .chipbtn.on, :root[data-skin="emerald"] .qa .help { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 50%, transparent); }
+:root[data-skin="emerald"] .check { border-color: var(--accent); }
+:root[data-skin="emerald"] .task.done .check { background: var(--accent); color: var(--on-accent, #fff); box-shadow: 0 0 8px var(--accent); }
+:root[data-skin="emerald"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent, #fff); box-shadow: 0 0 12px var(--accent); }
+:root[data-skin="emerald"] .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--accent), inset 0 0 20px color-mix(in srgb, var(--accent) 20%, transparent); }
+
+/* ---------- Hero: primary blue, cape red, sun yellow ---------- */
+:root[data-skin="hero"] {
+  --font-display: "Anton", "Impact", system-ui, sans-serif; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --rad: 10px; --bw: 2px; --edge: var(--pop3); --hard: 4px 4px 0 var(--pop2);
+}
+:root[data-skin="hero"][data-skin-mode="dark"] { --edge: var(--line); }
+:root[data-skin="hero"][data-skin-mode="light"] .side { --ink: #ffffff; --muted: #b9c9f0; --line: #2a58bd; --hover: #1a4cb4; --surface: #1546b0; color: var(--ink); }
+:root[data-skin="hero"] .head h1 { font-weight: 400; font-size: 46px; line-height: 1; text-transform: uppercase; letter-spacing: .01em; font-style: italic; color: var(--pop3); text-shadow: 3px 3px 0 var(--pop1); }
+:root[data-skin="hero"][data-skin-mode="dark"] .head h1 { color: #fff; text-shadow: 3px 3px 0 var(--pop2); }
+:root[data-skin="hero"] .brand { font: 400 24px var(--font-display); text-transform: uppercase; letter-spacing: .02em; }
+:root[data-skin="hero"] .brand-mark { background: var(--pop1) !important; border-radius: 8px; transform: rotate(-6deg); }
+:root[data-skin="hero"] .brand-mark path { stroke: var(--pop2); }
+:root[data-skin="hero"] .nav-item[aria-current="true"] { background: var(--pop2); color: #fff; border-color: var(--pop2); box-shadow: 3px 3px 0 var(--pop1); }
+:root[data-skin="hero"] .nav-item[aria-current="true"] svg, :root[data-skin="hero"] .nav-item[aria-current="true"] .count { color: #fff; }
+/* a red cape stripe down the side of each panel */
+:root[data-skin="hero"] .tasks { border-left: 7px solid var(--pop2); }
+:root[data-skin="hero"] .section-head { font: 400 18px var(--font-display); text-transform: uppercase; letter-spacing: .04em; font-style: italic; color: var(--pop3); }
+:root[data-skin="hero"][data-skin-mode="dark"] .section-head { color: var(--pop1); }
+:root[data-skin="hero"] .chipbtn.solid, :root[data-skin="hero"] .chipbtn.on, :root[data-skin="hero"] .qa .help { background: var(--pop2); color: #fff; border-color: var(--pop2); }
+:root[data-skin="hero"] .search { background: var(--surface); }
+:root[data-skin="hero"] .task.done .check { background: var(--pop1); color: var(--pop3); }
+:root[data-skin="hero"] .cal-dow { font: 400 14px var(--font-display); letter-spacing: .06em; background: var(--pop3); color: #fff; }
+:root[data-skin="hero"] .cal-day.today .dnum { background: var(--pop1); color: var(--pop2); box-shadow: 0 0 0 2px var(--pop2); }
+:root[data-skin="hero"] .cal-bar h2 { font: 400 26px var(--font-display); text-transform: uppercase; font-style: italic; }
+:root[data-skin="hero"] .toast { font: 400 17px var(--font-display); letter-spacing: .04em; text-transform: uppercase; background: var(--pop3); color: #fff; border: 2px solid var(--pop1); }
+:root[data-skin="hero"] .toast button { color: var(--pop1); }
+
+/* ---------- Inferno: gothic dungeon, carved stone, gold trim, blood red ---------- */
+:root[data-skin="inferno"] {
+  --font-display: "Cinzel", Georgia, serif; --font-body: "Alegreya", Georgia, serif;
+  --rad: 2px; --bw: 1px; --edge: color-mix(in srgb, var(--pop1) 55%, var(--line));
+  --hard: 0 0 0 3px var(--surface), 0 0 0 4px color-mix(in srgb, var(--pop1) 35%, transparent), 0 6px 18px rgba(0,0,0,.45);
+  --stone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='s'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.55' numOctaves='3' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .4 0 0 0 0 .3 0 0 0 .12 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+}
+:root[data-skin="inferno"][data-skin-mode="light"] { --hard: 0 0 0 3px var(--surface), 0 0 0 4px color-mix(in srgb, var(--pop1) 45%, transparent), 0 4px 12px rgba(60,40,20,.2); }
+:root[data-skin="inferno"][data-skin-mode="light"] .side { --ink: #d9c9a3; --muted: #9a8a6c; --line: #3a2e21; --hover: #261e17; --surface: #241c15; color: var(--ink); }
+:root[data-skin="inferno"] body, :root[data-skin="inferno"] .side, :root[data-skin="inferno"] .tasks, :root[data-skin="inferno"] .qa, :root[data-skin="inferno"] .detail { background-image: var(--stone); }
+:root[data-skin="inferno"] body { font-size: 15.5px; }
+:root[data-skin="inferno"] .head h1 { font-weight: 700; font-size: 38px; letter-spacing: .04em; color: var(--pop1); text-shadow: 0 2px 0 #000, 0 0 16px color-mix(in srgb, var(--pop2) 45%, transparent); }
+:root[data-skin="inferno"][data-skin-mode="light"] .head h1 { color: var(--pop2); text-shadow: 0 1px 0 #fff; }
+:root[data-skin="inferno"] .brand { font-weight: 700; letter-spacing: .06em; color: var(--pop1); }
+:root[data-skin="inferno"] .brand-mark { background: var(--pop2) !important; border: 1px solid var(--pop1); border-radius: 2px; box-shadow: 0 0 10px color-mix(in srgb, var(--pop2) 70%, transparent); }
+:root[data-skin="inferno"] .brand-mark path { stroke: #f0d9a0; }
+:root[data-skin="inferno"] .nav-item { font-family: var(--font-display); font-weight: 600; font-size: 14px; letter-spacing: .03em; border-radius: 2px; }
+:root[data-skin="inferno"] .nav-item[aria-current="true"] { background: linear-gradient(90deg, color-mix(in srgb, var(--pop2) 45%, transparent), transparent); color: var(--pop1); border-color: transparent; box-shadow: inset 2px 0 0 var(--pop1); }
+:root[data-skin="inferno"] .nav-item[aria-current="true"] svg { color: var(--pop1); }
+/* gold section labels with a rule, like an item tooltip */
+:root[data-skin="inferno"] .section-head { font: 700 13px var(--font-display); letter-spacing: .1em; text-transform: uppercase; color: var(--pop1); }
+:root[data-skin="inferno"] .section-head::after { content: ''; flex: 1; height: 1px; margin-left: 10px; max-width: 260px; background: linear-gradient(90deg, var(--pop1), transparent); }
+:root[data-skin="inferno"] .section-head.overdue { color: var(--pop2); }
+:root[data-skin="inferno"] .chipbtn, :root[data-skin="inferno"] .qamode, :root[data-skin="inferno"] .qa .help, :root[data-skin="inferno"] .search { border-radius: 2px; border-color: var(--edge); font-family: var(--font-display); font-weight: 600; letter-spacing: .03em; }
+:root[data-skin="inferno"] .chipbtn.solid, :root[data-skin="inferno"] .chipbtn.on, :root[data-skin="inferno"] .qa .help { background: var(--pop2); color: #f0d9a0; border-color: var(--pop1); }
+:root[data-skin="inferno"] .check { border-color: var(--pop1); border-radius: 2px; transform: rotate(45deg) scale(.82); }
+:root[data-skin="inferno"] .task.done .check { background: var(--pop2); border-color: var(--pop1); }
+:root[data-skin="inferno"] .task.done .check svg { transform: rotate(-45deg); }
+:root[data-skin="inferno"] .cal-dow { font-family: var(--font-display); color: var(--pop1); }
+:root[data-skin="inferno"] .cal-day.today .dnum { background: var(--pop2); color: #f0d9a0; border-radius: 2px; box-shadow: 0 0 0 1px var(--pop1); }
+:root[data-skin="inferno"] .cal-day.today { box-shadow: inset 0 0 0 1px var(--pop1); }
+:root[data-skin="inferno"] .cal-bar h2 { font-family: var(--font-display); color: var(--pop1); }
+:root[data-skin="inferno"] .jside-head { font-family: var(--font-display); color: var(--pop1); }
+:root[data-skin="inferno"] .toast { font-family: var(--font-display); background: #0c0907; color: var(--pop1); border: 1px solid var(--pop1); border-radius: 2px; }
+
+/* phones: the arcade titles and Wasteland's big terminal type, a bit smaller */
+@media (max-width: 600px) {
+  :root[data-skin="starfighter"] .head h1, :root[data-skin="invasion"] .head h1, :root[data-skin="maze"] .head h1 { font-size: 18px !important; }
+  :root[data-skin="wasteland"] .head h1 { font-size: 38px !important; }
+  :root[data-skin="invasion"] .head::after { display: none; }
+}
+
+/* motion for the seven (same rules as the others: off with the setting or reduced motion) */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-skin="wasteland"]:not([data-calm]) .head h1::after { animation: tl-blink 1.1s steps(1) infinite; }
+  :root[data-skin="wasteland"][data-skin-mode="dark"]:not([data-calm]) body::after { animation: tl-crt 9s infinite; }
+  :root[data-skin="starfighter"][data-skin-mode="dark"]:not([data-calm]) .main::before { animation: tl-stars 14s linear infinite; }
+  :root[data-skin="invasion"]:not([data-calm]) .head::after { animation: tl-march 1.4s steps(1) infinite; }
+  :root[data-skin="maze"]:not([data-calm]) .head h1::after { animation: tl-blink .5s steps(1) infinite; }
+  :root[data-skin="emerald"]:not([data-calm]) .brand-mark, :root[data-skin="emerald"]:not([data-calm]) .head::before { animation: tl-breathe 3.5s ease-in-out infinite; }
+  :root[data-skin="hero"]:not([data-calm]) .head h1 { animation: tl-hover 4s ease-in-out infinite; }
+  :root[data-skin="inferno"]:not([data-calm]) .brand-mark { animation: tl-ember 2.6s ease-in-out infinite; }
+}
+@keyframes tl-crt { 0%, 96%, 100% { opacity: 1; } 97% { opacity: .85; } 98% { opacity: 1; } }
+@keyframes tl-stars { from { transform: translateY(0); } to { transform: translateY(260px); } }
+@keyframes tl-march { 50% { transform: translateX(10px); } }
+@keyframes tl-hover { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes tl-ember { 0%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--pop2) 60%, transparent); } 50% { box-shadow: 0 0 16px color-mix(in srgb, var(--pop2) 95%, transparent), 0 0 2px var(--pop1); } }
+:root[data-skin="starfighter"] kbd, :root[data-skin="invasion"] kbd, :root[data-skin="maze"] kbd { font-family: var(--font-body) !important; }
+:root[data-skin="hero"][data-skin-mode] .toast button { color: var(--pop1); }
+:root[data-skin="wasteland"][data-skin-mode] .toast button { color: var(--pop2); }
