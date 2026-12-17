@@ -1,5 +1,5 @@
 // GET /api/stocks?s=NVDA,SCHB → today's price and previous close for each symbol (Yahoo Finance).
-// GET /api/stocks?s=NVDA,SCHB&h=1y → daily closes for each symbol over 1mo, 3mo, 6mo, ytd, 1y or 5y (weekly for 5y): { hist: { SYM: [[unix seconds, close], …] } }
+// GET /api/stocks?s=NVDA,SCHB&h=1y → daily closes for each symbol over 5d (one week), 1mo, 3mo, 6mo, ytd, 1y or 5y (weekly for 5y): { hist: { SYM: [[unix seconds, close], …] } }
 // The symbols come from the app (saved on each computer), not from this code.
 'use strict';
 
@@ -10,7 +10,7 @@ async function quote(sym) {
   const meta = m && m.meta; if (!meta || typeof meta.regularMarketPrice !== 'number') throw new Error('no price');
   return { price: meta.regularMarketPrice, prev: meta.chartPreviousClose || meta.previousClose || null, name: meta.shortName || meta.longName || sym, at: meta.regularMarketTime ? new Date(meta.regularMarketTime * 1000).toISOString() : null, tp: meta.currentTradingPeriod || null };
 }
-const RANGES = { '1mo': '1d', '3mo': '1d', '6mo': '1d', ytd: '1d', '1y': '1d', '5y': '1wk' };
+const RANGES = { '5d': '1d', '1mo': '1d', '3mo': '1d', '6mo': '1d', ytd: '1d', '1y': '1d', '5y': '1wk' };
 async function history(sym, range) {
   const r = await fetch('https://query1.finance.yahoo.com/v8/finance/chart/' + encodeURIComponent(sym) + '?range=' + range + '&interval=' + RANGES[range], { headers: { 'User-Agent': 'Mozilla/5.0 (Tally)' } });
   if (!r.ok) throw new Error('source ' + r.status);

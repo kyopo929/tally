@@ -120,7 +120,7 @@
 
   /* xTicks(first, last, widthPx) → [{ d: 'YYYY-MM-DD', label }]: labels on real boundaries, never repeated.
      Over about 13 months: each Jan 1 ("2024"). Over 6 weeks: each 1st of the month ("Mar", January as "Jan 2026").
-     Shorter: each Monday ("Nov 10"). Thinned to fit (about 60px a label), keeping the evenly spaced ones (Jan stays). */
+     Shorter: each Monday ("Nov 10"). A week or less: each weekday ("Mon 15"). Thinned to fit (about 60px a label), keeping the evenly spaced ones (Jan stays). */
   function xTicks(first, last, width) {
     const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const P = s => { const [y, m, d] = s.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d)); };
@@ -129,8 +129,9 @@
     let out = [], unit;
     if (days > 400) { unit = 'y'; for (let y = a.getUTCFullYear() + 1; y <= b.getUTCFullYear(); y++) out.push({ d: y + '-01-01', label: String(y), k: y }); }
     else if (days > 42) { unit = 'm'; for (let t = new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth() + 1, 1)); t <= b; t = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 1))) out.push({ d: iso(t), label: t.getUTCMonth() ? MON[t.getUTCMonth()] : 'Jan ' + t.getUTCFullYear(), k: t.getUTCMonth() }); }
+    else if (days <= 10) { unit = 'd'; const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']; for (const t = new Date(a); t <= b; t.setUTCDate(t.getUTCDate() + 1)) if (t.getUTCDay() % 6) out.push({ d: iso(t), label: DOW[t.getUTCDay()] + ' ' + t.getUTCDate(), k: out.length }); }
     else { unit = 'w'; const t = new Date(a); t.setUTCDate(t.getUTCDate() + ((8 - t.getUTCDay()) % 7 || 7)); for (; t <= b; t.setUTCDate(t.getUTCDate() + 7)) out.push({ d: iso(t), label: MON[t.getUTCMonth()] + ' ' + t.getUTCDate(), k: out.length }); }
-    const steps = unit === 'y' ? [1, 2, 5, 10] : unit === 'm' ? [1, 2, 3, 6, 12] : [1, 2, 4, 8];
+    const steps = unit === 'y' ? [1, 2, 5, 10] : unit === 'm' ? [1, 2, 3, 6, 12] : unit === 'd' ? [1, 2, 3] : [1, 2, 4, 8];
     const step = steps.find(s => Math.ceil(out.length / s) <= fit) || steps[steps.length - 1];
     if (step > 1) out = out.filter(x => x.k % step === 0);
     return out.map(x => ({ d: x.d, label: x.label }));
