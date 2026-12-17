@@ -6710,6 +6710,13 @@
     return '<div class="expbanner" role="status"><div class="expbhead">' + I.bell + '<b>' + xs.length + ' expired</b><span>Renewed? Open it and add the new photo and date. Otherwise archive it.</span></div>' +
       xs.map(t => '<div class="expbrow"><button type="button" class="linkbtn" data-opennote="' + t.id + '">' + esc(docName(t)) + '</button><span class="hint">expired ' + esc(fmtLong(t.expires)) + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-exparch="' + t.id + '">' + I.archive + 'Archive</button></div>').join('') + '</div>';
   }
+  // Coming up (today to 60 days out): listed above the documents so each one is a click away
+  function soonBanner(ds) {
+    const t0 = todayISO(), xs = ds.filter(d => d.expires && d.expires >= t0 && expInfo(d.expires).cls).sort((a, b) => a.expires.localeCompare(b.expires));
+    if (!xs.length) return '';
+    return '<div class="expbanner soon" role="status"><div class="expbhead">' + I.bell + '<b>' + xs.length + ' expiring soon</b><span>Click one to open it. Renewed? Add the new photo and date.</span></div>' +
+      xs.map(t => '<div class="expbrow"><button type="button" class="linkbtn" data-opennote="' + t.id + '">' + esc(docName(t)) + '</button><span class="hint">' + esc(expInfo(t.expires).text.replace(/^E/, 'e')) + ' · ' + esc(fmtLong(t.expires)) + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-opennote="' + t.id + '">Open</button></div>').join('') + '</div>';
+  }
   function expiredNotice() {
     const n = expiredItems().length, key = 'tally.expnotice';
     if (!n || localStorage.getItem(key) === todayISO()) return;
@@ -6731,15 +6738,15 @@
   }
   function renderDocs() {
     const ds = S.tasks.filter(n => isDoc(n) && !n.archived);
-    let html = noteTabs() + expiredBanner() + '<div class="ncapture"><input id="dNew" placeholder="Add a document, e.g. Passport (Enter)" autocomplete="off" aria-label="Add a document"><button type="button" class="iconbtn" data-dnew="files" title="New document from photos or PDFs" aria-label="New document from photos or PDFs">' + I.image + '</button></div>' +
+    let html = noteTabs() + expiredBanner() + soonBanner(ds) + '<div class="ncapture"><input id="dNew" placeholder="Add a document, e.g. Passport (Enter)" autocomplete="off" aria-label="Add a document"><button type="button" class="iconbtn" data-dnew="files" title="New document from photos or PDFs" aria-label="New document from photos or PDFs">' + I.image + '</button></div>' +
       '<p class="hint ndrophint">Drop a scan or photo here to add a document. Click ' + I.share + ' on a card to send it by WhatsApp or email.</p>' + syncHint();
     if (ui.docSel) html += '<div class="selbar"><span>' + ui.docSel.size + ' selected</span><span class="spacer"></span><button type="button" class="chipbtn solid" data-dsharesel="1"' + (ui.docSel.size ? '' : ' disabled') + '>' + I.share + 'Share</button><button type="button" class="chipbtn" data-dselcancel="1">Cancel</button></div>';
     // one grid, A to Z: no groups by who it belongs to (the name still shows on the card)
     if (ds.length) html += '<div class="ngrid">' + ds.slice().sort((a, b) => noteTitle(a).localeCompare(noteTitle(b))).map(docCard).join('') + '</div>';
     if (!ds.length) html += empty('No important documents yet', 'Add your passport, Emirates ID, visa, driver’s license or trade license, with a photo or PDF of each. Then they’re one click away when someone asks for a copy.');
-    const soon = ds.filter(d => { const x = expInfo(d.expires); return x && x.cls; }).length;
+    const t0 = todayISO(), gone = ds.filter(d => d.expires && d.expires < t0).length, soon = ds.filter(d => d.expires && d.expires >= t0 && expInfo(d.expires).cls).length;
     const actions = (ds.length ? '<button type="button" class="chipbtn" data-dselect="1">' + I.share + 'Share several</button>' : '') + lockBtn();
-    return { title: 'Notes', sub: ds.length + ' important document' + (ds.length === 1 ? '' : 's') + (soon ? ' · ' + soon + ' expiring or expired' : ''), html, actions };
+    return { title: 'Notes', sub: ds.length + ' important document' + (ds.length === 1 ? '' : 's') + (soon ? ' · ' + soon + ' expiring soon' : '') + (gone ? ' · ' + gone + ' expired' : ''), html, actions };
   }
   function noteRowForSearch(raw) {
     const n = E(raw);
@@ -9310,7 +9317,7 @@
   /* ---- Charts: value over time, allocation, gain/loss by holding ----
      Value over time = today's shares × each day's closing price (+ today's cash), from /api/stocks?h=<range>.
      Tally also records the real value once a day while prices load (a.hist, synced), shown as dots: real history that builds up. */
-  const IV_RANGES = [['1mo', '1M'], ['3mo', '3M'], ['6mo', '6M'], ['ytd', 'YTD'], ['1y', '1Y'], ['5y', '5Y']];
+  const IV_RANGES = [['5d', '1W'], ['1mo', '1M'], ['3mo', '3M'], ['6mo', '6M'], ['ytd', 'YTD'], ['1y', '1Y'], ['5y', '5Y']];
   function ivRecord() { // today's value for each account whose prices are all live; at most one write an hour
     const T = todayISO(); let ch = false;
     ivAccts().forEach(a => {

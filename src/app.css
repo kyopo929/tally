@@ -832,6 +832,10 @@ body.filedrag.onnotes #content { outline: 2px dashed var(--accent); outline-offs
 .expbrow .spacer { flex: 1; }
 .expbrow .chipbtn { display: inline-flex; align-items: center; gap: 5px; }
 .expbrow .chipbtn svg { width: 13px; height: 13px; }
+.expbanner.soon { border-color: #f0d38a; background: #fdf6e3; color: #5c4510; }
+:root[data-theme="dark"] .expbanner.soon { background: #2f2814; border-color: #6b5a24; color: #f3e2b0; }
+.expbanner.soon .expbhead svg { color: #a87a00; }
+.expbanner.soon .expbrow { border-top-color: rgba(168,122,0,.18); }
 
 /* Counts in section headings: a small gray pill, so "Tuesday, Dec 1" and "2" don't run together */
 .section-head .n, .nlabel .n { display: inline-block; min-width: 18px; padding: 0 6px; margin-left: 6px; border-radius: 9px; background: color-mix(in srgb, var(--line) 75%, transparent); color: var(--muted); font-size: 11px; font-weight: 600; line-height: 17px; text-align: center; letter-spacing: 0; text-transform: none; }
