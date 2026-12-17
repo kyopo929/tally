@@ -969,8 +969,9 @@ button.ol-dot.folded { background: var(--accent); opacity: 1; box-shadow: 0 0 0 
 .nbul { width: 5px; height: 5px; border-radius: 50%; background: currentColor; opacity: .6; flex: none; margin: 8px 5px 0 5px; display: inline-block; }
 .ntools .nbul { margin: 0; }
 /* waiting on someone */
-.waitchip { display: inline-flex; align-items: center; gap: 4px; color: #8a5a00; }
-.waitchip svg { width: 12px; height: 12px; }
+/* plain inline text, not flex: in a flex box each text run and the name became its own column and wrapped separately */
+.waitchip, .tmeta .waitchip { display: inline; color: #8a5a00; min-width: 0; overflow-wrap: anywhere; }
+.waitchip svg { width: 12px; height: 12px; vertical-align: -2px; margin-right: 4px; }
 .waitchip b.jlink { font-weight: 600; background: none; padding: 0; color: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .waitchip.due { color: #b3261e; font-weight: 600; }
 :root[data-theme="dark"] .waitchip { color: #f2c46b; } :root[data-theme="dark"] .waitchip.due { color: #f19a92; }
