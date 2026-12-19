@@ -2334,3 +2334,9 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .fctip .fcsegwhen { color: var(--muted); font-size: 12px; }
 .fctip hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
 .fctip .fcsegline { font-weight: 700; color: var(--ink); }
+
+/* Snooze: number of days, or a day */
+.snzrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 2px 0 6px; font-size: 13px; color: var(--muted); }
+.menu .snzrow { padding: 2px 10px 6px; }
+.snzrow .snzn { width: 64px; text-align: center; }
+.snzrow input[type=date] { width: auto; flex: 1; min-width: 140px; }

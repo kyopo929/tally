@@ -965,15 +965,41 @@
     S.tasks.push(t); return t;
   }
 
+  /* Snooze (Dec 2026): put a task off for a number of days you choose, or to a day you pick.
+     A repeating task keeps its schedule: a Saturday task snoozed to Monday still comes back next Saturday.
+     recurBase remembers the date it was really due; the next date is worked out from that. */
+  function nextAfter(t) {
+    let d = D.nextOccurrence(t.recurBase || t.due, t.recur), n = 0;
+    while (t.recurBase && t.due && d <= t.due && n++ < 400) d = D.nextOccurrence(d, t.recur);
+    return d;
+  }
+  function snoozeTask(t, iso) {
+    if (!t || t.type || !/^\d{4}-\d{2}-\d{2}$/.test(iso || '')) return;
+    snapshot();
+    const wd = t.due;
+    if (t.recur && t.due && !t.recurBase) t.recurBase = t.due;
+    t.due = iso; if (t.recurBase === iso) delete t.recurBase;
+    rebaseReminder(t, wd, t.time);
+    if (t.start && t.start > iso) t.start = null;
+    if (t.myDay && t.myDay < iso) t.myDay = null;
+    t.remindedFor = null;
+    save(); render();
+    toast('Snoozed until ' + D.dueLabel(iso) + (t.recur ? '. The schedule stays the same' : ''), true);
+  }
+  // Enter in the days box snoozes
+  document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target && (e.target.id === 'mSnzN' || e.target.id === 'dSnzN')) { e.preventDefault(); const b = e.target.parentNode.querySelector('[data-tact="snooze"],[data-dact="snooze"]'); if (b) b.click(); } });
+  const snzDate = n => D.toISO(D.addDays(D.fromISO(todayISO()), Math.max(1, Math.min(365, Math.round(Number(n) || 0)))));
+  const snzBox = (pre, t) => '<div class="snzrow"><span>For</span><input type="number" class="ctl snzn" id="' + pre + 'SnzN" min="1" max="365" value="' + (ui.snzN || 1) + '" inputmode="numeric" aria-label="Days to snooze"><span>day(s)</span><button type="button" class="chipbtn solid" data-' + (pre === 'm' ? 'tact' : 'dact') + '="snooze">Snooze</button></div>' +
+    '<div class="snzrow"><span>or until</span><input type="date" class="ctl" id="' + pre + 'SnzD" min="' + D.toISO(D.addDays(D.fromISO(todayISO()), 1)) + '" aria-label="Snooze until"></div>';
   // Marks a task done, or moves a repeating task to its next date. Returns the next date for repeats.
   function finishTask(t) {
     if (t.type) return null;
     clearReminder(t);
     if (!t.recur) { t.done = true; t.doneAt = Date.now(); return null; }
     t.completions = (t.completions || []).concat([{ at: Date.now(), due: t.due }]).slice(-60);
-    const next = D.nextOccurrence(t.due, t.recur);
+    const next = nextAfter(t);
     const was = t.due;
-    t.due = next;
+    t.due = next; delete t.recurBase;
     if (t.reminder && was) rebaseReminder(t, was, t.time); else t.reminder = null;
     t.remindedFor = null;
     t.myDay = null; t.steps.forEach(x => x.done = false);
@@ -1548,7 +1574,7 @@
     if (t.notes) meta.push('<span>' + I.note + 'Note</span>');
     if (opts.showList && l && S.lists.length > 1) meta.push('<span><span class="dot" style="background:' + l.color + ';margin:0;width:8px;height:8px"></span>' + esc(l.name) + '</span>');
     const skipBtns = (nudgeDue(t) ? '<button type="button" class="skipbtn" data-act="followed" title="You chased them: Tally nudges you again ' + ((t.waiting.every || 3) === 1 ? 'tomorrow' : 'in ' + (t.waiting.every || 3) + ' days') + '">Followed up</button>' : '') +
-      (!t.done && t.recur && t.due && t.due < todayISO() ? '<button type="button" class="skipbtn" data-act="skip" title="Didn\u2019t do it? Skip to the next one (' + esc(D.dueLabel(D.nextOccurrence(t.due, t.recur))) + ')">Skip</button>' : ''); // on the phone they sit under the task, so the title keeps its width
+      (!t.done && t.recur && t.due && t.due < todayISO() ? '<button type="button" class="skipbtn" data-act="skip" title="Didn\u2019t do it? Skip to the next one (' + esc(D.dueLabel(nextAfter(t))) + ')">Skip</button>' : ''); // on the phone they sit under the task, so the title keeps its width
     return '<div class="task' + (t.done ? ' done' : '') + (ui.selected === t.id ? ' sel' : '') + (ui.multi.has(t.id) ? ' msel' : '') + (notStarted(t) && !t.done ? ' later' : '') + '" data-id="' + t.id + '" draggable="' + !t.done + '">' +
       '<button type="button" class="check" data-act="toggle" aria-label="' + (t.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(t.title)) + '">' + I.check + '</button>' +
       '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div>' + (meta.length ? '<div class="tmeta">' + meta.join('') + '</div>' : '') + (!t.done && t.steps.length && !t.fold ? '<div class="isteps">' + t.steps.map(st => '<div class="istep' + (st.done ? ' done' : '') + '"><button type="button" class="check small" data-stepdone="' + t.id + ':' + st.id + '" aria-label="' + (st.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(st.title)) + '">' + I.check + '</button><span>' + linkify(st.title) + '</span></div>').join('') + '</div>' : '') + (isPhone() && skipBtns ? '<div class="tbtns">' + skipBtns + '</div>' : '') + '</div>' +
@@ -2002,7 +2028,9 @@
       '<button type="button" class="toggle-row' + (t.myDay === T ? ' on' : '') + '" data-dact="myday">' + I.sun + (t.myDay === T ? 'Added to My Day' : 'Add to My Day') + '</button>' +
       '<div class="field"><span class="field-label">Due</span><div class="row2"><input type="date" class="ctl" id="dDue" value="' + (t.due || '') + '" aria-label="Due date"><input type="time" class="ctl" id="dTime" value="' + (t.time || '') + '" aria-label="Time"' + (t.due ? '' : ' disabled') + '></div>' +
       '<div class="presets">' + [['today', 'Today'], ['tomorrow', 'Tomorrow'], ['nextweek', 'Next week'], ['weekend', 'Weekend']].map(([k, n]) => '<button type="button" class="chipbtn' + (t.due && t.due === quickDate(k) ? ' on' : '') + '" data-qdate="' + k + '">' + n + '</button>').join('') + '</div>' +
-      (t.due ? '<span class="hint">' + esc(D.dueLabel(t.due)) + (t.time ? ' at ' + D.fmtTime(t.time) : '') + ' · <button type="button" class="example" data-dact="cleardue">Clear date</button></span>' : '') + '</div>' +
+      (t.due ? '<span class="hint">' + esc(D.dueLabel(t.due)) + (t.time ? ' at ' + D.fmtTime(t.time) : '') + ' · <button type="button" class="example" data-dact="cleardue">Clear date</button></span>' : '') +
+      (t.recurBase && t.recur ? '<span class="hint">Snoozed from ' + esc(D.dueLabel(t.recurBase)) + '. After this one it goes back to its schedule.</span>' : '') + '</div>' +
+      '<div class="field"><span class="field-label">Snooze</span>' + snzBox('d', t) + '</div>' +
       '<div class="field"><label for="dStart">Start date <span class="hint">(hidden from My Day until then)</span></label><input type="date" class="ctl" id="dStart" value="' + (t.start || '') + '">' +
       '<div class="presets">' + [['tomorrow', 'Tomorrow'], ['nextweek', 'Next week'], ['weekend', 'Weekend']].map(([k, n]) => '<button type="button" class="chipbtn' + (t.start && t.start === quickDate(k) ? ' on' : '') + '" data-sdate="' + k + '">' + n + '</button>').join('') + (t.start ? '<button type="button" class="chipbtn" data-sdate="clear">No start date</button>' : '') + '</div></div>' +
       waitingField(t) +
@@ -2412,7 +2440,8 @@
         '<button type="button" data-tact="today">' + I.sun + 'Due today</button><button type="button" data-tact="tomorrow">' + I.cal + 'Due tomorrow</button>' +
         '<button type="button" data-tact="nextweek">' + I.cal + 'Due next week</button><button type="button" data-tact="weekend">' + I.cal + 'Due this weekend</button>' +
         (t.due ? '<button type="button" data-tact="nodate">' + I.x + 'Remove due date</button>' : '') +
-        (t.recur && t.due ? '<button type="button" data-tact="skip">' + I.right + 'Skip this one (next: ' + esc(D.dueLabel(D.nextOccurrence(t.due, t.recur))) + ')</button>' : '') +
+        '<div class="mlabel">Snooze</div>' + snzBox('m', t) +
+        (t.recur && t.due ? '<button type="button" data-tact="skip">' + I.right + 'Skip this one (next: ' + esc(D.dueLabel(nextAfter(t))) + ')</button>' : '') +
         '<div class="msep"></div><button type="button" data-tact="myday">' + I.sun + (md ? 'Remove from My Day' : 'Add to My Day') + '</button>' + (isMyDay(t) ? '<button type="button" data-tact="mdhide">' + I.eyeoff + 'Hide from My Day for today</button>' : hidToday(t) ? '<button type="button" data-tact="mdshow">' + I.sun + 'Bring back to My Day</button>' : '') +
         '<div class="mlabel">Move to list</div><select class="ctl" id="mTaskList" aria-label="Move to list">' + listOptions(t.listId) + '</select>' +
         (((listById(t.listId) || {}).sections || []).length ? '<div class="mlabel">Heading</div><select class="ctl" id="mTaskSection" aria-label="Move to heading"><option value="">No heading</option>' + listById(t.listId).sections.map(x => '<option value="' + x.id + '"' + (t.sectionId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '') +
@@ -2768,8 +2797,9 @@
       const ta = e.target.closest('[data-tact]');
       if (ta && type === 'task') {
         const t = taskById(id); const k = ta.dataset.tact; snapshot();
-        if (['today', 'tomorrow', 'nextweek', 'weekend'].includes(k)) { const wd = t.due; t.due = quickDate(k); rebaseReminder(t, wd, t.time); toast('Due ' + D.dueLabel(t.due), true); }
-        if (k === 'nodate') { t.due = null; t.time = null; t.recur = null; toast('Due date removed', true); }
+        if (k === 'snooze') { const n = $('#mSnzN').value; ui.snzN = Number(n) || 1; ui.menu = null; renderMenu(); snoozeTask(t, snzDate(n)); return; }
+        if (['today', 'tomorrow', 'nextweek', 'weekend'].includes(k)) { const wd = t.due; delete t.recurBase; t.due = quickDate(k); rebaseReminder(t, wd, t.time); toast('Due ' + D.dueLabel(t.due), true); }
+        if (k === 'nodate') { delete t.recurBase; t.due = null; t.time = null; t.recur = null; toast('Due date removed', true); }
         if (k === 'myday') t.myDay = t.myDay === todayISO() ? null : todayISO();
         if (k === 'mdhide') { setHidden(t, true); toast('Hidden from My Day until tomorrow, reminders too', true); }
         if (k === 'mdshow') { setHidden(t, false); toast('Back in My Day', true); }
@@ -2798,6 +2828,7 @@
       const [, id] = ui.menu.key.split(':');
       if (e.target.id === 'mGroup') { listById(id).groupId = e.target.value || null; save(); render(); }
       if (e.target.id === 'jDate' && e.target.value) { const d = D.fromISO(e.target.value); ui.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); ui.dayPanel = e.target.value; ui.awayPanel = false; ui.selected = null; ui.menu = null; renderMenu(); renderMain(); renderDetail(); return; }
+      if (e.target.id === 'mSnzD' && e.target.value) { const t = taskById(id); ui.menu = null; renderMenu(); snoozeTask(t, e.target.value); return; }
       if (e.target.id === 'mTaskSection') { snapshot(); taskById(id).sectionId = e.target.value || null; ui.menu = null; save(); render(); return; }
       if (e.target.id === 'mTaskList') { snapshot(); taskById(id).sectionId = null; taskById(id).listId = e.target.value; ui.menu = null; save(); render(); toast('Moved to ' + listById(e.target.value).name, true); return; }
       if (e.target.id === 'mArea') { groupById(id).area = e.target.value; save(); render(); }
@@ -3014,13 +3045,14 @@
         const k = a.dataset.dact;
         if (k === 'close') { ui.selected = null; render(); }
         if (k === 'skip') { skipTask(t); return; }
+        if (k === 'snooze') { const n = $('#dSnzN').value; ui.snzN = Number(n) || 1; snoozeTask(t, snzDate(n)); return; }
         if (k === 'toevent') { snapshot(); t.type = 'event'; t.listId = 'inbox'; t.start = null; t.myDay = null; if (!t.due) t.due = todayISO(); save(); render(); toast('Now an event', true); }
         if (k === 'totask') { snapshot(); delete t.type; save(); render(); toast('Now a task', true); }
         if (k === 'meetnotes') { openMeetNotes(t, a.dataset.day); return; }
         if (k === 'evoff') { snapshot(); evToggleOff(t, a.dataset.day); save(); render(); return; }
         if (k === 'toggle') completeTask(t);
         if (k === 'myday') { t.myDay = t.myDay === todayISO() ? null : todayISO(); save(); render(); }
-        if (k === 'cleardue') { t.due = null; t.time = null; t.recur = null; save(); render(); }
+        if (k === 'cleardue') { delete t.recurBase; t.due = null; t.time = null; t.recur = null; save(); render(); }
 
         if (k === 'nodel') { ui.confirmDelete = false; renderDetail(); }
         if (k === 'del' || k === 'askdel') { snapshot(); trashTask(t); ui.confirmDelete = false; save(); render(); toast('Moved to Recently deleted', true); }
@@ -3107,7 +3139,8 @@
       if (e.target.id === 'dDue' && isEvent(t) && !e.target.value) { e.target.value = t.due; return; }
       if (e.target.id === 'dSince') { const y = parseInt(e.target.value, 10); if (y >= 1900 && y <= new Date().getFullYear()) t.since = y; else delete t.since; save(); render(); }
       if (e.target.id === 'dEnd') { const v = e.target.value; if (v && v > t.due) { t.end = v; t.time = null; } else delete t.end; save(); render(); overlapToast(t); }
-      if (e.target.id === 'dDue') { const L = spanLen(t), wd = t.due; t.due = e.target.value || null; rebaseReminder(t, wd, t.time); if (!t.due) { t.time = null; t.recur = null; delete t.end; } else if (L) t.end = D.toISO(D.addDays(D.fromISO(t.due), L)); save(); render(); }
+      if (e.target.id === 'dSnzD') { if (e.target.value) snoozeTask(t, e.target.value); return; }
+      if (e.target.id === 'dDue') { delete t.recurBase; const L = spanLen(t), wd = t.due; t.due = e.target.value || null; rebaseReminder(t, wd, t.time); if (!t.due) { t.time = null; t.recur = null; delete t.end; } else if (L) t.end = D.toISO(D.addDays(D.fromISO(t.due), L)); save(); render(); }
       if (e.target.id === 'dEvery' && t.recur) {
         const n = Math.max(1, Math.min(99, parseInt(e.target.value, 10) || 1));
         if (n !== (t.recur.interval || 1)) { const due = t.due ? D.fromISO(t.due) : new Date(); t.recur = { freq: t.recur.freq, interval: n, anchorDay: (t.recur.monthDay || due.getDate()) }; }
