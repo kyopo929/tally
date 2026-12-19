@@ -5455,7 +5455,7 @@
     for (let i = 0; i <= 4; i++) { const v = top * i / 4; g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + kf(v) + '</text>'; }
     mlist.forEach((m, i) => {
       const x = L + cw * i + (cw - bw) / 2, d = D.fromISO(m + '-01'); let base = 0; const present = keys.filter(k => cell[k + '|' + m] > 0);
-      present.forEach((k, j) => { const v = cell[k + '|' + m], hh = y(base) - y(base + v); g += '<path class="' + slot(k) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1) + '"/>'; base += v; });
+      present.forEach((k, j) => { const v = cell[k + '|' + m], hh = y(base) - y(base + v); g += '<path class="' + slot(k) + '" data-seg="' + esc(k) + '|' + money0(v) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1) + '"/>'; base += v; });
       if (mlist.length <= 14 || i % 2 === 0) g += '<text class="ax" x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + D.MON_SHORT[d.getMonth()] + (d.getMonth() === 0 || i === 0 ? ' ’' + String(d.getFullYear()).slice(2) : '') + '</text>';
       g += '<rect class="fchit" x="' + (L + cw * i) + '" y="' + T + '" width="' + cw + '" height="' + (H - T - B) + '" data-tip="' + esc(monthName(d)) + '|' + ranked.filter(k => cell[k + '|' + m]).map(k => esc(k) + ' ' + money0(cell[k + '|' + m])).join('|') + '|Total ' + money0(base) + '"/>';
     });
@@ -5996,16 +5996,22 @@
     fn();
     const c2 = $('#content'), w2 = $('.sheetwrap'); if (c2) c2.scrollTop = y; if (w2) { w2.scrollTop = wy; w2.scrollLeft = wx; }
   }
+  /* Chart tooltip (Payments and Spending): the period's breakdown; over a color, that category and its amount on top, highlighted */
+  function fcTip(e) {
+    const hit = e.target.closest && e.target.closest('.fcsvg .fchit'), tip = $('.fctip'); if (!tip) return;
+    const clear = () => document.querySelectorAll('.fcsvg .fchit.on, .fcsvg path.seg-on').forEach(x => x.classList.remove('on', 'seg-on'));
+    if (!hit) { tip.hidden = true; clear(); return; }
+    // the hover box sits on top of the bar: look underneath it for the colored piece
+    let seg = null; try { seg = document.elementsFromPoint(e.clientX, e.clientY).find(x => x.matches && x.matches('path[data-seg]') && hit.ownerSVGElement === x.ownerSVGElement); } catch (x) { }
+    clear(); hit.classList.add('on'); if (seg) seg.classList.add('seg-on');
+    const [t, ...ls] = hit.dataset.tip.split('|'), sk = seg ? seg.dataset.seg.split('|') : null;
+    tip.innerHTML = (sk ? '<b class="fcseg">' + sk[0] + ': ' + sk[1] + '</b><span class="fcsegwhen">' + t + '</span><hr>' : '<b>' + t + '</b>') + ls.map(l => '<span' + (sk && l.indexOf(sk[0] + ' ') === 0 ? ' class="fcsegline"' : '') + '>' + l + '</span>').join('');
+    tip.hidden = false; const box = (hit.closest('.fcdash') || $('.fcdash')).getBoundingClientRect(); tip.style.left = Math.min(box.width - 200, e.clientX - box.left + 14) + 'px'; tip.style.top = (e.clientY - box.top + 14) + 'px';
+  }
   function bindPay() {
     if (!PAY_ON) return;
     const go = () => needVault().then(ok => { if (ok) render(); });
-    $('#content').addEventListener('mousemove', e => {
-      const hit = e.target.closest && e.target.closest('.fcsvg .fchit'), tip = $('.fctip'); if (!tip) return;
-      if (!hit) { tip.hidden = true; document.querySelectorAll('.fcsvg .fchit.on').forEach(x => x.classList.remove('on')); return; }
-      document.querySelectorAll('.fcsvg .fchit.on').forEach(x => x !== hit && x.classList.remove('on')); hit.classList.add('on');
-      const [t, ...ls] = hit.dataset.tip.split('|'); tip.innerHTML = '<b>' + t + '</b>' + ls.map(l => '<span>' + l + '</span>').join('');
-      tip.hidden = false; const box = $('.fcdash').getBoundingClientRect(); tip.style.left = Math.min(box.width - 180, e.clientX - box.left + 14) + 'px'; tip.style.top = (e.clientY - box.top + 14) + 'px';
-    });
+    $('#content').addEventListener('mousemove', fcTip);
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
@@ -8921,7 +8927,7 @@
         const back = backs[i];
         if (back > 0.005) { const full = (H - T - B) * back / top, hb = Math.max(2, Math.min(B2 - 6, full)); g += '<path class="spback" d="' + barPath(x, y(0) + 1, bw, hb, false) + '"/>' + (full > B2 - 6 ? '<text class="ax spbackt" x="' + (x + bw / 2) + '" y="' + (y(0) + B2 - 8) + '" text-anchor="middle">\u2212' + kf(back) + '</text>' : ''); }
         const present = SB.keys.filter(k => cell[k] > 0); let base = 0;
-        present.forEach((k, j) => { const v = cell[k]; if (base >= top) { base += v; return; } const hh = y(base) - y(base + v); g += '<path class="' + SB.slot(k) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1 || base + v >= top) + '"/>'; base += v; });
+        present.forEach((k, j) => { const v = cell[k]; if (base >= top) { base += v; return; } const hh = y(base) - y(base + v); g += '<path class="' + SB.slot(k) + '" data-seg="' + esc(k) + '|AED ' + m0(v) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1 || base + v >= top) + '"/>'; base += v; });
         if (base > top) { const yb = y(top * 0.86); g += '<path class="spbreak" d="M' + (x - 2) + ' ' + (yb + 2) + 'L' + (x + bw + 2) + ' ' + (yb - 4) + 'L' + (x + bw + 2) + ' ' + (yb) + 'L' + (x - 2) + ' ' + (yb + 6) + 'Z"/><text class="ax spcap" x="' + (x + bw / 2) + '" y="' + (T - 7) + '" text-anchor="middle">' + kf(base) + '</text>'; }
         if (bk.axis) g += '<text class="ax' + (bk.cur ? ' cur' : '') + '" x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(bk.axis) + '</text>';
         g += '<rect class="fchit"' + (bk.go ? ' data-spgo="' + bk.go + '"' : '') + ' x="' + (L + cw * i) + '" y="' + T + '" width="' + cw + '" height="' + (H - T - B) + '" ' + (bk.day ? ' data-spday="' + bk.day + '"' : '') + ' data-tip="' + esc(bk.name) + '|' + present.slice().sort((a, b) => cell[b] - cell[a]).map(k => esc(k) + ' ' + m0(cell[k])).join('|') + (present.length ? '|Spent ' + m0(base) : '|Nothing spent') + (back > 0.005 ? '|Money back \u2212' + m0(back) + '|After money back ' + (base - back < 0 ? '\u2212' : '') + m0(Math.abs(base - back)) : '') + '"/>';
@@ -10908,14 +10914,7 @@
       const w = e.target.value.trim().toLowerCase(); if (!w) return;
       const learned = spCfg().cats[w], g = learned && spCats().includes(learned) ? learned : spCatFor(SP.categorize(w)); $('#saCat').value = g === 'Uncategorized' ? '' : g;
     });
-    if (!PAY_ON) $('#content').addEventListener('mousemove', e => { // the chart's tooltip (Payments has the same one where it's on)
-      if (ui.view !== 'spend') return;
-      const hit = e.target.closest && e.target.closest('.fcsvg .fchit'), tip = $('.fctip'); if (!tip) return;
-      if (!hit) { tip.hidden = true; document.querySelectorAll('.fcsvg .fchit.on').forEach(x => x.classList.remove('on')); return; }
-      document.querySelectorAll('.fcsvg .fchit.on').forEach(x => x !== hit && x.classList.remove('on')); hit.classList.add('on');
-      const [t, ...ls] = hit.dataset.tip.split('|'); tip.innerHTML = '<b>' + t + '</b>' + ls.map(l => '<span>' + l + '</span>').join('');
-      tip.hidden = false; const box = $('.fcdash').getBoundingClientRect(); tip.style.left = Math.min(box.width - 180, e.clientX - box.left + 14) + 'px'; tip.style.top = (e.clientY - box.top + 14) + 'px';
-    });
+    if (!PAY_ON) $('#content').addEventListener('mousemove', e => { if (ui.view === 'spend') fcTip(e); }); // the chart's tooltip (Payments has the same one where it's on)
     setTimeout(() => { // "Card" became "BofA Visa" (Nov 2026): expenses you added by hand follow
       const xs = spItems().filter(t => t.via === 'Card' && !t.acct); if (xs.length) { xs.forEach(t => { t.via = 'BofA Visa'; }); save(); if (ui.view === 'spend') renderMain(); }
       if (ui.spVia === 'Card') ui.spVia = 'BofA Visa';
