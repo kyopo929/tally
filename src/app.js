@@ -8889,11 +8889,11 @@
       buckets = []; for (let i = N - 1; i >= 0; i--) {
         const dt = D.addDays(end, -i), iso = D.toISO(dt), d = dt.getDate(), show = i % lblEvery === 0;
         const withMonth = show && (!named || d <= lblEvery); if (show) named = true; // first label, and the first label of each month, carry the month name
-        buckets.push({ test: x => x === iso, axis: show ? (withMonth ? D.MON_SHORT[dt.getMonth()] + ' ' + d : String(d)) : '', name: D.WD_LONG[dt.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[dt.getMonth()] + ' ' + d, cur: iso === T0 });
+        buckets.push({ test: x => x === iso, axis: show ? (withMonth ? D.MON_SHORT[dt.getMonth()] + ' ' + d : String(d)) : '', name: D.WD_LONG[dt.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[dt.getMonth()] + ' ' + d, cur: iso === T0, go: iso.slice(0, 7), day: iso });
       }
     } else if (by === 'week') { // N weeks (Monday to Sunday)
       const end = D.fromISO(endIso), mon = D.addDays(end, -((end.getDay() + 6) % 7));
-      buckets = []; for (let i = N - 1; i >= 0; i--) { const s0 = D.addDays(mon, -7 * i), a = D.toISO(s0), z = D.toISO(D.addDays(s0, 6)); buckets.push({ test: x => x >= a && x <= z, axis: D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), name: 'Week of ' + D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), cur: T0 >= a && T0 <= z }); }
+      buckets = []; for (let i = N - 1; i >= 0; i--) { const s0 = D.addDays(mon, -7 * i), a = D.toISO(s0), z = D.toISO(D.addDays(s0, 6)); buckets.push({ test: x => x >= a && x <= z, axis: D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), name: 'Week of ' + D.MON_SHORT[s0.getMonth()] + ' ' + s0.getDate(), cur: T0 >= a && T0 <= z, go: (z > endIso ? endIso : z).slice(0, 7), day: z > endIso ? endIso : z }); }
       buckets.forEach((bk, i) => { if ((N - 1 - i) % lblEvery) bk.axis = ''; });
     } else buckets = (() => { const ms = []; for (let i = N - 1; i >= 0; i--) ms.push(spShiftMonth(ym, -i)); return ms; })().map((m, i) => { const [yy, mm] = m.split('-').map(Number); return { test: x => x.slice(0, 7) === m, axis: (N - 1 - i) % lblEvery ? '' : D.MON_SHORT[mm - 1] + (mm === 1 || i === 0 ? ' ’' + String(yy).slice(2) : ''), name: spMonthName(m), cur: m === ym, go: m }; });
     const inB = mine.filter(t => aed(t) && t.day && buckets.some(bk => bk.test(t.day)));
@@ -8901,9 +8901,13 @@
       const SB = spSlots(inB, spPref), bTot = bk => inB.filter(t => bk.test(t.day)).reduce((a, t) => a + spAed(t), 0);
       // One bar far above the rest (a tuition payment, say) would flatten every other day: the scale then fits the
       // next-biggest bar and the big one is cut off at the top, with a break mark and its real total above it
-      const tots = buckets.map(bTot), desc = tots.filter(v => v > 0).sort((a, b) => b - a);
+      // Money back (refunds) used to be taken off inside the bar, so a big refund made a week look like nothing was spent.
+      // Now the bar is what was spent, and money back shows as a green bar under the line.
+      const gTot = bk => inB.filter(t => bk.test(t.day) && !spIn(t)).reduce((a, t) => a + spAed(t), 0), backOf = bk => -inB.filter(t => bk.test(t.day) && spIn(t)).reduce((a, t) => a + spAed(t), 0);
+      const backs = buckets.map(backOf), B2 = backs.some(v => v > 0.005) ? 26 : 0;
+      const tots = buckets.map(gTot), desc = tots.filter(v => v > 0).sort((a, b) => b - a);
       const cap = desc.length >= 3 && desc[0] > 3 * desc[1] ? desc[1] * 1.2 : 0;
-      const ph = isPhone(), W = ph ? 420 : 900, H = ph ? 230 : 220, L = ph ? 40 : 56, R = 8, T = cap ? 24 : 12, B = 28, cw = (W - L - R) / buckets.length, bw = Math.max(2, Math.min(46, cw * (by === 'day' ? 0.7 : 0.55)));
+      const ph = isPhone(), W = ph ? 420 : 900, H = (ph ? 230 : 220) + B2, L = ph ? 40 : 56, R = 8, T = cap ? 24 : 12, B = 28 + B2, cw = (W - L - R) / buckets.length, bw = Math.max(2, Math.min(46, cw * (by === 'day' ? 0.7 : 0.55)));
       const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v || 1))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
       const kf = v => v >= 1e6 ? (v / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1).replace(/\.0$/, '') + 'k' : String(Math.round(v));
       const m0 = n => Math.round(n).toLocaleString('en-US');
@@ -8913,15 +8917,14 @@
       for (let i = 0; i <= steps; i++) { const v = top * i / steps; g += '<line class="grid" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="ax" x="' + (L - 6) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + kf(v) + '</text>'; }
       buckets.forEach((bk, i) => {
         const x = L + cw * i + (cw - bw) / 2, cell = {};
-        inB.filter(t => bk.test(t.day)).forEach(t => { const k = SB.grp(t.cat); cell[k] = (cell[k] || 0) + spAed(t); });
-        // money back in a category with nothing spent that day/week/month comes off the biggest ones, so the bar is the net amount
-        let back = 0; Object.keys(cell).forEach(k => { if (cell[k] < 0) { back -= cell[k]; delete cell[k]; } });
-        Object.keys(cell).sort((a, b) => cell[b] - cell[a]).forEach(k => { const c = Math.min(cell[k], back); cell[k] -= c; back -= c; });
+        inB.filter(t => bk.test(t.day) && !spIn(t)).forEach(t => { const k = SB.grp(t.cat); cell[k] = (cell[k] || 0) + spAed(t); });
+        const back = backs[i];
+        if (back > 0.005) { const full = (H - T - B) * back / top, hb = Math.max(2, Math.min(B2 - 6, full)); g += '<path class="spback" d="' + barPath(x, y(0) + 1, bw, hb, false) + '"/>' + (full > B2 - 6 ? '<text class="ax spbackt" x="' + (x + bw / 2) + '" y="' + (y(0) + B2 - 8) + '" text-anchor="middle">\u2212' + kf(back) + '</text>' : ''); }
         const present = SB.keys.filter(k => cell[k] > 0); let base = 0;
         present.forEach((k, j) => { const v = cell[k]; if (base >= top) { base += v; return; } const hh = y(base) - y(base + v); g += '<path class="' + SB.slot(k) + '" d="' + barPath(x, y(base + v) + (base ? 1 : 0), bw, Math.max(0, hh - (base ? 1 : 0)), j === present.length - 1 || base + v >= top) + '"/>'; base += v; });
         if (base > top) { const yb = y(top * 0.86); g += '<path class="spbreak" d="M' + (x - 2) + ' ' + (yb + 2) + 'L' + (x + bw + 2) + ' ' + (yb - 4) + 'L' + (x + bw + 2) + ' ' + (yb) + 'L' + (x - 2) + ' ' + (yb + 6) + 'Z"/><text class="ax spcap" x="' + (x + bw / 2) + '" y="' + (T - 7) + '" text-anchor="middle">' + kf(base) + '</text>'; }
         if (bk.axis) g += '<text class="ax' + (bk.cur ? ' cur' : '') + '" x="' + (x + bw / 2) + '" y="' + (H - 8) + '" text-anchor="middle">' + esc(bk.axis) + '</text>';
-        g += '<rect class="fchit"' + (bk.go ? ' data-spgo="' + bk.go + '"' : '') + ' x="' + (L + cw * i) + '" y="' + T + '" width="' + cw + '" height="' + (H - T - B) + '" data-tip="' + esc(bk.name) + '|' + present.slice().sort((a, b) => cell[b] - cell[a]).map(k => esc(k) + ' ' + m0(cell[k])).join('|') + (present.length ? '|Total ' + m0(base) : '|Nothing spent') + '"/>';
+        g += '<rect class="fchit"' + (bk.go ? ' data-spgo="' + bk.go + '"' : '') + ' x="' + (L + cw * i) + '" y="' + T + '" width="' + cw + '" height="' + (H - T - B) + '" ' + (bk.day ? ' data-spday="' + bk.day + '"' : '') + ' data-tip="' + esc(bk.name) + '|' + present.slice().sort((a, b) => cell[b] - cell[a]).map(k => esc(k) + ' ' + m0(cell[k])).join('|') + (present.length ? '|Spent ' + m0(base) : '|Nothing spent') + (back > 0.005 ? '|Money back \u2212' + m0(back) + '|After money back ' + (base - back < 0 ? '\u2212' : '') + m0(Math.abs(base - back)) : '') + '"/>';
       });
       g += '<line class="base" x1="' + L + '" x2="' + (W - R) + '" y1="' + y(0) + '" y2="' + y(0) + '"/></svg>';
       const used = tots.filter(v => v > 0), avgB = used.length ? used.reduce((a, v) => a + v, 0) / (by === 'month' ? used.length : buckets.length) : 0;
@@ -8930,7 +8933,7 @@
       const ttl = by === 'day' ? 'Each day, the last ' + N : by === 'week' ? 'Each week, the last ' + N : 'Each month, the last ' + N;
       const cut = cap ? buckets.filter((bk, i) => tots[i] > top) : [];
       const cutNote = cut.length ? (by === 'month' ? '' : ' · ') + cut.map(bk => bk.name).join(', ') + ' cut off at the top so the rest show' : '';
-      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + esc(cutNote) + (isPhone() ? '' : '<span class="sp-zoomhint">Scroll on the chart to see more or fewer ' + { day: 'days', week: 'weeks', month: 'months' }[by] + '</span>') + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
+      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + esc(cutNote) + (isPhone() ? '' : '<span class="sp-zoomhint">Click a bar to see that month\u2019s expenses · Scroll on the chart to see more or fewer ' + { day: 'days', week: 'weeks', month: 'months' }[by] + '</span>') + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
     }
     if (!xs.length) {
       html += '<div class="empty"><strong>Nothing for ' + esc(spMonthName(ym)) + ' yet</strong>Bank texts for your personal cards land here by themselves. For cash, fill in the boxes above.</div>';
@@ -8945,7 +8948,7 @@
     const days = [...new Set(shown.map(t => t.day))];
     html += '<div class="section"><div class="section-head">' + (ui.spCat ? esc(ui.spCat) + ' <button type="button" class="sect-act" data-spcat="">Show all</button>' : 'Every expense') + '</div>' + days.map(d => {
       const ds = shown.filter(t => t.day === d), tot = ds.filter(aed).reduce((a, t) => a + spAed(t), 0);
-      return '<div class="sp-day"><div class="sp-dayhead"><span>' + esc(spDayLabel(d)) + '</span>' + (tot ? '<span>' + esc(spMoney(tot)) + '</span>' : '') + '</div>' + ds.map(t =>
+      return '<div class="sp-day" data-day="' + esc(d) + '"><div class="sp-dayhead"><span>' + esc(spDayLabel(d)) + '</span>' + (tot ? '<span>' + esc(spMoney(tot)) + '</span>' : '') + '</div>' + ds.map(t =>
         '<button type="button" class="sp-row" data-spedit="' + esc(t.id) + '"><span class="sp-what"><b>' + esc(t.title) + '</b><small>' + (spIn(t) ? 'Credit · ' : '') + esc(t.cat || 'Other') + (t.via ? ' · ' + esc(t.via) : '') + (t.note ? ' · ' + esc(t.note) : '') + '</small></span><span class="sp-amt' + (spIn(t) ? ' in' : '') + '">' + (spIn(t) ? '+ ' : '') + esc(spMoney(t.amt, t.cur)) + ((t.cur || 'AED') !== 'AED' && spAed0(t) !== null ? '<small>\u2248 ' + esc(spMoney(spAed0(t))) + '</small>' : '') + '</span></button>').join('') + '</div>';
     }).join('') + '</div>';
     return { title: 'Spending', sub: '', actions: '', html };
@@ -10883,7 +10886,7 @@
       if (e.target.closest('[data-spimport]')) { openBofaImport(); return; }
       if (e.target.closest('[data-spenbd]')) { openEnbdImport(); return; }
       const sb = e.target.closest('[data-spby]'); if (sb) { ui.spBy = sb.dataset.spby; renderMain(); return; }
-      const go = e.target.closest('[data-spgo]'); if (go) { ui.spMonth = go.dataset.spgo; ui.spCat = null; renderMain(); return; }
+      const go = e.target.closest('[data-spgo]'); if (go) { ui.spMonth = go.dataset.spgo; ui.spCat = null; renderMain(); const d = go.dataset.spday; if (d) setTimeout(() => { const el = document.querySelector('.sp-day[data-day="' + d + '"]') || [...document.querySelectorAll('.sp-day[data-day]')].find(x => x.dataset.day <= d); if (el) { el.scrollIntoView({ block: 'start', behavior: 'smooth' }); el.classList.add('flash'); } }, 60); return; }
     });
     let wheelAcc = 0, wheelT = 0;
     $('#content').addEventListener('wheel', e => {
