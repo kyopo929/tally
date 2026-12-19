@@ -1662,6 +1662,7 @@
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
       html += section('Hidden for today', hidEv.concat(hid), { key: 'mdhid', showList: true, day: T });
+      html = smsWarnMyDay() + html;
       html += insMyDay() + msgSections('biz'); // the Wishlist stays on its own page, not on My Day (Dec 2026)
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', 'Tap the sun on any task to add it here, or type "today" in the box above.') + html;
@@ -3605,6 +3606,8 @@
       setSync('synced');
       pushRefresh(true);
       setTimeout(nativeSmsRefresh, 3000); setTimeout(nativeBgRefresh, 3500);
+      // back from the phone's Settings (e.g. after allowing texts): check again
+      if (!window.__smsVis) { window.__smsVis = 1; document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && nativeSmsOk()) setTimeout(nativeSmsRefresh, 800); }); }
     } catch (err) { setSync('error', err.message || String(err)); }
   }
   function subscribeLive() {
@@ -7277,6 +7280,7 @@
       if (e.target.closest('[data-dnew]')) { pickFiles(null, 'doc'); return; }
       const nv = e.target.closest('.ntab[data-nview]'); if (nv) { setView(nv.dataset.nview); return; }
       if (e.target.closest('[data-nall]')) { const st = content.scrollTop; ui.notesAll = ui.view; renderMain(); content.scrollTop = st; return; }
+      if (e.target.closest('[data-smsfix]')) { openMsgSetup(); return; }
       const on = e.target.closest('[data-opennote]'); if (on) { viewPaper(on.dataset.opennote); return; }
       if (e.target.closest('a.nurl')) return; // a web link on a note card opens the link, not the note
       const card = e.target.closest('.ncard[data-note]'); if (card) { cardClick(card.dataset.note); return; }
@@ -8561,14 +8565,35 @@
   }
   async function nativeSmsRefresh() {
     if (!nativeSmsOk() || !syncReady()) return;
-    try { const st = await nativeSms('getStatus'); if (!st.on) return; await nativeSms('setLink', { url: msgLinkFor(await getMsgToken(false)) }); } catch (e) { }
+    let st = null;
+    try { st = await nativeSms('getStatus'); if (st.on) st = await nativeSms('setLink', { url: msgLinkFor(await getMsgToken(false)) }) || st; } catch (e) { }
+    ui.smsSt = st; if (st && ui.view === 'myday' && !ui.search) renderMain();
+  }
+  // Why texts aren't reaching Tally, in words (the phone keeps the last error)
+  function smsErrText(e) {
+    if (!e) return '';
+    if (e === 'offline') return 'the phone had no internet when they arrived';
+    if (e === 'link') return 'the private link had been reset (Tally gave the phone the new one just now)';
+    const m = /^server (\d+)/.exec(e); return m ? 'Tally\u2019s server answered with an error (' + m[1] + ')' : e;
+  }
+  /* My Day, Android app only: a warning when this phone has stopped passing texts on (switched off after a reinstall,
+     permission taken away, or texts stuck waiting), but only if you've used texts in Tally before. */
+  function smsWarnMyDay() {
+    const st = ui.smsSt; if (!st || !nativeSmsOk()) return '';
+    if (!S.tasks.some(t => t.type === 'msg' || t.type === 'msgold')) return '';
+    let why = '';
+    if (!st.on) why = 'Reading texts is switched off on this phone (this happens when the app is uninstalled and installed again).';
+    else if (!st.sms) why = 'Android isn\u2019t letting the app read texts anymore.';
+    else if (st.queued && st.lastError) why = st.queued + ' text' + (st.queued === 1 ? ' is' : 's are') + ' stuck on the phone: ' + smsErrText(st.lastError) + '.';
+    if (!why) return '';
+    return '<div class="section"><div class="smswarn">' + I.bell + '<div><b>Your texts aren\u2019t reaching Tally</b><span>' + esc(why) + ' Bank texts won\u2019t turn into Spending until this is fixed.</span></div><button type="button" class="chipbtn solid" data-smsfix="1">Fix</button></div></div>';
   }
   function nativeSmsBox(st) {
     const when = st.lastSent ? msgWhen(st.lastSent) : '';
     let h = '<h3>This phone</h3>';
     if (st.on && st.sms) {
       h += '<p style="margin-top:0"><b>On.</b> The Tally app reads your texts itself, even when it’s closed.' + (when ? ' Last text sent ' + esc(when) + '.' : '') +
-        (st.queued ? ' <b>' + st.queued + ' waiting to send</b>' + (st.lastError === 'offline' ? ' (no internet when they arrived; they go next time a text arrives or Tally opens)' : '') + '.' : '') + '</p>' +
+        (st.queued ? ' <b>' + st.queued + ' waiting to send</b>' + (st.lastError ? ' (' + esc(smsErrText(st.lastError)) + '; they go next time a text arrives or Tally opens)' : '') + '.' : '') + '</p>' +
         (st.contacts ? '' : '<p class="hint">Names: allow <b>Contacts</b> so texts from people show their name (phone Settings → Apps → Tally → Permissions → Contacts).</p>') +
         '<p><button type="button" class="chipbtn" id="msNatOff">Stop reading texts</button></p>';
     } else if (st.on && !st.sms) {
@@ -8608,7 +8633,7 @@
       '<h3>Start fresh</h3><p style="margin-top:0">The phone sends texts to Tally with a private link. <button type="button" class="linkbtn" id="msReset">Make a new link</button> if you think someone else has it. The old one stops working right away and the Tally app picks up the new one the next time it opens.</p>');
     const natOn = $('#msNatOn'), natOff = $('#msNatOff');
     if (natOn) natOn.onclick = async () => {
-      try { const st = await nativeSms('enable', { url: link }); openMsgSetup(); toast(st.sms ? 'Tally now reads your texts.' : 'Texts aren’t allowed yet. See the steps.', true); }
+      try { const st = await nativeSms('enable', { url: link }); openMsgSetup(); nativeSmsRefresh(); toast(st.sms ? 'Tally now reads your texts.' : 'Texts aren’t allowed yet. See the steps.', true); }
       catch (e) { toast('Couldn’t switch it on: ' + (e.message || e)); }
     };
     if (natOff) natOff.onclick = async () => { try { await nativeSms('disable'); openMsgSetup(); toast('Stopped reading texts', true); } catch (e) { toast(e.message || String(e)); } };
