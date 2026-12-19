@@ -2313,3 +2313,9 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .rail-row.ev { border-left: 3px solid var(--ev, #3b82f6); }
 .rail-news { border-top: 0; padding: 4px 0 0; overflow: visible; min-height: 0; flex: none; }
 .rail-news .news-head { background: var(--bg); position: static; }
+
+/* My Day (Android app): texts have stopped reaching Tally */
+.smswarn { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid color-mix(in srgb, #d9822b 55%, var(--line)); background: color-mix(in srgb, #d9822b 10%, var(--surface)); border-radius: 12px; }
+.smswarn > svg { width: 22px; height: 22px; flex: none; stroke: #d9822b; fill: none; stroke-width: 1.8; }
+.smswarn > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.smswarn span { color: var(--muted); font-size: 13px; }
