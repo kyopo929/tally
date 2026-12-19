@@ -2326,3 +2326,11 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .fcsvg .spbackt { fill: #2e9d5b; font-size: 10px; }
 .sp-day.flash { animation: spflash 1.6s ease-out; border-radius: 8px; }
 @keyframes spflash { 0% { background: color-mix(in srgb, var(--accent) 22%, transparent); } 100% { background: transparent; } }
+
+/* Chart tooltip: the color under the pointer */
+.fcsvg path[data-seg] { transition: opacity .12s; }
+.fcsvg:has(path.seg-on) path[data-seg]:not(.seg-on) { opacity: .45; }
+.fctip .fcseg { font-size: 14px; }
+.fctip .fcsegwhen { color: var(--muted); font-size: 12px; }
+.fctip hr { border: 0; border-top: 1px solid var(--line); margin: 4px 0; width: 100%; }
+.fctip .fcsegline { font-weight: 700; color: var(--ink); }
