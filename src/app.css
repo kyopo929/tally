@@ -1550,8 +1550,9 @@ body.onko .qa-wrap { display: none; }
 
 /* Spending */
 .ico-spend { color: #2a9d8f; }
-.sp-nav { display: inline-flex; align-items: center; gap: 2px; font-weight: 600; font-size: 13px; margin-right: 6px; }
-.sp-nav span { min-width: 74px; text-align: center; }
+.sp-nav { display: inline-flex; align-items: center; gap: 2px; font-weight: 700; font-size: 16px; margin-right: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 2px; }
+.sp-nav .iconbtn { width: 36px; height: 36px; }
+.sp-nav span { min-width: 92px; text-align: center; }
 .sp-nav .iconbtn[disabled] { opacity: .3; cursor: default; }
 .sp-ask { background: var(--sun-soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; display: flex; flex-direction: column; gap: 8px; }
 .sp-ask .row-btns { display: flex; gap: 6px; flex-wrap: wrap; }
@@ -2319,3 +2320,9 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .smswarn > svg { width: 22px; height: 22px; flex: none; stroke: #d9822b; fill: none; stroke-width: 1.8; }
 .smswarn > div { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .smswarn span { color: var(--muted); font-size: 13px; }
+
+/* Spending chart: money back hangs under the line, in green */
+.fcsvg .spback { fill: #2e9d5b; opacity: .75; }
+.fcsvg .spbackt { fill: #2e9d5b; font-size: 10px; }
+.sp-day.flash { animation: spflash 1.6s ease-out; border-radius: 8px; }
+@keyframes spflash { 0% { background: color-mix(in srgb, var(--accent) 22%, transparent); } 100% { background: transparent; } }
