@@ -2457,7 +2457,9 @@
   function render() { if (holdRender) return; renderSide(); renderMain(); renderDetail(); renderMenu(); }
   // On a phone, an open panel, drawer or sheet gets a history entry so the Back button closes it
   let backArmed = false;
-  function panelOpen() { return !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
+  // Android Back goes to the previous screen: the pages you came through are remembered (phone only)
+  const viewBack = [];
+  function panelOpen() { return !$('#lightbox').hidden || viewBack.length > 0 || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
   function syncBack() {
     if (!isPhone()) return;
     const open = panelOpen();
@@ -2615,7 +2617,7 @@
   }
   function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-target').forEach(x => x.classList.remove('drop-before', 'drop-target')); }
   function openTaskMenu(id, rect, occ) { ui.menu = { key: 'task:' + id, rect, occ: occ || null }; renderMenu(); }
-  function setView(v) { if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); }
+  function setView(v, fromBack) { if (!fromBack && isPhone() && v !== ui.view) { if (viewBack[viewBack.length - 1] !== ui.view) viewBack.push(ui.view); if (viewBack.length > 30) viewBack.shift(); } if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
 
   function bind() {
     $('#qa').addEventListener('input', updatePreview);
@@ -2654,16 +2656,19 @@
       }
       const b = ui.calMonth; ui.calMonth = new Date(b.getFullYear(), b.getMonth() + (dx < 0 ? 1 : -1), 1); ui.calPick = null; renderMain(); updatePreview();
     }, { passive: true });
-    try { const mo = new MutationObserver(() => syncBack()); ['#detail', '#sheet', '#menu'].forEach(sel => mo.observe($(sel), { attributes: true, attributeFilter: ['hidden'] })); mo.observe(document.querySelector('.app'), { attributes: true, attributeFilter: ['class'] }); } catch (e) { }
+    try { const mo = new MutationObserver(() => syncBack()); ['#detail', '#sheet', '#menu', '#lightbox'].forEach(sel => mo.observe($(sel), { attributes: true, attributeFilter: ['hidden'] })); mo.observe(document.querySelector('.app'), { attributes: true, attributeFilter: ['class'] }); } catch (e) { }
     // Android Back closes the open panel instead of leaving the app
     window.addEventListener('popstate', () => {
       backArmed = false;
       const app = document.querySelector('.app');
       let closed = false;
+      // the open photo or PDF goes first, then any open panel, then back to the page before
+      if (!$('#lightbox').hidden) { closeLightbox(); syncBack(); return; }
       if (app.classList.contains('nav-open')) { app.classList.remove('nav-open'); closed = true; }
       if (!$('#sheet').hidden && !ui.sheetLocked) { if (dismissSheet(true)) closed = true; else { backArmed = false; syncBack(); } }
       if (ui.menu) { ui.menu = null; renderMenu(); closed = true; }
       if (ui.selected || ui.dayPanel || ui.awayPanel) { ui.selected = null; ui.dayPanel = null; ui.awayPanel = false; ui.confirmDelete = false; renderMain(); renderDetail(); closed = true; }
+      if (!closed && viewBack.length) { const v = viewBack.pop(); setView(v, true); closed = true; }
       if (closed) syncBack();
     });
 
@@ -6800,7 +6805,20 @@
   }
 
   // ---- sharing and copying documents
-  function downloadBlob(b, name) { const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+  // The Android app's built-in browser ignores download links and has no share menu: the app does both itself (TallyFiles)
+  const NATIVE_FILES = () => { try { const C = window.Capacitor; return !!(IN_APP && ((C.Plugins && C.Plugins.TallyFiles) || (C.PluginHeaders || []).some(h => h.name === 'TallyFiles'))); } catch (e) { return false; } };
+  function filesCall(method, opts) { const C = window.Capacitor, P = C.Plugins && C.Plugins.TallyFiles; return P && typeof P[method] === 'function' ? P[method](opts) : C.nativePromise('TallyFiles', method, opts); }
+  const blob64 = b => new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(',')[1] || ''); r.onerror = no; r.readAsDataURL(b); });
+  async function nativeShare(files, title) {
+    const list = []; for (const f of files) list.push({ name: f.name, mime: f.type || 'application/octet-stream', data: await blob64(f) });
+    await filesCall('share', { files: list, title: title || '' });
+  }
+  function downloadBlob(b, name) {
+    if (IN_APP) {
+      if (NATIVE_FILES()) { blob64(b).then(data => filesCall('save', { name, mime: b.type || 'application/octet-stream', data })).then(r => toast(r && r.where === 'share' ? 'Pick where to save ' + name : 'Saved to Downloads: ' + name), e => toast('Couldn’t save it: ' + ((e && e.message) || 'unknown error'))); return; }
+      toast('Downloading needs the newest Tally app. Install it when the update box shows (or from the link in Settings).'); return;
+    }
+    const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
   const safeName = s => (s || 'Document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document';
   async function filesOf(items) {
     const files = [];
@@ -6818,7 +6836,11 @@
     if (items.some(shut) && !(await needVault())) return;
     const files = await filesOf(items);
     if (!files.length) { toast('Nothing to send yet: add a file first.'); return; }
-    const title = items.map(noteTitle).join(', ');
+    return shareItemsFiles(files, items.map(noteTitle).join(', '));
+  }
+  async function shareItemsFiles(files, title) {
+    if (IN_APP && !NATIVE_FILES() && !(navigator.canShare && navigator.canShare({ files }))) { toast('Sharing needs the newest Tally app. Install it when the update box shows.'); return; }
+    if (NATIVE_FILES()) { try { await nativeShare(files, title); } catch (e) { toast('Couldn’t open sharing: ' + ((e && e.message) || 'unknown error')); } return; }
     if (navigator.canShare && navigator.canShare({ files })) {
       try { await navigator.share({ files, title }); }
       catch (e) {
@@ -6861,15 +6883,27 @@
     const el = $('#lightbox'); const u = await urlFor(a, false);
     if (!u) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
     const atts = (n.attachments || []).filter(isMedia), i = atts.indexOf(a);
-    el.innerHTML = '<div class="lb-bar"><span>' + esc(a.name) + '</span><span class="spacer"></span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + '<a class="chipbtn" href="' + u + '" download="' + esc(a.name) + '">Download</a><button type="button" class="iconbtn" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
+    el.innerHTML = '<div class="lb-bar"><span class="lb-name" title="' + esc(a.name) + '">' + esc(isPaper(n) ? noteTitle(n) || a.name : a.name) + '</span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + (isPaper(n) ? '<button type="button" class="chipbtn" data-lbdetails="1" title="Name, number, expiry and notes">Details</button>' : '') + '<button type="button" class="iconbtn" data-lbshare="1" aria-label="Share" title="Share">' + I.share + '</button><button type="button" class="iconbtn" data-lbdown="1" aria-label="Download" title="Download">' + I.download + '</button><button type="button" class="iconbtn lb-x" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
       (a.mime === 'application/pdf' && drawPdf ? '<div class="lb-body lb-pages"><div class="lb-load">Opening ' + esc(a.name) + '…</div></div>' :
       '<div class="lb-body" data-lbclose="1">' + (a.mime === 'application/pdf' ? '<iframe src="' + u + '" title="' + esc(a.name) + '"></iframe>' : '<img src="' + u + '" alt="' + esc(a.name) + '">') + '</div>');
-    el.hidden = false; el.dataset.note = n.id;
+    el.hidden = false; el.dataset.note = n.id; el.dataset.att = a.id;
     if (a.mime === 'application/pdf' && drawPdf) showPdfPages(el, a);
   }
   // The phone app (and phone browsers) can't show a PDF inside the page, so it hung on a blank white sheet.
   // There Tally draws the pages itself, one under the other, sharp enough to zoom.
   const drawPdf = IN_APP || navigator.pdfViewerEnabled === false;
+  function closeLightbox() { $('#lightbox').hidden = true; pdfShowing++; }
+  // Opening a note or document shows its photo or PDF straight away, big: you open it to look at it.
+  // Details (name, number, expiry, notes) is one tap away in the viewer. A note with written text still opens as the note.
+  function firstMedia(raw) { return (raw.attachments || []).find(a => !a.arch && isMedia(a)); }
+  function viewPaper(id) {
+    const raw = taskById(id);
+    if (raw && isPaper(raw) && !shut(raw) && firstMedia(raw)) {
+      const n = E(raw), wrote = (n.body || '').trim() || (n.items || []).length;
+      if (isDoc(raw) || !wrote) { openLightbox(raw, firstMedia(raw)); return; }
+    }
+    openNote(id);
+  }
   let pdfShowing = 0;
   async function showPdfPages(el, a) {
     const me = ++pdfShowing, box = $('.lb-pages', el), live = () => me === pdfShowing && !el.hidden && box.isConnected;
@@ -7215,7 +7249,7 @@
     });
     function cardClick(id) {
       if (ui.docSel) { ui.docSel.has(id) ? ui.docSel.delete(id) : ui.docSel.add(id); renderMain(); return; }
-      openNote(id);
+      viewPaper(id);
     }
     // sub-steps shown under tasks: tick them right in the list (runs before the row opens the task)
     content.addEventListener('click', e => {
@@ -7243,7 +7277,7 @@
       if (e.target.closest('[data-dnew]')) { pickFiles(null, 'doc'); return; }
       const nv = e.target.closest('.ntab[data-nview]'); if (nv) { setView(nv.dataset.nview); return; }
       if (e.target.closest('[data-nall]')) { const st = content.scrollTop; ui.notesAll = ui.view; renderMain(); content.scrollTop = st; return; }
-      const on = e.target.closest('[data-opennote]'); if (on) { openNote(on.dataset.opennote); return; }
+      const on = e.target.closest('[data-opennote]'); if (on) { viewPaper(on.dataset.opennote); return; }
       if (e.target.closest('a.nurl')) return; // a web link on a note card opens the link, not the note
       const card = e.target.closest('.ncard[data-note]'); if (card) { cardClick(card.dataset.note); return; }
     });
@@ -7444,10 +7478,14 @@
       e.preventDefault(); addFilesUI(n, files);
     });
     $('#lightbox').addEventListener('click', e => {
-      if (e.target.closest('[data-lbclose]') && !e.target.closest('img, iframe')) { $('#lightbox').hidden = true; pdfShowing++; return; }
+      if (e.target.closest('[data-lbclose]') && !e.target.closest('img, iframe')) { closeLightbox(); return; }
+      const lbn = () => taskById($('#lightbox').dataset.note), lba = () => { const n = lbn(); return n && (n.attachments || []).find(x => x.id === $('#lightbox').dataset.att); };
+      if (e.target.closest('[data-lbdetails]')) { const n = lbn(); closeLightbox(); if (n) openNote(n.id); return; }
+      if (e.target.closest('[data-lbdown]')) { const a = lba(); if (a) blobFor(a, false).then(b => b ? downloadBlob(new File([b], a.name, { type: a.mime }), a.name) : toast('That file isn’t on this device yet'), () => toast('Couldn’t download it')); return; }
+      if (e.target.closest('[data-lbshare]')) { const a = lba(); if (a) blobFor(a, false).then(b => b && shareItemsFiles([new File([b], a.name, { type: a.mime })], a.name)); return; }
       const nx = e.target.closest('[data-lb]'); if (nx) { const n = taskById($('#lightbox').dataset.note); openLightbox(n, n.attachments.filter(isMedia)[Number(nx.dataset.lb)]); }
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lightbox').hidden) { e.stopPropagation(); $('#lightbox').hidden = true; } }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lightbox').hidden) { e.stopPropagation(); closeLightbox(); } }, true);
     $('#filePick').addEventListener('change', e => {
       const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
       let n = ui.pickFor ? taskById(ui.pickFor) : null;
@@ -8041,7 +8079,7 @@
     [['calendar', 'Calendar'], ['all', 'All tasks'], ['myday', 'My Day'], ['notes', 'Notes'], ['docs', 'Important Documents'], ['journal', 'Journal']].forEach(([v, n]) => { const s = score(n); if (s && low) out.push({ s: s + 0.5, icon: VIEWS[v].icon, label: n, go: () => setView(v) }); });
     const paperNames = new Set(S.tasks.filter(t => isPaper(t) && !shut(t)).map(t => noteTitle(t).toLowerCase()));
     linkNames().forEach(n => { if (paperNames.has(n.toLowerCase()) && !pageFor(n) && !isMeetName(n)) return; const s = score(n); if (s) out.push({ s: s + (pageFor(n) || isMeetName(n) ? 1 : 0.6), icon: isMeetName(n) ? I.meet : I.link, label: n, sub: isMeetName(n) ? 'Meetings' : pageFor(n) ? 'Page' : 'Mentions', go: () => openLink(n) }); });
-    S.tasks.filter(isPaper).forEach(t => { const s = score(noteTitle(t)); if (s && low) out.push({ s, icon: isDoc(t) ? I.idcard : I.note, label: noteTitle(t), sub: isDoc(t) ? 'Important document' : 'Note', go: () => openNote(t.id) }); });
+    S.tasks.filter(isPaper).forEach(t => { const s = score(noteTitle(t)); if (s && low) out.push({ s, icon: isDoc(t) ? I.idcard : I.note, label: noteTitle(t), sub: isDoc(t) ? 'Important document' : 'Note', go: () => viewPaper(t.id) }); });
     S.tasks.filter(t => !t.type && !t.done).forEach(t => { const s = score(t.title); if (s && low) out.push({ s: s - 0.2, icon: I.check, label: t.title, sub: t.due ? D.dueLabel(t.due) : 'Task', go: () => { ui.dayPanel = null; setView('all'); ui.selected = t.id; render(); } }); });
     const seen = new Set();
     return out.sort((a, b) => b.s - a.s).filter(x => { const k = x.label + '|' + (x.sub || ''); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 9);

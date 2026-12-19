@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(TallySmsPlugin.class); // reading texts
         registerPlugin(TallyBgPlugin.class); // reminders from other devices without opening Tally
         registerPlugin(TallySpeechPlugin.class); // Korean audio (the in-app browser has no speech of its own)
+        registerPlugin(TallyFilesPlugin.class); // Download and Share for photos and PDFs
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
