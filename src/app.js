@@ -1662,7 +1662,7 @@
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
       html += section('Hidden for today', hidEv.concat(hid), { key: 'mdhid', showList: true, day: T });
-      html += insMyDay() + wiMyDay() + msgSections('biz');
+      html += insMyDay() + msgSections('biz'); // the Wishlist stays on its own page, not on My Day (Dec 2026)
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', 'Tap the sun on any task to add it here, or type "today" in the box above.') + html;
     } else if (v === 'upcoming') {
@@ -9879,25 +9879,6 @@
       '<p class="hint">Checks run every hour from the Tally Windows app on ' + (cfg.runner && cfg.runner.dev === wiDev ? 'this computer' : 'your computer') + '. Keep it running (it sits in the tray).' + (cfg.runner && cfg.runner.dev !== wiDev && DESK ? ' Another computer is doing the checks; this one takes over if that one stops for 3 hours.' : '') + '</p></div>';
   }
 
-  /* ---- My Day: today's deals (lowest price, target reached, big sale), once a day until you hide them ---- */
-  const WI_MD = 'tally-wish-myday-hidden';
-  function wiMyDay() {
-    if (!WI_ON || !sync.user) return '';
-    const w = wi();
-    if ((!w.loaded || Date.now() - (w.loadedAt || 0) > WI_HOUR) && !w.loading && w.err !== 'setup' && Date.now() - (w.mdTry || 0) > 60000) { w.mdTry = Date.now(); wiLoad().then(() => { if (ui.view === 'myday' && !ui.search) renderMain(); }); }
-    if (!w.loaded) return '';
-    try { if (localStorage.getItem(WI_MD) === todayISO()) return ''; } catch (e) { }
-    // News only: at/under your target, or the price dropped in the last 2 days to its lowest or well under usual
-    const fresh = g => Date.now() - g.dropAt < 2 * WI.DAY;
-    const xs = wiGroups().filter(g => !g.hidden && !g.bought && g.best && !g.odd && ((g.target != null && g.best.price <= g.target) || (fresh(g) && (g.atLow || g.deal >= 10 || g.sale >= 20))))
-      .sort((a, b) => ((b.target != null && b.best.price <= b.target) - (a.target != null && a.best.price <= a.target)) || (Math.max(b.deal, b.sale) - Math.max(a.deal, a.sale)));
-    if (!xs.length) return '';
-    const why = g => g.target != null && g.best.price <= g.target ? 'at your target' : g.sale >= 20 ? g.sale + '% off' + (g.saleLink ? ' on ' + wiStoreName(g.saleLink.store) + (wiEnds(g.saleLink) ? ', ' + wiEnds(g.saleLink) : '') : '') : g.atLow ? 'lowest price seen' : Math.round(g.deal) + '% under usual';
-    return '<div class="section"><div class="section-head">Deals on your Wishlist <span class="n">' + xs.length + '</span><span class="wi-mdacts"><button type="button" class="sect-act" data-view="wish">Open Wishlist</button><button type="button" class="sect-act" data-wimdhide="1">Hide for today</button></span></div><div class="wi-md">' +
-      xs.slice(0, 5).map(g => '<button type="button" class="wi-mdrow" data-wigo="' + esc(g.item) + '">' + (g.img ? '<img src="' + esc(g.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : '<span></span>') + '<span class="wi-mdname">' + esc(g.name) + '<small>' + esc(why(g)) + (g.links.length > 1 && !(g.sale >= 20 && g.saleLink && g.saleLink.store === g.best.store) ? ' · at ' + esc(wiStoreName(g.best.store)) : '') + '</small></span><b>' + esc(wiMoney(g.best.price, g.cur)) + '</b></button>').join('') +
-      (xs.length > 5 ? '<button type="button" class="linkbtn wi-mdmore" data-view="wish">' + (xs.length - 5) + ' more on the Wishlist</button>' : '') + '</div></div>';
-  }
-
   /* ---- Backups: the Wishlist rides along in Tally's backup file (its tables aren't in the synced items) ---- */
   async function wiBackupData() {
     if (!WI_ON || !sync.client || !sync.user) return null;
@@ -10112,7 +10093,6 @@
     const save = async ls => { try { await wiSaveLinks(ls); } catch (e) { toast('Couldn’t save: ' + (e.message || e)); } };
     c.addEventListener('click', e => {
       const go = e.target.closest('[data-wigo]'); if (go) { wi().open = go.dataset.wigo; wi().filter = 'all'; setView('wish'); return; }
-      if (e.target.closest('[data-wimdhide]')) { try { localStorage.setItem(WI_MD, todayISO()); } catch (x) { } renderMain(); }
     });
     c.addEventListener('click', async e => {
       if (ui.view !== 'wish' && ui.view !== 'steam') return;
