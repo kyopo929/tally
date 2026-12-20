@@ -103,6 +103,63 @@ fn open_backup_folder(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
+/// A file from Tally (a note's photo or PDF, a document) saved in Downloads, then shown in File Explorer.
+/// (A plain web download did nothing in the program's window.) Same name taken: "name (2).jpg" and so on.
+#[tauri::command]
+fn save_download(app: AppHandle, name: String, data: String) -> Result<String, String> {
+    let clean: String = name
+        .chars()
+        .map(|c| if "\\/:*?\"<>|".contains(c) || c.is_control() { ' ' } else { c })
+        .collect();
+    let clean = clean.trim().trim_matches('.').trim();
+    let clean = if clean.is_empty() { "Tally file" } else { clean };
+    let bytes = unb64(&data).ok_or("The file came through broken")?;
+    let d = app.path().download_dir().map_err(|e| e.to_string())?;
+    fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    let (stem, ext) = match clean.rfind('.') {
+        Some(i) if i > 0 => (&clean[..i], &clean[i..]),
+        _ => (clean, ""),
+    };
+    let mut p = d.join(clean);
+    let mut k = 2;
+    while p.exists() && k < 1000 {
+        p = d.join(format!("{stem} ({k}){ext}"));
+        k += 1;
+    }
+    fs::write(&p, bytes).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    {
+        let _ = std::process::Command::new("explorer").arg(format!("/select,{}", p.to_string_lossy())).spawn();
+    }
+    Ok(p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+}
+
+/// Standard base64 (what the page's FileReader gives), without an extra crate
+fn unb64(s: &str) -> Option<Vec<u8>> {
+    let val = |c: u8| -> Option<u32> {
+        match c {
+            b'A'..=b'Z' => Some((c - b'A') as u32),
+            b'a'..=b'z' => Some((c - b'a' + 26) as u32),
+            b'0'..=b'9' => Some((c - b'0' + 52) as u32),
+            b'+' => Some(62),
+            b'/' => Some(63),
+            _ => None,
+        }
+    };
+    let src: Vec<u8> = s.bytes().filter(|c| !c.is_ascii_whitespace() && *c != b'=').collect();
+    let mut out = Vec::with_capacity(src.len() * 3 / 4);
+    for ch in src.chunks(4) {
+        let mut n = 0u32;
+        for (i, &c) in ch.iter().enumerate() {
+            n |= val(c)? << (18 - 6 * i);
+        }
+        let b = [(n >> 16) as u8, (n >> 8) as u8, n as u8];
+        let keep = match ch.len() { 4 => 3, 3 => 2, 2 => 1, _ => return None };
+        out.extend_from_slice(&b[..keep]);
+    }
+    Some(out)
+}
+
 #[tauri::command]
 fn notify(app: AppHandle, title: String, body: String) {
     let _ = app.notification().builder().title(title).body(body).show();
@@ -426,7 +483,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom])
+        .invoke_handler(tauri::generate_handler![save_backup, save_download, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom])
         .setup(|app| {
             let handle = app.handle().clone();
 
