@@ -612,6 +612,10 @@
 :root[data-skin="telemetry"] .nav-item .count, :root[data-skin="telemetry"] .nav-item .count.hot { color: #000; font-weight: 700; }
 :root[data-skin="telemetry"] .nav-item:hover { background: var(--lc-c); filter: brightness(1.15); }
 :root[data-skin="telemetry"] .nav-item[aria-current="true"] { background: var(--lc-orange); color: #000; border-radius: 999px; font-weight: 700; }
+/* counts and pins sit at fixed spots so every label ends at the same place */
+:root[data-skin="telemetry"] .nav-item { padding-right: 44px; }
+:root[data-skin="telemetry"] .nav-item .count { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+:root[data-skin="telemetry"] .nav-item .nav-pin { position: absolute; left: 34px; top: 50%; transform: translateY(-50%); margin: 0; color: #000; }
 /* the frame: elbow top left, orange header bar across, blue rail down (wide screens only) */
 @media (min-width: 761px) {
   :root[data-skin="telemetry"] .main { position: relative;
@@ -662,6 +666,268 @@
   :root[data-skin="telemetry"]:not([data-calm]) .nav-item[aria-current="true"] { animation: lc-blink 6s steps(1) infinite; }
 }
 @keyframes lc-blink { 0%, 92%, 100% { background: var(--lc-orange); } 94%, 98% { background: var(--lc-gold); } }
+
+
+/* ===== Vintage computers. Original looks in the spirit of late-70s and 80s machines. Cursors blink and stripes move only
+   when the theme animations setting is on and the device doesn't ask for reduced motion ===== */
+@keyframes vc-blink { 50% { opacity: 0; } }
+
+/* ---------- Home Computer '77: green phosphor, ] prompt, a blinking block cursor, inverse video, scanlines ---------- */
+:root[data-skin="homecomp"] { --font-display: "VT323", ui-monospace, monospace; --font-mono: "VT323", ui-monospace, monospace; --ph: #4af26a; }
+:root[data-skin="homecomp"] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 60; background: repeating-linear-gradient(180deg, transparent 0 2px, rgba(0,0,0,.22) 2px 3px); }
+:root[data-skin="homecomp"] .side { border-right: 2px solid var(--line); }
+:root[data-skin="homecomp"] .brand { font: 400 30px/1 var(--font-display); text-transform: uppercase; letter-spacing: .04em; color: var(--ph); flex-wrap: wrap; }
+/* four lo-res color blocks under the name */
+:root[data-skin="homecomp"] .brand::after { content: ''; flex-basis: 100%; height: 8px; margin-top: 8px; background: linear-gradient(90deg, #d36cf2 0 25%, #4af26a 25% 50%, #f2803b 50% 75%, #3b9cf2 75%) 0 0 / 120px 8px no-repeat; }
+:root[data-skin="homecomp"] .brand-mark { background: transparent !important; border: 2px solid var(--ph); border-radius: 0; }
+:root[data-skin="homecomp"] .brand-mark path { stroke: var(--ph); }
+:root[data-skin="homecomp"] .nav-item { border-radius: 0; font: 400 20px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: .03em; }
+:root[data-skin="homecomp"] .nav-item[aria-current="true"] { background: var(--ph); color: #000; font-weight: 400; }
+:root[data-skin="homecomp"] .nav-item[aria-current="true"] .count { color: #000; }
+:root[data-skin="homecomp"] .head h1 { font: 400 46px/1 var(--font-display); text-transform: uppercase; letter-spacing: .02em; color: var(--ph); text-shadow: 0 0 8px rgba(74,242,106,.55); }
+:root[data-skin="homecomp"] .head h1::before { content: ']'; margin-right: .15em; }
+:root[data-skin="homecomp"] .head h1::after { content: ''; display: inline-block; width: .5em; height: .75em; margin-left: .15em; background: var(--ph); box-shadow: 0 0 8px rgba(74,242,106,.6); vertical-align: -.02em; }
+:root[data-skin="homecomp"] .head .sub { font: 400 20px var(--font-display); text-transform: uppercase; }
+:root[data-skin="homecomp"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: var(--ph); color: #000; padding: 0 8px; margin-bottom: 6px; font: 400 20px/1.2 var(--font-display); text-transform: uppercase; }
+:root[data-skin="homecomp"] .section-head:not(.heading) button, :root[data-skin="homecomp"] .section-head:not(.heading) .n { color: #000; font-weight: 400; }
+:root[data-skin="homecomp"] .section-head:not(.heading) .n { background: #000; color: var(--ph); padding: 0 5px; }
+:root[data-skin="homecomp"] .section-head.heading { font: 400 22px var(--font-display); text-transform: uppercase; color: var(--ph); }
+:root[data-skin="homecomp"] .tasks, :root[data-skin="homecomp"] .cal, :root[data-skin="homecomp"] .calwrap, :root[data-skin="homecomp"] .qa, :root[data-skin="homecomp"] .search, :root[data-skin="homecomp"] .jcal, :root[data-skin="homecomp"] .pcal { border-radius: 0; box-shadow: none; }
+:root[data-skin="homecomp"] .tasks { border: 2px solid var(--line); }
+:root[data-skin="homecomp"] .qa, :root[data-skin="homecomp"] .search { border: 2px solid var(--ph); }
+:root[data-skin="homecomp"] .check { border-radius: 0; border-color: var(--ph); }
+:root[data-skin="homecomp"] .task.done .check { background: var(--ph); color: #000; }
+:root[data-skin="homecomp"] .tmeta { font: 400 17px var(--font-mono); }
+:root[data-skin="homecomp"] .chipbtn, :root[data-skin="homecomp"] .qamode { border-radius: 0; font: 400 18px/1 var(--font-display); text-transform: uppercase; border-color: var(--ph); color: var(--ph); background: transparent; }
+:root[data-skin="homecomp"] .chipbtn.solid, :root[data-skin="homecomp"] .chipbtn.on { background: var(--ph); color: #000; }
+:root[data-skin="homecomp"] .cal-dow { font: 400 18px var(--font-display); color: var(--ph); }
+:root[data-skin="homecomp"] .cal-bar h2, :root[data-skin="homecomp"] .cal-title { font-family: var(--font-display); font-weight: 400; font-size: 26px; text-transform: uppercase; color: var(--ph); }
+:root[data-skin="homecomp"] .cal-day.today .dnum { background: var(--ph); color: #000; border-radius: 0; }
+:root[data-skin="homecomp"] .toast { background: var(--ph); color: #000; border-radius: 0; font: 400 19px var(--font-display); text-transform: uppercase; }
+
+/* ---------- Basic 64: blue screen in a light blue border, READY. over the title, a blinking block cursor ---------- */
+:root[data-skin="basic64"] { --font-display: "Press Start 2P", ui-monospace, monospace; --c64-edge: #7869c4; }
+:root[data-skin="basic64"] body { background: var(--c64-edge); }
+:root[data-skin="basic64"] .app { border: 22px solid var(--c64-edge); }
+:root[data-skin="basic64"] .side { border-right: 8px solid var(--c64-edge); }
+:root[data-skin="basic64"] .main { background: var(--bg); }
+:root[data-skin="basic64"] .brand { font: 400 15px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0; }
+:root[data-skin="basic64"] .brand-mark { border-radius: 0; }
+:root[data-skin="basic64"] .nav-item { border-radius: 0; font: 400 10px/1.7 var(--font-display); text-transform: uppercase; }
+:root[data-skin="basic64"] .nav-item[aria-current="true"] { background: var(--ink); color: var(--bg); font-weight: 400; }
+:root[data-skin="basic64"] .nav-item[aria-current="true"] .count { color: var(--bg); }
+:root[data-skin="basic64"] .head h1 { font: 400 22px/1.4 var(--font-display); text-transform: uppercase; letter-spacing: 0; }
+:root[data-skin="basic64"] .head h1::before { content: 'READY.'; display: block; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+:root[data-skin="basic64"] .head h1::after { content: ''; display: inline-block; width: .9em; height: .9em; margin-left: .3em; background: var(--ink); vertical-align: -.1em; }
+:root[data-skin="basic64"] .head .sub { font: 400 9px/1.6 var(--font-display); text-transform: uppercase; }
+:root[data-skin="basic64"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: var(--ink); color: var(--bg); padding: 5px 8px; margin-bottom: 8px; font: 400 10px/1.2 var(--font-display); text-transform: uppercase; }
+:root[data-skin="basic64"] .section-head:not(.heading) button, :root[data-skin="basic64"] .section-head:not(.heading) .n { color: var(--bg); font-weight: 400; }
+:root[data-skin="basic64"] .section-head.heading { font: 400 11px/1.4 var(--font-display); text-transform: uppercase; color: var(--ink); }
+:root[data-skin="basic64"] .tasks, :root[data-skin="basic64"] .cal, :root[data-skin="basic64"] .calwrap, :root[data-skin="basic64"] .qa, :root[data-skin="basic64"] .search, :root[data-skin="basic64"] .jcal, :root[data-skin="basic64"] .pcal { border-radius: 0; box-shadow: none; }
+:root[data-skin="basic64"] .tasks, :root[data-skin="basic64"] .qa, :root[data-skin="basic64"] .search { border: 2px solid var(--c64-edge); }
+:root[data-skin="basic64"] .check { border-radius: 0; border-color: var(--ink); }
+:root[data-skin="basic64"] .task.done .check { background: var(--ink); color: var(--bg); }
+:root[data-skin="basic64"] .chipbtn, :root[data-skin="basic64"] .qamode { border-radius: 0; font: 400 9px/1.4 var(--font-display); text-transform: uppercase; background: transparent; border: 2px solid var(--c64-edge); color: var(--ink); }
+:root[data-skin="basic64"] .chipbtn.solid, :root[data-skin="basic64"] .chipbtn.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+:root[data-skin="basic64"] .cal-dow { font: 400 9px var(--font-display); }
+:root[data-skin="basic64"] .cal-bar h2, :root[data-skin="basic64"] .cal-title { font: 400 14px/1.4 var(--font-display); text-transform: uppercase; }
+:root[data-skin="basic64"] .cal-day.today .dnum { background: var(--ink); color: var(--bg); border-radius: 0; }
+:root[data-skin="basic64"] .toast { background: var(--ink); color: var(--bg); border-radius: 0; font: 400 10px/1.5 var(--font-display); text-transform: uppercase; }
+@media (max-width: 760px) { :root[data-skin="basic64"] .app { border-width: 8px; } :root[data-skin="basic64"] .head h1 { font-size: 16px; } }
+
+/* ---------- Woodgrain: a wood-paneled game console. Wood sidebar, a ribbed black top, orange switches,
+   and a rainbow stripe under the title that cycles colors like a game left in attract mode ---------- */
+:root[data-skin="woodgrain"] { --font-display: "Bungee", "Arial Black", sans-serif; --wg-orange: #e8762b;
+  --wood: repeating-linear-gradient(177deg, rgba(0,0,0,.18) 0 2px, transparent 2px 9px, rgba(255,200,140,.07) 9px 11px, transparent 11px 17px), linear-gradient(90deg, #5c3417, #6f4020 40%, #59321a); }
+:root[data-skin="woodgrain"] .side { background: var(--wood); --ink: #f6e7c8; --muted: #dcc39c; --line: #2d190b; --hover: rgba(0,0,0,.25); color: var(--ink); border-right: 4px solid #1a1009; }
+:root[data-skin="woodgrain"] .brand { background: repeating-linear-gradient(180deg, #1b1b1b 0 4px, #3c3c3c 4px 5px); margin: 0 0 8px; padding: 20px 18px 16px; color: #d9d9d9; font: 400 20px/1 var(--font-display); letter-spacing: .04em; }
+:root[data-skin="woodgrain"] .brand-mark { background: var(--wg-orange) !important; border-radius: 3px; }
+:root[data-skin="woodgrain"] .brand-mark path { stroke: #120c08; }
+:root[data-skin="woodgrain"] .nav-item { border-radius: 3px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 13px; }
+:root[data-skin="woodgrain"] .nav-item[aria-current="true"] { background: var(--wg-orange); color: #120c08; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
+:root[data-skin="woodgrain"] .nav-item[aria-current="true"] .count { color: #120c08; }
+:root[data-skin="woodgrain"] .head { position: relative; padding-bottom: 18px; }
+:root[data-skin="woodgrain"] .head h1 { font: 400 32px/1.05 var(--font-display); letter-spacing: .02em; color: var(--wg-orange); }
+:root[data-skin="woodgrain"] .head::after { content: ''; position: absolute; left: 32px; right: 32px; bottom: 4px; height: 6px; pointer-events: none;
+  background: linear-gradient(90deg, #d03c20 0 16.6%, #e8762b 0 33.3%, #f0c040 0 50%, #58b848 0 66.6%, #3c88d8 0 83.3%, #8c50c8 0); }
+:root[data-skin="woodgrain"] .section-head:not(.heading) { font: 400 13px var(--font-display); letter-spacing: .06em; color: #f0c040; }
+:root[data-skin="woodgrain"] .section-head:not(.heading) button { font-weight: 400; }
+:root[data-skin="woodgrain"] .section-head.heading { font-family: var(--font-display); font-weight: 400; color: var(--wg-orange); }
+:root[data-skin="woodgrain"] .tasks { border: 2px solid #3a322c; border-radius: 4px; box-shadow: 0 3px 0 #000; }
+:root[data-skin="woodgrain"] .check { border-radius: 3px; border-color: #8a7a66; }
+:root[data-skin="woodgrain"] .task.done .check { background: var(--wg-orange); border-color: var(--wg-orange); color: #120c08; }
+:root[data-skin="woodgrain"] .chipbtn, :root[data-skin="woodgrain"] .qamode { border-radius: 3px; background: repeating-linear-gradient(180deg, #2a2a2a 0 3px, #353535 3px 4px); border: 1px solid #555; color: #eee; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+:root[data-skin="woodgrain"] .chipbtn.solid, :root[data-skin="woodgrain"] .chipbtn.on { background: var(--wg-orange); border-color: var(--wg-orange); color: #120c08; }
+:root[data-skin="woodgrain"] .qa, :root[data-skin="woodgrain"] .search { border-radius: 4px; border: 2px solid #3a322c; }
+:root[data-skin="woodgrain"] .cal-dow { font: 400 11px var(--font-display); color: #f0c040; }
+:root[data-skin="woodgrain"] .cal-bar h2, :root[data-skin="woodgrain"] .cal-title { font-family: var(--font-display); font-weight: 400; color: var(--wg-orange); }
+:root[data-skin="woodgrain"] .cal-day.today .dnum { background: var(--wg-orange); color: #120c08; border-radius: 3px; }
+:root[data-skin="woodgrain"] .toast { background: var(--wg-orange); color: #120c08; border-radius: 4px; font-weight: 700; }
+
+/* ---------- DOS Prompt: C:\> and a blinking underscore, a blue file-manager panel with double lines,
+   gray menu-bar section names, cyan highlight ---------- */
+:root[data-skin="dosprompt"] { --font-display: "IBM Plex Mono", ui-monospace, Consolas, monospace; --font-body: "IBM Plex Mono", ui-monospace, Consolas, monospace; --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace; }
+:root[data-skin="dosprompt"] .side { --ink: #55ffff; --muted: #aaaaaa; --line: #55ffff; --hover: #1515c8; --surface: #0000aa; color: var(--ink); border: 4px double #55ffff; border-right-width: 4px; margin: 6px 0 6px 6px; }
+:root[data-skin="dosprompt"] .brand { font: 700 18px/1 var(--font-display); color: #ffff55; text-transform: uppercase; letter-spacing: .08em; }
+:root[data-skin="dosprompt"] .brand-mark { background: #00aaaa !important; border-radius: 0; }
+:root[data-skin="dosprompt"] .brand-mark path { stroke: #000; }
+:root[data-skin="dosprompt"] .scope { background: #000080; border-radius: 0; }
+:root[data-skin="dosprompt"] .scope button { border-radius: 0; color: #aaaaaa; }
+:root[data-skin="dosprompt"] .scope button[aria-pressed="true"] { background: #00aaaa; color: #000; box-shadow: none; }
+:root[data-skin="dosprompt"] .nav-sep { background: transparent; border-top: 1px solid #55ffff; opacity: .5; }
+:root[data-skin="dosprompt"] .nav-item { border-radius: 0; text-transform: uppercase; font-size: 13px; }
+:root[data-skin="dosprompt"] .nav-item[aria-current="true"] { background: #00aaaa; color: #000; }
+:root[data-skin="dosprompt"] .nav-item[aria-current="true"] .count { color: #000; }
+:root[data-skin="dosprompt"] .side .chipbtn { background: #aaaaaa; color: #000; border: 0; box-shadow: 2px 2px 0 #000; }
+:root[data-skin="dosprompt"] .head h1 { font: 600 26px/1.1 var(--font-display); color: #ffffff; letter-spacing: 0; text-transform: uppercase; }
+:root[data-skin="dosprompt"] .head h1::before { content: 'C:\\>'; color: #aaaaaa; margin-right: .3em; font-weight: 400; }
+:root[data-skin="dosprompt"] .head h1::after { content: '_'; margin-left: .05em; color: #ffffff; }
+:root[data-skin="dosprompt"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: #aaaaaa; color: #000; padding: 1px 10px; margin-bottom: 6px; text-transform: uppercase; letter-spacing: .06em; }
+:root[data-skin="dosprompt"] .section-head:not(.heading) button, :root[data-skin="dosprompt"] .section-head:not(.heading) .n { color: #000; }
+:root[data-skin="dosprompt"] .section-head.overdue { background: #aa0000; color: #ffffff; }
+:root[data-skin="dosprompt"] .section-head.heading { color: #ffff55; text-transform: uppercase; }
+:root[data-skin="dosprompt"] .tasks, :root[data-skin="dosprompt"] .cal, :root[data-skin="dosprompt"] .calwrap, :root[data-skin="dosprompt"] .jcal, :root[data-skin="dosprompt"] .pcal { border-radius: 0; box-shadow: none; }
+:root[data-skin="dosprompt"] .tasks { border: 4px double #aaaaaa; }
+:root[data-skin="dosprompt"] .qa, :root[data-skin="dosprompt"] .search { border-radius: 0; border: 1px solid #aaaaaa; box-shadow: none; }
+:root[data-skin="dosprompt"] .check { border-radius: 0; border-color: #aaaaaa; }
+:root[data-skin="dosprompt"] .task.done .check { background: #55ff55; border-color: #55ff55; color: #000; }
+:root[data-skin="dosprompt"] .chipbtn, :root[data-skin="dosprompt"] .qamode { border-radius: 0; background: #aaaaaa; color: #000; border: 0; text-transform: uppercase; font-weight: 600; }
+:root[data-skin="dosprompt"] .chipbtn.solid, :root[data-skin="dosprompt"] .chipbtn.on { background: #55ffff; color: #000; }
+:root[data-skin="dosprompt"] .cal-dow { background: #0000aa; color: #55ffff; }
+:root[data-skin="dosprompt"] .cal-day.today .dnum { background: #55ffff; color: #000; border-radius: 0; }
+:root[data-skin="dosprompt"] .toast { background: #00aaaa; color: #000; border-radius: 0; }
+
+/* ---------- Desktop 1984: black and white windows on a dotted gray desk, a pinstripe title bar,
+   the page you're on in inverse, and a blinking text cursor ---------- */
+:root[data-skin="desk84"] { --font-display: "Pixelify Sans", "Chicago", system-ui, sans-serif; }
+:root[data-skin="desk84"] body { background: repeating-conic-gradient(#000 0 25%, #fff 0 50%) 0 0 / 2px 2px; }
+:root[data-skin="desk84"] .app { gap: 10px; padding: 10px; }
+:root[data-skin="desk84"] .side, :root[data-skin="desk84"] .main { background: #fff; border: 1px solid #000; box-shadow: 2px 2px 0 #000; }
+:root[data-skin="desk84"] .brand { font: 700 20px/1 var(--font-display); }
+:root[data-skin="desk84"] .brand-mark { border-radius: 0; background: #000 !important; }
+:root[data-skin="desk84"] .brand-mark path { stroke: #fff; }
+:root[data-skin="desk84"] .scope { background: #fff; border: 1px solid #000; border-radius: 0; }
+:root[data-skin="desk84"] .scope button { border-radius: 0; }
+:root[data-skin="desk84"] .scope button[aria-pressed="true"] { background: #000; color: #fff; box-shadow: none; }
+:root[data-skin="desk84"] .nav-sep { background: repeating-linear-gradient(90deg, #000 0 1px, transparent 1px 3px); }
+:root[data-skin="desk84"] .nav-item { border-radius: 0; font-family: var(--font-display); font-size: 15px; }
+:root[data-skin="desk84"] .nav-item[aria-current="true"] { background: #000; color: #fff; font-weight: 600; }
+:root[data-skin="desk84"] .nav-item[aria-current="true"] .count { color: #fff; }
+/* title bar: pinstripes behind the title, which sits on a white plate */
+:root[data-skin="desk84"] .head { border-bottom: 1px solid #000; padding: 14px 18px; margin-bottom: 10px; background: repeating-linear-gradient(180deg, #000 0 1px, #fff 1px 3px) 0 50% / 100% 15px no-repeat; }
+:root[data-skin="desk84"] .head h1 { font: 700 26px/1 var(--font-display); background: #fff; padding: 2px 12px; letter-spacing: 0; }
+:root[data-skin="desk84"] .head h1::after { content: ''; display: inline-block; width: 2px; height: .85em; margin-left: 6px; background: #000; vertical-align: -.08em; }
+:root[data-skin="desk84"] .head .sub { background: #fff; padding: 2px 8px; color: #000; }
+:root[data-skin="desk84"] .head .chipbtn, :root[data-skin="desk84"] .head .search { background: #fff; }
+:root[data-skin="desk84"] .qa-wrap, :root[data-skin="desk84"] .content { padding-left: 18px; padding-right: 18px; }
+:root[data-skin="desk84"] .section-head:not(.heading), :root[data-skin="desk84"] .section-head.heading { font: 600 15px var(--font-display); color: #000; }
+:root[data-skin="desk84"] .section-head .n { background: #000; color: #fff; border-radius: 0; padding: 0 5px; }
+:root[data-skin="desk84"] .tasks, :root[data-skin="desk84"] .cal, :root[data-skin="desk84"] .calwrap, :root[data-skin="desk84"] .jcal, :root[data-skin="desk84"] .pcal { border-radius: 0; border: 1px solid #000; box-shadow: 2px 2px 0 #000; }
+:root[data-skin="desk84"] .qa, :root[data-skin="desk84"] .search { border-radius: 0; border: 1px solid #000; box-shadow: none; }
+:root[data-skin="desk84"] .check { border-radius: 0; border: 1.5px solid #000; }
+:root[data-skin="desk84"] .task.done .check { background: #000; color: #fff; }
+/* buttons: rounded rectangles; the main one has the thick default-button ring */
+:root[data-skin="desk84"] .chipbtn, :root[data-skin="desk84"] .qamode { border-radius: 7px; border: 1px solid #000; background: #fff; color: #000; font-family: var(--font-display); }
+:root[data-skin="desk84"] .chipbtn.solid, :root[data-skin="desk84"] .chipbtn.on { box-shadow: 0 0 0 2px #fff, 0 0 0 4px #000; }
+:root[data-skin="desk84"] .chipbtn:active { background: #000; color: #fff; }
+:root[data-skin="desk84"] .cal-dow { font-family: var(--font-display); color: #000; border-bottom: 1px solid #000; }
+:root[data-skin="desk84"] .cal-bar h2, :root[data-skin="desk84"] .cal-title { font-family: var(--font-display); }
+:root[data-skin="desk84"] .cal-day.today .dnum { background: #000; color: #fff; border-radius: 0; }
+:root[data-skin="desk84"] .toast { background: #fff; color: #000; border: 1px solid #000; border-radius: 0; box-shadow: 2px 2px 0 #000; font-family: var(--font-display); }
+@media (max-width: 760px) { :root[data-skin="desk84"] .app { padding: 0; gap: 0; } }
+
+/* ---------- Rainbow 48K: rainbow stripes in the corner, a border that flickers red and cyan like a tape loading,
+   blocky capitals, a flashing L cursor ---------- */
+:root[data-skin="rainbow48"] { --font-display: "Silkscreen", ui-monospace, monospace; --zx-red: #d70000; --zx-yel: #d7d700; --zx-grn: #00c000; --zx-cyn: #00d7d7; --zx-blu: #0000d7;
+  --zx-rainbow: linear-gradient(135deg, transparent 0 30%, var(--zx-red) 30% 40%, var(--zx-yel) 40% 50%, var(--zx-grn) 50% 60%, var(--zx-cyn) 60% 70%, transparent 70%); }
+:root[data-skin="rainbow48"] body { background: repeating-linear-gradient(180deg, var(--zx-red) 0 7px, var(--zx-cyn) 7px 14px); }
+:root[data-skin="rainbow48"] .app { border: 18px solid transparent; }
+:root[data-skin="rainbow48"] .main { background: var(--bg); position: relative; }
+:root[data-skin="rainbow48"] .main::after { content: ''; position: absolute; right: 0; bottom: 0; width: 160px; height: 80px; background: var(--zx-rainbow); pointer-events: none; z-index: 0; }
+:root[data-skin="rainbow48"] .content { position: relative; z-index: 1; }
+:root[data-skin="rainbow48"] .side { border-right: 3px solid #000; }
+:root[data-skin="rainbow48"] .brand { font: 700 20px/1 var(--font-display); text-transform: uppercase; }
+:root[data-skin="rainbow48"] .brand-mark { background: #000 var(--zx-rainbow) !important; border-radius: 0; }
+:root[data-skin="rainbow48"] .brand-mark svg { opacity: 0; }
+:root[data-skin="rainbow48"] .nav-item { border-radius: 0; font: 400 13px/1.3 var(--font-display); text-transform: uppercase; }
+:root[data-skin="rainbow48"] .nav-item[aria-current="true"] { background: var(--zx-blu); color: #fff; font-weight: 400; }
+:root[data-skin="rainbow48"] .nav-item[aria-current="true"] .count { color: #fff; }
+:root[data-skin="rainbow48"] .head h1 { font: 700 30px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0; }
+:root[data-skin="rainbow48"] .head h1::after { content: 'L'; display: inline-block; margin-left: .3em; padding: 0 .15em; background: #000; color: #fff; font-size: .8em; vertical-align: .05em; }
+:root[data-skin="rainbow48"] .head .sub { font: 400 12px var(--font-display); text-transform: uppercase; color: var(--zx-blu); }
+:root[data-skin="rainbow48"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: #000; color: #fff; padding: 3px 8px; margin-bottom: 6px; font: 400 12px var(--font-display); text-transform: uppercase; }
+:root[data-skin="rainbow48"] .section-head:not(.heading) button, :root[data-skin="rainbow48"] .section-head:not(.heading) .n { color: #fff; font-weight: 400; }
+:root[data-skin="rainbow48"] .section-head.overdue { background: var(--zx-red); }
+:root[data-skin="rainbow48"] .section-head.heading { font: 700 14px var(--font-display); text-transform: uppercase; color: var(--zx-blu); }
+:root[data-skin="rainbow48"] .tasks, :root[data-skin="rainbow48"] .cal, :root[data-skin="rainbow48"] .calwrap, :root[data-skin="rainbow48"] .jcal, :root[data-skin="rainbow48"] .pcal { border-radius: 0; box-shadow: none; }
+:root[data-skin="rainbow48"] .tasks { border: 2px solid #000; }
+:root[data-skin="rainbow48"] .qa, :root[data-skin="rainbow48"] .search { border-radius: 0; border: 2px solid #000; box-shadow: none; }
+:root[data-skin="rainbow48"] .check { border-radius: 0; border-color: #000; }
+:root[data-skin="rainbow48"] .task.done .check { background: var(--zx-grn); color: #000; }
+:root[data-skin="rainbow48"] .chipbtn, :root[data-skin="rainbow48"] .qamode { border-radius: 0; border: 2px solid #000; background: #fff; color: #000; font: 400 11px/1.3 var(--font-display); text-transform: uppercase; }
+:root[data-skin="rainbow48"] .chipbtn.solid, :root[data-skin="rainbow48"] .chipbtn.on { background: var(--zx-blu); color: #fff; border-color: var(--zx-blu); }
+:root[data-skin="rainbow48"] .cal-dow { font: 400 11px var(--font-display); background: #000; color: #fff; }
+:root[data-skin="rainbow48"] .cal-bar h2, :root[data-skin="rainbow48"] .cal-title { font-family: var(--font-display); text-transform: uppercase; }
+:root[data-skin="rainbow48"] .cal-day.today .dnum { background: var(--zx-blu); color: #fff; border-radius: 0; }
+:root[data-skin="rainbow48"] .toast { background: #000; color: #fff; border-radius: 0; font: 400 12px var(--font-display); text-transform: uppercase; }
+@media (max-width: 760px) { :root[data-skin="rainbow48"] .app { border-width: 6px; } :root[data-skin="rainbow48"] .main::after { width: 90px; height: 45px; } }
+
+/* ---------- Workbench: a late-80s desktop. Blue and orange, white lines, 3D gadget buttons,
+   and a checkered ball bouncing by the title ---------- */
+:root[data-skin="workbench"] { --font-display: "VT323", ui-monospace, monospace; --wb-org: #ff8800; --wb-blk: #000022;
+  --wb-3d: inset 2px 2px 0 #ffffff, inset -2px -2px 0 var(--wb-blk); }
+:root[data-skin="workbench"] .side { border-right: 2px solid #fff; }
+:root[data-skin="workbench"] .brand { font: 400 30px/1 var(--font-display); background: #fff; color: #0055aa; margin: 0 0 10px; padding: 10px 14px; }
+:root[data-skin="workbench"] .brand-mark { background: var(--wb-org) !important; border-radius: 0; }
+:root[data-skin="workbench"] .brand-mark path { stroke: var(--wb-blk); }
+:root[data-skin="workbench"] .nav-item { border-radius: 0; font: 400 20px/1.05 var(--font-display); }
+:root[data-skin="workbench"] .nav-item[aria-current="true"] { background: var(--wb-org); color: var(--wb-blk); font-weight: 400; }
+:root[data-skin="workbench"] .nav-item[aria-current="true"] .count { color: var(--wb-blk); }
+:root[data-skin="workbench"] .head { position: relative; }
+:root[data-skin="workbench"] .head h1 { font: 400 44px/1 var(--font-display); letter-spacing: 0; }
+:root[data-skin="workbench"] .head .sub { font: 400 20px var(--font-display); }
+/* the ball: red and white checks on a sphere, bouncing between the title and the search box */
+@media (min-width: 1000px) {
+  :root[data-skin="workbench"] .head::after { content: ''; position: absolute; right: 320px; top: 8px; width: 46px; height: 46px; border-radius: 50%; pointer-events: none;
+    background: radial-gradient(circle at 34% 30%, rgba(255,255,255,.5), transparent 38%), radial-gradient(circle, transparent 55%, rgba(0,0,40,.45) 74%),
+      repeating-conic-gradient(#e01818 0 25%, #fff 0 50%) 0 0 / 15px 15px; }
+}
+:root[data-skin="workbench"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: #fff; color: #0055aa; padding: 0 8px; margin-bottom: 6px; font: 400 20px/1.15 var(--font-display); }
+:root[data-skin="workbench"] .section-head:not(.heading) button, :root[data-skin="workbench"] .section-head:not(.heading) .n { color: #0055aa; font-weight: 400; }
+:root[data-skin="workbench"] .section-head.overdue { background: var(--wb-org); }
+:root[data-skin="workbench"] .section-head.overdue, :root[data-skin="workbench"] .section-head.overdue .n { color: var(--wb-blk); }
+:root[data-skin="workbench"] .section-head.heading { font: 400 22px var(--font-display); color: #fff; }
+:root[data-skin="workbench"] .tasks, :root[data-skin="workbench"] .cal, :root[data-skin="workbench"] .calwrap, :root[data-skin="workbench"] .jcal, :root[data-skin="workbench"] .pcal { border-radius: 0; box-shadow: none; }
+:root[data-skin="workbench"] .tasks { border: 2px solid #fff; }
+:root[data-skin="workbench"] .qa, :root[data-skin="workbench"] .search { border-radius: 0; border: 0; box-shadow: var(--wb-3d); background: #0055aa; }
+:root[data-skin="workbench"] .check { border-radius: 0; border: 2px solid #fff; }
+:root[data-skin="workbench"] .task.done .check { background: var(--wb-org); border-color: var(--wb-org); color: var(--wb-blk); }
+:root[data-skin="workbench"] .chipbtn, :root[data-skin="workbench"] .qamode { border-radius: 0; border: 0; background: #0055aa; color: #fff; box-shadow: var(--wb-3d); font: 400 18px/1 var(--font-display); padding: 5px 10px; }
+:root[data-skin="workbench"] .chipbtn.solid, :root[data-skin="workbench"] .chipbtn.on { background: var(--wb-org); color: var(--wb-blk); }
+:root[data-skin="workbench"] .chipbtn:active { box-shadow: inset -2px -2px 0 #ffffff, inset 2px 2px 0 var(--wb-blk); }
+:root[data-skin="workbench"] .cal-dow { font: 400 18px var(--font-display); background: #fff; color: #0055aa; }
+:root[data-skin="workbench"] .cal-bar h2, :root[data-skin="workbench"] .cal-title { font-family: var(--font-display); font-weight: 400; font-size: 28px; }
+:root[data-skin="workbench"] .cal-day.today .dnum { background: var(--wb-org); color: var(--wb-blk); border-radius: 0; }
+:root[data-skin="workbench"] .toast { background: #fff; color: #0055aa; border-radius: 0; font: 400 20px var(--font-display); }
+
+/* motion for the vintage computers */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-skin="homecomp"]:not([data-calm]) .head h1::after,
+  :root[data-skin="basic64"]:not([data-calm]) .head h1::after,
+  :root[data-skin="dosprompt"]:not([data-calm]) .head h1::after,
+  :root[data-skin="desk84"]:not([data-calm]) .head h1::after { animation: vc-blink 1.06s steps(1) infinite; }
+  :root[data-skin="homecomp"]:not([data-calm]) .section-head.overdue { animation: vc-inverse 1s steps(1) infinite; }
+  :root[data-skin="woodgrain"]:not([data-calm]) .head::after { animation: vc-cycle 6s linear infinite; }
+  :root[data-skin="rainbow48"]:not([data-calm]) .head h1::after { animation: vc-flash .64s steps(1) infinite; }
+  :root[data-skin="rainbow48"]:not([data-calm]) body { animation: vc-tape 1.4s steps(9) infinite; }
+  :root[data-skin="workbench"]:not([data-calm]) .head::after { animation: vc-bounce .9s cubic-bezier(.45,0,.55,1) infinite alternate, vc-spin .7s linear infinite; }
+}
+@keyframes vc-inverse { 50% { background: transparent; color: var(--ph); outline: 2px solid var(--ph); } }
+@keyframes vc-cycle { to { filter: hue-rotate(360deg); } }
+@keyframes vc-flash { 50% { background: #fff; color: #000; } }
+@keyframes vc-tape { to { background-position: 0 14px; } }
+@keyframes vc-bounce { from { transform: translateY(0); } to { transform: translateY(26px) scaleY(.94); } }
+@keyframes vc-spin { to { background-position: 0 0, 0 0, 15px 0; } }
 
 
 /* ---------- Pixel: retro RPG. Pixel headlines, dialog-box frames, a blinking menu cursor ---------- */
