@@ -1501,66 +1501,162 @@
 #fxBg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
 #fxBg i { position: absolute; display: block; }
 :root:has(#fxBg) .app { position: relative; z-index: 1; }
+/* labels that sit right on the scene get a soft backing so they stay readable */
+:root:has(#fxBg) :is(.section-head, .jside-head, .rail-day, #qaPreview:not(:empty), .head .sub:not(:empty)) { width: fit-content; padding: 2px 10px; border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 :root[data-calm] #fxBg *, :root[data-calm] #fxBg *::before, :root[data-calm] #fxBg *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { #fxBg *, #fxBg *::before, #fxBg *::after { animation-play-state: paused !important; } }
 .fx-burst { position: fixed; z-index: 60; width: 0; height: 0; pointer-events: none; }
 .fx-burst > * { position: absolute; left: 0; top: 0; display: block; }
 
 /* shared look for the ten: rounded, soft shadows, the theme's own display type */
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) {
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) {
   --rad: 16px; --bw: 1.5px; --edge: color-mix(in srgb, var(--ink) 18%, var(--line)); --hard: 0 8px 24px color-mix(in srgb, var(--ink) 14%, transparent);
   --font-mono: var(--font-display);
 }
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) :is(.head h1, .brand, .cal-bar h2, .jside-head) { font-family: var(--font-display); }
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .nav-item[aria-current="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .nav-item[aria-current="true"] :is(svg, .count) { color: inherit; }
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .section-head { color: var(--accent); }
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) :is(.chipbtn.solid, .chipbtn.on, .qa .help) { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .cal-day.today .dnum { background: var(--accent); color: var(--on-accent, #fff); }
-:root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) :is(.head h1, .brand, .cal-bar h2, .jside-head) { font-family: var(--font-display); }
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .nav-item[aria-current="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .nav-item[aria-current="true"] :is(svg, .count) { color: inherit; }
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .section-head { color: var(--accent); }
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) :is(.chipbtn.solid, .chipbtn.on, .qa .help) { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .cal-day.today .dnum { background: var(--accent); color: var(--on-accent, #fff); }
+:root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"], [data-skin="snow"], [data-skin="origami"]) .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
 @keyframes fx-rise { 0% { transform: translate(0, 0); } 25% { transform: translate(6px, -28vh); } 50% { transform: translate(-5px, -56vh); } 75% { transform: translate(5px, -84vh); } 100% { transform: translate(0, -115vh); } }
 @keyframes fx-fall { 0% { transform: translate(0, -10vh); } 25% { transform: translate(14px, 18vh); } 50% { transform: translate(-6px, 46vh); } 75% { transform: translate(12px, 74vh); } 100% { transform: translate(0, 112vh); } }
 @keyframes fx-across { from { transform: translateX(-30vw) scale(var(--s, 1)); } to { transform: translateX(125vw) scale(var(--s, 1)); } }
 @keyframes fx-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1); } }
 @keyframes fb-out { from { transform: rotate(var(--a)) translateX(4px); opacity: 1; } to { transform: rotate(var(--a)) translateX(46px); opacity: 0; } }
 
-/* ---------- Aquarium ---------- */
+/* ---------- Aquarium: deep water with light rays and ripples of light, sand, rocks and kelp, a school of tiny fish,
+   striped fish with wagging tails (and dim ones far back), a bubbler and loose bubbles ---------- */
 :root[data-skin="aquarium"] { --font-display: "Baloo 2", "Segoe UI", system-ui, sans-serif; --font-body: "Baloo 2", "Segoe UI", system-ui, sans-serif; --rad: 20px; }
-:root[data-skin="aquarium"] body { background: linear-gradient(to bottom, color-mix(in srgb, var(--pop2) 10%, var(--bg)), var(--bg) 45%, color-mix(in srgb, var(--pop4) 22%, var(--bg))) fixed; }
 :root[data-skin="aquarium"] .head h1 { font-weight: 800; font-size: 40px; letter-spacing: -.01em; }
-#fxBg.fxbg-aquarium::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(105deg, transparent 0 90px, rgba(255,255,255,.07) 90px 150px); animation: fx-caustic 9s ease-in-out infinite alternate; }
-@keyframes fx-caustic { to { transform: translateX(60px); } }
-.fx-bub { bottom: -20px; width: var(--s); height: var(--s); border-radius: 50%; border: 1.5px solid rgba(255,255,255,.75); background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.9) 0 18%, rgba(255,255,255,.12) 30%, transparent 70%); animation: fx-rise var(--d) linear infinite; }
-:root[data-skin-mode="light"] .fx-bub { border-color: color-mix(in srgb, var(--pop2) 55%, #fff); }
-.fx-fish { left: 0; width: 46px; height: 22px; animation: fx-swim var(--d) linear infinite var(--rev, normal); }
-.fx-fish::before { content: ''; position: absolute; inset: 0; border-radius: 55% 45% 45% 55% / 50%; background: radial-gradient(circle at 78% 38%, #1a1a1a 0 2.5px, #fff 3px 5px, transparent 5.5px), linear-gradient(transparent 55%, rgba(0,0,0,.12) 55%), var(--c); }
-.fx-fish::after { content: ''; position: absolute; left: -12px; top: 3px; width: 15px; height: 16px; background: var(--c); clip-path: polygon(0 0, 100% 50%, 0 100%); animation: fx-tail .35s ease-in-out infinite alternate; transform-origin: 100% 50%; }
-@keyframes fx-swim { 0% { transform: translate(-12vw, 0) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 25% { transform: translate(20vw, -14px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); }
-  50% { transform: translate(52vw, 8px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 75% { transform: translate(84vw, -10px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 100% { transform: translate(112vw, 0) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } }
-@keyframes fx-tail { to { transform: scaleY(.6); } }
-.fx-weed { bottom: -6px; width: 7px; height: var(--h); border-radius: 7px 7px 0 0; background: linear-gradient(to top, color-mix(in srgb, var(--pop4) 80%, #000), var(--pop4)); transform-origin: 50% 100%; opacity: .7; animation: fx-sway 4s ease-in-out infinite alternate; }
-.fx-weed::before { content: ''; position: absolute; left: 4px; bottom: 30%; width: 6px; height: 45%; border-radius: 6px; background: inherit; transform: rotate(28deg); transform-origin: 0 100%; }
-@keyframes fx-sway { from { transform: rotate(-9deg); } to { transform: rotate(9deg); } }
+:root[data-skin="aquarium"] :is(.tasks, .cal, .qa) { background: color-mix(in srgb, var(--surface) 90%, transparent); }
+.aq-water { inset: 0; background: linear-gradient(to bottom, #7fd3e6 0%, #2f9cc0 30%, #13628a 70%, #0b3f5e 100%); }
+:root[data-skin-mode="dark"] .aq-water { background: linear-gradient(to bottom, #0f4d68 0%, #0a3550 35%, #06233a 75%, #04182a 100%); }
+.aq-caustic { left: -10%; top: 0; width: 120%; height: 40%; opacity: .22; mix-blend-mode: screen;
+  background: radial-gradient(ellipse 40px 16px at 20% 30%, #fff, transparent 70%) 0 0 / 160px 90px, radial-gradient(ellipse 50px 20px at 70% 70%, #fff, transparent 70%) 0 0 / 220px 120px;
+  -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); animation: aq-caustic 14s linear infinite; }
+@keyframes aq-caustic { to { background-position: 160px 40px, -220px 60px; } }
+.aq-ray { top: -10%; width: 90px; height: 95%; transform-origin: 50% 0; rotate: var(--r); opacity: .16; background: linear-gradient(to bottom, #fff, transparent 85%); filter: blur(6px); animation: aq-ray 9s ease-in-out infinite alternate; }
+@keyframes aq-ray { 0% { opacity: .08; transform: rotate(-3deg) scaleX(.8); } 100% { opacity: .22; transform: rotate(3deg) scaleX(1.2); } }
+.aq-far { left: 0; width: 60px; height: 30px; opacity: .35; filter: blur(1.5px); animation: aq-swim var(--d) linear infinite; }
+.aq-far svg, .aq-fish svg { width: 100%; height: 100%; display: block; overflow: visible; }
+.aq-fish { left: 0; width: 64px; height: 32px; animation: aq-swim var(--d) linear infinite var(--rev, normal); filter: drop-shadow(0 4px 6px rgba(0,20,40,.3)); }
+.aq-tail { transform-box: fill-box; transform-origin: 100% 50%; animation: aq-tail .45s ease-in-out infinite alternate; }
+@keyframes aq-tail { from { transform: scaleX(1) skewY(-12deg); } to { transform: scaleX(.75) skewY(12deg); } }
+@keyframes aq-swim { 0% { transform: translate(-14vw, 0) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 20% { transform: translate(14vw, -18px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); }
+  45% { transform: translate(46vw, 6px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 70% { transform: translate(78vw, -12px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 100% { transform: translate(114vw, 0) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } }
+.aq-school { left: 0; width: 130px; height: 55px; color: #d8f6ff; opacity: .75; animation: aq-school 38s linear infinite; }
+.aq-school.s2 { color: #ffd27a; animation-duration: 52s; animation-direction: reverse; scale: -1 1; opacity: .6; }
+.aq-school svg { width: 100%; height: 100%; display: block; animation: aq-schoolbob 3s ease-in-out infinite alternate; }
+@keyframes aq-school { from { translate: -20vw 0; } to { translate: 115vw 0; } }
+@keyframes aq-schoolbob { to { transform: translateY(14px) scaleY(.9); } }
+.aq-sand { left: 0; right: 0; bottom: 0; height: 90px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 90' preserveAspectRatio='none'%3E%3Cpath d='M0 30Q60 10 120 26T240 22 400 28V90H0Z' fill='%23e6cf96'/%3E%3Cpath d='M0 52Q80 36 170 50T400 46V90H0Z' fill='%23d4b97a'/%3E%3Cg fill='%23b79c62'%3E%3Ccircle cx='40' cy='70' r='3'/%3E%3Ccircle cx='130' cy='62' r='2'/%3E%3Ccircle cx='220' cy='74' r='3.5'/%3E%3Ccircle cx='300' cy='66' r='2'/%3E%3Ccircle cx='360' cy='78' r='3'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 400px 90px repeat-x; }
+:root[data-skin-mode="dark"] .aq-sand { filter: brightness(.45) saturate(.8); }
+.aq-rock { bottom: 30px; width: 110px; height: 60px; scale: var(--s); transform-origin: 50% 100%; border-radius: 60% 50% 30% 35% / 80% 75% 25% 25%;
+  background: radial-gradient(ellipse at 35% 25%, #9aa7ad, #5f6d74 60%, #47545a); box-shadow: inset -8px -6px 0 rgba(0,0,0,.18); }
+:root[data-skin-mode="dark"] .aq-rock { filter: brightness(.5); }
+.aq-kelp { bottom: 34px; width: 34px; height: var(--h); transform-origin: 50% 100%; animation: aq-kelp var(--d) ease-in-out infinite alternate; }
+.aq-kelp svg { width: 100%; height: 100%; display: block; }
+:root[data-skin-mode="dark"] .aq-kelp { filter: brightness(.6); }
+@keyframes aq-kelp { 0% { transform: rotate(-6deg) skewX(4deg); } 100% { transform: rotate(6deg) skewX(-4deg); } }
+.aq-bub { bottom: 40px; width: var(--s); height: var(--s); border-radius: 50%; border: 1.5px solid rgba(255,255,255,.8); background: radial-gradient(circle at 32% 30%, #fff 0 16%, rgba(255,255,255,.18) 32%, transparent 70%); animation: fx-rise var(--d) linear infinite; }
+.aq-bub.col { bottom: 70px; }
 .fb-aquarium .fb-bub { width: var(--s); height: var(--s); margin: -6px 0 0 -6px; border-radius: 50%; border: 1.5px solid var(--pop2); background: radial-gradient(circle at 32% 30%, #fff 0 20%, transparent 60%); animation: fb-bubup 1.4s ease-out both; }
 @keyframes fb-bubup { from { transform: translate(0, 0) scale(.3); opacity: 1; } to { transform: translate(var(--x), -150px) scale(1.2); opacity: 0; } }
 
-/* ---------- Fountain Show ---------- */
+/* ---------- Fountain Show: a night lake in front of a skyline. Jets rise in a wave from left to right with mist at the top,
+   three tall center jets shoot higher, side jets sway, colored light washes across, and every jet is mirrored in the lake ---------- */
 :root[data-skin="fshow"] { --font-display: "Marcellus", Georgia, serif; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; }
 :root[data-skin="fshow"][data-skin-mode="light"] .side { --ink: #e9f0fa; --muted: #9fb0cc; --line: #1d3558; --hover: #16304f; --surface: #16304f; color: var(--ink); }
-:root[data-skin="fshow"] body { background: radial-gradient(ellipse 90% 35% at 50% 105%, color-mix(in srgb, var(--pop3) 25%, transparent), transparent 70%) fixed, var(--bg); }
 :root[data-skin="fshow"] .head h1 { font-weight: 400; font-size: 40px; color: var(--pop1); text-shadow: 0 0 18px color-mix(in srgb, var(--pop1) 40%, transparent); }
 :root[data-skin="fshow"][data-skin-mode="light"] .head h1 { color: var(--pop2); text-shadow: none; }
 :root[data-skin="fshow"] .section-head { letter-spacing: .12em; color: var(--pop1); }
 :root[data-skin="fshow"][data-skin-mode="light"] .section-head { color: var(--pop2); }
-.fx-jet { bottom: 0; width: 5px; margin-left: -2px; height: var(--h); border-radius: 5px 5px 0 0; transform-origin: 50% 100%;
-  background: linear-gradient(to top, transparent, color-mix(in srgb, var(--pop3) 70%, transparent) 25%, color-mix(in srgb, #fff 85%, var(--pop2)));
-  box-shadow: 0 0 12px color-mix(in srgb, var(--pop3) 60%, transparent); animation: fx-jet var(--d) ease-in-out infinite; }
-.fx-jet::after { content: ''; position: absolute; left: -9px; top: -8px; width: 23px; height: 23px; border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,.8), transparent 65%); }
-:root[data-skin-mode="light"] .fx-jet { opacity: .55; }
-@keyframes fx-jet { 0%, 100% { transform: scaleY(.12); opacity: .35; } 45% { transform: scaleY(1); opacity: .95; } 60% { transform: scaleY(.9); opacity: .85; } }
-.fx-spark { width: 3px; height: 3px; border-radius: 50%; background: var(--pop1); box-shadow: 0 0 6px var(--pop1); animation: fx-twinkle var(--d) ease-in-out infinite; }
-.fb-fshow .fb-ray { width: 4px; height: 4px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); animation: fb-out .9s ease-out both; }
+:root[data-skin="fshow"] :is(.tasks, .cal, .qa) { background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.fs-sky { inset: 0; background: linear-gradient(to bottom, #050816 0%, #0c1230 35%, #2a1d4a 58%, #3a2656 64%, #050a18 64.2%); }
+:root[data-skin-mode="light"] .fs-sky { background: linear-gradient(to bottom, #1e2a5a 0%, #4a3f7a 30%, #c86a7a 52%, #f2a46a 63%, #0a1430 64.2%); }
+.fs-star { width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: fx-twinkle 4s ease-in-out infinite; }
+.fs-glow { left: 0; right: 0; top: 30%; height: 50%; opacity: 0; animation: fs-glow 12s ease-in-out infinite; }
+.fs-glow.g1 { background: radial-gradient(ellipse 45% 55% at 50% 70%, rgba(255,196,90,.55), transparent 70%); }
+.fs-glow.g2 { background: radial-gradient(ellipse 45% 55% at 50% 70%, rgba(90,220,255,.5), transparent 70%); animation-delay: -4s; }
+.fs-glow.g3 { background: radial-gradient(ellipse 45% 55% at 50% 70%, rgba(255,110,200,.45), transparent 70%); animation-delay: -8s; }
+@keyframes fs-glow { 0%, 100% { opacity: 0; } 20%, 40% { opacity: 1; } 60% { opacity: 0; } }
+.fs-city { left: 0; right: 0; top: 38%; height: 26.2%; background: center bottom / auto 100% repeat-x; }
+.fs-lake { left: 0; right: 0; top: 64%; bottom: 0; background: linear-gradient(to bottom, rgba(40,60,110,.55), rgba(5,10,24,.2) 40%, transparent); }
+.fs-ripple { left: -10%; width: 120%; height: 2px; opacity: .25; background: repeating-linear-gradient(90deg, transparent 0 30px, rgba(180,210,255,.9) 30px 60px, transparent 60px 140px); animation: fs-ripple var(--d) linear infinite; }
+@keyframes fs-ripple { to { transform: translateX(140px); } }
+/* a jet: a bright column growing from the lake, mist at its top; its height changes with the music (scaleY), some sway (rotate) */
+.fs-jet { top: 64%; width: 5px; margin-left: -2.5px; height: var(--h); translate: 0 -100%; transform-origin: 50% 100%; border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(to top, rgba(255,255,255,.95), rgba(230,244,255,.9) 70%, rgba(255,255,255,.5));
+  box-shadow: 0 0 6px rgba(220,240,255,.9), 0 0 18px rgba(170,215,255,.35);
+  animation: fs-jet var(--dur, 4.2s) cubic-bezier(.45,.05,.4,1) infinite, fs-sway 5s ease-in-out infinite alternate; }
+/* the crown of spray where the water breaks at the top */
+.fs-jet::after { content: ''; position: absolute; left: 50%; top: 0; width: 56px; height: 34px; margin: -18px 0 0 -28px; border-radius: 50%;
+  background: radial-gradient(ellipse 50% 50% at 50% 55%, rgba(255,255,255,.85), rgba(225,242,255,.4) 45%, transparent 72%); }
+/* the veil of water falling back down on both sides, wider at the bottom */
+.fs-jet::before { content: ''; position: absolute; left: 50%; top: 0; width: 64px; height: 100%; margin-left: -32px; clip-path: polygon(44% 0, 56% 0, 100% 100%, 0 100%);
+  background: linear-gradient(to bottom, rgba(235,246,255,.42), rgba(210,235,255,.18) 55%, rgba(210,235,255,.05)),
+    repeating-linear-gradient(80deg, transparent 0 5px, rgba(255,255,255,.12) 5px 6px), repeating-linear-gradient(100deg, transparent 0 7px, rgba(255,255,255,.1) 7px 8px); }
+@keyframes fs-jet { 0%, 100% { transform: scaleY(.05); opacity: .2; } 35% { transform: scaleY(1); opacity: 1; } 55% { transform: scaleY(.92); opacity: .95; } 80% { transform: scaleY(.25); opacity: .6; } }
+@keyframes fs-sway { from { rotate: calc(var(--sw, 0) * -12deg); } to { rotate: calc(var(--sw, 0) * 12deg); } }
+.fs-refl { top: 64.2%; width: 14px; margin-left: -7px; height: calc(var(--h, .5) * 30vh); transform-origin: 50% 0; opacity: .5;
+  background: repeating-linear-gradient(to bottom, rgba(230,245,255,.55) 0 3px, transparent 3px 7px); -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); animation: fs-refl 4.2s cubic-bezier(.45,.05,.4,1) infinite; }
+@keyframes fs-refl { 0%, 100% { transform: scaleY(.05) scaleX(.6); opacity: .15; } 35% { transform: scaleY(1) scaleX(1); opacity: .6; } 80% { transform: scaleY(.25); opacity: .3; } }
+.fb-fshow .fb-drop { width: 5px; height: 5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); animation: fb-drop 1.1s cubic-bezier(.2,.6,.4,1) both; }
+@keyframes fb-drop { 0% { transform: rotate(var(--a)) translateX(0); opacity: 1; } 60% { transform: rotate(var(--a)) translateX(50px) translateY(-4px); opacity: 1; } 100% { transform: rotate(var(--a)) translateX(64px) translateY(30px); opacity: 0; } }
+
+/* ---------- Colony Base: a cross-section of a base dug into rock. Space at the top, a crust edge, tiled walls,
+   floors joined by ladders, pools of liquid, pipes with packets moving through them, blinking machines,
+   magma glowing at the bottom, and little workers in hard hats walking the floors and climbing ladders ---------- */
+:root[data-skin="base"] { --font-display: "Fredoka", "Segoe UI", system-ui, sans-serif; --font-body: "Nunito", "Segoe UI", system-ui, sans-serif; --rad: 8px; --bw: 2px;
+  --edge: color-mix(in srgb, var(--line) 70%, #000); --hard: inset 0 2px 0 rgba(255,255,255,.06), 0 4px 0 rgba(0,0,0,.35);
+  --tile: #46526f; --tile-line: #313a52; --rock: #2a2f45; }
+:root[data-skin="base"][data-skin-mode="light"] { --tile: #9aa6c2; --tile-line: #7f8aa8; --rock: #6b7290; --hard: inset 0 2px 0 #fff, 0 4px 0 rgba(30,40,70,.2); }
+:root[data-skin="base"] .head h1 { font-weight: 700; font-size: 38px; }
+:root[data-skin="base"] .section-head { font-weight: 600; letter-spacing: .04em; }
+:root[data-skin="base"] :is(.tasks, .cal, .qa) { background: color-mix(in srgb, var(--surface) 92%, transparent); }
+.bx-space { left: 0; right: 0; top: 0; height: 18%; background: linear-gradient(#05060f, #12162a); }
+.bx-star { width: 2px; height: 2px; background: #fff; animation: fx-twinkle 4s ease-in-out infinite; }
+.bx-wall { left: 0; right: 0; top: 17%; bottom: 0; background:
+  linear-gradient(var(--tile-line) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, var(--tile-line) 1px, transparent 1px) 0 0 / 24px 24px,
+  radial-gradient(ellipse 30% 18% at 30% 40%, rgba(120,190,255,.18), transparent 70%), radial-gradient(ellipse 25% 15% at 75% 65%, rgba(120,190,255,.15), transparent 70%), var(--tile); }
+.bx-crust { left: 0; right: 0; top: 15.5%; height: 3.5%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'%3E%3Cpath d='M0 20V8h8V4h10v6h12V2h14v8h10V6h16v6h10V3h12v9h10V6h8v14z' fill='%232a2f45'/%3E%3C/svg%3E") 0 0 / 240px 100% repeat-x; }
+:root[data-skin-mode="light"] .bx-crust { filter: brightness(2.2) saturate(.6); }
+.bx-floor { left: 0; right: 0; height: 6px; background: linear-gradient(#8d96b4, #5a6383 60%, #39405a); box-shadow: 0 2px 0 rgba(0,0,0,.35); }
+.bx-ladder { width: 14px; margin-left: -7px; background: linear-gradient(90deg, #a08a5a 0 2px, transparent 2px 12px, #a08a5a 12px 14px), repeating-linear-gradient(to bottom, transparent 0 6px, #c8ad70 6px 8px); }
+.bx-pool { border: 3px solid #2a2f45; border-top: 0; overflow: hidden; background: linear-gradient(to bottom, color-mix(in srgb, var(--c) 80%, #fff) 0 3px, var(--c) 3px, color-mix(in srgb, var(--c) 70%, #000)); }
+.bx-pool::after { content: ''; position: absolute; inset: 0 -40px; background: repeating-linear-gradient(115deg, transparent 0 18px, rgba(255,255,255,.22) 18px 22px, transparent 22px 44px); animation: bx-shimmer 4s linear infinite; }
+@keyframes bx-shimmer { to { transform: translateX(44px); } }
+.bx-mach { width: 26px; height: 22px; border-radius: 3px; background: linear-gradient(#5c6688, #3a4260); border: 2px solid #252a3d; }
+.bx-mach::after { content: ''; position: absolute; left: 4px; top: 4px; width: 5px; height: 5px; border-radius: 50%; background: var(--c); box-shadow: 0 0 6px var(--c); animation: bx-blink 1.6s steps(1) infinite; animation-delay: inherit; }
+.bx-mach::before { content: ''; position: absolute; right: 3px; top: 4px; width: 9px; height: 10px; background: repeating-linear-gradient(#1d2233 0 2px, #7d88aa 2px 3px); }
+@keyframes bx-blink { 50% { opacity: .25; } }
+.bx-pipe { left: 0; right: 0; height: 5px; background: color-mix(in srgb, var(--c) 30%, #2a3048); border-top: 1px solid rgba(255,255,255,.15); }
+.bx-pkt { left: 0; width: 9px; height: 9px; border-radius: 2px; background: var(--c); box-shadow: 0 0 5px var(--c); animation: bx-pkt var(--d) linear infinite var(--rev, normal); }
+@keyframes bx-pkt { from { transform: translateX(-2vw); } to { transform: translateX(102vw); } }
+.bx-vpipe { top: 18%; bottom: 8%; width: 5px; background: #3a3048; }
+.bx-vpkt { top: 18%; width: 9px; height: 9px; margin-left: -2px; border-radius: 2px; background: #e8907a; box-shadow: 0 0 5px #e8907a; animation: bx-vpkt 10s linear infinite; }
+@keyframes bx-vpkt { from { transform: translateY(0); } to { transform: translateY(72vh); } }
+/* a worker: hard hat, visor, suit, two stepping legs; walks back and forth (turning around at each end) */
+.bx-w { width: 14px; height: 26px; translate: 0 0; animation: bx-walk var(--d) linear infinite alternate, bx-face calc(var(--d) * 2) steps(1) infinite; animation-delay: inherit; }
+.bx-w::before { content: ''; position: absolute; left: 0; top: 0; width: 14px; height: 19px; border-radius: 7px 7px 3px 3px;
+  background: radial-gradient(circle at 9px 7px, #1b2133 0 2.5px, transparent 3px), linear-gradient(#f2f2f2 0 9px, #1b2133 9px 10px, var(--suit) 10px); box-shadow: inset -3px 0 0 rgba(0,0,0,.18); }
+.bx-w::after { content: ''; position: absolute; left: 2px; top: 19px; width: 10px; height: 7px; background: linear-gradient(90deg, #2a2f45 0 4px, transparent 4px 6px, #2a2f45 6px); transform-origin: 50% 0; animation: bx-legs .3s steps(1) infinite; }
+@keyframes bx-walk { from { translate: 0 0; } to { translate: var(--run) 0; } }
+@keyframes bx-face { 0% { scale: 1 1; } 50% { scale: -1 1; } }
+@keyframes bx-legs { 0% { transform: skewX(18deg); } 50% { transform: skewX(-18deg); } }
+.bx-w.climb { animation: bx-climb var(--d) ease-in-out infinite alternate; }
+.bx-w.climb::after { animation: bx-climblegs .4s steps(1) infinite; }
+@keyframes bx-climb { from { translate: 0 0; } to { translate: 0 var(--climb); } }
+@keyframes bx-climblegs { 0% { transform: scaleY(1) translateY(0); } 50% { transform: scaleY(.6) translateY(1px); } }
+.bx-magma { left: 0; right: 0; bottom: 0; height: 9%; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 14Q25 4 50 14T100 14 150 14 200 14V40H0Z' fill='%23c8405a'/%3E%3Cpath d='M0 24Q25 16 50 24T100 24 150 24 200 24V40H0Z' fill='%23e8708a'/%3E%3C/svg%3E") 0 0 / 400px 100% repeat-x;
+  box-shadow: 0 -10px 30px rgba(232,96,122,.35); animation: bx-magma 18s linear infinite; }
+.bx-magma.m2 { opacity: .55; height: 7%; animation-duration: 11s; animation-direction: reverse; mix-blend-mode: screen; }
+@keyframes bx-magma { to { background-position: 400px 0; } }
+.fb-base .fb-pix { width: 6px; height: 6px; background: var(--c); animation: fb-out .7s steps(5) both; }
 
 /* ---------- Paper Cutout ---------- */
 :root[data-skin="paper"] { --font-display: "Fredoka", "Segoe UI", system-ui, sans-serif; --font-body: "Nunito", "Segoe UI", system-ui, sans-serif; --rad: 10px;
@@ -1580,23 +1676,6 @@
 @keyframes fx-hill { from { transform: translateX(-4vw); } to { transform: translateX(4vw); } }
 .fb-paper .fb-conf { width: 9px; height: 6px; background: var(--c); animation: fb-conf 1.1s ease-out both; }
 @keyframes fb-conf { from { transform: rotate(var(--a)) translateX(0) rotate(0); opacity: 1; } to { transform: rotate(var(--a)) translateX(60px) translateY(30px) rotate(300deg); opacity: 0; } }
-
-/* ---------- Clay (stop-motion: things move in steps, a few frames a second) ---------- */
-:root[data-skin="clay"] { --font-display: "Chewy", "Segoe UI", system-ui, sans-serif; --font-body: "Nunito", "Segoe UI", system-ui, sans-serif; --rad: 22px; --bw: 2.5px; --edge: color-mix(in srgb, var(--ink) 30%, var(--line));
-  --hard: inset 0 -5px 0 color-mix(in srgb, var(--ink) 8%, transparent), 0 6px 0 color-mix(in srgb, var(--ink) 14%, transparent); }
-:root[data-skin="clay"] .head h1 { font-weight: 400; font-size: 44px; color: var(--pop2); text-shadow: 0 3px 0 color-mix(in srgb, var(--pop2) 55%, #000); }
-:root[data-skin="clay"] .tasks, :root[data-skin="clay"] .qa, :root[data-skin="clay"] .cal { border-radius: 24px 30px 22px 28px / 28px 22px 30px 24px; }
-:root[data-skin="clay"] .check { border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%; }
-:root[data-skin="clay"]:not([data-calm]) .brand-mark { animation: fx-clayboil .5s steps(1) infinite; }
-@keyframes fx-clayboil { 0% { border-radius: 46% 54% 50% 50%; transform: rotate(-3deg); } 50% { border-radius: 54% 46% 48% 52%; transform: rotate(3deg) scale(1.04); } }
-.fx-clay { left: 0; width: 64px; height: 50px; border-radius: 48% 52% 44% 56% / 60% 58% 42% 40%; background: radial-gradient(circle at 35% 28%, rgba(255,255,255,.45), transparent 40%), var(--c);
-  box-shadow: inset -6px -8px 0 rgba(0,0,0,.14), 0 6px 0 rgba(0,0,0,.12); scale: var(--s); animation: fx-claywalk var(--d) steps(80) infinite, fx-claysquash .5s steps(1) infinite; }
-.fx-clay::before, .fx-clay::after { content: ''; position: absolute; top: 14px; width: 7px; height: 9px; border-radius: 50%; background: #2a1a10; }
-.fx-clay::before { left: 36px; } .fx-clay::after { left: 47px; }
-@keyframes fx-claywalk { from { translate: -15vw 0; } to { translate: 115vw 0; } }
-@keyframes fx-claysquash { 0% { transform: scale(1.08, .92); } 50% { transform: scale(.94, 1.06) translateY(-4px); } }
-.fb-clay .fb-squish { width: 34px; height: 30px; margin: -15px 0 0 -17px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.5), transparent 45%), var(--pop1); animation: fb-squish .8s steps(6) both; }
-@keyframes fb-squish { 0% { transform: scale(.2); } 30% { transform: scale(1.4, .6); } 55% { transform: scale(.8, 1.3) translateY(-16px); } 80% { transform: scale(1.1, .9) translateY(-4px); opacity: 1; } 100% { transform: scale(1) translateY(-30px); opacity: 0; } }
 
 /* ---------- Lava Lamp ---------- */
 :root[data-skin="lava"] { --font-display: "Righteous", "Segoe UI", system-ui, sans-serif; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; --rad: 22px; }
@@ -1701,6 +1780,17 @@
 @keyframes fb-crane { 0% { transform: translate(0, 0) scale(.2) rotate(0); opacity: 0; } 15% { transform: translate(0, -8px) scale(1) rotate(-6deg); opacity: 1; } 100% { transform: translate(220px, -260px) scale(.8) rotate(-18deg); opacity: 0; } }
 
 @media (max-width: 600px) {
-  :root:is([data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="clay"], [data-skin="lava"], [data-skin="weather"], [data-skin="snow"], [data-skin="origami"]) .head h1 { font-size: 30px !important; }
+  :root:is([data-skin="base"], [data-skin="aquarium"], [data-skin="fshow"], [data-skin="paper"], [data-skin="lava"], [data-skin="weather"], [data-skin="snow"], [data-skin="origami"]) .head h1 { font-size: 30px !important; }
   :root[data-skin="arcade"] .head h1, :root[data-skin="starship"] .head h1 { font-size: 18px !important; }
 }
+/* Colony Base: the title sits over space, which is dark in both modes */
+:root[data-skin="base"] .head h1 { color: #f2f5ff; text-shadow: 0 2px 0 #05060f, 0 0 14px rgba(90,184,232,.4); }
+:root[data-skin="base"] .head .menu-toggle { color: #f2f5ff; }
+/* Starship Bridge: two layers of fine distant stars behind the streaming ones, drifting slowly outward, for a dense field */
+.ss-field { inset: -10%; opacity: .8; animation: ss-drift 60s linear infinite;
+  background: radial-gradient(1px 1px at 10px 20px, #fff 50%, transparent), radial-gradient(1px 1px at 70px 90px, #cfe0ff 50%, transparent),
+    radial-gradient(1.5px 1.5px at 130px 40px, #fff 50%, transparent), radial-gradient(1px 1px at 40px 140px, #fff 50%, transparent),
+    radial-gradient(1px 1px at 160px 120px, #ffe9c0 50%, transparent), radial-gradient(1px 1px at 100px 170px, #fff 50%, transparent); background-size: 180px 180px; }
+.ss-field.f2 { opacity: .5; animation-duration: 90s; background-size: 110px 110px; background-position: 37px 53px; }
+:root[data-skin-mode="light"] .ss-field { filter: invert(1) brightness(.4) sepia(1) hue-rotate(180deg); opacity: .35; }
+@keyframes ss-drift { from { transform: scale(1); } to { transform: scale(1.25); } }
