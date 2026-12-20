@@ -171,6 +171,12 @@
       fonts: 'family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Music',
       light: { bg: '#e9e3d3', surface: '#faf7ee', side: '#f3eee2', ink: '#151311', muted: '#625c52', line: '#d8d0bf', accent: '#7a1f2b', 'accent-soft': '#f0dadb', hover: '#f1ece0' },
       dark: { bg: '#12110f', surface: '#1b1a17', side: '#161513', ink: '#ece6d8', muted: '#9b958a', line: '#35322c', accent: '#e07a86', 'accent-soft': '#45222a', hover: '#24221e', 'on-accent': '#12110f' } },
+    // Mission Control: a 1960s launch console. Gray-green panels with screws, label-maker tape for section names,
+    // indicator lamps for checkboxes (they light green when done), a row of status lamps by the title
+    mission: { name: 'Mission Control', note: '1960s launch console: panel lamps, label-maker tape, screws', skin: 'mission',
+      fonts: 'family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500;700',
+      light: { bg: '#c3cabd', surface: '#e9ece3', side: '#2f3835', ink: '#1b2220', muted: '#56605a', line: '#b3bcae', accent: '#1d7f72', 'accent-soft': '#cfe3dc', hover: '#dfe4d8' },
+      dark: { bg: '#121716', surface: '#1c2322', side: '#0e1312', ink: '#dfe7e1', muted: '#8e9a93', line: '#2c3533', accent: '#3fc4ad', 'accent-soft': '#163a33', hover: '#232b2a', 'on-accent': '#0e1312' } },
     // Korean: every word Tally itself shows is in Korean (what you write stays as you wrote it); see KO below
     hangul: { name: '\ud55c\uae00 (Korean)', note: 'Tally in Korean; what you write stays as is', skin: 'hangul', lang: 'ko',
       fonts: 'family=Jua&family=Gowun+Dodum',
@@ -570,7 +576,7 @@
 
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'rosepine', 'everforest', 'kanagawa', 'onedark', 'monokai', 'nightowl', 'ayu']],
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
-    ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha', 'terminal']],
+    ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha', 'terminal', 'mission']],
     ['games', 'Games', ['pixel', 'colony', 'wasteland', 'starfighter', 'invasion', 'maze', 'emerald', 'inferno', 'outpost', 'swarm', 'radiant']],
     ['toons', 'Cartoons and comics', ['comic', 'hero', 'confetti']]
   ];
