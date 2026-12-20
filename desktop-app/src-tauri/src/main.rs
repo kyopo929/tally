@@ -386,6 +386,14 @@ fn win_close(window: tauri::WebviewWindow) {
     let _ = window.close();
 }
 
+/// Zoom: the page asks for a size (Ctrl + mouse wheel, Ctrl + / Ctrl - / Ctrl 0); 1.0 is normal. Returns what was set
+#[tauri::command]
+fn win_zoom(window: tauri::WebviewWindow, scale: f64) -> f64 {
+    let s = if scale.is_finite() { scale.clamp(0.5, 2.5) } else { 1.0 };
+    let _ = window.set_zoom(s);
+    s
+}
+
 fn show(app: &AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.unminimize();
@@ -418,7 +426,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close])
+        .invoke_handler(tauri::generate_handler![save_backup, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom])
         .setup(|app| {
             let handle = app.handle().clone();
 

@@ -1002,6 +1002,38 @@
     });
     document.addEventListener('keydown', e => { if (e.key === 'F11' && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); e.stopPropagation(); full(); } }, true);
   }).catch(() => { }); // older program: it still has the Windows title bar
+  // Zoom in the Windows program: Ctrl + mouse wheel (or a touchpad pinch), Ctrl + and Ctrl - make everything bigger or smaller,
+  // Ctrl 0 goes back to normal. Remembered on this computer. Browsers already do this themselves, so it's only for the program.
+  // A program from before zoom existed can't size its own page, so the page scales itself until the program updates.
+  if (DESK) (() => {
+    const STEPS = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5], root = document.documentElement;
+    let z = 1; try { z = +localStorage.getItem('tally-zoom') || 1; } catch (e) { }
+    const apply = show => {
+      try { if (z === 1) localStorage.removeItem('tally-zoom'); else localStorage.setItem('tally-zoom', String(z)); } catch (e) { }
+      DESK.invoke('win_zoom', { scale: z }).then(() => { root.style.zoom = ''; }).catch(() => { root.style.zoom = z === 1 ? '' : String(z); });
+      if (show) toast('Zoom ' + Math.round(z * 100) + '%' + (z === 1 ? '' : '. Ctrl 0 puts it back.'));
+    };
+    const step = up => {
+      const next = up ? STEPS.find(v => v > z + 0.001) : STEPS.slice().reverse().find(v => v < z - 0.001);
+      if (next === undefined) { toast(up ? 'That’s as big as it goes' : 'That’s as small as it goes'); return; }
+      z = next; apply(true);
+    };
+    if (z !== 1) apply(false);
+    let acc = 0, at = 0;
+    window.addEventListener('wheel', e => {
+      if (!e.ctrlKey) return;
+      e.preventDefault(); e.stopImmediatePropagation(); // not the calendar's month scrolling either
+      acc += e.deltaMode ? e.deltaY * 40 : e.deltaY;
+      const now = Date.now(); if (Math.abs(acc) < 50 || now - at < 120) return;
+      step(acc < 0); acc = 0; at = now;
+    }, { passive: false, capture: true });
+    document.addEventListener('keydown', e => {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+      if (e.key === '=' || e.key === '+') { e.preventDefault(); step(true); }
+      else if (e.key === '-' || e.key === '_') { e.preventDefault(); step(false); }
+      else if (e.key === '0' && !e.shiftKey) { e.preventDefault(); z = 1; apply(true); }
+    }, true);
+  })();
   // Ctrl+Alt+T (or the tray's "Add a task") in the Windows program lands here
   // The Windows program downloaded a newer version while Tally's window is open: offer a restart now. Otherwise it installs
   // by itself the next time the window goes to the tray, and comes back there.
@@ -3196,6 +3228,14 @@
       else if (!typing && (e.key === ' ' || e.key === 'x') && ui.selected && !e.target.closest('button,[role="button"]')) { e.preventDefault(); const t = taskById(ui.selected); if (t) completeTask(t); }
       else if (!typing && e.key === 'Delete' && ui.selected) { const t = taskById(ui.selected); if (t) { snapshot(); trashTask(t); save(); render(); toast('Moved to Recently deleted', true); } }
       else if (!typing && (e.key === 'q' || e.key === 'n')) { e.preventDefault(); $('#qa').focus(); }
+      // Alt 1–5 (and Ctrl 1–5 in the Windows program, which has no tabs): the five main pages
+      else if (!e.shiftKey && !e.metaKey && (e.altKey !== e.ctrlKey) && (e.altKey || DESK) && /^[1-5]$/.test(e.key)) { e.preventDefault(); setView(['myday', 'calendar', 'all', 'notes', 'journal'][+e.key - 1]); }
+      else if ((e.ctrlKey || e.metaKey) && !e.altKey && e.key === ',') { e.preventDefault(); const b = $('#settingsBtn'); if (b) { ui.menu = ui.menu && ui.menu.key === 'settings:' ? null : { key: 'settings:', rect: b.getBoundingClientRect() }; renderMenu(); } }
+      else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'e') { e.preventDefault(); const m = $('#qaMode'); if (m) { m.click(); $('#qa').focus(); } }
+      // Calendar: ← and → change the month, T goes back to today
+      else if (!typing && !e.ctrlKey && !e.metaKey && !e.altKey && ui.view === 'calendar' && !ui.search && (e.key === 'ArrowLeft' || e.key === 'ArrowRight' || e.key === 't' || e.key === 'T')) {
+        const b = document.querySelector('#content [data-cal="' + (e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0) + '"]'); if (b) { e.preventDefault(); b.click(); }
+      }
       else if (!typing && e.key === '?') { e.preventDefault(); openSheet(); }
       else if (e.key === 'Escape' && !$('#sheet').hidden) dismissSheet(true);
       else if (e.key === 'Escape' && ui.multi.size) { ui.multi.clear(); renderMultibar(); }
@@ -3824,7 +3864,7 @@
       '<h3 class="big">All the details</h3>' +
       SHEET.filter(([h]) => hasLists() || h !== 'Lists').map(([h, rows]) => '<h3>' + h + '</h3>' + rowsHtml(rows)).join('') +
       '<h3 class="big">Writing in the journal and notes</h3><table>' + WRITING.map(([k, d]) => '<tr><td>' + k + '</td><td>' + d + '</td></tr>').join('') + '</table>' +
-      '<h3>Keyboard</h3><table><tr><td><code>Ctrl K</code> <code>Q</code></td><td>Jump to the add box</td></tr><tr><td><code>Ctrl O</code></td><td>Jump to anything: a day, a person or page, a note, a task</td></tr><tr><td><code>/</code></td><td>Search</td></tr><tr><td><code>Tab</code> <code>Shift Tab</code></td><td>In the journal and notes: move a line in or out a level</td></tr><tr><td><code>?</code></td><td>Open these examples</td></tr><tr><td><code>Ctrl</code> + click, <code>Shift</code> + click</td><td>Select several tasks, then act on them together</td></tr><tr><td><code>Ctrl A</code></td><td>Select every task on screen</td></tr><tr><td><code>Delete</code></td><td>Move selected task(s) to Recently deleted</td></tr><tr><td><code>Esc</code></td><td>Close panels or clear a selection</td></tr></table></div></div>';
+      '<h3>Keyboard</h3><table><tr><td><code>Ctrl K</code> <code>Q</code></td><td>Jump to the add box</td></tr><tr><td><code>Ctrl O</code></td><td>Jump to anything: a day, a person or page, a note, a task</td></tr><tr><td><code>/</code></td><td>Search</td></tr><tr><td><code>Tab</code> <code>Shift Tab</code></td><td>In the journal and notes: move a line in or out a level</td></tr><tr><td><code>?</code></td><td>Open these examples</td></tr><tr><td><code>Alt 1</code> to <code>Alt 5</code></td><td>My Day, Calendar, All tasks, Notes, Journal' + (DESK ? ' (<code>Ctrl 1</code> to <code>Ctrl 5</code> too)' : '') + '</td></tr><tr><td><code>Ctrl E</code></td><td>Switch the add box between task and event</td></tr><tr><td><code>Ctrl ,</code></td><td>Settings</td></tr><tr><td><code>←</code> <code>→</code> <code>T</code></td><td>In the calendar: previous month, next month, today</td></tr><tr><td><code>↑</code> <code>↓</code>, <code>Space</code></td><td>Move between tasks, tick the selected one</td></tr><tr><td><code>Ctrl Z</code> <code>Ctrl Y</code></td><td>Undo, redo</td></tr>' + (DESK ? '<tr><td><code>Ctrl</code> + mouse wheel, <code>Ctrl +</code> <code>Ctrl -</code> <code>Ctrl 0</code></td><td>Zoom in, out, back to normal</td></tr>' : '') + '<tr><td><code>Ctrl</code> + click, <code>Shift</code> + click</td><td>Select several tasks, then act on them together</td></tr><tr><td><code>Ctrl A</code></td><td>Select every task on screen</td></tr><tr><td><code>Delete</code></td><td>Move selected task(s) to Recently deleted</td></tr><tr><td><code>Esc</code></td><td>Close panels or clear a selection</td></tr></table></div></div>';
     el.hidden = false;
     $('[data-close]', el).focus();
   }
