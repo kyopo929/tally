@@ -222,7 +222,20 @@
     inferno: { name: 'Inferno', note: 'Gothic dungeon: stone, gold, blood red', skin: 'inferno',
       fonts: 'family=Cinzel:wght@600;700&family=Alegreya:wght@400;500;700',
       light: { bg: '#e8dec6', surface: '#f5eedc', side: '#1c1611', ink: '#2a1d12', muted: '#6e5b45', line: '#d2c3a2', accent: '#9e1712', 'accent-soft': '#efd0c6', hover: '#efe6d1', pop1: '#9a7428', pop2: '#9e1712', pop3: '#2f56b0', pop4: '#2f7a3a', 'on-pop': '#f5eedc' },
-      dark: { bg: '#0c0907', surface: '#16110d', side: '#0e0b08', ink: '#d9c9a3', muted: '#8f7f63', line: '#3a2e21', accent: '#c4201a', 'accent-soft': '#3a120e', hover: '#1f1812', pop1: '#c9a24a', pop2: '#c4201a', pop3: '#6a8fd6', pop4: '#4fae5c', 'on-pop': '#0c0907' } }
+      dark: { bg: '#0c0907', surface: '#16110d', side: '#0e0b08', ink: '#d9c9a3', muted: '#8f7f63', line: '#3a2e21', accent: '#c4201a', 'accent-soft': '#3a120e', hover: '#1f1812', pop1: '#c9a24a', pop2: '#c4201a', pop3: '#6a8fd6', pop4: '#4fae5c', 'on-pop': '#0c0907' } },
+    // Three space-strategy factions: a human frontier, a living swarm and a golden psionic empire
+    outpost: { name: 'Outpost', note: 'Human frontier: steel plates, hazard stripes, amber', skin: 'outpost',
+      fonts: 'family=Saira+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&family=Share+Tech+Mono',
+      light: { bg: '#d9dee4', surface: '#f4f6f8', side: '#2a3038', ink: '#151a20', muted: '#56606c', line: '#bcc4ce', accent: '#1d5fa8', 'accent-soft': '#d6e3f3', hover: '#e8ecf0', pop1: '#e0a000', pop2: '#c22e20', pop3: '#1d5fa8', pop4: '#6b7785', 'on-pop': '#151a20' },
+      dark: { bg: '#0d1014', surface: '#171c22', side: '#11151a', ink: '#e3e8ee', muted: '#8b96a3', line: '#2c343e', accent: '#f2b01e', 'accent-soft': '#3a2d0c', hover: '#1e242c', pop1: '#f2b01e', pop2: '#e0402f', pop3: '#3f8fe0', pop4: '#7c8a99', 'on-pop': '#0d1014', 'on-accent': '#0d1014' } },
+    swarm: { name: 'Swarm', note: 'Living hive: purple flesh, acid glow', skin: 'swarm',
+      fonts: 'family=Rubik+Microbe&family=Rubik:wght@400;500;600;700',
+      light: { bg: '#efe3e8', surface: '#fdf7f9', side: '#2a1422', ink: '#2a1320', muted: '#77586a', line: '#e0ccd6', accent: '#8a2d63', 'accent-soft': '#f4d9e7', hover: '#f6ecf1', pop1: '#6f9a12', pop2: '#a8285f', pop3: '#6a3394', pop4: '#c46a12', 'on-pop': '#fdf7f9' },
+      dark: { bg: '#120a10', surface: '#1d1119', side: '#160c13', ink: '#f0e4ea', muted: '#a88a99', line: '#3a2232', accent: '#b8e04a', 'accent-soft': '#2c3510', hover: '#26161f', pop1: '#b8e04a', pop2: '#d2408a', pop3: '#9a55d6', pop4: '#f08a2a', 'on-pop': '#120a10', 'on-accent': '#120a10' } },
+    radiant: { name: 'Radiant', note: 'Golden empire: gold trim, psionic blue glow', skin: 'radiant',
+      fonts: 'family=Michroma&family=Exo+2:wght@400;500;600;700',
+      light: { bg: '#e8ecf6', surface: '#ffffff', side: '#f4f1e6', ink: '#121a33', muted: '#56628a', line: '#d0d8ea', accent: '#0a7fb8', 'accent-soft': '#d4eefa', hover: '#eef2fa', pop1: '#b08420', pop2: '#0a7fb8', pop3: '#4a5ad6', pop4: '#121a33', 'on-pop': '#ffffff' },
+      dark: { bg: '#070b18', surface: '#0e1528', side: '#0a1020', ink: '#eef3ff', muted: '#8e9cc0', line: '#1f2b4d', accent: '#3fc8ff', 'accent-soft': '#0f3350', hover: '#142041', pop1: '#e2b44a', pop2: '#3fc8ff', pop3: '#7a8cff', pop4: '#eef3ff', 'on-pop': '#070b18', 'on-accent': '#070b18' } }
   };
   Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
   const skinFontsLoaded = {};
