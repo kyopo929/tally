@@ -4,10 +4,11 @@
 const ORIGINAL_HOST = 'tally-ntqo.vercel.app';
 const ORIGINAL = { url: 'https://tvygsmhbrjsjgnnvdgns.supabase.co', key: 'sb_publishable_Ni3DpOM242PEEpRIa-Ss9w_tMCjInmR' };
 
-// Public-holiday countries a copy offers in Settings: HOLIDAYS="ae,us" (any of ae, us, kr). Default ae,us; the original also has kr.
+// Public-holiday countries listed in Settings from the start, as two-letter codes: HOLIDAYS="gb,ie" (optional).
+// Everyone also gets their own country (from the device's time zone) and can add any other in Settings.
 function holidaysFor(req) {
-  if (process.env.HOLIDAYS) return process.env.HOLIDAYS.split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
-  return isOriginal(req) ? ['ae', 'us', 'kr'] : ['ae', 'us'];
+  if (process.env.HOLIDAYS) return process.env.HOLIDAYS.split(',').map(x => x.trim().toLowerCase()).filter(x => /^[a-z]{2}$/.test(x));
+  return isOriginal(req) ? ['ae', 'us', 'kr'] : [];
 }
 // Sections beyond the base sidebar (My Day, Calendar, All tasks, Notes, Journal) belong to the original site only.
 // Copies (Byron's and any other) always get none of them: there is no setting that turns them on.
