@@ -261,6 +261,35 @@
     flag_ch: { name: 'Switzerland', note: 'Red and white, with the cross', skin: 'flag', flagc: ['#b81d14',  '#da291c'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d=%22M7.5,2.5h5v5h5v5h-5v5h-5v-5h-5v-5h5z%22 fill=%22%23DA291C%22/%3E%3C/svg%3E")',
       light: { bg: '#f2e8e5', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#ddc6c6', accent: '#da291c', 'accent-soft': '#fae1df', hover: '#f3e7e5', side: '#b81d14', 'side-ink': '#ffffff', 'side-muted': '#e8b7b4', 'side-hover': '#c13830', 'side-line': '#c64a43', 'side-cur': '#c64a43', 'side-edge': 'transparent', pop: '#b81d14' },
       dark: { bg: '#211214', surface: '#261a1e', ink: '#eceef2', muted: '#9ba1ad', line: '#412a2e', accent: '#ff6b5e', 'accent-soft': '#4c2c2d', hover: '#2c2228', 'on-accent': '#0c0d10', side: '#b81d14', 'side-ink': '#ffffff', 'side-muted': '#e8b7b4', 'side-hover': '#c13830', 'side-line': '#c64a43', 'side-cur': '#c64a43', 'side-edge': 'transparent', pop: '#ff8f87' } },
+    // Seven more animated ones (a layer behind the page + a burst where you tick a task; see FX and FX_BURST)
+    vhs: { name: 'VHS Camcorder', note: 'Camcorder screen: blinking REC, a date stamp, tracking lines; PLAY when you finish, REW when you undo (always dark)', skin: 'vhs', fx: 'vhs', mode: 'dark',
+      fonts: 'family=VT323&family=IBM+Plex+Mono:wght@400;500;600;700',
+      light: { bg: '#07080c', surface: '#11141c', side: '#0a0c12', ink: '#eef1f6', muted: '#8f98aa', line: '#232937', accent: '#4fb4ff', 'accent-soft': '#12304a', hover: '#171b26', 'on-accent': '#05070b' },
+      dark: { bg: '#07080c', surface: '#11141c', side: '#0a0c12', ink: '#eef1f6', muted: '#8f98aa', line: '#232937', accent: '#4fb4ff', 'accent-soft': '#12304a', hover: '#171b26', 'on-accent': '#05070b' } },
+    marquee: { name: 'Marquee', note: 'Theater sign: chasing bulbs around every list, spotlights; every bulb flashes when you finish (always dark)', skin: 'marquee', fx: 'marquee', mode: 'dark',
+      fonts: 'family=Limelight&family=Figtree:wght@400;500;600;700',
+      light: { bg: '#160909', surface: '#221111', side: '#1b0c0c', ink: '#fff3dc', muted: '#cfae8c', line: '#3d2420', accent: '#ffc44d', 'accent-soft': '#3d2a10', hover: '#2b1715', 'on-accent': '#1b0c0c' },
+      dark: { bg: '#160909', surface: '#221111', side: '#1b0c0c', ink: '#fff3dc', muted: '#cfae8c', line: '#3d2420', accent: '#ffc44d', 'accent-soft': '#3d2a10', hover: '#2b1715', 'on-accent': '#1b0c0c' } },
+    chalk: { name: 'Chalkboard', note: 'Slate in a wood frame: wobbly chalk lines, drifting dust; a puff of chalk when you finish (always dark)', skin: 'chalk', fx: 'chalk', mode: 'dark',
+      fonts: 'family=Cabin+Sketch:wght@400;700&family=Patrick+Hand',
+      light: { bg: '#24342d', surface: '#2a3c34', side: '#1f2d27', ink: '#efeee7', muted: '#a9b7ae', line: '#5b6f65', accent: '#f4d56c', 'accent-soft': '#3d4a32', hover: '#30443b', 'on-accent': '#1f2d27' },
+      dark: { bg: '#24342d', surface: '#2a3c34', side: '#1f2d27', ink: '#efeee7', muted: '#a9b7ae', line: '#5b6f65', accent: '#f4d56c', 'accent-soft': '#3d4a32', hover: '#30443b', 'on-accent': '#1f2d27' } },
+    sketch: { name: 'Sketchbook', note: 'Pencil on paper: hand-drawn boxes that wobble, doodles in the margins; a scribbled check when you finish (always light)', skin: 'sketch', fx: 'sketch', mode: 'light',
+      fonts: 'family=Caveat:wght@500;600;700&family=Kalam:wght@400;700',
+      light: { bg: '#f7f3e8', surface: '#fdfbf5', side: '#f1ecdf', ink: '#2c2c30', muted: '#6c6c72', line: '#8e8e95', accent: '#d2453c', 'accent-soft': '#f6dcd6', hover: '#f0ebde', 'on-accent': '#ffffff' },
+      dark: { bg: '#f7f3e8', surface: '#fdfbf5', side: '#f1ecdf', ink: '#2c2c30', muted: '#6c6c72', line: '#8e8e95', accent: '#d2453c', 'accent-soft': '#f6dcd6', hover: '#f0ebde', 'on-accent': '#ffffff' } },
+    jazz: { name: 'Jazz Club', note: '50s album cover: navy and mustard, a spinning record, bouncing equalizer; notes fly when you finish', skin: 'jazz', fx: 'jazz',
+      fonts: 'family=Bebas+Neue&family=Karla:wght@400;500;600;700',
+      light: { bg: '#ede1c3', surface: '#f8f0dc', side: '#132548', ink: '#16161c', muted: '#5f5a4c', line: '#d6c69e', accent: '#c8421f', 'accent-soft': '#f2d3c3', hover: '#f0e5c9', 'on-accent': '#fff8e8' },
+      dark: { bg: '#0d1830', surface: '#14223f', side: '#091226', ink: '#f2e6c9', muted: '#a8a28c', line: '#26365a', accent: '#e8ab33', 'accent-soft': '#3a3018', hover: '#1a2a4b', 'on-accent': '#0d1830' } },
+    popup: { name: 'Pop-up Book', note: 'Paper craft: lists fold up out of the page when you switch pages, paper tabs, cardstock hills', skin: 'popup', fx: 'popup',
+      fonts: 'family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;500;600;700',
+      light: { bg: '#f4ead2', surface: '#fffaf0', side: '#efe2c4', ink: '#2b2622', muted: '#6e6457', line: '#e0d2b3', accent: '#e0603c', 'accent-soft': '#f8d9cc', hover: '#f6ecd6', 'on-accent': '#ffffff' },
+      dark: { bg: '#231d18', surface: '#2e2721', side: '#1d1814', ink: '#f2e8d6', muted: '#ad9f8a', line: '#433a31', accent: '#ff8a62', 'accent-soft': '#4a2a1f', hover: '#372f28', 'on-accent': '#231d18' } },
+    rain: { name: 'Rainy Window', note: 'Rain running down the glass over blurred city lights; a ripple where you tick a task', skin: 'rain', fx: 'rain',
+      fonts: 'family=Josefin+Sans:wght@500;600;700&family=Nunito+Sans:wght@400;500;600;700',
+      light: { bg: '#9aa6b3', surface: '#f2f5f8', side: '#e6ebf0', ink: '#1c2430', muted: '#5b6676', line: '#ccd5df', accent: '#2f6fb0', 'accent-soft': '#d6e4f3', hover: '#e9eef3' },
+      dark: { bg: '#0b1018', surface: '#141b26', side: '#0f151e', ink: '#e6ecf4', muted: '#8f9bad', line: '#243042', accent: '#7fb6ff', 'accent-soft': '#1a2f4d', hover: '#1a2332', 'on-accent': '#0b1018' } },
     // Checkpoint: a border inspection booth (in the spirit of a classic paperwork game, all original). A dim booth for the sidebar,
     // lists as paper documents on a grimy desk, a green APPROVED stamp on finished tasks, DENIED on overdue
     checkpoint: { name: 'Checkpoint', note: 'Border inspection booth: paper documents, APPROVED and DENIED stamps (always light)', skin: 'checkpoint', mode: 'light',
@@ -337,6 +366,15 @@
       '<i class="sl-wave w1"></i><i class="sl-wave w2"></i>',
     sunday: () => fxMany(7, 'sc-sfx', i => 'left:' + fxPct(i, 3, 85) + ';top:' + fxPct(i + 1, 8, 85) + ';--r:' + fxRand(i + 2, -18, 18).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 3) + ');animation-delay:-' + fxRand(i + 3, 0, 4).toFixed(1) + 's').replace(/(<i class="sc-sfx"[^>]*)><\/i>/g, (() => { let n = 0; return (m, a) => a + '>' + ['BAM!', 'POW!', 'ZAP!', 'WHAM!', 'KRAK!', 'ZOK!', 'BOOM!'][n++ % 7] + '</i>'; })()),
     arcade: () => fxMany(34, 'fx-pix', i => 'left:' + fxPct(i, 0, 100) + ';top:' + fxPct(i + 1, 0, 100) + ';--d:' + fxRand(i + 2, .8, 2.4).toFixed(1) + 's;animation-delay:-' + fxRand(i + 3, 0, 2).toFixed(1) + 's;--c:var(--pop' + (1 + i % 4) + ')'),
+    vhs: () => '<i class="vh-scan"></i><i class="vh-track"></i><i class="vh-corner c1"></i><i class="vh-corner c2"></i><i class="vh-corner c3"></i><i class="vh-corner c4"></i><b class="vh-rec"><i></i>REC</b><b class="vh-mode">SP \u25b6</b><b class="vh-stamp"></b>',
+    marquee: () => '<i class="mq-spot s1"></i><i class="mq-spot s2"></i><i class="mq-floor"></i>',
+    chalk: () => fxMany(5, 'ch-smudge', i => 'left:' + fxPct(i + 40, 0, 80) + ';top:' + fxPct(i + 41, 0, 80) + ';--r:' + fxRand(i + 42, -30, 30).toFixed(0) + 'deg') +
+      fxMany(22, 'ch-dust', i => 'left:' + fxPct(i + 50, 2, 98) + ';--d:' + fxRand(i + 51, 9, 18).toFixed(1) + 's;--s:' + fxRand(i + 52, 1.5, 3.5).toFixed(1) + 'px;animation-delay:-' + fxRand(i + 53, 0, 18).toFixed(1) + 's'),
+    sketch: () => fxMany(9, 'sk-doodle', i => 'left:' + ['74%', '88%', '80%', '93%', '70%', '84%', '30%', '52%', '62%'][i] + ';top:' + ['62%', '70%', '84%', '48%', '90%', '30%', '88%', '92%', '76%'][i] + ';--r:' + fxRand(i + 60, -20, 20).toFixed(0) + 'deg;animation-delay:-' + fxRand(i + 61, 0, 1).toFixed(2) + 's').replace(/class="sk-doodle"/g, (() => { let n = 0; return () => 'class="sk-doodle d' + (1 + (n++ % 7)) + '"'; })()),
+    jazz: () => '<i class="jz-shape a"></i><i class="jz-shape b"></i><i class="jz-rec"></i><b class="jz-eq">' + '<i></i>'.repeat(9) + '</b>',
+    popup: () => '<i class="pu-gutter"></i><i class="pu-cloud c1"></i><i class="pu-cloud c2"></i><i class="pu-hill h3"></i><i class="pu-hill h2"></i><i class="pu-hill h1"></i>',
+    rain: () => '<i class="rn-city"></i>' + fxMany(60, 'rn-drop', i => 'left:' + fxPct(i + 70, 0, 100) + ';--d:' + fxRand(i + 71, .55, 1.3).toFixed(2) + 's;--h:' + fxRand(i + 72, 14, 34).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 73, 0, 1.3).toFixed(2) + 's') +
+      fxMany(14, 'rn-big', i => 'left:' + fxPct(i + 80, 2, 98) + ';top:' + fxPct(i + 81, -10, 60) + ';--d:' + fxRand(i + 82, 7, 15).toFixed(1) + 's;--s:' + fxRand(i + 83, 6, 11).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 84, 0, 15).toFixed(1) + 's'),
     starship: () => ssLayer(1, 1600, .5, 1.1, .55, 'far') + ssLayer(2, 520, .9, 1.7, .8, 'mid') + ssLayer(3, 130, 1.4, 2.4, 1, 'near') + fxMany(120, 'fx-warp', i => '--a:' + fxRand(i, 0, 360).toFixed(0) + 'deg;--d:' + fxRand(i + 1, 4, 9).toFixed(1) + 's;animation-delay:-' + fxRand(i + 2, 0, 9).toFixed(1) + 's'),
   };
   // The burst where a task was ticked (x, y on screen)
@@ -345,18 +383,39 @@
     arcade: () => '<b class="fb-score">+100</b>' + fxMany(12, 'fb-pix', i => '--a:' + (i * 30).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 4) + ')'),
     shoreleave: () => '<i class="fb-ring"></i><b class="fb-word">' + ['AHOY!', 'TOOT TOOT!', 'SHIPSHAPE!', 'ALL ABOARD!', 'DONE!'][Math.floor(Math.random() * 5)] + '</b>',
     starship: () => '<i class="fb-ring"></i><i class="fb-ring r2"></i>',
+    vhs: () => '<b class="fb-osd">\u25b6 PLAY</b>',
+    marquee: () => fxMany(10, 'fb-spark', i => '--a:' + (i * 36) + 'deg'),
+    chalk: () => fxMany(9, 'fb-dust', i => '--a:' + (i * 40 + 10) + 'deg;--s:' + (6 + (i % 3) * 4) + 'px'),
+    sketch: () => '<svg class="fb-check" viewBox="0 0 60 50" aria-hidden="true"><path d="M6 28 L22 42 L54 6"/></svg>',
+    jazz: () => ['\u266a', '\u266b', '\u266a', '\u266c'].map((n, i) => '<b class="fb-note" style="--x:' + [-26, -6, 14, 32][i] + 'px;animation-delay:' + (i * .09).toFixed(2) + 's">' + n + '</b>').join(''),
+    popup: () => '<i class="fb-flap"></i>',
+    rain: () => '<i class="fb-ripple"></i><i class="fb-ripple r2"></i><i class="fb-ripple r3"></i>',
   };
+  // What undo shows on themes that have something to say about it
+  const FX_UNDO = { vhs: () => '<b class="fb-osd">\u25c0\u25c0 REW</b>' };
+  function fxUndo() {
+    const th = THEMES[S.settings.theme]; if (!th || !th.fx || !FX_UNDO[th.fx] || !fxMoving()) return;
+    const b = document.createElement('div'); b.className = 'fx-burst fb-' + th.fx; b.setAttribute('aria-hidden', 'true');
+    b.style.left = (innerWidth / 2) + 'px'; b.style.top = (innerHeight / 2) + 'px'; b.innerHTML = FX_UNDO[th.fx](); document.body.appendChild(b); setTimeout(() => b.remove(), 1600);
+  }
+  // Pop-up Book: lists fold up out of the page when you go to another page (only then, not on every redraw)
+  function fxTurn() { const th = THEMES[S.settings.theme]; if (!th || th.fx !== 'popup' || !fxMoving()) return; const r = document.documentElement; r.removeAttribute('data-turn'); void r.offsetWidth; r.setAttribute('data-turn', ''); clearTimeout(fxTurn.t); fxTurn.t = setTimeout(() => r.removeAttribute('data-turn'), 900); }
+  // VHS Camcorder: the date stamp in the corner, like a camcorder's (checked twice a minute, only while that theme is on)
+  let vhsTimer = null;
+  function vhsStamp() { const el = document.querySelector('#fxBg .vh-stamp'); if (!el) return; const d = new Date(); el.textContent = D.MON_SHORT[d.getMonth()].toUpperCase() + ' ' + String(d.getDate()).padStart(2, '0') + ' ' + d.getFullYear() + '  ' + (((d.getHours() + 11) % 12) + 1) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' AM' : ' PM'); }
   let fxKey = '', fxPt = { x: 0, y: 0, at: 0 };
   document.addEventListener('pointerdown', e => { fxPt = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
   const fxMoving = () => S.settings.themeAnim !== false && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function renderFx(th) { try { renderFx1(th); } catch (e) { } }
   function renderFx1(th) {
     let el = document.getElementById('fxBg');
-    if (!th.fx) { if (el) el.remove(); fxKey = ''; return; }
+    if (!th.fx) { if (el) el.remove(); fxKey = ''; if (vhsTimer) { clearInterval(vhsTimer); vhsTimer = null; } return; }
     const key = th.fx;
     if (!el) { el = document.createElement('div'); el.id = 'fxBg'; el.setAttribute('aria-hidden', 'true'); document.body.prepend(el); fxKey = ''; }
     if (key !== fxKey) { fxKey = key; el.className = 'fxbg-' + th.fx; el.innerHTML = FX[th.fx](); }
     if (th.fx === 'arcade') arcadeScore();
+    if (th.fx === 'vhs') { vhsStamp(); if (!vhsTimer) vhsTimer = setInterval(vhsStamp, 30000); }
+    else if (vhsTimer) { clearInterval(vhsTimer); vhsTimer = null; }
   }
   function arcadeScore() { // 100 points for each task finished today
     const today = todayISO(), n = S.tasks.filter(t => t.done && t.doneAt && D.toISO(new Date(t.doneAt)) === today).length;
@@ -474,6 +533,7 @@
     b.className = 'fx-burst fb-' + th.fx; b.setAttribute('aria-hidden', 'true');
     b.style.left = (near ? fxPt.x : innerWidth / 2) + 'px'; b.style.top = (near ? fxPt.y : innerHeight - 80) + 'px';
     b.innerHTML = FX_BURST[th.fx](); document.body.appendChild(b); setTimeout(() => b.remove(), 2200);
+    if (th.fx === 'marquee' || th.fx === 'jazz') { const r = document.documentElement; r.setAttribute('data-fxhit', ''); clearTimeout(fxBurst.t); fxBurst.t = setTimeout(() => r.removeAttribute('data-fxhit'), 1300); } // every bulb flashes / the bars jump
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && skyTimer) applyTheme(); }); // catch up after sleep
   const POPULAR = {
@@ -685,7 +745,7 @@
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
     ['calm', 'Calm', ['harbor', 'sage', 'lavender', 'sand', 'rosewood', 'graphite', 'chartbook', 'newspaper', 'trueblack', 'ledger']],
-    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'daycycle', 'starship', 'arcade']],
+    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'daycycle', 'starship', 'arcade', 'vhs', 'marquee', 'chalk', 'sketch', 'jazz', 'popup', 'rain']],
 
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'everforest', 'kanagawa', 'onedark', 'monokai', 'ayu']],
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
@@ -3283,7 +3343,7 @@
   }
   function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-target').forEach(x => x.classList.remove('drop-before', 'drop-target')); }
   function openTaskMenu(id, rect, occ) { ui.menu = { key: 'task:' + id, rect, occ: occ || null }; renderMenu(); }
-  function setView(v, fromBack) { if (!fromBack && isPhone() && v !== ui.view) { if (viewBack[viewBack.length - 1] !== ui.view) viewBack.push(ui.view); if (viewBack.length > 30) viewBack.shift(); } if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
+  function setView(v, fromBack) { if (!fromBack && isPhone() && v !== ui.view) { if (viewBack[viewBack.length - 1] !== ui.view) viewBack.push(ui.view); if (viewBack.length > 30) viewBack.shift(); } if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); fxTurn(); }
 
   function bind() {
     $('#qa').addEventListener('input', updatePreview);
@@ -3890,6 +3950,7 @@
   }
   function doUndo() {
     const step = ui.undoStack.pop(); if (!step) return;
+    fxUndo();
     const now = capture(); now.label = step.label; ui.redoStack.push(now);
     restoreStep(step); toast(step.label ? 'Undone: ' + step.label : 'Undone', false, null, true);
   }
