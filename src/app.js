@@ -132,6 +132,16 @@
       fonts: 'family=Literata:opsz,wght@7..72,400;7..72,600',
       light: { bg: '#e7e7e2', surface: '#f4f4ef', side: '#edede8', ink: '#141414', muted: '#5a5a56', line: '#cfcfc8', accent: '#141414', 'accent-soft': '#dcdcd5', hover: '#e9e9e3' },
       dark: { bg: '#121212', surface: '#1a1a19', side: '#161615', ink: '#d6d3cc', muted: '#8c8a84', line: '#2d2c2a', accent: '#d6d3cc', 'accent-soft': '#2a2a28', hover: '#212120' } },
+    // Chartbook: a data-journal chart page. Cream paper, terracotta and slate bars, a heavy serif headline
+    chartbook: { name: 'Chartbook', note: 'Data-journal page: cream paper, terracotta and slate, serif headlines', skin: 'chartbook',
+      fonts: 'family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;0,8..60,800;1,8..60,400&family=Source+Sans+3:wght@400;500;600;700',
+      light: { bg: '#f3ebdd', surface: '#fcf7ef', side: '#f8f1e5', ink: '#1b1f2a', muted: '#6a665e', line: '#e2d6c2', accent: '#c4634c', 'accent-soft': '#f4dfd8', hover: '#f5ede1' },
+      dark: { bg: '#15120f', surface: '#211c17', side: '#1a1612', ink: '#f2eadd', muted: '#a99f8f', line: '#3a3129', accent: '#e38a70', 'accent-soft': '#45271f', hover: '#2a241e', 'on-accent': '#15120f' } },
+    // Newspaper: front page. Blackletter nameplate, double rule under the headline, ink on newsprint
+    newspaper: { name: 'Newspaper', note: 'Front page: blackletter nameplate, column rules, ink on newsprint', skin: 'newspaper',
+      fonts: 'family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Libre+Franklin:wght@400;500;600;700',
+      light: { bg: '#e6e1d4', surface: '#f5f1e6', side: '#efeadf', ink: '#141414', muted: '#5a564d', line: '#cdc6b5', accent: '#1c1c1c', 'accent-soft': '#e0dacb', hover: '#ebe6da' },
+      dark: { bg: '#11100e', surface: '#1b1a17', side: '#161513', ink: '#ece6d8', muted: '#9b958a', line: '#3a3731', accent: '#ece6d8', 'accent-soft': '#2e2b27', hover: '#24221e', 'on-accent': '#11100e' } },
     // Korean: every word Tally itself shows is in Korean (what you write stays as you wrote it); see KO below
     hangul: { name: '\ud55c\uae00 (Korean)', note: 'Tally in Korean; what you write stays as is', skin: 'hangul', lang: 'ko',
       fonts: 'family=Jua&family=Gowun+Dodum',
@@ -519,7 +529,7 @@
   Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
-    ['calm', 'Calm', ['harbor', 'sage', 'nordic', 'lavender', 'sand', 'rosewood', 'graphite', 'paper']],
+    ['calm', 'Calm', ['harbor', 'sage', 'nordic', 'lavender', 'sand', 'rosewood', 'graphite', 'paper', 'chartbook', 'newspaper']],
     ['animated', 'Animated', ['toon', 'sunday', 'daycycle', 'starship', 'arcade']],
     ['korean', 'Korean', ['hangul', 'hanji', 'dancheong', 'seoul']],
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'rosepine', 'everforest', 'kanagawa', 'onedark', 'monokai', 'nightowl', 'ayu']],
