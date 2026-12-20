@@ -1988,7 +1988,7 @@
 :root[data-skin="flag"] .main::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--flag-band, none); pointer-events: none; z-index: 3; }
 :root[data-skin="flag"] .head h1::after { content: ''; display: inline-block; width: 28px; height: 24px; margin-left: 12px; vertical-align: -.02em; background: var(--motif, none) center / contain no-repeat; }
 @media (min-width: 900px) {
-  :root[data-skin="flag"] .main::after { content: ''; position: absolute; right: 36px; bottom: 28px; width: 260px; height: 190px; background: var(--motif, none) center / contain no-repeat; opacity: .1; pointer-events: none; z-index: 0; }
+  :root[data-skin="flag"] .main::after { content: ''; position: absolute; left: 36px; bottom: 28px; width: 260px; height: 190px; background: var(--motif, none) center / contain no-repeat; opacity: .1; pointer-events: none; z-index: 0; }
   :root[data-skin="flag"][data-skin-mode="dark"] .main::after { opacity: .12; }
   :root[data-skin="flag"] .head, :root[data-skin="flag"] .qa-wrap, :root[data-skin="flag"] .content { position: relative; z-index: 1; }
 }
@@ -2277,12 +2277,12 @@
 /* ---------- Jazz Club: a 50s album cover. Navy and mustard blocks, a record spinning in the corner, equalizer bars
    bouncing; notes fly up where you finish a task and the bars jump ---------- */
 :root[data-skin="jazz"] { --font-display: "Bebas Neue", "Oswald", sans-serif; --font-body: "Karla", "Segoe UI", system-ui, sans-serif; --jz-mus: #e3a72f; --jz-navy: #132548; }
-.fxbg-jazz .jz-shape.a { right: -120px; top: 34%; width: 420px; height: 420px; border-radius: 50%; background: var(--jz-mus); opacity: .14; }
+.fxbg-jazz .jz-shape.a { left: calc(var(--fx-l) + 18%); top: 46%; width: 420px; height: 420px; border-radius: 50%; background: var(--jz-mus); opacity: .14; }
 .fxbg-jazz .jz-shape.b { left: 40%; bottom: -60px; width: 260px; height: 180px; background: #c8421f; opacity: .10; transform: rotate(-8deg); }
-.fxbg-jazz .jz-rec { right: 34px; bottom: 34px; width: 150px; height: 150px; border-radius: 50%;
+.fxbg-jazz .jz-rec { left: calc(var(--fx-l) + 34px); bottom: 34px; width: 150px; height: 150px; border-radius: 50%;
   background: radial-gradient(circle, #f4f0e6 0 3px, var(--jz-mus) 3.5px 30px, #c8421f 30.5px 34px, transparent 34.5px), repeating-radial-gradient(circle, #151515 0 1.6px, #262626 1.8px 3px); box-shadow: 0 6px 18px rgba(0,0,0,.35); animation: jz-spin 4s linear infinite; }
 .fxbg-jazz .jz-rec::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 20%, rgba(255,255,255,.12) 24%, transparent 30% 70%, rgba(255,255,255,.08) 75%, transparent 80%); }
-.fxbg-jazz .jz-eq { position: absolute; right: 206px; bottom: 40px; display: flex; align-items: flex-end; gap: 5px; height: 70px; }
+.fxbg-jazz .jz-eq { position: absolute; left: calc(var(--fx-l) + 206px); bottom: 40px; display: flex; align-items: flex-end; gap: 5px; height: 70px; }
 #fxBg.fxbg-jazz .jz-eq i { position: static; width: 9px; height: 100%; background: var(--jz-mus); transform-origin: 50% 100%; animation: jz-bar 1.1s ease-in-out infinite alternate; opacity: .85; }
 #fxBg.fxbg-jazz .jz-eq i:nth-child(2n) { animation-duration: .8s; background: #c8421f; } #fxBg.fxbg-jazz .jz-eq i:nth-child(3n) { animation-duration: 1.4s; } #fxBg.fxbg-jazz .jz-eq i:nth-child(4n+1) { animation-delay: -.5s; } #fxBg.fxbg-jazz .jz-eq i:nth-child(5n) { animation-delay: -.9s; }
 :root[data-skin="jazz"][data-fxhit] #fxBg.fxbg-jazz .jz-eq i { animation-duration: .18s; }
@@ -2471,3 +2471,14 @@
 @media (prefers-reduced-motion: no-preference) {
   :root[data-skin="bios"]:not([data-calm]) .head h1::after { animation: vc-blink 1.06s steps(1) infinite; }
 }
+
+/* Animated themes (and the flag emblem, Rainbow 48K's corner): the right-hand column (calendar, Coming up, weather, clocks,
+   stocks) sits on the scene, so it gets a soft backing of its own and nothing from the scene shows through its boxes */
+:root { --fx-l: 264px; }
+@media (max-width: 760px) { :root { --fx-l: 0px; } }
+:root:is(:has(#fxBg), [data-skin="flag"], [data-skin="rainbow48"]) :is(.mside, .jside) { position: relative; z-index: 2; padding: 10px 12px; border-radius: 14px;
+  background: color-mix(in srgb, var(--bg) 95%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent), 0 6px 18px rgba(0,0,0,.10); }
+:root:is([data-skin="vhs"], [data-skin="bios"], [data-skin="rainbow48"], [data-skin="marquee"], [data-skin="backrooms"]) :is(.mside, .jside) { border-radius: 2px; }
+:root[data-skin="bios"] :is(.mside, .jside) { box-shadow: none; border: 3px double var(--line); background: var(--bg); }
+:root[data-skin="sketch"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--pencil); border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; }
+:root[data-skin="chalk"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--chalk); border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; background: var(--bg); }
