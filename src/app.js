@@ -132,6 +132,11 @@
       fonts: 'family=Literata:opsz,wght@7..72,400;7..72,600',
       light: { bg: '#e7e7e2', surface: '#f4f4ef', side: '#edede8', ink: '#141414', muted: '#5a5a56', line: '#cfcfc8', accent: '#141414', 'accent-soft': '#dcdcd5', hover: '#e9e9e3' },
       dark: { bg: '#121212', surface: '#1a1a19', side: '#161615', ink: '#d6d3cc', muted: '#8c8a84', line: '#2d2c2a', accent: '#d6d3cc', 'accent-soft': '#2a2a28', hover: '#212120' } },
+    // Korean: every word Tally itself shows is in Korean (what you write stays as you wrote it); see KO below
+    hangul: { name: '\ud55c\uae00 (Korean)', note: 'Tally in Korean; what you write stays as is', skin: 'hangul', lang: 'ko',
+      fonts: 'family=Jua&family=Gowun+Dodum',
+      light: { bg: '#eef1f6', surface: '#ffffff', side: '#e6ebf3', ink: '#1b2230', muted: '#5a6478', line: '#d3dae6', accent: '#c23a4e', 'accent-soft': '#f7dbe0', hover: '#eef2f8' },
+      dark: { bg: '#12161f', surface: '#1b2130', side: '#161b27', ink: '#e8ecf4', muted: '#97a1b5', line: '#2c3446', accent: '#ff7088', 'accent-soft': '#44202a', hover: '#222a3a' } },
     // Follows the sun where the Weather box is set (Dubai if not): dawn, day, dusk and night colors, light by day and dark by night,
     // and a sun (or moon) crossing an arc above the title from sunrise to sunset (or sunset to sunrise)
     daycycle: { name: 'Time of Day', note: 'Sun and moon cross the sky; colors follow the time (sets light or dark itself)', skin: 'daycycle', sky: true,
@@ -177,17 +182,6 @@
   const fxRand = (i, a, b) => a + (((Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1 + 1) % 1) * (b - a); // same "random" every time
   const fxMany = (n, cls, f) => Array.from({ length: n }, (_, i) => '<i class="' + cls + '" style="' + f(i) + '"></i>').join('');
   const fxPct = (i, a, b) => fxRand(i, a, b).toFixed(1) + '%';
-  function weatherKind() {
-    const w = news && news.wx; if (!w) return 'clear';
-    const c = w.code, night = w.day === false;
-    if (c >= 95) return 'storm'; if ((c >= 51 && c <= 67) || (c >= 80 && c <= 82)) return 'rain'; if ((c >= 71 && c <= 77) || c === 85 || c === 86) return 'snowfall';
-    if (c === 45 || c === 48) return 'fog'; if (c === 3) return 'cloudy';
-    if (w.hum >= 75 && !night) return 'haze'; // humid mornings on the coast: a milky haze, not a clear sky
-    if (night) return c === 2 ? 'cloudnight' : 'night';
-    if (c === 2) return 'partly';
-    return w.temp >= 33 ? 'hot' : 'clear';
-  }
-  let fxWxAsked = 0;
   // Starship Bridge: three layers of stars at random spots (no tiles, so no repeating pattern). Each is one picture drawn once,
   // twice the screen's size so it can turn slowly without showing an edge; nearer layers have fewer, bigger, brighter stars.
   function ssLayer(seed, n, r0, r1, op, cls) {
@@ -199,56 +193,24 @@
     return '<i class="ss-layer ' + cls + '" style="background-image:url(&quot;' + url + '&quot;)"></i>';
   }
   const FX = {
-    aquarium: () => {
-      const FISH = [['#ff8a3d', '#fff'], ['#ffd23f', '#2a4a8a'], ['#3a7bd5', '#ffd23f'], ['#ff6b8a', '#fff'], ['#2bb39a', '#fff4c2'], ['#9b6bff', '#fff']];
-      const fish = (c, st) => '<svg viewBox="0 0 60 30"><g class="aq-tail"><path d="M15 15 1 3Q5 15 1 27Z" fill="' + c + '"/></g><path d="M12 15Q24 1 42 4 58 8 59 15 58 22 42 26 24 29 12 15Z" fill="' + c + '"/>' +
-        '<path d="M28 5Q35 15 28 25" stroke="' + st + '" stroke-width="3.5" fill="none" opacity=".9"/><path d="M39 5Q43 15 39 25" stroke="' + st + '" stroke-width="2" fill="none" opacity=".6"/>' +
-        '<path d="M28 6Q35-3 45 5Z" fill="' + c + '"/><path d="M33 23Q37 31 45 25Z" fill="' + c + '"/><path d="M14 15Q30 18 56 16" stroke="#000" stroke-opacity=".12" stroke-width="5" fill="none"/>' +
-        '<circle cx="50" cy="12" r="3.2" fill="#fff"/><circle cx="51" cy="12" r="1.7" fill="#111"/></svg>';
-      const tiny = '<svg viewBox="0 0 120 50">' + [[10, 10], [40, 4], [70, 14], [25, 30], [55, 34], [90, 26], [100, 6]].map(([x, y]) => '<path transform="translate(' + x + ' ' + y + ')" d="M0 5 4 0Q12 0 16 5 12 10 4 10Z M0 5-4 1V9Z" fill="currentColor"/>').join('') + '</svg>';
-      const kelp = (c) => '<svg viewBox="0 0 40 200" preserveAspectRatio="none"><path d="M20 200C10 165 30 140 18 112 8 84 30 62 20 34 16 18 22 6 20 0" stroke="' + c + '" stroke-width="6" fill="none" stroke-linecap="round"/>' +
-        '<path d="M19 150Q2 140 4 124 16 132 19 150M21 104Q38 94 36 78 24 86 21 104M19 62Q4 52 6 38 16 46 19 62" fill="' + c + '"/></svg>';
-      return '<i class="aq-water"></i><i class="aq-caustic"></i>' + fxMany(5, 'aq-ray', i => 'left:' + (8 + i * 19) + '%;--r:' + (14 + i * 3) + 'deg;animation-delay:-' + (i * 2.3) + 's') +
-        fxMany(4, 'aq-far', i => 'top:' + fxPct(i + 50, 25, 65) + ';--d:' + fxRand(i + 51, 50, 80).toFixed(0) + 's;animation-delay:-' + fxRand(i + 52, 0, 80).toFixed(0) + 's;--s:' + fxRand(i + 53, .5, .8).toFixed(2)).replace(/><\/i>/g, '>' + fish('#0b3a4a', '#0b3a4a') + '</i>') +
-        '<i class="aq-school" style="top:30%">' + tiny + '</i><i class="aq-school s2" style="top:52%">' + tiny + '</i>' +
-        '<i class="aq-sand"></i>' + fxMany(3, 'aq-rock', i => 'left:' + [6, 58, 84][i] + '%;--s:' + [1.2, .9, 1.4][i]) +
-        fxMany(10, 'aq-kelp', i => 'left:' + fxPct(i + 60, 1, 97) + ';--h:' + fxRand(i + 61, 120, 260).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 62, 0, 5).toFixed(1) + 's;--d:' + fxRand(i + 63, 4, 7).toFixed(1) + 's').replace(/(<i class="aq-kelp"[^>]*)><\/i>/g, (() => { let n = 0; return (m, a) => a + '>' + kelp(['#2e9e6a', '#4cbf7a', '#1f7d58', '#6fbf5a'][n++ % 4]) + '</i>'; })()) +
-        fxMany(12, 'aq-bub col', i => 'left:calc(6% + ' + (Math.sin(i) * 6).toFixed(0) + 'px);--s:' + fxRand(i + 70, 4, 9).toFixed(0) + 'px;--d:6s;animation-delay:-' + (i * .5).toFixed(1) + 's') +
-        fxMany(12, 'aq-bub', i => 'left:' + fxPct(i, 10, 98) + ';--s:' + fxRand(i + 9, 5, 14).toFixed(0) + 'px;--d:' + fxRand(i + 3, 9, 16).toFixed(1) + 's;animation-delay:-' + fxRand(i + 5, 0, 16).toFixed(1) + 's') +
-        FISH.map(([c, st], i) => '<i class="aq-fish" style="top:' + fxPct(i + 20, 14, 72) + ';--s:' + fxRand(i + 21, .8, 1.35).toFixed(2) + ';--d:' + fxRand(i + 22, 24, 42).toFixed(0) + 's;animation-delay:-' + fxRand(i + 23, 0, 42).toFixed(0) + 's' + (i % 2 ? ';--dir:-1;--rev:reverse' : '') + '">' + fish(c, st) + '</i>').join('');
-    },
-    weather: () => {
-      const k = weatherKind(); let h = '<i class="fx-wsky" data-w="' + k + '"></i>';
-      if (k === 'clear' || k === 'hot' || k === 'partly') h += '<i class="fx-wsun"></i>' + fxMany(k === 'hot' ? 6 : 3, 'fx-heat', i => 'top:' + (58 + i * 7) + '%;animation-delay:-' + (i * .7).toFixed(1) + 's') +
-        fxMany(14, 'fx-dust', i => 'top:' + fxPct(i, 20, 95) + ';--d:' + fxRand(i + 1, 18, 34).toFixed(0) + 's;animation-delay:-' + fxRand(i + 2, 0, 34).toFixed(0) + 's');
-      if (k === 'partly' || k === 'cloudy' || k === 'cloudnight' || k === 'rain' || k === 'storm') h += fxMany(k === 'partly' ? 3 : 6, 'fx-cloud', i => 'top:' + fxPct(i, 2, 34) + ';--s:' + fxRand(i + 1, .7, 1.5).toFixed(2) + ';--d:' + fxRand(i + 2, 70, 130).toFixed(0) + 's;animation-delay:-' + fxRand(i + 3, 0, 130).toFixed(0) + 's');
-      if (k === 'haze' || k === 'fog') h += (k === 'haze' ? '<i class="fx-wsun dim"></i>' : '') + fxMany(k === 'fog' ? 5 : 3, 'fx-fog', i => 'top:' + (20 + i * 16) + '%;--d:' + (40 + i * 9) + 's;animation-delay:-' + (i * 7) + 's');
-      if (k === 'rain' || k === 'storm') h += fxMany(k === 'storm' ? 60 : 40, 'fx-drop', i => 'left:' + fxPct(i, 0, 100) + ';--d:' + fxRand(i + 1, .7, 1.2).toFixed(2) + 's;animation-delay:-' + fxRand(i + 2, 0, 1.2).toFixed(2) + 's');
-      if (k === 'snowfall') h += fxMany(36, 'fx-flake', i => 'left:' + fxPct(i, 0, 100) + ';--s:' + fxRand(i + 1, 3, 7).toFixed(0) + 'px;--d:' + fxRand(i + 2, 9, 18).toFixed(0) + 's;animation-delay:-' + fxRand(i + 3, 0, 18).toFixed(0) + 's');
-      if (k === 'night' || k === 'cloudnight') h += '<i class="fx-wmoon"></i>' + fxMany(30, 'fx-star', i => 'left:' + fxPct(i, 0, 100) + ';top:' + fxPct(i + 1, 0, 60) + ';--d:' + fxRand(i + 2, 2, 5).toFixed(1) + 's;animation-delay:-' + fxRand(i + 3, 0, 5).toFixed(1) + 's');
-      return h;
-    },
+    sunday: () => fxMany(7, 'sc-sfx', i => 'left:' + fxPct(i, 3, 85) + ';top:' + fxPct(i + 1, 8, 85) + ';--r:' + fxRand(i + 2, -18, 18).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 3) + ');animation-delay:-' + fxRand(i + 3, 0, 4).toFixed(1) + 's').replace(/(<i class="sc-sfx"[^>]*)><\/i>/g, (() => { let n = 0; return (m, a) => a + '>' + ['BAM!', 'POW!', 'ZAP!', 'WHAM!', 'KRAK!', 'ZOK!', 'BOOM!'][n++ % 7] + '</i>'; })()),
     arcade: () => fxMany(34, 'fx-pix', i => 'left:' + fxPct(i, 0, 100) + ';top:' + fxPct(i + 1, 0, 100) + ';--d:' + fxRand(i + 2, .8, 2.4).toFixed(1) + 's;animation-delay:-' + fxRand(i + 3, 0, 2).toFixed(1) + 's;--c:var(--pop' + (1 + i % 4) + ')'),
     starship: () => ssLayer(1, 1600, .5, 1.1, .55, 'far') + ssLayer(2, 520, .9, 1.7, .8, 'mid') + ssLayer(3, 130, 1.4, 2.4, 1, 'near') + fxMany(120, 'fx-warp', i => '--a:' + fxRand(i, 0, 360).toFixed(0) + 'deg;--d:' + fxRand(i + 1, 4, 9).toFixed(1) + 's;animation-delay:-' + fxRand(i + 2, 0, 9).toFixed(1) + 's'),
   };
   // The burst where a task was ticked (x, y on screen)
   const FX_BURST = {
-    aquarium: () => fxMany(9, 'fb-bub', i => '--x:' + fxRand(i, -26, 26).toFixed(0) + 'px;--s:' + fxRand(i + 1, 5, 13).toFixed(0) + 'px;animation-delay:' + (i * .06).toFixed(2) + 's'),
-    weather: () => fxMany(10, 'fb-ray', i => '--a:' + (i * 36).toFixed(0) + 'deg;--c:var(--pop1)'),
+    sunday: () => '<i class="fb-star"></i><b class="fb-word">' + ['POW!', 'BAM!', 'ZAP!', 'WHAM!', 'KAPOW!', 'DONE!'][Math.floor(Math.random() * 6)] + '</b>',
     arcade: () => '<b class="fb-score">+100</b>' + fxMany(12, 'fb-pix', i => '--a:' + (i * 30).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 4) + ')'),
     starship: () => '<i class="fb-ring"></i><i class="fb-ring r2"></i>',
   };
   let fxKey = '', fxPt = { x: 0, y: 0, at: 0 };
   document.addEventListener('pointerdown', e => { fxPt = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
   const fxMoving = () => S.settings.themeAnim !== false && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  function renderFx(th) { try { renderFx1(th); } catch (e) { setTimeout(() => { try { renderFx1(THEMES[S.settings.theme] || {}); } catch (x) { } }, 1500); } } // weather data may not be ready at the very start
+  function renderFx(th) { try { renderFx1(th); } catch (e) { } }
   function renderFx1(th) {
     let el = document.getElementById('fxBg');
     if (!th.fx) { if (el) el.remove(); fxKey = ''; return; }
-    if (th.fx === 'weather' && (!news || !news.wx || Date.now() - (news.wx.at || 0) > 3600000) && Date.now() - fxWxAsked > 600000) { // weather older than an hour: ask again
-      fxWxAsked = Date.now(); if (!news) news = {}; refreshWeather().then(() => { fxKey = ''; applyTheme(); });
-    }
-    const key = th.fx + ':' + (th.fx === 'weather' ? weatherKind() : '');
+    const key = th.fx;
     if (!el) { el = document.createElement('div'); el.id = 'fxBg'; el.setAttribute('aria-hidden', 'true'); document.body.prepend(el); fxKey = ''; }
     if (key !== fxKey) { fxKey = key; el.className = 'fxbg-' + th.fx; el.innerHTML = FX[th.fx](); }
     if (th.fx === 'arcade') arcadeScore();
@@ -256,6 +218,110 @@
   function arcadeScore() { // 100 points for each task finished today
     const today = todayISO(), n = S.tasks.filter(t => t.done && t.doneAt && D.toISO(new Date(t.doneAt)) === today).length;
     document.documentElement.style.setProperty('--score', JSON.stringify('SCORE ' + String(n * 100).padStart(6, '0')));
+  }
+  /* ---------- 한글 theme: Tally's own words in Korean ----------
+     Tally builds its screens in English; while this theme is on, a watcher swaps each piece of Tally's own text (and button
+     labels, hints and search boxes) for Korean as it appears. Only whole labels Tally itself uses are swapped (plus dates,
+     times and counts), and task titles, steps and anything you type are skipped, so what you write stays as you wrote it.
+     Turning the theme off puts the English back. */
+  const KO_WDL = { Sunday: '일요일', Monday: '월요일', Tuesday: '화요일', Wednesday: '수요일', Thursday: '목요일', Friday: '금요일', Saturday: '토요일' };
+  const KO_WDS = { Sun: '일', Mon: '월', Tue: '화', Wed: '수', Thu: '목', Fri: '금', Sat: '토' };
+  const KO_MON = { Jan: 1, Feb: 2, Mar: 3, Apr: 4, May: 5, Jun: 6, Jul: 7, Aug: 8, Sep: 9, Oct: 10, Nov: 11, Dec: 12, January: 1, February: 2, March: 3, April: 4, June: 6, July: 7, August: 8, September: 9, October: 10, November: 11, December: 12 };
+  const KO_DICT = {
+    'My Day': '나의 하루', 'Calendar': '캘린더', 'All tasks': '모든 할 일', 'Notes': '노트', 'Journal': '일기', 'More': '더보기', 'Settings': '설정', 'Back up': '백업',
+    'Search': '검색', 'Search tasks': '할 일 검색', 'Add a task': '할 일 추가', 'Quick add task': '할 일 빠르게 추가', 'Add an event': '일정 추가', 'Show lists': '목록 보기',
+    'Event': '일정', 'Examples': '예시', 'New list': '새 목록', 'Completed': '완료됨', 'Recently deleted': '최근 삭제', 'Try': '예:', 'or': '또는', 'and': '및',
+    'Today': '오늘', 'Tomorrow': '내일', 'Yesterday': '어제', 'Next 7 days': '다음 7일', 'Later': '나중에', 'No date': '날짜 없음', 'Overdue': '기한 지남',
+    'Waiting on others': '다른 사람을 기다리는 중', 'Follow up': '후속 연락', 'Today\u2019s events': '오늘 일정', 'Suggestions: due in the next 3 days': '추천: 3일 안에 마감',
+    'Completed in the last 7 days': '지난 7일간 완료', 'Due today': '오늘 마감', 'Events': '일정', 'Hidden for today': '오늘은 숨김', 'Added to My Day or starting today': '나의 하루에 추가했거나 오늘 시작',
+    'No heading': '제목 없음', 'On them: no follow-up needed': '상대 몫: 후속 연락 필요 없음', 'Open': '진행 중', 'Scheduled': '예정됨', 'Tasks': '할 일', 'Inbox': '수신함', 'Personal': '개인', 'Work': '업무',
+    'Coming up': '다가오는 일정', 'Nothing in the next 7 days.': '앞으로 7일 동안 일정이 없어요.', 'All clear': '모두 끝!', 'Nothing to do. Type a task in the box above to add one.': '할 일이 없어요. 위 칸에 입력해서 추가하세요.',
+    'Undo': '실행 취소', 'Followed up': '연락함', 'Note': '메모', 'Multi-day': '여러 날', 'Day note': '하루 메모', 'Holiday': '공휴일', 'Yearly': '매년', 'Task': '할 일',
+    'Previous month': '이전 달', 'Next month': '다음 달', 'Previous year': '이전 해', 'Next year': '다음 해',
+    'Weather': '날씨', 'Clocks': '시계', 'Stocks': '주식', 'Prayer times': '기도 시간', 'Top stories': '주요 뉴스', 'Dubai news': '두바이 뉴스', 'Loading…': '불러오는 중…',
+    'Clear': '맑음', 'Mainly clear': '대체로 맑음', 'Partly cloudy': '구름 조금', 'Overcast': '흐림', 'Fog': '안개', 'Drizzle': '이슬비', 'Rain': '비', 'Showers': '소나기', 'Thunderstorm': '뇌우',
+    'Sunrise': '일출', 'Sunset': '일몰', 'Fajr': '파즈르', 'Dhuhr': '두흐르', 'Asr': '아스르', 'Maghrib': '마그립', 'Isha': '이샤',
+    'Los Angeles': '로스앤젤레스', 'Dubai': '두바이', 'Seoul': '서울', 'US market closed': '미국 장 마감', 'US market open': '미국 장 열림',
+    'Theme': '테마', 'Theme animation: on': '테마 애니메이션: 켜짐', 'Theme animation: off': '테마 애니메이션: 꺼짐', 'Light or dark': '밝게 또는 어둡게', 'Light': '밝게', 'Dark': '어둡게',
+    'Match Windows': 'Windows 설정 따르기', 'Match phone': '휴대폰 설정 따르기', 'Week starts on': '한 주의 시작', 'Public holidays (updated automatically)': '공휴일 (자동 업데이트)',
+    'Calendar colors': '캘린더 색', 'Reminders': '알림', 'Yearly (birthdays)': '매년 (생일)', 'Holidays': '공휴일', 'Day notes': '하루 메모', 'Calm': '차분한', 'Animated': '움직이는', 'Korean': '한국',
+    'Popular color schemes': '인기 색 구성', 'Design styles': '디자인 스타일', 'Neon and sci-fi': '네온과 SF', 'Games': '게임', 'Cartoons and comics': '만화', 'Other': '기타',
+    '\ud55c\uae00 (Korean)': '한글', 'Tally in Korean; what you write stays as is': '한국어로 보는 Tally (직접 쓴 내용은 그대로)',
+    'Sync isn\u2019t set up yet. Tasks stay on this computer.': '동기화가 아직 설정되지 않았어요. 할 일은 이 컴퓨터에만 저장돼요.',
+    'Add to My Day': '나의 하루에 추가', 'Remove from My Day': '나의 하루에서 빼기', 'Delete': '삭제', 'Edit': '편집', 'Due tomorrow': '내일 마감', 'Snooze': '미루기', 'Pick a date\u2026': '날짜 고르기…',
+    'Copy': '복사', 'Mark not done': '완료 취소', 'Complete': '완료', 'Add step': '단계 추가', 'Repeat': '반복', 'Due': '마감', 'Remind me': '알림 받기', 'Priority': '우선순위', 'List': '목록',
+    'Close': '닫기', 'Save': '저장', 'Cancel': '취소', 'Done': '완료', 'Add': '추가', 'Rename': '이름 바꾸기', 'Move to': '이동', 'Restore': '복원', 'Delete forever': '영구 삭제',
+    'Moved to Recently deleted': '최근 삭제로 옮김', 'Marked as not done': '완료를 취소했어요', 'Note saved': '메모 저장됨', 'Copied': '복사됨', 'Ignored': '무시함', 'Grouped': '묶음',
+    'Hidden from My Day until tomorrow, reminders too': '내일까지 나의 하루와 알림에서 숨김', 'Now a task': '할 일로 바꿈', 'Every day': '매일', 'Every week': '매주', 'Every month': '매월', 'Every year': '매년', 'Every weekday': '평일마다',
+    'What happened? [ ] = task': '무슨 일이 있었나요? [ ] = 할 일', 'Meeting': '회의', 'Link': '링크', 'New entry': '새 항목', 'Payments': '지출 관리', 'Spending': '지출', 'Insurance': '보험',
+    'Investments': '투자', 'Wishlist': '위시리스트', 'Texts': '문자', 'Shifts': '근무표', 'Vacation': '휴가', 'Vacations': '휴가',
+    // public holidays come from the holiday service in English
+    'New Year\u2019s Day': '새해 첫날', 'New Year\'s Day': '새해 첫날', 'Christmas Day': '성탄절', 'Eid Al Etihad (National Day)': 'UAE 국경일', 'Commemoration Day': 'UAE 현충일',
+    'Eid al-Fitr': '이드 알피트르', 'Eid al-Adha': '이드 알아드하', 'Arafat Day': '아라파트의 날', 'Islamic New Year': '이슬람 새해', 'Prophet\'s Birthday': '예언자 탄신일',
+    'Lunar New Year': '설날', 'Chuseok': '추석', 'Independence Movement Day': '삼일절', 'Children\'s Day': '어린이날', 'Buddha\'s Birthday': '부처님 오신 날', 'Memorial Day': '현충일',
+    'Liberation Day': '광복절', 'National Foundation Day': '개천절', 'Hangul Day': '한글날', 'Independence Day': '독립기념일', 'Thanksgiving Day': '추수감사절', 'Labor Day': '노동절',
+    'Martin Luther King, Jr. Day': '마틴 루서 킹 데이', 'Presidents Day': '대통령의 날', 'Juneteenth': '준틴스', 'Columbus Day': '콜럼버스의 날', 'Veterans Day': '재향군인의 날'
+  };
+  const koTime = (h, mm, ap) => (/p/i.test(ap) ? '오후 ' : '오전 ') + h + (mm ? ':' + mm : '시');
+  const KO_T = '(\\d{1,2})(?::(\\d\\d))?\\s?(am|pm|AM|PM)';
+  const KO_RULES = [
+    [new RegExp('^' + KO_T + '$'), m => koTime(m[1], m[2], m[3])],
+    [new RegExp('^' + KO_T + ' ([+-]\\d)$'), m => koTime(m[1], m[2], m[3]) + (m[4] === '-1' ? ' (전날)' : ' (다음 날)')],
+    [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), ([A-Z][a-z]+) (\d+)(?:, (\d{4}))?$/, m => (m[4] ? m[4] + '년 ' : '') + KO_MON[m[2]] + '월 ' + m[3] + '일 ' + KO_WDL[m[1]]],
+    [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), ([A-Z][a-z]+) (\d+)$/, m => KO_MON[m[2]] + '월 ' + m[3] + '일 (' + KO_WDS[m[1]] + ')'],
+    [/^([A-Z][a-z]+) (\d{4})$/, m => KO_MON[m[1]] ? m[2] + '년 ' + KO_MON[m[1]] + '월' : null],
+    [/^([A-Z][a-z]{2,8}) (\d{1,2})$/, m => KO_MON[m[1]] ? KO_MON[m[1]] + '월 ' + m[2] + '일' : null],
+    [/^([A-Z][a-z]{2,8}) (\d{1,2}) \u2013 (\d{1,2})$/, m => KO_MON[m[1]] ? KO_MON[m[1]] + '월 ' + m[2] + '일 \u2013 ' + m[3] + '일' : null],
+    [/^([A-Z][a-z]{2,8}) (\d{1,2}) \u2013 ([A-Z][a-z]{2,8}) (\d{1,2})$/, m => KO_MON[m[1]] && KO_MON[m[3]] ? KO_MON[m[1]] + '월 ' + m[2] + '일 \u2013 ' + KO_MON[m[3]] + '월 ' + m[4] + '일' : null],
+    [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), ([A-Z][a-z]+) (\d+), (\d{4})$/, m => m[4] + '년 ' + KO_MON[m[2]] + '월 ' + m[3] + '일 (' + KO_WDS[m[1]] + ')'],
+    [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday)$/, m => KO_WDL[m[1]]],
+    [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat)$/, m => KO_WDS[m[1]]],
+    [new RegExp('^(Today|Tomorrow|Yesterday|Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sun|Mon|Tue|Wed|Thu|Fri|Sat) ' + KO_T + '$'), m => (KO_DICT[m[1]] || KO_WDL[m[1]] || KO_WDS[m[1]]) + ' ' + koTime(m[2], m[3], m[4])],
+    [/^Every (\d+) (day|week|month|year)s?$/, m => m[1] + { day: '일', week: '주', month: '개월', year: '년' }[m[2]] + '마다'],
+    [/^(\d+) open$/, m => '할 일 ' + m[1] + '개'], [/^(\d+) later$/, m => '나중에 ' + m[1] + '개'], [/^(\d+) of (\d+)$/, m => m[2] + '개 중 ' + m[1] + '개'],
+    [/^Recently deleted \((\d+)\)$/, m => '최근 삭제 (' + m[1] + ')'],
+    [/^Completed \u201c(.+)\u201d$/, m => '\u201c' + m[1] + '\u201d 완료'], [/^Added to (.+)$/, m => (koOne(m[1]) || m[1]) + '에 추가됨'],
+    [/^Done\. Next one: (.+)$/, m => '완료. 다음: ' + (koOne(m[1]) || m[1])], [/^Snoozed until (.+)$/, m => (koOne(m[1]) || m[1]) + '까지 미룸'], [/^Moved to (.+)$/, m => (koOne(m[1]) || m[1]) + '(으)로 옮김'],
+    [/^Synced as (.+)$/, m => m[1] + ' 계정으로 동기화됨'], [/^Feels (.+)$/, m => '체감 ' + m[1]], [/^Humidity (.+)$/, m => '습도 ' + m[1]],
+    [/^in (\d+)h (\d+)m$/, m => m[1] + '시간 ' + m[2] + '분 후'], [/^in (\d+)m$/, m => m[1] + '분 후'], [/^in (\d+)h$/, m => m[1] + '시간 후'],
+    [/^Follow up with$/, () => '후속 연락:'], [/^Waiting on$/, () => '기다리는 중:'], [/^Waiting on (.+)$/, m => m[1] + ' 기다리는 중'], [/^for (\d+) days?$/, m => m[1] + '일째'], [/^nudged (\d+)\u00d7$/, m => '재촉 ' + m[1] + '회'],
+    [/^Prayer times \((.+)\)$/, m => '기도 시간 (' + (KO_DICT[m[1]] || m[1]) + ')']
+  ];
+  function koOne(t) { if (Object.prototype.hasOwnProperty.call(KO_DICT, t)) return KO_DICT[t]; for (const [re, f] of KO_RULES) { const m = t.match(re); if (m) { const r = f(m); if (r != null) return r; } } return null; }
+  function koStr(t) {
+    if (!t || !/[A-Za-z]/.test(t)) return null;
+    const core = t.trim(); if (!core) return null;
+    let r = null;
+    if (/^\u00b7 /.test(core)) { const x = koStr(core.slice(2)); if (x != null) r = '\u00b7 ' + x.trim(); } // a piece that starts with "· "
+    else if (core.includes(' \u00b7 ')) { let any = false; const parts = core.split(' \u00b7 ').map(p => { const x = koOne(p.trim()); if (x != null) any = true; return x != null ? x : p; }); if (any) r = parts.join(' \u00b7 '); } // "Tomorrow · 9am": each piece
+    if (r == null) r = koOne(core);
+    if (r == null) { const x = core.replace(/\bfor (\d+) days?\b/g, '$1일째').replace(/\bnudged (\d+)\u00d7/g, '재촉 $1회'); if (x !== core) r = x; }
+    return r == null ? null : t.slice(0, t.indexOf(core)) + r + t.slice(t.indexOf(core) + core.length);
+  }
+  // what is yours (task titles, steps, things you type, the Korean study cards) is never touched
+  const koSkip = el => !!el.closest('.ttitle, .istep, [contenteditable], textarea, input, .jbody, .note-body, .notebody, .chip, .tag, [data-kofree]') || koStudy(el);
+  function koStudy(el) { try { return ui.view === 'korean' && !!el.closest('.main'); } catch (e) { return false; } }
+  let koObs = null, koSeen = [];
+  function koNode(n) {
+    if (n.nodeType === 3) { const p = n.parentElement; if (!p || p.closest('script, style') || koSkip(p)) return; const r = koStr(n.nodeValue); if (r != null) { koSeen.push([n, null, n.nodeValue]); n.nodeValue = r; } return; }
+    if (n.nodeType !== 1 || n.matches('script, style, svg')) return;
+    if (koSkip(n) && !n.matches('input, textarea')) return;
+    koAttrs(n);
+    if (n.classList.contains('jcal-wd') && n.dataset.wd) { koSeen.push([n, 'text', n.textContent]); n.textContent = '일월화수목금토'[n.dataset.wd]; return; }
+    for (const c of Array.from(n.childNodes)) koNode(c);
+  }
+  function koAttrs(n) { for (const a of ['placeholder', 'title', 'aria-label']) { const v = n.getAttribute(a); if (v) { const r = koStr(v); if (r != null) { koSeen.push([n, a, v]); n.setAttribute(a, r); } } } }
+  function koSet(on) {
+    if (on && !koObs) {
+      document.documentElement.lang = 'ko'; koNode(document.body);
+      koObs = new MutationObserver(ms => { for (const m of ms) { if (m.type === 'childList') m.addedNodes.forEach(koNode); else if (m.target.isConnected && !koSkip(m.target) || m.target.matches && m.target.matches('input, textarea')) koAttrs(m.target); } });
+      koObs.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['placeholder', 'title', 'aria-label'] });
+    } else if (!on && koObs) {
+      koObs.disconnect(); koObs = null; document.documentElement.lang = 'en';
+      koSeen.forEach(([n, a, v]) => { if (!n.isConnected) return; if (a === null) n.nodeValue = v; else if (a === 'text') n.textContent = v; else n.setAttribute(a, v); });
+      koSeen = []; if (typeof render === 'function') setTimeout(() => { try { render(); } catch (e) { } }, 0);
+    }
+    if (koSeen.length > 20000) koSeen = koSeen.filter(([n]) => n.isConnected); // forget text that is no longer on screen
   }
   function fxBurst() {
     const th = THEMES[S.settings.theme]; if (!th || !th.fx) return;
@@ -391,14 +457,6 @@
       light: { bg: '#efe0bd', surface: '#fbf1d8', side: '#f5e8c9', ink: '#1a120b', muted: '#6e5a40', line: '#1a120b', accent: '#c8262b', 'accent-soft': '#f4cfb6', hover: '#f3e5c3', pop1: '#e9b632', pop2: '#c8262b', pop3: '#2f6fb5', pop4: '#1a120b', 'on-pop': '#1a120b' },
       dark: { bg: '#1b140d', surface: '#261c12', side: '#140e08', ink: '#f1e2bf', muted: '#b09c78', line: '#8a7656', accent: '#ef4a4f', 'accent-soft': '#4a1c1a', hover: '#30241a', pop1: '#f0c040', pop2: '#ef4a4f', pop3: '#5b9ae0', pop4: '#f1e2bf', 'on-pop': '#1b140d', 'on-accent': '#1b140d' } },
     // Animated: a layer of moving things behind the page (FX below), and a small burst where you tick a task
-    aquarium: { name: 'Aquarium', note: 'Bubbles, swimming fish, swaying weeds; ticks float up as bubbles', skin: 'aquarium', fx: 'aquarium',
-      fonts: 'family=Baloo+2:wght@500;600;700;800',
-      light: { bg: '#d6f0f5', surface: '#f7fdfe', side: '#e6f6f9', ink: '#0b2f3a', muted: '#4c7480', line: '#b9dfe6', accent: '#0e8fa8', 'accent-soft': '#cdeef4', hover: '#e9f7fa', pop1: '#ff8a3d', pop2: '#0e8fa8', pop3: '#ffd23f', pop4: '#2bb39a', 'on-pop': '#0b2f3a' },
-      dark: { bg: '#04202b', surface: '#08303d', side: '#062833', ink: '#e2f7fb', muted: '#85b4bf', line: '#144656', accent: '#4fd6e8', 'accent-soft': '#0f4552', hover: '#0c3a47', pop1: '#ff9a52', pop2: '#4fd6e8', pop3: '#ffd84f', pop4: '#3fd1b2', 'on-pop': '#04202b', 'on-accent': '#04202b' } },
-    weather: { name: 'Weather Window', note: 'Follows the Weather box: sun and heat shimmer, haze, fog, clouds, rain or stars', skin: 'weather', fx: 'weather',
-      fonts: 'family=Outfit:wght@500;600;700&family=Figtree:wght@400;500;600;700',
-      light: { bg: '#e4edf5', surface: '#fbfdff', side: '#eef4fa', ink: '#13243a', muted: '#566a82', line: '#cfdbe8', accent: '#2a74c9', 'accent-soft': '#d9e7f8', hover: '#edf3fa', pop1: '#f2b33d', pop2: '#2a74c9', pop3: '#8fa3b8', pop4: '#ffffff', 'on-pop': '#13243a' },
-      dark: { bg: '#0b1220', surface: '#141d2e', side: '#0f1727', ink: '#e6edf7', muted: '#94a3ba', line: '#243149', accent: '#7fb2ff', 'accent-soft': '#1e3150', hover: '#1b2539', pop1: '#f2c25c', pop2: '#7fb2ff', pop3: '#8a9ab3', pop4: '#e6edf7', 'on-pop': '#0b1220', 'on-accent': '#0b1220' } },
     arcade: { name: 'Arcade', note: 'Attract mode: INSERT COIN, a score that climbs as you finish tasks', skin: 'arcade', fx: 'arcade',
       fonts: 'family=Press+Start+2P&family=Figtree:wght@400;500;600;700',
       light: { bg: '#ece6f7', surface: '#ffffff', side: '#1a1033', ink: '#1a1033', muted: '#5d5480', line: '#d8d0ea', accent: '#e0247a', 'accent-soft': '#fbd6e7', hover: '#f2eefa', pop1: '#d9a800', pop2: '#e0247a', pop3: '#1fa84f', pop4: '#2f6bff', 'on-pop': '#1a1033' },
@@ -407,11 +465,11 @@
       fonts: 'family=Orbitron:wght@600;700&family=Figtree:wght@400;500;600;700&family=Share+Tech+Mono',
       light: { bg: '#e3e8f0', surface: '#fafcff', side: '#18202e', ink: '#121a29', muted: '#56627a', line: '#cbd4e2', accent: '#1e7bd6', 'accent-soft': '#d6e6f8', hover: '#eef2f8', pop1: '#e09010', pop2: '#1e7bd6', pop3: '#19b39a', pop4: '#d6453a', 'on-pop': '#ffffff' },
       dark: { bg: '#02040a', surface: '#0a0f1a', side: '#060a12', ink: '#dfe8f7', muted: '#8292ad', line: '#1c2638', accent: '#4fb0ff', 'accent-soft': '#102a45', hover: '#111a2a', pop1: '#ffb02e', pop2: '#4fb0ff', pop3: '#2fe0c0', pop4: '#ff5a4d', 'on-pop': '#02040a', 'on-accent': '#02040a' } },
+    sunday: { name: 'Sunday Comics', note: 'Newsprint, halftone, caption boxes; POW! when you finish', skin: 'sunday', fx: 'sunday',
+      fonts: 'family=Luckiest+Guy&family=Comic+Neue:wght@400;700',
+      light: { bg: '#f3ead2', surface: '#fffbef', side: '#f8f0da', ink: '#111111', muted: '#55504a', line: '#111111', accent: '#e0457b', 'accent-soft': '#f8d2df', hover: '#f6edd6', pop1: '#f6d33c', pop2: '#e0457b', pop3: '#2ba6d9', pop4: '#111111', 'on-pop': '#111111' },
+      dark: { bg: '#141a2e', surface: '#1d2540', side: '#161c33', ink: '#f6efdc', muted: '#a8a6b8', line: '#f6efdc', accent: '#ff5f93', 'accent-soft': '#4a1c33', hover: '#252e4d', pop1: '#ffd84a', pop2: '#ff5f93', pop3: '#4cc3f0', pop4: '#f6efdc', 'on-pop': '#111111', 'on-accent': '#111111' } },
     // Home
-    fountain: { name: 'Fountain Night', note: 'Night show: dark water, gold and silver sparkles', skin: 'fountain',
-      fonts: 'family=Marcellus&family=Figtree:wght@400;500;600;700',
-      light: { bg: '#e3ebf3', surface: '#fbfdff', side: '#0e2340', ink: '#0f1f36', muted: '#52647e', line: '#cbd7e5', accent: '#0f5fa8', 'accent-soft': '#d6e5f5', hover: '#edf3f9', pop1: '#b8902a', pop2: '#0f5fa8', pop3: '#1a93a8', pop4: '#8a99ad', 'on-pop': '#ffffff' },
-      dark: { bg: '#040b18', surface: '#0a1528', side: '#06101f', ink: '#e9f0fa', muted: '#8c9bb8', line: '#1a2a46', accent: '#e8c46a', 'accent-soft': '#3a3018', hover: '#101e36', pop1: '#e8c46a', pop2: '#9fd8ff', pop3: '#3ad0e8', pop4: '#cfd8e6', 'on-pop': '#040b18', 'on-accent': '#040b18' } },
     desert: { name: 'Desert Dusk', note: 'Sand, apricot and a violet sky over dunes', skin: 'desert',
       fonts: 'family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700',
       light: { bg: '#f3e6d3', surface: '#fffaf2', side: '#f8eee0', ink: '#2c1d24', muted: '#7a6458', line: '#e6d3ba', accent: '#b9562a', 'accent-soft': '#f7dcc8', hover: '#f7ecdc', pop1: '#f2a65a', pop2: '#b9562a', pop3: '#5b3a7a', pop4: '#e7c28f', 'on-pop': '#2c1d24' },
@@ -461,15 +519,14 @@
   Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
-    ['calm', 'Calm', ['harbor', 'sage', 'nordic', 'lavender', 'sand', 'rosewood', 'graphite', 'hanji', 'paper']],
-    ['live', 'Changes by itself', ['daycycle']],
+    ['calm', 'Calm', ['harbor', 'sage', 'nordic', 'lavender', 'sand', 'rosewood', 'graphite', 'paper']],
+    ['animated', 'Animated', ['toon', 'sunday', 'daycycle', 'starship', 'arcade']],
+    ['korean', 'Korean', ['hangul', 'hanji', 'dancheong', 'seoul']],
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'rosepine', 'everforest', 'kanagawa', 'onedark', 'monokai', 'nightowl', 'ayu']],
-    ['places', 'Places', ['fountain', 'desert', 'dancheong', 'seoul']],
-    ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map']],
+    ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert']],
     ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha']],
     ['games', 'Games', ['pixel', 'colony', 'wasteland', 'starfighter', 'invasion', 'maze', 'emerald', 'inferno', 'outpost', 'swarm', 'radiant']],
-    ['animated', 'Animated', ['aquarium', 'weather', 'starship', 'arcade']],
-    ['toons', 'Cartoons and comics', ['toon', 'comic', 'hero', 'confetti']]
+    ['toons', 'Cartoons and comics', ['comic', 'hero', 'confetti']]
   ];
   const skinFontsLoaded = {};
   function loadSkinFonts(th) {
@@ -503,11 +560,12 @@
       st.setProperty('--sky-n', k.p.toFixed(4)); st.setProperty('--sky-lift', (2 * Math.sqrt(k.p * (1 - k.p))).toFixed(3));
       st.setProperty('--sky-label', JSON.stringify(k.label));
     } else root.removeAttribute('data-sky');
-    // Time of Day and Weather Window change by themselves: look again every minute (cheap: a few style values)
-    const ticks = th.sky || th.fx === 'weather';
+    // Time of Day changes by itself: look again every minute (cheap: a few style values)
+    const ticks = th.sky;
     if (ticks && !skyTimer) skyTimer = setInterval(applyTheme, 60000);
     if (!ticks && skyTimer) { clearInterval(skyTimer); skyTimer = null; }
     renderFx(th);
+    koSet(!!th.lang);
     for (const k in vars) st.setProperty('--' + k, vars[k]);
     st.setProperty('color-scheme', mode);
     if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
@@ -1890,7 +1948,7 @@
     open().forEach(t => { if (t.due && t.due >= a && t.due <= b) busy.add(t.due); });
     for (let dd = 1; dd <= n; dd++) { const iso = D.toISO(new Date(y, m, dd)), it = dayItems(iso); if (it.singles.some(e => !evOff(e, iso)) || it.spans.length) busy.add(iso); }
     let h = '<div class="jcal"><div class="jcal-head"><button type="button" class="iconbtn" data-rmonth="-1" aria-label="Previous month">' + I.left + '</button><b>' + D.MON_SHORT[m] + ' ' + y + '</b><button type="button" class="iconbtn" data-rmonth="1" aria-label="Next month">' + I.right + '</button></div><div class="jcal-grid">';
-    for (let k = 0; k < 7; k++) h += '<span class="jcal-wd">' + 'SMTWTFS'[(k + WS) % 7] + '</span>';
+    for (let k = 0; k < 7; k++) h += '<span class="jcal-wd" data-wd="' + (k + WS) % 7 + '">' + 'SMTWTFS'[(k + WS) % 7] + '</span>';
     for (let k = 0; k < lead; k++) h += '<span></span>';
     for (let dd = 1; dd <= n; dd++) { const iso = D.toISO(new Date(y, m, dd)); h += '<button type="button" class="jcal-d' + (iso === T ? ' today' : '') + (busy.has(iso) ? ' has' : '') + '" data-rday="' + iso + '" title="Open ' + esc(D.dueLabel(iso)) + ' in the Calendar">' + dd + '</button>'; }
     return h + '</div></div>';
@@ -2110,7 +2168,7 @@
     document.body.classList.toggle('ononi', (v === 'wish' || v === 'steam') && !gSearch());
     const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
     const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
-    if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm'); updatePreview(); }
+    if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
   }
@@ -2182,7 +2240,7 @@
       }
       h += '</div>';
     }
-    h += '</div></div><div class="cal-note">' + I.cal + '<span>Click a day to write a note for it or add an event. Drag across days to add a multi-day event, like a vacation. Your tasks and events (not day notes) also go to Outlook through Settings → Show tasks in Outlook or Google.</span></div>';
+    h += '</div></div>';
     return h;
   }
 
@@ -2769,7 +2827,7 @@
   function setQaEvent(on, day) {
     ui.qaEvent = !!on; ui.qaDate = on ? (day || null) : null;
     const b = $('#qaMode'); b.setAttribute('aria-pressed', String(ui.qaEvent));
-    $('#qa').placeholder = ui.qaEvent ? 'Add an event' + (ui.qaDate ? ' on ' + D.dueLabel(ui.qaDate) : '') + (isPhone() ? '' : ', e.g. Dinner with Sam 7pm') : (isPhone() ? 'Add a task' : 'Add a task, e.g. dentist fri 3pm');
+    $('#qa').placeholder = ui.qaEvent ? 'Add an event' + (ui.qaDate ? ' on ' + D.dueLabel(ui.qaDate) : '') + (isPhone() ? '' : ', e.g. Dinner with Sam 7pm') : (isPhone() ? 'Add a task' : 'Add a task');
     updatePreview(); $('#qa').focus();
   }
   // Editing the title of an existing task or event: dates, times, repeats, reminders (and #lists, start dates for tasks)
@@ -8019,7 +8077,7 @@
     const has = new Set(S.tasks.filter(isNote).map(t => t.due));
     const WS = S.settings.weekStart === 1 ? 1 : 0, first = new Date(y, m, 1), lead = (first.getDay() - WS + 7) % 7, n = new Date(y, m + 1, 0).getDate();
     let h = '<div class="jcal"><div class="jcal-head"><button type="button" class="iconbtn" data-jmonth="-1" aria-label="Previous month">' + I.left + '</button><b>' + D.MON_SHORT[m] + ' ' + y + '</b><button type="button" class="iconbtn" data-jmonth="1" aria-label="Next month">' + I.right + '</button></div><div class="jcal-grid">';
-    for (let k = 0; k < 7; k++) h += '<span class="jcal-wd">' + 'SMTWTFS'[(k + WS) % 7] + '</span>';
+    for (let k = 0; k < 7; k++) h += '<span class="jcal-wd" data-wd="' + (k + WS) % 7 + '">' + 'SMTWTFS'[(k + WS) % 7] + '</span>';
     for (let k = 0; k < lead; k++) h += '<span></span>';
     for (let dd = 1; dd <= n; dd++) {
       const iso = D.toISO(new Date(y, m, dd));

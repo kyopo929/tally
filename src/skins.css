@@ -929,46 +929,6 @@
 
 /* ===== Twelve more bold themes: home, design styles and screen looks. Original looks only (colors, type, frames, motion). ===== */
 
-/* ---------- Fountain Night: dark water, gold title, silver sparkles that twinkle, jets of light beside the labels ---------- */
-:root[data-skin="fountain"] {
-  --font-display: "Marcellus", Georgia, serif; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; --font-mono: "Figtree", "Segoe UI", system-ui, sans-serif;
-  --rad: 14px; --bw: 1px; --edge: color-mix(in srgb, var(--pop4) 35%, var(--line));
-  --hard: 0 10px 30px rgba(0,0,0,.4), 0 0 0 1px color-mix(in srgb, var(--pop2) 10%, transparent);
-}
-:root[data-skin="fountain"][data-skin-mode="light"] { --hard: 0 8px 22px rgba(15,31,54,.1); }
-:root[data-skin="fountain"][data-skin-mode="light"] .side { --ink: #e9f0fa; --muted: #9fb0cc; --line: #1d3558; --hover: #16304f; --surface: #16304f; color: var(--ink); }
-:root[data-skin="fountain"] body { background: radial-gradient(ellipse 80% 40% at 50% 110%, color-mix(in srgb, var(--pop3) 18%, transparent), transparent 70%) fixed, var(--bg); }
-:root[data-skin="fountain"] body::after { content: ''; position: fixed; inset: 0; pointer-events: none; z-index: 0; opacity: .7;
-  background: radial-gradient(1.5px 1.5px at 18% 22%, var(--pop1) 50%, transparent), radial-gradient(1px 1px at 33% 64%, var(--pop4) 50%, transparent),
-    radial-gradient(2px 2px at 52% 14%, var(--pop4) 50%, transparent), radial-gradient(1px 1px at 64% 82%, var(--pop1) 50%, transparent),
-    radial-gradient(1.5px 1.5px at 79% 36%, var(--pop1) 50%, transparent), radial-gradient(1px 1px at 88% 72%, var(--pop4) 50%, transparent),
-    radial-gradient(1.5px 1.5px at 44% 44%, var(--pop2) 50%, transparent), radial-gradient(1px 1px at 8% 88%, var(--pop4) 50%, transparent); }
-:root[data-skin="fountain"][data-skin-mode="light"] body::after { opacity: .35; }
-:root[data-skin="fountain"] .app { position: relative; z-index: 1; }
-:root[data-skin="fountain"] .head h1 { font-weight: 400; font-size: 40px; letter-spacing: .02em; color: var(--pop1);
-  text-shadow: 0 0 20px color-mix(in srgb, var(--pop1) 40%, transparent); }
-:root[data-skin="fountain"][data-skin-mode="light"] .head h1 { text-shadow: none; color: var(--pop2); }
-:root[data-skin="fountain"] .brand { font-weight: 400; letter-spacing: .04em; }
-:root[data-skin="fountain"] .brand-mark { background: radial-gradient(circle at 50% 80%, var(--pop3), var(--pop2)) !important; border-radius: 50%; box-shadow: 0 0 12px color-mix(in srgb, var(--pop3) 60%, transparent); }
-:root[data-skin="fountain"] .brand-mark path { stroke: #fff; }
-:root[data-skin="fountain"] .nav-item[aria-current="true"] { background: color-mix(in srgb, var(--pop2) 14%, transparent); color: var(--ink); border-color: transparent; box-shadow: inset 0 -2px 0 var(--pop1); }
-:root[data-skin="fountain"] .nav-item[aria-current="true"] svg { color: var(--pop1); }
-:root[data-skin="fountain"] .section-head { font: 400 13px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: var(--pop4); }
-:root[data-skin="fountain"][data-skin-mode="light"] .section-head { color: var(--pop2); }
-:root[data-skin="fountain"] .section-head::before { content: ''; width: 3px; height: 16px; margin-right: 9px; border-radius: 3px; flex: none;
-  background: linear-gradient(to top, transparent, var(--pop3), #fff); box-shadow: 0 0 8px var(--pop3); }
-:root[data-skin="fountain"] .chipbtn, :root[data-skin="fountain"] .qamode, :root[data-skin="fountain"] .qa .help { border-radius: 999px; border-color: var(--edge); }
-:root[data-skin="fountain"] .chipbtn.solid, :root[data-skin="fountain"] .chipbtn.on, :root[data-skin="fountain"] .qa .help { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
-:root[data-skin="fountain"] .check { border-radius: 50%; border-color: var(--pop4); }
-:root[data-skin="fountain"] .task.done .check { background: var(--pop3); border-color: var(--pop3); color: #fff; box-shadow: 0 0 8px var(--pop3); }
-:root[data-skin="fountain"] .cal-dow { font-family: var(--font-display); letter-spacing: .08em; }
-:root[data-skin="fountain"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent, #fff); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent); }
-:root[data-skin="fountain"] .cal-day.today { box-shadow: inset 0 0 0 1px var(--accent); }
-:root[data-skin="fountain"] .cal-bar h2, :root[data-skin="fountain"] .jside-head { font-family: var(--font-display); font-weight: 400; color: var(--pop1); }
-:root[data-skin="fountain"][data-skin-mode="light"] .cal-bar h2, :root[data-skin="fountain"][data-skin-mode="light"] .jside-head { color: var(--pop2); }
-:root[data-skin="fountain"] .toast { background: #0a1528; color: #e9f0fa; border: 1px solid #e8c46a; border-radius: 999px; }
-:root[data-skin="fountain"] .toast button { color: #e8c46a; }
-
 /* ---------- Desert Dusk: an apricot sun glow at the top, dunes along the bottom, serif italic titles ---------- */
 :root[data-skin="desert"] {
   --font-display: "Fraunces", Georgia, serif; --font-body: "DM Sans", "Segoe UI", system-ui, sans-serif; --font-mono: "DM Sans", "Segoe UI", system-ui, sans-serif;
@@ -1373,8 +1333,7 @@
 :root[data-skin="mecha"] .toast button { color: #ff7a1a; }
 
 @media (max-width: 600px) {
-  :root[data-skin="fountain"] .head h1, :root[data-skin="desert"] .head h1, :root[data-skin="noir"] .head h1, :root[data-skin="map"] .head h1 { font-size: 30px !important; }
-  :root[data-skin="bauhaus"] .head h1, :root[data-skin="deco"] .head h1, :root[data-skin="seoul"] .head h1 { font-size: 32px !important; }
+    :root[data-skin="bauhaus"] .head h1, :root[data-skin="deco"] .head h1, :root[data-skin="seoul"] .head h1 { font-size: 32px !important; }
   :root[data-skin="synthwave"] .head h1, :root[data-skin="mecha"] .head h1, :root[data-skin="blueprint"] .head h1 { font-size: 24px !important; }
   :root[data-skin="deco"] .head::before { width: 160px; height: 80px; }
   :root[data-skin="synthwave"] body::before { width: 180px; height: 90px; margin-left: -90px; }
@@ -1382,8 +1341,7 @@
 /* motion (off with the setting or reduced motion) */
 @media (prefers-reduced-motion: no-preference) {
   :root[data-skin="daycycle"]:not([data-calm])[data-sky="sun"] .head::after { animation: tl-sunglow 4s ease-in-out infinite; }
-  :root[data-skin="fountain"]:not([data-calm]) body::after { animation: tl-twinkle 3s ease-in-out infinite; }
-  :root[data-skin="seoul"][data-skin-mode="dark"]:not([data-calm]) .head h1 { animation: tl-flicker 7s infinite; }
+    :root[data-skin="seoul"][data-skin-mode="dark"]:not([data-calm]) .head h1 { animation: tl-flicker 7s infinite; }
   :root[data-skin="seoul"]:not([data-calm]) .brand::after { animation: tl-flicker 5s infinite 1.3s; }
   :root[data-skin="synthwave"]:not([data-calm]) body::after { animation: tl-grid 1.6s linear infinite; }
   :root[data-skin="noir"]:not([data-calm]) body::after { animation: tl-grain .5s steps(3) infinite; }
@@ -1436,7 +1394,7 @@
 :root[data-skin="toon"] .nav-item[aria-current="true"] svg, :root[data-skin="toon"] .nav-item[aria-current="true"] .count { color: inherit; }
 :root[data-skin="toon"] .nav-item svg { transform-origin: 50% 100%; }
 /* section labels as red ribbons with notched ends */
-:root[data-skin="toon"] .section-head { display: inline-flex; position: relative; isolation: isolate; font: 800 13px var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: #fbf1d8;
+:root[data-skin="toon"] .section-head { display: inline-flex; position: relative; isolation: isolate; font: 400 13px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: #fbf1d8;
   padding: 5px 24px 6px; }
 :root[data-skin="toon"] .section-head::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pop2); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%); }
 :root[data-skin="toon"] .section-head .n { background: rgba(0,0,0,.28); color: #fbf1d8; }
@@ -1500,7 +1458,7 @@
 #fxBg i { position: absolute; display: block; }
 :root:has(#fxBg) .app { position: relative; z-index: 1; }
 /* labels that sit right on the scene get a soft backing so they stay readable */
-:root:has(#fxBg) :is(.section-head, .jside-head, .rail-day, #qaPreview:not(:empty), .head .sub:not(:empty)) { width: fit-content; padding: 2px 10px; border-radius: 999px;
+:root:is([data-skin="starship"], [data-skin="arcade"]) :is(.section-head, .jside-head, .rail-day, #qaPreview:not(:empty), .head .sub:not(:empty)) { width: fit-content; padding: 2px 10px; border-radius: 999px;
   background: color-mix(in srgb, var(--surface) 86%, transparent); box-shadow: 0 1px 4px rgba(0,0,0,.12); }
 :root[data-calm] #fxBg *, :root[data-calm] #fxBg *::before, :root[data-calm] #fxBg *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: reduce) { #fxBg *, #fxBg *::before, #fxBg *::after { animation-play-state: paused !important; } }
@@ -1508,93 +1466,23 @@
 .fx-burst > * { position: absolute; left: 0; top: 0; display: block; }
 
 /* shared look for the ten: rounded, soft shadows, the theme's own display type */
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) {
+:root:is([data-skin="arcade"], [data-skin="starship"]) {
   --rad: 16px; --bw: 1.5px; --edge: color-mix(in srgb, var(--ink) 18%, var(--line)); --hard: 0 8px 24px color-mix(in srgb, var(--ink) 14%, transparent);
   --font-mono: var(--font-display);
 }
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) :is(.head h1, .brand, .cal-bar h2, .jside-head) { font-family: var(--font-display); }
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) .nav-item[aria-current="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) .nav-item[aria-current="true"] :is(svg, .count) { color: inherit; }
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) .section-head { color: var(--accent); }
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) :is(.chipbtn.solid, .chipbtn.on, .qa .help) { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) .cal-day.today .dnum { background: var(--accent); color: var(--on-accent, #fff); }
-:root:is([data-skin="aquarium"], [data-skin="weather"], [data-skin="arcade"], [data-skin="starship"]) .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
+:root:is([data-skin="arcade"], [data-skin="starship"]) :is(.head h1, .brand, .cal-bar h2, .jside-head) { font-family: var(--font-display); }
+:root:is([data-skin="arcade"], [data-skin="starship"]) .nav-item[aria-current="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
+:root:is([data-skin="arcade"], [data-skin="starship"]) .nav-item[aria-current="true"] :is(svg, .count) { color: inherit; }
+:root:is([data-skin="arcade"], [data-skin="starship"]) .section-head { color: var(--accent); }
+:root:is([data-skin="arcade"], [data-skin="starship"]) :is(.chipbtn.solid, .chipbtn.on, .qa .help) { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
+:root:is([data-skin="arcade"], [data-skin="starship"]) .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+:root:is([data-skin="arcade"], [data-skin="starship"]) .cal-day.today .dnum { background: var(--accent); color: var(--on-accent, #fff); }
+:root:is([data-skin="arcade"], [data-skin="starship"]) .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--accent); }
 @keyframes fx-rise { 0% { transform: translate(0, 0); } 25% { transform: translate(6px, -28vh); } 50% { transform: translate(-5px, -56vh); } 75% { transform: translate(5px, -84vh); } 100% { transform: translate(0, -115vh); } }
 @keyframes fx-fall { 0% { transform: translate(0, -10vh); } 25% { transform: translate(14px, 18vh); } 50% { transform: translate(-6px, 46vh); } 75% { transform: translate(12px, 74vh); } 100% { transform: translate(0, 112vh); } }
 @keyframes fx-across { from { transform: translateX(-30vw) scale(var(--s, 1)); } to { transform: translateX(125vw) scale(var(--s, 1)); } }
 @keyframes fx-twinkle { 0%, 100% { opacity: .15; transform: scale(.6); } 50% { opacity: 1; transform: scale(1); } }
 @keyframes fb-out { from { transform: rotate(var(--a)) translateX(4px); opacity: 1; } to { transform: rotate(var(--a)) translateX(46px); opacity: 0; } }
-
-/* ---------- Aquarium: deep water with light rays and ripples of light, sand, rocks and kelp, a school of tiny fish,
-   striped fish with wagging tails (and dim ones far back), a bubbler and loose bubbles ---------- */
-:root[data-skin="aquarium"] { --font-display: "Baloo 2", "Segoe UI", system-ui, sans-serif; --font-body: "Baloo 2", "Segoe UI", system-ui, sans-serif; --rad: 20px; }
-:root[data-skin="aquarium"] .head h1 { font-weight: 800; font-size: 40px; letter-spacing: -.01em; }
-:root[data-skin="aquarium"] :is(.tasks, .cal, .qa) { background: color-mix(in srgb, var(--surface) 90%, transparent); }
-.aq-water { inset: 0; background: linear-gradient(to bottom, #7fd3e6 0%, #2f9cc0 30%, #13628a 70%, #0b3f5e 100%); }
-:root[data-skin-mode="dark"] .aq-water { background: linear-gradient(to bottom, #0f4d68 0%, #0a3550 35%, #06233a 75%, #04182a 100%); }
-.aq-caustic { left: -10%; top: 0; width: 120%; height: 40%; opacity: .22; mix-blend-mode: screen;
-  background: radial-gradient(ellipse 40px 16px at 20% 30%, #fff, transparent 70%) 0 0 / 160px 90px, radial-gradient(ellipse 50px 20px at 70% 70%, #fff, transparent 70%) 0 0 / 220px 120px;
-  -webkit-mask: linear-gradient(#000, transparent); mask: linear-gradient(#000, transparent); animation: aq-caustic 14s linear infinite; }
-@keyframes aq-caustic { to { background-position: 160px 40px, -220px 60px; } }
-.aq-ray { top: -10%; width: 90px; height: 95%; transform-origin: 50% 0; rotate: var(--r); opacity: .16; background: linear-gradient(to bottom, #fff, transparent 85%); filter: blur(6px); animation: aq-ray 9s ease-in-out infinite alternate; }
-@keyframes aq-ray { 0% { opacity: .08; transform: rotate(-3deg) scaleX(.8); } 100% { opacity: .22; transform: rotate(3deg) scaleX(1.2); } }
-.aq-far { left: 0; width: 60px; height: 30px; opacity: .35; filter: blur(1.5px); animation: aq-swim var(--d) linear infinite; }
-.aq-far svg, .aq-fish svg { width: 100%; height: 100%; display: block; overflow: visible; }
-.aq-fish { left: 0; width: 64px; height: 32px; animation: aq-swim var(--d) linear infinite var(--rev, normal); filter: drop-shadow(0 4px 6px rgba(0,20,40,.3)); }
-.aq-tail { transform-box: fill-box; transform-origin: 100% 50%; animation: aq-tail .45s ease-in-out infinite alternate; }
-@keyframes aq-tail { from { transform: scaleX(1) skewY(-12deg); } to { transform: scaleX(.75) skewY(12deg); } }
-@keyframes aq-swim { 0% { transform: translate(-14vw, 0) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 20% { transform: translate(14vw, -18px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); }
-  45% { transform: translate(46vw, 6px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 70% { transform: translate(78vw, -12px) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } 100% { transform: translate(114vw, 0) scale(calc(var(--dir, 1) * var(--s)), var(--s)); } }
-.aq-school { left: 0; width: 130px; height: 55px; color: #d8f6ff; opacity: .75; animation: aq-school 38s linear infinite; }
-.aq-school.s2 { color: #ffd27a; animation-duration: 52s; animation-direction: reverse; scale: -1 1; opacity: .6; }
-.aq-school svg { width: 100%; height: 100%; display: block; animation: aq-schoolbob 3s ease-in-out infinite alternate; }
-@keyframes aq-school { from { translate: -20vw 0; } to { translate: 115vw 0; } }
-@keyframes aq-schoolbob { to { transform: translateY(14px) scaleY(.9); } }
-.aq-sand { left: 0; right: 0; bottom: 0; height: 90px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 90' preserveAspectRatio='none'%3E%3Cpath d='M0 30Q60 10 120 26T240 22 400 28V90H0Z' fill='%23e6cf96'/%3E%3Cpath d='M0 52Q80 36 170 50T400 46V90H0Z' fill='%23d4b97a'/%3E%3Cg fill='%23b79c62'%3E%3Ccircle cx='40' cy='70' r='3'/%3E%3Ccircle cx='130' cy='62' r='2'/%3E%3Ccircle cx='220' cy='74' r='3.5'/%3E%3Ccircle cx='300' cy='66' r='2'/%3E%3Ccircle cx='360' cy='78' r='3'/%3E%3C/g%3E%3C/svg%3E") 0 0 / 400px 90px repeat-x; }
-:root[data-skin-mode="dark"] .aq-sand { filter: brightness(.45) saturate(.8); }
-.aq-rock { bottom: 30px; width: 110px; height: 60px; scale: var(--s); transform-origin: 50% 100%; border-radius: 60% 50% 30% 35% / 80% 75% 25% 25%;
-  background: radial-gradient(ellipse at 35% 25%, #9aa7ad, #5f6d74 60%, #47545a); box-shadow: inset -8px -6px 0 rgba(0,0,0,.18); }
-:root[data-skin-mode="dark"] .aq-rock { filter: brightness(.5); }
-.aq-kelp { bottom: 34px; width: 34px; height: var(--h); transform-origin: 50% 100%; animation: aq-kelp var(--d) ease-in-out infinite alternate; }
-.aq-kelp svg { width: 100%; height: 100%; display: block; }
-:root[data-skin-mode="dark"] .aq-kelp { filter: brightness(.6); }
-@keyframes aq-kelp { 0% { transform: rotate(-6deg) skewX(4deg); } 100% { transform: rotate(6deg) skewX(-4deg); } }
-.aq-bub { bottom: 40px; width: var(--s); height: var(--s); border-radius: 50%; border: 1.5px solid rgba(255,255,255,.8); background: radial-gradient(circle at 32% 30%, #fff 0 16%, rgba(255,255,255,.18) 32%, transparent 70%); animation: fx-rise var(--d) linear infinite; }
-.aq-bub.col { bottom: 70px; }
-.fb-aquarium .fb-bub { width: var(--s); height: var(--s); margin: -6px 0 0 -6px; border-radius: 50%; border: 1.5px solid var(--pop2); background: radial-gradient(circle at 32% 30%, #fff 0 20%, transparent 60%); animation: fb-bubup 1.4s ease-out both; }
-@keyframes fb-bubup { from { transform: translate(0, 0) scale(.3); opacity: 1; } to { transform: translate(var(--x), -150px) scale(1.2); opacity: 0; } }
-
-/* ---------- Weather Window (the scene follows the weather in the Weather box) ---------- */
-:root[data-skin="weather"] { --font-display: "Outfit", "Segoe UI", system-ui, sans-serif; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; }
-:root[data-skin="weather"] .head h1 { font-weight: 700; font-size: 40px; letter-spacing: -.02em; }
-.fx-wsky { inset: 0; }
-.fx-wsky[data-w="clear"], .fx-wsky[data-w="partly"] { background: linear-gradient(to bottom, color-mix(in srgb, var(--pop2) 22%, var(--bg)), var(--bg) 70%); }
-.fx-wsky[data-w="hot"] { background: linear-gradient(to bottom, color-mix(in srgb, var(--pop1) 26%, var(--bg)), var(--bg) 70%); }
-.fx-wsky[data-w="haze"] { background: linear-gradient(to bottom, color-mix(in srgb, #d8d2c4 50%, var(--bg)), var(--bg) 80%); }
-.fx-wsky[data-w="fog"] { background: color-mix(in srgb, #c9cfd6 40%, var(--bg)); }
-.fx-wsky[data-w="cloudy"], .fx-wsky[data-w="rain"], .fx-wsky[data-w="storm"] { background: linear-gradient(to bottom, color-mix(in srgb, var(--pop3) 40%, var(--bg)), var(--bg) 75%); }
-.fx-wsky[data-w="night"], .fx-wsky[data-w="cloudnight"] { background: linear-gradient(to bottom, color-mix(in srgb, #0b1640 70%, var(--bg)), var(--bg)); }
-.fx-wsun { top: -60px; right: 6%; width: 220px; height: 220px; border-radius: 50%; background: radial-gradient(circle, color-mix(in srgb, var(--pop1) 85%, #fff) 0 22%, color-mix(in srgb, var(--pop1) 35%, transparent) 40%, transparent 70%); animation: fx-glow 6s ease-in-out infinite alternate; }
-.fx-wsun.dim { opacity: .45; }
-@keyframes fx-glow { to { transform: scale(1.12); } }
-.fx-heat { left: -10%; width: 120%; height: 40px; opacity: .45; background: repeating-linear-gradient(90deg, transparent 0, color-mix(in srgb, var(--pop1) 10%, transparent) 40px, transparent 80px); -webkit-mask: linear-gradient(transparent, #000 40%, #000 60%, transparent); mask: linear-gradient(transparent, #000 40%, #000 60%, transparent); animation: fx-heat 3.2s ease-in-out infinite alternate; }
-@keyframes fx-heat { 0% { transform: translateX(0) skewX(0) scaleY(1); } 50% { transform: translateX(18px) skewX(8deg) scaleY(1.4); } 100% { transform: translateX(-12px) skewX(-6deg) scaleY(.8); } }
-.fx-dust { left: 0; width: 3px; height: 3px; border-radius: 50%; background: color-mix(in srgb, var(--pop1) 60%, var(--muted)); opacity: .55; animation: fx-dust var(--d) linear infinite; }
-@keyframes fx-dust { from { transform: translate(-5vw, 0); } 50% { transform: translate(50vw, -30px); } to { transform: translate(105vw, 10px); } }
-.fx-cloud { left: 0; width: 200px; height: 70px; opacity: .75; scale: var(--s); background: radial-gradient(ellipse 35% 50% at 30% 60%, #fff 0 60%, transparent 62%), radial-gradient(ellipse 30% 55% at 55% 45%, #fff 0 60%, transparent 62%), radial-gradient(ellipse 30% 45% at 75% 62%, #fff 0 60%, transparent 62%); animation: fx-cloudgo var(--d) linear infinite; }
-:root[data-skin-mode="dark"] .fx-cloud { opacity: .18; }
-@keyframes fx-cloudgo { from { translate: -25vw 0; } to { translate: 115vw 0; } }
-.fx-fog { left: -20vw; width: 140vw; height: 140px; background: radial-gradient(ellipse 50% 50% at 50% 50%, rgba(255,255,255,.55), transparent 70%); animation: fx-fog var(--d) ease-in-out infinite alternate; }
-:root[data-skin-mode="dark"] .fx-fog { opacity: .3; }
-@keyframes fx-fog { from { transform: translateX(-10vw); } to { transform: translateX(10vw); } }
-.fx-drop { top: 0; width: 1.5px; height: 18px; background: linear-gradient(to bottom, transparent, color-mix(in srgb, var(--pop2) 70%, #fff)); opacity: .6; transform-origin: top; animation: fx-rain var(--d) linear infinite; }
-@keyframes fx-rain { from { transform: translate(0, -5vh) rotate(12deg); } to { transform: translate(-22vh, 108vh) rotate(12deg); } }
-.fx-flake { top: 0; width: var(--s); height: var(--s); border-radius: 50%; background: #fff; box-shadow: 0 0 4px rgba(255,255,255,.8); opacity: .9; animation: fx-fall var(--d) linear infinite; }
-:root[data-skin-mode="light"] .fx-flake { box-shadow: 0 0 0 1px color-mix(in srgb, var(--pop2) 25%, transparent); }
-.fx-wmoon { top: 40px; right: 9%; width: 54px; height: 54px; border-radius: 50%; box-shadow: inset -12px 6px 0 0 #f3efd8, 0 0 30px rgba(243,239,216,.25); }
-.fx-star { width: 2px; height: 2px; border-radius: 50%; background: #fff; animation: fx-twinkle var(--d) ease-in-out infinite; }
-.fb-weather .fb-ray { width: 14px; height: 2px; border-radius: 2px; background: var(--c); animation: fb-out .8s ease-out both; }
 
 /* ---------- Arcade ---------- */
 :root[data-skin="arcade"] { --font-display: "Press Start 2P", ui-monospace, monospace; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; --rad: 4px; --bw: 2px; --edge: var(--ink); --hard: 4px 4px 0 var(--pop2); }
@@ -1634,7 +1522,6 @@
 @keyframes fb-ring { from { transform: scale(.4); opacity: 1; } to { transform: scale(4.5); opacity: 0; } }
 
 @media (max-width: 600px) {
-  :root:is([data-skin="aquarium"], [data-skin="weather"]) .head h1 { font-size: 30px !important; }
   :root[data-skin="arcade"] .head h1, :root[data-skin="starship"] .head h1 { font-size: 18px !important; }
 }
 /* Starship Bridge: three star layers (drawn at random in app.js) turning slowly at different speeds, for depth */
@@ -1644,3 +1531,69 @@
 @keyframes ss-turn { to { transform: rotate(360deg); } }
 @keyframes ss-twinkle { from { opacity: 1; } to { opacity: .7; } }
 :root[data-skin-mode="light"] .ss-layer { filter: invert(1) sepia(1) saturate(3) hue-rotate(185deg) brightness(.75); opacity: .45; }
+
+
+/* ===== Headings and subtitles in every theme's own type: the date under My Day, and folding section headers
+   (a button inside the header, which browsers otherwise give plain caps) ===== */
+.section-head button { text-transform: inherit; letter-spacing: inherit; font: inherit; color: inherit; }
+:root[data-skin] .head .sub { font-family: var(--font-display); }
+:root[data-skin="toon"] .head .sub { font-size: 15px; color: var(--pop1); }
+:root[data-skin="sunday"] .head .sub { font-size: 16px; letter-spacing: .04em; }
+
+/* ---------- 한글: Tally in Korean (see KO in app.js). Rounded Korean display type, a clean Korean body font ---------- */
+:root[data-skin="hangul"] { --font-display: "Jua", "Malgun Gothic", system-ui, sans-serif; --font-body: "Gowun Dodum", "Malgun Gothic", "Segoe UI", system-ui, sans-serif; }
+:root[data-skin="hangul"] .head h1 { font-weight: 400; font-size: 34px; letter-spacing: 0; }
+:root[data-skin="hangul"] :is(.brand, .section-head, .jside-head, .cal-bar h2, .cal-dow, .menu .mlabel) { font-family: var(--font-display); font-weight: 400; letter-spacing: 0; text-transform: none; }
+:root[data-skin="hangul"] .section-head { font-size: 15px; color: var(--accent); }
+:root[data-skin="hangul"] .nav-item { font-size: 15px; }
+
+/* ---------- Sunday Comics: a newspaper funnies page. Yellowed newsprint with a dot screen, thick ink panels with gutters,
+   yellow caption boxes, lettering-style type, a title with action lines behind it, sound effects popping in the background,
+   and a POW! (or BAM!, ZAP!...) starburst right where you finish a task ---------- */
+:root[data-skin="sunday"] { --font-display: "Luckiest Guy", "Comic Sans MS", system-ui, sans-serif; --font-body: "Comic Neue", "Comic Sans MS", "Segoe UI", system-ui, sans-serif; --font-mono: "Luckiest Guy", "Comic Sans MS", sans-serif;
+  --rad: 4px; --bw: 3px; --edge: var(--ink); --hard: 5px 5px 0 var(--ink); }
+:root[data-skin="sunday"][data-skin-mode="dark"] { --hard: 5px 5px 0 #000; --edge: #f6efdc; }
+:root[data-skin="sunday"] body { font-weight: 700; background: radial-gradient(circle, color-mix(in srgb, var(--pop3) 22%, transparent) 1.2px, transparent 1.6px) 0 0 / 7px 7px,
+  radial-gradient(circle, color-mix(in srgb, var(--pop2) 14%, transparent) 1.2px, transparent 1.6px) 3.5px 3.5px / 7px 7px, var(--bg); }
+:root[data-skin="sunday"] .tasks, :root[data-skin="sunday"] .cal, :root[data-skin="sunday"] .qa { background: var(--surface); }
+:root[data-skin="sunday"] .head { position: relative; }
+:root[data-skin="sunday"] .head > * { position: relative; z-index: 1; }
+:root[data-skin="sunday"] .head::before { content: ''; position: absolute; z-index: 0; left: -40px; top: -110px; width: 420px; height: 280px; pointer-events: none; opacity: .5;
+  background: repeating-conic-gradient(from 0deg at 30% 60%, var(--ink) 0 1.2deg, transparent 1.2deg 9deg); -webkit-mask: radial-gradient(ellipse at 30% 60%, transparent 18%, #000 30%, transparent 68%); mask: radial-gradient(ellipse at 30% 60%, transparent 18%, #000 30%, transparent 68%); }
+:root[data-skin="sunday"] .head h1 { font-weight: 400; font-size: 46px; letter-spacing: .02em; color: var(--pop1); -webkit-text-stroke: 2px #111; paint-order: stroke fill; text-shadow: 4px 4px 0 var(--pop2); transform: rotate(-2deg); }
+:root[data-skin="sunday"] .brand { font-family: var(--font-display); font-weight: 400; font-size: 24px; color: var(--pop2); }
+:root[data-skin="sunday"] .brand-mark { background: var(--pop1) !important; border: 2.5px solid #111; border-radius: 50%; }
+:root[data-skin="sunday"] .brand-mark path { stroke: #111; }
+:root[data-skin="sunday"] .nav-item { border-radius: 4px; font-weight: 700; }
+:root[data-skin="sunday"] .nav-item[aria-current="true"] { background: var(--pop3); color: #111; border: 2.5px solid #111; box-shadow: 3px 3px 0 #111; }
+:root[data-skin="sunday"] .nav-item[aria-current="true"] :is(svg, .count) { color: #111; }
+/* caption boxes: yellow, square, lettered, a touch crooked */
+:root[data-skin="sunday"] .section-head { display: inline-flex; font: 400 14px var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: #111; background: var(--pop1);
+  border: 2.5px solid #111; box-shadow: 3px 3px 0 #111; padding: 4px 12px 2px; transform: rotate(-1deg); }
+:root[data-skin="sunday"] .section-head .n { background: #111; color: var(--pop1); }
+:root[data-skin="sunday"] .section-head.overdue { background: var(--pop2); color: #fff; }
+/* the add box is a speech balloon with a tail */
+:root[data-skin="sunday"] .qa { border-radius: 26px; position: relative; overflow: visible; }
+:root[data-skin="sunday"] .qa::after { content: ''; position: absolute; right: 120px; bottom: -17px; width: 22px; height: 18px; background: var(--surface); border-left: 3px solid var(--edge); border-bottom: 3px solid var(--edge); transform: skewX(-30deg); }
+:root[data-skin="sunday"] .chipbtn, :root[data-skin="sunday"] .qamode, :root[data-skin="sunday"] .qa .help, :root[data-skin="sunday"] .search { border-radius: 4px; border: 2.5px solid #111; font-weight: 700; }
+:root[data-skin="sunday"][data-skin-mode="dark"] :is(.chipbtn, .qamode, .qa .help, .search) { border-color: var(--edge); }
+:root[data-skin="sunday"] :is(.chipbtn.solid, .chipbtn.on, .qa .help) { background: var(--pop2); color: #fff; }
+:root[data-skin="sunday"] .check { border: 3px solid var(--edge); border-radius: 50%; }
+:root[data-skin="sunday"] .task.done .check { background: var(--pop3); color: #111; }
+:root[data-skin="sunday"] .cal-dow { font-family: var(--font-display); font-weight: 400; background: var(--pop3); color: #111; }
+:root[data-skin="sunday"] .cal-day.today .dnum { background: var(--pop2); color: #fff; border: 2px solid #111; }
+:root[data-skin="sunday"] .cal-day.today { box-shadow: inset 0 0 0 3px var(--pop1); }
+:root[data-skin="sunday"] .cal-bar h2, :root[data-skin="sunday"] .jside-head { font-family: var(--font-display); font-weight: 400; letter-spacing: .03em; }
+:root[data-skin="sunday"] .toast { font-family: var(--font-display); font-weight: 400; letter-spacing: .04em; background: #fffbef; color: #111; border: 3px solid #111; border-radius: 22px; box-shadow: 4px 4px 0 #111; }
+:root[data-skin="sunday"] .toast button { color: #e0457b; }
+/* sound effects in the background: starburst-shaped, faint, wobbling between two drawings */
+.sc-sfx { font: 400 34px "Luckiest Guy", sans-serif; color: var(--c); -webkit-text-stroke: 1.5px #111; paint-order: stroke fill; opacity: .2; rotate: var(--r); animation: sc-wob .6s steps(1) infinite; }
+:root[data-skin-mode="dark"] .sc-sfx { opacity: .16; -webkit-text-stroke-color: #000; }
+@keyframes sc-wob { 0% { transform: scale(1); } 50% { transform: scale(1.06) translate(1px, -1px); } }
+/* the finish burst: a jagged star and a word that punches in */
+.fb-sunday .fb-star { width: 110px; height: 110px; margin: -55px 0 0 -55px; background: var(--pop1);
+  clip-path: polygon(50% 0, 61% 30%, 92% 12%, 74% 42%, 100% 55%, 70% 64%, 84% 96%, 54% 76%, 36% 100%, 32% 70%, 2% 80%, 22% 55%, 0 30%, 32% 34%, 22% 6%);
+  filter: drop-shadow(3px 3px 0 #111); animation: sc-star .9s cubic-bezier(.3,1.7,.5,1) both; }
+.fb-sunday .fb-word { font: 400 30px "Luckiest Guy", sans-serif; color: var(--pop2); -webkit-text-stroke: 2px #111; paint-order: stroke fill; white-space: nowrap; transform: translate(-50%, -50%); animation: sc-word .9s cubic-bezier(.3,1.7,.5,1) both; }
+@keyframes sc-star { 0% { transform: scale(.1) rotate(-30deg); opacity: 1; } 55% { transform: scale(1.1) rotate(6deg); opacity: 1; } 80% { opacity: 1; } 100% { transform: scale(1.2) rotate(10deg); opacity: 0; } }
+@keyframes sc-word { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-20deg); opacity: 1; } 55% { transform: translate(-50%, -50%) scale(1.15) rotate(-8deg); opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(-50%, -60%) scale(1.2) rotate(-8deg); opacity: 0; } }
