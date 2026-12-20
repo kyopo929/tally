@@ -176,7 +176,7 @@
       fonts: 'family=Jua&family=Gowun+Dodum',
       light: { bg: '#eef1f6', surface: '#ffffff', side: '#e6ebf3', ink: '#1b2230', muted: '#5a6478', line: '#d3dae6', accent: '#c23a4e', 'accent-soft': '#f7dbe0', hover: '#eef2f8' },
       dark: { bg: '#12161f', surface: '#1b2130', side: '#161b27', ink: '#e8ecf4', muted: '#97a1b5', line: '#2c3446', accent: '#ff7088', 'accent-soft': '#44202a', hover: '#222a3a' } },
-    // Follows the sun where the Weather box is set (Dubai if not): dawn, day, dusk and night colors, light by day and dark by night,
+    // Follows the sun where the Weather box is set (this device's city if not): dawn, day, dusk and night colors, light by day and dark by night,
     // and a sun (or moon) crossing an arc above the title from sunrise to sunset (or sunset to sunrise)
     daycycle: { name: 'Time of Day', note: 'Sun and moon cross the sky; colors follow the time (sets light or dark itself)', skin: 'daycycle', sky: true,
       phases: {
@@ -199,7 +199,7 @@
     const w = Math.acos(Math.max(-1, Math.min(1, cosW))), noon = solarJ(ds), set = solarJ(transit(w));
     return { rise: jDate(noon - (set - noon)), set: jDate(set) };
   }
-  function skyPlace() { try { const w = sideCfg().wx; if (w && isFinite(w.lat) && isFinite(w.lon)) return w; } catch (e) { } return { lat: 25.2048, lon: 55.2708 }; }
+  function skyPlace() { try { const w = sideCfg().wx; if (w && isFinite(w.lat) && isFinite(w.lon)) return w; } catch (e) { } return IS_ORIGINAL ? { lat: 25.2048, lon: 55.2708 } : guessPlace(); }
   // Where the sun or moon is right now: p is 0 at the left (rising) to 1 at the right (setting)
   function skyNow() {
     const now = new Date(), pl = skyPlace(), day = 86400000, H = 3600000;
@@ -567,13 +567,15 @@
   const THEME_GROUPS = [
     ['calm', 'Calm', ['harbor', 'sage', 'nordic', 'lavender', 'sand', 'rosewood', 'graphite', 'paper', 'chartbook', 'newspaper', 'trueblack', 'sagepaper', 'ledger', 'sheetmusic']],
     ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'daycycle', 'starship', 'arcade']],
-    ['korean', 'Korean', ['hangul', 'hanji', 'dancheong', 'seoul']],
+
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'rosepine', 'everforest', 'kanagawa', 'onedark', 'monokai', 'nightowl', 'ayu']],
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
     ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha', 'terminal']],
     ['games', 'Games', ['pixel', 'colony', 'wasteland', 'starfighter', 'invasion', 'maze', 'emerald', 'inferno', 'outpost', 'swarm', 'radiant']],
     ['toons', 'Cartoons and comics', ['comic', 'hero', 'confetti']]
   ];
+  // Korean themes: near the top on the original site, at the end everywhere else
+  THEME_GROUPS.splice((((window.TALLY_CONFIG || {}).features) || []).length ? 2 : THEME_GROUPS.length, 0, ['korean', 'Korean', ['hangul', 'hanji', 'dancheong', 'seoul']]);
   const skinFontsLoaded = {};
   function loadSkinFonts(th) {
     if (!th.fonts || skinFontsLoaded[th.skin]) return;
@@ -1012,12 +1014,33 @@
   }
   if (DESK || ANDROID_APP) { setTimeout(checkAppVersion, 20000); setInterval(checkAppVersion, 6 * 3600e3); }
   const open = () => S.tasks.filter(t => !t.done && !t.type && taskInScope(t));
-  /* ---------- Public holidays: UAE, US, South Korea (auto-updated daily from /api/holidays, built-in fallback) ---------- */
+  const ZONE_TAB = 'ad:Europe/Andorra;ae:Asia/Dubai;af:Asia/Kabul;ag:America/Antigua;ai:America/Anguilla;al:Europe/Tirane;am:Asia/Yerevan;ao:Africa/Luanda;aq:Antarctica/McMurdo|Antarctica/Casey|Antarctica/Davis|Antarctica/DumontDUrville|Antarctica/Mawson|Antarctica/Palmer|Antarctica/Rothera|Antarctica/Syowa|Antarctica/Troll|Antarctica/Vostok;ar:America/Argentina/Buenos_Aires|America/Argentina/Cordoba|America/Argentina/Salta|America/Argentina/Jujuy|America/Argentina/Tucuman|America/Argentina/Catamarca|America/Argentina/La_Rioja|America/Argentina/San_Juan|America/Argentina/Mendoza|America/Argentina/San_Luis|America/Argentina/Rio_Gallegos|America/Argentina/Ushuaia;as:Pacific/Pago_Pago;at:Europe/Vienna;au:Australia/Lord_Howe|Antarctica/Macquarie|Australia/Hobart|Australia/Melbourne|Australia/Sydney|Australia/Broken_Hill|Australia/Brisbane|Australia/Lindeman|Australia/Adelaide|Australia/Darwin|Australia/Perth|Australia/Eucla;aw:America/Aruba;ax:Europe/Mariehamn;az:Asia/Baku;ba:Europe/Sarajevo;bb:America/Barbados;bd:Asia/Dhaka;be:Europe/Brussels;bf:Africa/Ouagadougou;bg:Europe/Sofia;bh:Asia/Bahrain;bi:Africa/Bujumbura;bj:Africa/Porto-Novo;bl:America/St_Barthelemy;bm:Atlantic/Bermuda;bn:Asia/Brunei;bo:America/La_Paz;bq:America/Kralendijk;br:America/Noronha|America/Belem|America/Fortaleza|America/Recife|America/Araguaina|America/Maceio|America/Bahia|America/Sao_Paulo|America/Campo_Grande|America/Cuiaba|America/Santarem|America/Porto_Velho|America/Boa_Vista|America/Manaus|America/Eirunepe|America/Rio_Branco;bs:America/Nassau;bt:Asia/Thimphu;bw:Africa/Gaborone;by:Europe/Minsk;bz:America/Belize;ca:America/St_Johns|America/Halifax|America/Glace_Bay|America/Moncton|America/Goose_Bay|America/Blanc-Sablon|America/Toronto|America/Iqaluit|America/Atikokan|America/Winnipeg|America/Resolute|America/Rankin_Inlet|America/Regina|America/Swift_Current|America/Edmonton|America/Cambridge_Bay|America/Inuvik|America/Vancouver|America/Creston|America/Dawson_Creek|America/Fort_Nelson|America/Whitehorse|America/Dawson;cc:Indian/Cocos;cd:Africa/Kinshasa|Africa/Lubumbashi;cf:Africa/Bangui;cg:Africa/Brazzaville;ch:Europe/Zurich;ci:Africa/Abidjan;ck:Pacific/Rarotonga;cl:America/Santiago|America/Coyhaique|America/Punta_Arenas|Pacific/Easter;cm:Africa/Douala;cn:Asia/Shanghai|Asia/Urumqi;co:America/Bogota;cr:America/Costa_Rica;cu:America/Havana;cv:Atlantic/Cape_Verde;cw:America/Curacao;cx:Indian/Christmas;cy:Asia/Nicosia|Asia/Famagusta;cz:Europe/Prague;de:Europe/Berlin|Europe/Busingen;dj:Africa/Djibouti;dk:Europe/Copenhagen;dm:America/Dominica;do:America/Santo_Domingo;dz:Africa/Algiers;ec:America/Guayaquil|Pacific/Galapagos;ee:Europe/Tallinn;eg:Africa/Cairo;eh:Africa/El_Aaiun;er:Africa/Asmara;es:Europe/Madrid|Africa/Ceuta|Atlantic/Canary;et:Africa/Addis_Ababa;fi:Europe/Helsinki;fj:Pacific/Fiji;fk:Atlantic/Stanley;fm:Pacific/Chuuk|Pacific/Pohnpei|Pacific/Kosrae;fo:Atlantic/Faroe;fr:Europe/Paris;ga:Africa/Libreville;gb:Europe/London;gd:America/Grenada;ge:Asia/Tbilisi;gf:America/Cayenne;gg:Europe/Guernsey;gh:Africa/Accra;gi:Europe/Gibraltar;gl:America/Nuuk|America/Danmarkshavn|America/Scoresbysund|America/Thule;gm:Africa/Banjul;gn:Africa/Conakry;gp:America/Guadeloupe;gq:Africa/Malabo;gr:Europe/Athens;gs:Atlantic/South_Georgia;gt:America/Guatemala;gu:Pacific/Guam;gw:Africa/Bissau;gy:America/Guyana;hk:Asia/Hong_Kong;hn:America/Tegucigalpa;hr:Europe/Zagreb;ht:America/Port-au-Prince;hu:Europe/Budapest;id:Asia/Jakarta|Asia/Pontianak|Asia/Makassar|Asia/Jayapura;ie:Europe/Dublin;il:Asia/Jerusalem;im:Europe/Isle_of_Man;in:Asia/Kolkata;io:Indian/Chagos;iq:Asia/Baghdad;ir:Asia/Tehran;is:Atlantic/Reykjavik;it:Europe/Rome;je:Europe/Jersey;jm:America/Jamaica;jo:Asia/Amman;jp:Asia/Tokyo;ke:Africa/Nairobi;kg:Asia/Bishkek;kh:Asia/Phnom_Penh;ki:Pacific/Tarawa|Pacific/Kanton|Pacific/Kiritimati;km:Indian/Comoro;kn:America/St_Kitts;kp:Asia/Pyongyang;kr:Asia/Seoul;kw:Asia/Kuwait;ky:America/Cayman;kz:Asia/Almaty|Asia/Qyzylorda|Asia/Qostanay|Asia/Aqtobe|Asia/Aqtau|Asia/Atyrau|Asia/Oral;la:Asia/Vientiane;lb:Asia/Beirut;lc:America/St_Lucia;li:Europe/Vaduz;lk:Asia/Colombo;lr:Africa/Monrovia;ls:Africa/Maseru;lt:Europe/Vilnius;lu:Europe/Luxembourg;lv:Europe/Riga;ly:Africa/Tripoli;ma:Africa/Casablanca;mc:Europe/Monaco;md:Europe/Chisinau;me:Europe/Podgorica;mf:America/Marigot;mg:Indian/Antananarivo;mh:Pacific/Majuro|Pacific/Kwajalein;mk:Europe/Skopje;ml:Africa/Bamako;mm:Asia/Yangon;mn:Asia/Ulaanbaatar|Asia/Hovd;mo:Asia/Macau;mp:Pacific/Saipan;mq:America/Martinique;mr:Africa/Nouakchott;ms:America/Montserrat;mt:Europe/Malta;mu:Indian/Mauritius;mv:Indian/Maldives;mw:Africa/Blantyre;mx:America/Mexico_City|America/Cancun|America/Merida|America/Monterrey|America/Matamoros|America/Chihuahua|America/Ciudad_Juarez|America/Ojinaga|America/Mazatlan|America/Bahia_Banderas|America/Hermosillo|America/Tijuana;my:Asia/Kuala_Lumpur|Asia/Kuching;mz:Africa/Maputo;na:Africa/Windhoek;nc:Pacific/Noumea;ne:Africa/Niamey;nf:Pacific/Norfolk;ng:Africa/Lagos;ni:America/Managua;nl:Europe/Amsterdam;no:Europe/Oslo;np:Asia/Kathmandu;nr:Pacific/Nauru;nu:Pacific/Niue;nz:Pacific/Auckland|Pacific/Chatham;om:Asia/Muscat;pa:America/Panama;pe:America/Lima;pf:Pacific/Tahiti|Pacific/Marquesas|Pacific/Gambier;pg:Pacific/Port_Moresby|Pacific/Bougainville;ph:Asia/Manila;pk:Asia/Karachi;pl:Europe/Warsaw;pm:America/Miquelon;pn:Pacific/Pitcairn;pr:America/Puerto_Rico;ps:Asia/Gaza|Asia/Hebron;pt:Europe/Lisbon|Atlantic/Madeira|Atlantic/Azores;pw:Pacific/Palau;py:America/Asuncion;qa:Asia/Qatar;re:Indian/Reunion;ro:Europe/Bucharest;rs:Europe/Belgrade;ru:Europe/Kaliningrad|Europe/Moscow|Europe/Kirov|Europe/Volgograd|Europe/Astrakhan|Europe/Saratov|Europe/Ulyanovsk|Europe/Samara|Asia/Yekaterinburg|Asia/Omsk|Asia/Novosibirsk|Asia/Barnaul|Asia/Tomsk|Asia/Novokuznetsk|Asia/Krasnoyarsk|Asia/Irkutsk|Asia/Chita|Asia/Yakutsk|Asia/Khandyga|Asia/Vladivostok|Asia/Ust-Nera|Asia/Magadan|Asia/Sakhalin|Asia/Srednekolymsk|Asia/Kamchatka|Asia/Anadyr;ua:Europe/Simferopol|Europe/Kyiv;rw:Africa/Kigali;sa:Asia/Riyadh;sb:Pacific/Guadalcanal;sc:Indian/Mahe;sd:Africa/Khartoum;se:Europe/Stockholm;sg:Asia/Singapore;sh:Atlantic/St_Helena;si:Europe/Ljubljana;sj:Arctic/Longyearbyen;sk:Europe/Bratislava;sl:Africa/Freetown;sm:Europe/San_Marino;sn:Africa/Dakar;so:Africa/Mogadishu;sr:America/Paramaribo;ss:Africa/Juba;st:Africa/Sao_Tome;sv:America/El_Salvador;sx:America/Lower_Princes;sy:Asia/Damascus;sz:Africa/Mbabane;tc:America/Grand_Turk;td:Africa/Ndjamena;tf:Indian/Kerguelen;tg:Africa/Lome;th:Asia/Bangkok;tj:Asia/Dushanbe;tk:Pacific/Fakaofo;tl:Asia/Dili;tm:Asia/Ashgabat;tn:Africa/Tunis;to:Pacific/Tongatapu;tr:Europe/Istanbul;tt:America/Port_of_Spain;tv:Pacific/Funafuti;tw:Asia/Taipei;tz:Africa/Dar_es_Salaam;ug:Africa/Kampala;um:Pacific/Midway|Pacific/Wake;us:America/New_York|America/Detroit|America/Kentucky/Louisville|America/Kentucky/Monticello|America/Indiana/Indianapolis|America/Indiana/Vincennes|America/Indiana/Winamac|America/Indiana/Marengo|America/Indiana/Petersburg|America/Indiana/Vevay|America/Chicago|America/Indiana/Tell_City|America/Indiana/Knox|America/Menominee|America/North_Dakota/Center|America/North_Dakota/New_Salem|America/North_Dakota/Beulah|America/Denver|America/Boise|America/Phoenix|America/Los_Angeles|America/Anchorage|America/Juneau|America/Sitka|America/Metlakatla|America/Yakutat|America/Nome|America/Adak|Pacific/Honolulu;uy:America/Montevideo;uz:Asia/Samarkand|Asia/Tashkent;va:Europe/Vatican;vc:America/St_Vincent;ve:America/Caracas;vg:America/Tortola;vi:America/St_Thomas;vn:Asia/Ho_Chi_Minh;vu:Pacific/Efate;wf:Pacific/Wallis;ws:Pacific/Apia;ye:Asia/Aden;yt:Indian/Mayotte;za:Africa/Johannesburg;zm:Africa/Lusaka;zw:Africa/Harare';
+  /* ---------- Where you are: the country this device is in, from its time zone (no location access) ----------
+     Used only as a starting point: holidays for your own country, your city for weather, clocks and prayer times.
+     Everything can be changed in Settings. Country codes per time zone come from the tz database (zone.tab). */
+  const ZONE_CC = (() => { const m = {}; ZONE_TAB.split(';').forEach(x => { const [cc, z] = x.split(':'); z.split('|').forEach(t => { m[t] = cc; }); }); return m; })();
+  const ZONE_OLD = { 'Asia/Calcutta': 'in', 'Asia/Saigon': 'vn', 'Asia/Katmandu': 'np', 'Asia/Rangoon': 'mm', 'Europe/Kiev': 'ua', 'America/Buenos_Aires': 'ar', 'Asia/Istanbul': 'tr', 'Pacific/Truk': 'fm', 'America/Indianapolis': 'us', 'Australia/ACT': 'au', 'Australia/NSW': 'au', 'Asia/Dacca': 'bd', 'Asia/Ulan_Bator': 'mn', 'Atlantic/Faeroe': 'fo' };
+  const DEVICE_TZ = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })();
+  function ccOfZone(tz) { if (!tz) return ''; if (ZONE_CC[tz]) return ZONE_CC[tz]; if (ZONE_OLD[tz]) return ZONE_OLD[tz]; if (/^US\//.test(tz)) return 'us'; if (/^Canada\//.test(tz)) return 'ca'; return ''; }
+  const HOME_CC = ccOfZone(DEVICE_TZ) || (() => { try { const r = (new Intl.Locale(navigator.language)).maximize().region; return r ? r.toLowerCase() : ''; } catch (e) { return ''; } })() || 'us';
+  const TZ_CITY = (DEVICE_TZ.split('/').pop() || '').replace(/_/g, ' ');
+  // The original site keeps its own defaults (Dubai, LA/Dubai/Seoul clocks, US top stories); every other copy starts from where it is
+  const IS_ORIGINAL = ((((window.TALLY_CONFIG || {}).features) || []).length > 0);
+  const regionNames = (() => { try { return new Intl.DisplayNames(['en'], { type: 'region' }); } catch (e) { return null; } })();
+  const CC_SHORT = { ae: 'UAE', us: 'US', gb: 'UK', kr: 'Korea' };
+  const ccName = c => (c === 'ae' ? 'UAE' : c === 'us' ? 'US' : c === 'gb' ? 'UK' : (regionNames && regionNames.of(c.toUpperCase())) || c.toUpperCase());
+  const ALL_CC = ZONE_TAB.split(';').map(x => x.split(':')[0]);
+
+  /* ---------- Public holidays for any country (auto-updated daily from /api/holidays; UAE, US and Korea have a built-in fallback) ---------- */
   const HOL_KEY = 'tally.holidays.v2';
-  // Which countries this copy offers (set per copy in api/_cfg.js / the HOLIDAYS setting in Vercel)
-  const HOL_ALL = { ae: 'UAE', us: 'US', kr: 'South Korea' }, HOL_PICK = (window.TALLY_CONFIG || {}).holidays;
-  const HOL_COUNTRIES = Object.fromEntries(Object.entries(HOL_ALL).filter(([c]) => !Array.isArray(HOL_PICK) || HOL_PICK.includes(c)));
-  const HOL_SUFFIX = { ae: '', us: ' (US)', kr: ' (Korea)' };
+  // Countries listed in Settings: any this copy names (HOLIDAYS in Vercel, see api/_cfg.js), this device's country, and any you added
+  const HOL_PICK = (window.TALLY_CONFIG || {}).holidays;
+  const HOL_HOME = IS_ORIGINAL ? 'ae' : HOME_CC; // its holidays show without a "(Country)" after the name
+  const holSuffix = c => c === HOL_HOME ? '' : ' (' + (CC_SHORT[c] || ccName(c)) + ')';
+  function holList() {
+    const set = new Set([HOL_HOME].concat(Array.isArray(HOL_PICK) ? HOL_PICK : [], Object.keys(S.settings.hol || {})));
+    return [...set].filter(c => /^[a-z]{2}$/.test(c));
+  }
   function nthWeekday(y, m, wd, n) { const d = new Date(y, m, 1); let c = 0; while (true) { if (d.getDay() === wd && ++c === n) return D.toISO(d); d.setDate(d.getDate() + 1); } }
   function lastWeekday(y, m, wd) { const d = new Date(y, m + 1, 0); while (d.getDay() !== wd) d.setDate(d.getDate() - 1); return D.toISO(d); }
   function usFederal(y) { // US federal holidays by rule (the actual day, not the observed weekday)
@@ -1060,14 +1083,14 @@
   try { holCache = JSON.parse(localStorage.getItem(HOL_KEY) || '{}') || {}; } catch (e) { }
   const holidayData = c => (holCache[c] && holCache[c].list && holCache[c].list.length) ? holCache[c].list : fallbackHolidays(c);
   function holSettings() {
-    const h = Object.assign({ ae: true, us: false, kr: false }, S.settings.hol || {});
+    const h = Object.assign({ [HOL_HOME]: true }, S.settings.hol || {});
     if (S.settings.holidays === false && !S.settings.hol) h.ae = false; // older setting
     return h;
   }
   async function refreshHolidays(force) {
     if (/claude/.test(location.hostname) || location.protocol === 'file:') return;
     const on = holSettings(); let changed = false;
-    for (const c of Object.keys(HOL_COUNTRIES)) {
+    for (const c of holList()) {
       if (!on[c]) continue;
       if (!force && holCache[c] && Date.now() - holCache[c].at < 20 * 3600000) continue;
       try {
@@ -1080,7 +1103,7 @@
   }
   const holidayEvents = () => {
     const on = holSettings(), out = [];
-    Object.keys(HOL_COUNTRIES).forEach(c => { if (on[c]) holidayData(c).forEach(h => out.push({ id: 'hol:' + c + ':' + h.start, type: 'event', holiday: true, country: c, expected: !!h.expected, title: h.name + HOL_SUFFIX[c], due: h.start, end: h.end > h.start ? h.end : undefined, steps: [], notes: '' })); });
+    holList().forEach(c => { if (on[c]) holidayData(c).forEach(h => out.push({ id: 'hol:' + c + ':' + h.start, type: 'event', holiday: true, country: c, expected: !!h.expected, title: h.name + holSuffix(c), due: h.start, end: h.end > h.start ? h.end : undefined, steps: [], notes: '' })); });
     return out;
   };
   /* ---------- Outlook meetings, read-only (per device; the link and the meetings never go into your Tally data) ---------- */
@@ -1466,14 +1489,38 @@
     return '';
   }
 
-  /* ---------- sidebar boxes: weather, clocks, stocks, prayer, top stories, Dubai (computer only, original site only) ---------- */
+  /* ---------- sidebar boxes: weather, clocks, stocks, prayer times, top stories, local news (computer only) ---------- */
   // Settings → Sidebar boxes. Saved on this computer only (not in the code or the synced data).
   const NEWS_KEY = 'tally-news', NEWS_EVERY = 10 * 60000, SIDE_KEY = 'tally-side', HIDE_KEY = 'tally-news-hidden';
-  const SIDE_DEFS = [['weather', 'Weather'], ['clocks', 'Clocks'], ['stocks', 'Stocks'], ['prayer', 'Prayer times (Dubai)'], ['news', 'Top stories'], ['dubai', 'Dubai news']];
+  const SIDE_DEFS = [['weather', 'Weather'], ['clocks', 'Clocks'], ['stocks', 'Stocks'], ['prayer', 'Prayer times'], ['news', 'Top stories'], ['dubai', 'Local news']];
   const PRAYERS = [['fajr', 'Fajr'], ['sunrise', 'Sunrise'], ['dhuhr', 'Dhuhr'], ['asr', 'Asr'], ['maghrib', 'Maghrib'], ['isha', 'Isha']];
   const SIDE_NAME = Object.fromEntries(SIDE_DEFS);
   const lsGet = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } };
+  // The weather city (also used by prayer times, local news and the Time of Day theme): name, label, lat, lon, tz, cc
+  const DUBAI = { name: 'Dubai', label: 'Dubai, United Arab Emirates', lat: 25.2048, lon: 55.2708, tz: 'Asia/Dubai', cc: 'ae' };
+  // fills in what older saved cities lack (time zone, country)
+  function placeOf(w) {
+    const tz = w.tz || (/United Arab Emirates/.test(w.label || '') ? 'Asia/Dubai' : DEVICE_TZ || 'UTC');
+    return Object.assign({}, w, { tz, cc: w.cc || ccOfZone(tz) || HOME_CC });
+  }
+  // Until this device's city has been looked up: a rough spot from its time zone (good enough for sunrise and sunset)
+  let foundPlace = lsGet('tally-place', null);
+  function guessPlace() {
+    if (foundPlace && foundPlace.tz === DEVICE_TZ) return foundPlace;
+    let off = 0; try { off = tzOffset(DEVICE_TZ); } catch (e) { }
+    return { name: TZ_CITY || 'Here', label: TZ_CITY || 'Here', lat: 30, lon: Math.max(-180, Math.min(180, off / 4)), tz: DEVICE_TZ, cc: HOME_CC, guess: true };
+  }
+  // Look up this device's city once (Open-Meteo's city search, by the time zone's city name)
+  async function findPlace() {
+    if (IS_ORIGINAL || !DEVICE_TZ || !TZ_CITY || (foundPlace && foundPlace.tz === DEVICE_TZ)) return;
+    const list = await searchCities(TZ_CITY); const r = list.find(x => x.tz === DEVICE_TZ) || null;
+    if (!r) return;
+    foundPlace = r; lsSet('tally-place', r); if (!((sideItem() || {}).cfg || {}).wx) { refreshNews(true); if ((THEMES[S.settings.theme] || {}).sky) applyTheme(); }
+  }
+  // Google News editions in English; elsewhere top stories come from the US edition
+  const EDITIONS = { US: 'United States', GB: 'United Kingdom', CA: 'Canada', AU: 'Australia', IN: 'India', IE: 'Ireland', NZ: 'New Zealand', SG: 'Singapore', ZA: 'South Africa', PH: 'Philippines', PK: 'Pakistan', NG: 'Nigeria', KE: 'Kenya', AE: 'UAE', MY: 'Malaysia', IL: 'Israel' };
+  const newsEdition = cc => EDITIONS[String(cc || '').toUpperCase()] ? String(cc).toUpperCase() : 'US';
   // Kept in the synced settings (so a browser clearing its storage can't wipe them), with this computer's copy as a fallback
   function sideCfg() {
     const it = sideItem(), c = (it && it.cfg) || lsGet(SIDE_KEY, {}), def = SIDE_DEFS.map(d => d[0]);
@@ -1481,13 +1528,14 @@
     let syms = c.syms; if (!syms) { try { syms = (localStorage.getItem('tally-stock-symbols') || '').split(',').filter(Boolean); } catch (e) { syms = []; } } // from the first version
     const existing = c.off || (localStorage.getItem(NEWS_KEY) || localStorage.getItem('tally-stock-symbols') ? ['prayer'] : def); // new: all off
     return { order, off: new Set(existing), syms, unit: c.unit === 'F' ? 'F' : 'C',
-      wx: c.wx || { name: 'Dubai', label: 'Dubai, United Arab Emirates', lat: 25.2048, lon: 55.2708 },
-      clocks: c.clocks || [{ name: 'Los Angeles', tz: 'America/Los_Angeles' }, { name: 'Dubai', tz: 'Asia/Dubai' }, { name: 'Seoul', tz: 'Asia/Seoul' }],
+      wx: placeOf(c.wx || (IS_ORIGINAL || !DEVICE_TZ ? DUBAI : guessPlace())),
+      clocks: c.clocks || (IS_ORIGINAL ? [{ name: 'Los Angeles', tz: 'America/Los_Angeles' }, { name: 'Dubai', tz: 'Asia/Dubai' }, { name: 'Seoul', tz: 'Asia/Seoul' }] : [{ name: TZ_CITY || 'Here', tz: DEVICE_TZ || 'UTC' }]),
+      ed: c.ed || (IS_ORIGINAL ? 'US' : newsEdition(placeOf(c.wx || guessPlace()).cc)),
       nTop: c.nTop || 5, nDubai: c.nDubai || 3, prayers: c.prayers || ['asr', 'maghrib', 'isha'] };
   }
   // One synced item type:'sidecfg' holds them, like Korean's and Spending's settings
   function sideItem(create) { let it = S.tasks.find(t => t.type === 'sidecfg'); if (!it && create) it = newTask({ id: 'sidecfg', type: 'sidecfg', title: 'Sidebar boxes', cfg: {} }); return it || null; }
-  function setSide(c) { const v = { order: c.order, off: [...c.off], syms: c.syms, unit: c.unit, wx: c.wx, clocks: c.clocks, nTop: c.nTop, nDubai: c.nDubai, prayers: c.prayers }; lsSet(SIDE_KEY, v); sideItem(true).cfg = v; save(); }
+  function setSide(c) { const v = { order: c.order, off: [...c.off], syms: c.syms, unit: c.unit, wx: c.wx && !c.wx.guess ? c.wx : undefined, clocks: c.clocks, ed: c.ed, nTop: c.nTop, nDubai: c.nDubai, prayers: c.prayers }; lsSet(SIDE_KEY, v); sideItem(true).cfg = v; save(); }
   // First run of this version: copy this computer's boxes into the synced item
   function sideMigrate() { if (!sideItem() && lsGet(SIDE_KEY, null)) { sideItem(true).cfg = lsGet(SIDE_KEY, {}); save(); } }
   let news = lsGet(NEWS_KEY, null);
@@ -1521,13 +1569,14 @@
   }
   function weatherHtml(c) {
     const w = news && news.wx, title = 'Weather · ' + esc(c.wx.name);
+    if (c.wx.guess) return head('Weather') + '<div class="stock-note">Choose your city in Settings → Sidebar boxes.</div>';
     if (!w || w.for !== c.wx.label) return head(title) + '<div class="stock-note">Loading…</div>';
     const T = v => Math.round(c.unit === 'F' ? v * 9 / 5 + 32 : v) + '°';
     return head(title) + '<a class="wx" href="https://www.google.com/search?q=' + encodeURIComponent('weather ' + c.wx.label) + '" target="_blank" rel="noopener noreferrer">' + wxIcon(w.code, w.day) +
       '<span class="wx-t">' + T(w.temp) + '</span><span class="wx-d"><b>' + esc(WX[w.code] || '') + '</b><span>Feels ' + T(w.feels) + ' · H ' + T(w.hi) + ' L ' + T(w.lo) + '</span><span>Humidity ' + Math.round(w.hum) + '%</span></span></a>';
   }
   async function refreshWeather() {
-    const p = sideCfg().wx;
+    const p = sideCfg().wx; if (p.guess) return;
     try {
       const r = await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + p.lat + '&longitude=' + p.lon + '&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min&forecast_days=1&timezone=auto', { cache: 'no-store' });
       const j = r.ok ? await r.json() : null; if (!j || !j.current) return;
@@ -1541,7 +1590,7 @@
     try {
       const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=en&format=json&name=' + encodeURIComponent(q.trim()));
       const j = r.ok ? await r.json() : null;
-      return ((j && j.results) || []).filter(x => x.timezone).map(x => ({ name: x.name, label: [x.name, x.admin1 && x.admin1 !== x.name ? x.admin1 : '', x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude, tz: x.timezone }));
+      return ((j && j.results) || []).filter(x => x.timezone).map(x => ({ name: x.name, label: [x.name, x.admin1 && x.admin1 !== x.name ? x.admin1 : '', x.country].filter(Boolean).join(', '), lat: x.latitude, lon: x.longitude, tz: x.timezone, cc: String(x.country_code || '').toLowerCase() }));
     } catch (e) { return []; }
   }
 
@@ -1586,12 +1635,13 @@
     } catch (e) { }
   }
 
-  // Prayer times (Dubai)
+  // Prayer times for the weather city
   function prayerHtml() {
-    const c = sideCfg(), p = news && news.prayer, today = zoneNow('Asia/Dubai');
-    if (!c.prayers.length) return head('Prayer times · Dubai') + '<div class="stock-note">Choose prayers in Settings → Sidebar boxes.</div>';
+    const c = sideCfg(), pl = c.wx, p = news && news.prayer && (news.prayer.for || DUBAI.label) === pl.label ? news.prayer : null, today = zoneNow(pl.tz), where = 'Prayer times · ' + esc(pl.name);
+    if (pl.guess) return head('Prayer times') + '<div class="stock-note">Choose your city in Settings → Sidebar boxes.</div>';
+    if (!c.prayers.length) return head(where) + '<div class="stock-note">Choose prayers in Settings → Sidebar boxes.</div>';
     let d = p && p.days && p.days[today.date];
-    if (!d || !d.fajr) return head('Prayer times · Dubai') + '<div class="stock-note">' + (p && p.err ? 'Couldn’t load prayer times. Trying again soon.' : 'Loading…') + '</div>';
+    if (!d || !d.fajr) return head(where) + '<div class="stock-note">' + (p && p.err ? 'Couldn’t load prayer times. Trying again soon.' : 'Loading…') + '</div>';
     const mins = hm => { const [h, m] = hm.split(':').map(Number); return h * 60 + m; };
     let now = today.h * 60 + today.m, label = '';
     let list = PRAYERS.filter(x => c.prayers.includes(x[0])).map(([k, n]) => [n, d[k]]);
@@ -1601,16 +1651,17 @@
       if (d2 && d2.fajr) { d = d2; now -= 1440; label = ' · tomorrow'; list = PRAYERS.filter(x => c.prayers.includes(x[0])).map(([k, n]) => [n, d[k]]); }
     }
     const next = list.find(x => mins(x[1]) > now);
-    return head('Prayer times · Dubai' + label) + '<ul class="pray">' + list.map(([n, hm]) => {
+    return head(where + label) + '<ul class="pray">' + list.map(([n, hm]) => {
       const left = mins(hm) - now, isNext = next && next[0] === n;
       return '<li class="' + (isNext ? 'next' : left <= 0 ? 'past' : '') + '"><span>' + n + '</span><b>' + t12(hm) + '</b>' + (isNext ? '<em>in ' + (left >= 60 ? Math.floor(left / 60) + 'h ' : '') + (left % 60) + 'm</em>' : '<em></em>') + '</li>';
     }).join('') + '</ul>';
   }
-  // Aladhan's Dubai method (IACAD blocks outside access). Checked against IACAD's official November 2026 times:
-  // Fajr, Dhuhr, Asr and Isha match or are within a minute; Maghrib is a minute early and Sunrise 4 minutes late,
-  // so those two are corrected.
+  // Aladhan, for the weather city. In the UAE: its Dubai method (IACAD blocks outside access). Checked against IACAD's official
+  // November 2026 times: Fajr, Dhuhr, Asr and Isha match or are within a minute; Maghrib is a minute early and Sunrise 4 minutes
+  // late, so those two are corrected there. Elsewhere Aladhan uses the method of the nearest authority.
   async function refreshPrayer() {
-    const today = zoneNow('Asia/Dubai').date, have = news.prayer && news.prayer.days;
+    const pl = sideCfg().wx; if (pl.guess) return;
+    const uae = pl.cc === 'ae', today = zoneNow(pl.tz).date, have = news.prayer && (news.prayer.for || DUBAI.label) === pl.label && news.prayer.days;
     const tmr = new Date(Date.parse(today + 'T12:00:00Z') + 86400000).toISOString().slice(0, 10);
     if (have && have[today] && have[today].fajr && have[tmr] && Date.now() - news.prayer.at < 12 * 3600000) return;
     const days = {};
@@ -1618,15 +1669,16 @@
     try {
       for (const ymd of [today, tmr]) {
         const [y, m] = ymd.split('-'); if (Object.keys(days).some(k => k.startsWith(y + '-' + m))) continue;
-        const r = await fetch('https://api.aladhan.com/v1/calendarByCity/' + y + '/' + Number(m) + '?city=Dubai&country=AE&method=16', { cache: 'no-store' });
+        const r = await fetch(uae && /^Dubai$/i.test(pl.name) ? 'https://api.aladhan.com/v1/calendarByCity/' + y + '/' + Number(m) + '?city=Dubai&country=AE&method=16'
+          : 'https://api.aladhan.com/v1/calendar/' + y + '/' + Number(m) + '?latitude=' + pl.lat + '&longitude=' + pl.lon + (uae ? '&method=16' : ''), { cache: 'no-store' });
         const j = r.ok ? await r.json() : null;
         for (const d of (j && j.data) || []) {
           const g = String(d.date && d.date.gregorian && d.date.gregorian.date || '').split('-'); if (g.length !== 3) continue;
           const t = d.timings;
-          days[g[2] + '-' + g[1] + '-' + g[0]] = { fajr: hm(t.Fajr), sunrise: hm(t.Sunrise, -4), dhuhr: hm(t.Dhuhr), asr: hm(t.Asr), maghrib: hm(t.Maghrib, 1), isha: hm(t.Isha) };
+          days[g[2] + '-' + g[1] + '-' + g[0]] = { fajr: hm(t.Fajr), sunrise: hm(t.Sunrise, uae ? -4 : 0), dhuhr: hm(t.Dhuhr), asr: hm(t.Asr), maghrib: hm(t.Maghrib, uae ? 1 : 0), isha: hm(t.Isha) };
         }
       }
-      news.prayer = days[today] ? { at: Date.now(), days } : Object.assign({}, news.prayer, { err: true });
+      news.prayer = days[today] ? { at: Date.now(), for: pl.label, days } : Object.assign({}, news.prayer, { err: true, for: pl.label });
     } catch (e) { news.prayer = Object.assign({}, news.prayer, { err: true }); }
   }
 
@@ -1643,23 +1695,25 @@
     const c = sideCfg(); let first = true;
     return c.order.filter(v => !c.off.has(v)).map(v => {
       let h = v === 'weather' ? weatherHtml(c) : v === 'clocks' ? clocksHtml() : v === 'stocks' ? stocksHtml(c) : v === 'prayer' ? prayerHtml()
-        : v === 'news' ? head('Top stories', refreshBtn()) + newsList(news.stories, c.nTop) : head('Dubai') + newsList(news.dubai, c.nDubai);
+        : v === 'news' ? head('Top stories', refreshBtn()) + newsList(news.stories, c.nTop) : head(c.wx.guess ? 'Local news' : esc(c.wx.name)) + (c.wx.guess ? '<div class="stock-note">Choose your city in Settings → Sidebar boxes.</div>' : newsList(news.dubai, c.nDubai));
       h = '<div class="wbox' + (first ? ' first' : '') + '" data-w="' + v + '">' + h + '</div>'; first = false; return h;
     }).join('');
   }
   function drawNews() { const b = $('#newsBox'); if (b) { if (newsShown()) b.innerHTML = newsHtml(); else renderSide(); } else if (newsShown()) renderSide(); }
+  // which news to ask for: the top-stories edition and the local city. US stories with Dubai news is what /api/news gives with nothing asked.
+  const newsKey = c => (c.ed === 'US' && c.wx.cc === 'ae' && /^Dubai$/i.test(c.wx.name)) ? 'ed=US' : 'ed=' + c.ed + (c.wx.guess ? '' : '&city=' + encodeURIComponent(c.wx.name) + '&cc=' + c.wx.cc);
   async function refreshNews(force) {
     if (newsBusy || !newsHost() || isPhone()) return;
     const on = sideOn(), c0 = sideCfg(); if (!on.length) return;
     const fresh = news && news.v === 6 && Date.now() - news.at < NEWS_EVERY;
-    const missing = !news || (on.includes('weather') && (!news.wx || news.wx.for !== c0.wx.label)) || (on.includes('prayer') && !(news.prayer && news.prayer.days && Object.values(news.prayer.days)[0] && Object.values(news.prayer.days)[0].fajr)) || ((on.includes('news') || on.includes('dubai')) && !(news.stories || []).length);
+    const missing = !news || (on.includes('weather') && (!news.wx || news.wx.for !== c0.wx.label)) || (on.includes('prayer') && !c0.wx.guess && !(news.prayer && (news.prayer.for || DUBAI.label) === c0.wx.label && news.prayer.days && Object.values(news.prayer.days)[0] && Object.values(news.prayer.days)[0].fajr)) || ((on.includes('news') || on.includes('dubai')) && (news.newsFor || 'ed=US') !== newsKey(c0)) || ((on.includes('news') || on.includes('dubai')) && !(news.stories || []).length);
     if (!force && !missing && fresh) return;
     newsBusy = true; if (news) drawNews();
     const old = news || {};
-    news = { v: 6, at: Date.now(), stories: old.stories || [], dubai: old.dubai || [], quotes: old.quotes || {}, wx: old.wx, prayer: old.prayer };
+    news = { v: 6, at: Date.now(), stories: old.stories || [], dubai: old.dubai || [], quotes: old.quotes || {}, wx: old.wx, prayer: old.prayer, newsFor: old.newsFor };
     try {
       await Promise.all([
-        (on.includes('news') || on.includes('dubai')) && fetch('/api/news', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && (j.stories || []).length) { news.stories = j.stories; news.dubai = j.dubai || []; } }).catch(() => { }),
+        (on.includes('news') || on.includes('dubai')) && fetch('/api/news' + (newsKey(c0) === 'ed=US' ? '' : '?' + newsKey(c0)), { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(j => { if (j && (j.stories || []).length) { news.stories = j.stories; news.dubai = j.dubai || []; news.newsFor = newsKey(c0); } }).catch(() => { }),
         on.includes('weather') && refreshWeather(), on.includes('stocks') && refreshStocks(), on.includes('prayer') && refreshPrayer()]);
       lsSet(NEWS_KEY, news);
     } catch (e) { } finally { newsBusy = false; }
@@ -1675,14 +1729,15 @@
     return '<div class="sheet narrow sbsheet" role="dialog" aria-modal="true" aria-labelledby="sbTitle"><div class="sheet-head"><h2 id="sbTitle">Sidebar boxes</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
       '<div class="field"><span class="field-label">Show and order</span><p class="hint" style="margin:0 0 6px">Shown at the bottom of the sidebar on computers. Tick a box to show it.</p><div class="pglist">' +
       c.order.map((v, k) => '<div class="pgrow' + (c.off.has(v) ? ' off' : '') + '"><label class="chk"><input type="checkbox" data-sbon="' + v + '"' + (c.off.has(v) ? '' : ' checked') + '> ' + esc(SIDE_NAME[v]) + '</label><span class="spacer"></span>' + arrows('sbmove', k, c.order.length, SIDE_NAME[v]) + '</div>').join('') + '</div></div>' +
-      '<div class="field"><span class="field-label">Weather city</span><div class="pglist"><div class="pgrow"><b>' + esc(c.wx.label) + '</b></div></div>' + cityBox('wx', 'Change city: start typing, e.g. London') +
+      '<div class="field"><span class="field-label">Your city (weather, prayer times, local news)</span><div class="pglist"><div class="pgrow"><b>' + esc(c.wx.guess ? 'Not chosen yet' : c.wx.label) + '</b></div></div>' + cityBox('wx', 'Change city: start typing, e.g. London') +
       '<div class="seg" role="group" aria-label="Temperature" style="margin-top:8px">' + [['C', '°C'], ['F', '°F']].map(([k, n]) => '<button type="button" data-sbunit="' + k + '" aria-pressed="' + (c.unit === k) + '">' + n + '</button>').join('') + '</div></div>' +
       '<div class="field"><span class="field-label">Clocks (up to 4, shown earliest to latest)</span><div class="pglist">' + (clocks.length ? clocks.map(k => '<div class="pgrow"><b>' + esc(k.name) + '</b><span class="hint" style="margin:0 0 0 8px">' + t12(zoneNow(k.tz).h + ':' + zoneNow(k.tz).m) + '</span><span class="spacer"></span><button type="button" class="iconbtn" data-clkdel="' + esc(k.tz + '|' + k.name) + '" aria-label="Remove ' + esc(k.name) + '">' + I.x + '</button></div>').join('') : '<p class="hint" style="margin:4px 0">No clocks yet.</p>') + '</div>' +
       (c.clocks.length < 4 ? cityBox('clk', 'Add a city: start typing, e.g. London') : '') + '</div>' +
       '<div class="field"><span class="field-label">Stocks</span><div class="pglist">' + (c.syms.length ? c.syms.map((s, k) => '<div class="pgrow"><b>' + esc(s) + '</b><span class="spacer"></span>' + arrows('stmove', k, c.syms.length, s) + '<button type="button" class="iconbtn" data-stdel="' + k + '" aria-label="Remove ' + esc(s) + '">' + I.x + '</button></div>').join('') : '<p class="hint" style="margin:4px 0">No stocks yet.</p>') + '</div>' +
       '<form class="stock-form" id="stockAdd" style="margin-top:8px"><input id="stockSym" class="ctl" placeholder="Add a symbol, e.g. AAPL" autocomplete="off" aria-label="Stock symbol"><button type="submit" class="chipbtn">Add</button></form></div>' +
       '<div class="field"><span class="field-label">Prayer times to show</span><div class="praychk">' + PRAYERS.map(([k, n]) => '<label class="chk"><input type="checkbox" data-sbpray="' + k + '"' + (c.prayers.includes(k) ? ' checked' : '') + '> ' + n + '</label>').join('') + '</div></div>' +
-      '<div class="field"><span class="field-label">How many stories</span><div class="sbnums"><label>Top stories ' + num('sbTop', c.nTop, 15) + '</label><label>Dubai ' + num('sbDubai', c.nDubai, 10) + '</label></div></div>' +
+      '<div class="field"><span class="field-label">How many stories</span><div class="sbnums"><label>Top stories ' + num('sbTop', c.nTop, 15) + '</label><label>Local news ' + num('sbDubai', c.nDubai, 10) + '</label></div></div>' +
+      '<div class="field"><span class="field-label">Top stories from</span><select class="ctl" id="sbEd">' + Object.entries(EDITIONS).map(([k, n]) => '<option value="' + k + '"' + (c.ed === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' +
       (lsGet(HIDE_KEY, []).length ? '<button type="button" class="linkbtn" data-sbunhide="1">Show the ' + lsGet(HIDE_KEY, []).length + ' hidden news stories again</button>' : '') +
       '<p class="hint">These settings sync to your other computers.</p></div></div>';
   }
@@ -1704,7 +1759,7 @@
     });
     const pickCity = (c, kind, r) => {
       if (!r) return;
-      if (kind === 'wx') c.wx = { name: r.name, label: r.label, lat: r.lat, lon: r.lon };
+      if (kind === 'wx') c.wx = { name: r.name, label: r.label, lat: r.lat, lon: r.lon, tz: r.tz, cc: r.cc };
       else if (!c.clocks.some(k => k.tz === r.tz && k.name === r.name)) c.clocks = c.clocks.concat([{ name: r.name, tz: r.tz }]).slice(0, 4);
       cityRes = {}; redraw(c);
       const q = el.querySelector('[data-cityq="' + kind + '"]'); if (q) q.focus();
@@ -1729,11 +1784,17 @@
       if (t.dataset.sbpray) { const set = new Set(c.prayers); t.checked ? set.add(t.dataset.sbpray) : set.delete(t.dataset.sbpray); c.prayers = PRAYERS.map(p => p[0]).filter(k => set.has(k)); redraw(c); }
       if (t.id === 'sbTop') { c.nTop = Number(t.value); redraw(c); }
       if (t.id === 'sbDubai') { c.nDubai = Number(t.value); redraw(c); }
+      if (t.id === 'sbEd') { c.ed = t.value; redraw(c); }
     });
     el.addEventListener('submit', e => {
       if (e.target.id !== 'stockAdd') return; e.preventDefault();
       const c = sideCfg(), add = ($('#stockSym').value || '').toUpperCase().split(/[\s,;]+/).filter(x => /^[A-Z0-9.^=-]{1,12}$/.test(x) && !c.syms.includes(x));
       c.syms = c.syms.concat(add).slice(0, 12); redraw(c); const i = $('#stockSym'); if (i) i.focus();
+    });
+    // Settings → Public holidays → "Add another country…": turns that country's holidays on
+    document.addEventListener('change', e => {
+      const t = e.target; if (!t || !t.matches || !t.matches('[data-holadd]') || !t.value) return;
+      const h = holSettings(); h[t.value] = true; S.settings.hol = h; delete S.settings.holidays; save(); renderMenu(); renderMain(); refreshHolidays(true);
     });
     $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="sidebar"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openSideSheet(); } }, true);
     document.addEventListener('click', e => {
@@ -1896,7 +1957,7 @@
     else if (occ) meta.push('<span class="' + (occ === todayISO() ? 'today' : '') + '">' + I.cal + esc(D.dueLabel(occ)) + (t.time ? ' ' + D.fmtTime(t.time) : '') + '</span>');
     if (t.outlook) meta.push('<span>' + (t.until ? 'until ' + esc(D.fmtTime(t.until.slice(0, 5))) + esc(t.until.slice(5)) + ' \u00b7 ' : '') + 'Outlook' + (t.free ? ' \u00b7 free' : '') + '</span>' + (t.loc ? '<span>' + esc(t.loc) + '</span>' : ''));
     else if (t.vac) meta.push('<span>Staff vacation \u00b7 ' + VA.fmtDays(t.vdays) + ' day' + (t.vdays === 1 ? '' : 's') + (t.notes ? ' \u00b7 ' + esc(t.notes) : '') + '</span>');
-    else if (t.holiday) meta.push('<span>' + HOL_COUNTRIES[t.country || 'ae'] + ' public holiday' + (t.expected ? ' \u00b7 expected, may shift with the moon sighting' : '') + '</span>');
+    else if (t.holiday) meta.push('<span>' + ccName(t.country || 'ae') + ' public holiday' + (t.expected ? ' \u00b7 expected, may shift with the moon sighting' : '') + '</span>');
     if (t.recur) meta.push('<span>' + I.repeat + esc(D.recurText(t.recur)) + '</span>');
     if (t.reminder) meta.push('<span>' + I.bell + esc(D.reminderLabel(t.reminder)) + '</span>');
     if (t.notes) meta.push('<span>' + I.note + 'Note</span>');
@@ -2787,7 +2848,8 @@
         '<div class="mlabel">Light or dark</div><div class="seg" role="group" aria-label="Light or dark">' +
         [['system', IS_ANDROID ? 'Match phone' : 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => '<button type="button" data-mode="' + k + '" aria-pressed="' + (mode === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
-        '<div class="mlabel">Public holidays (updated automatically)</div>' + Object.entries(HOL_COUNTRIES).map(([c, n]) => '<button type="button" data-holc="' + c + '">' + I.cal + n + ': ' + (holSettings()[c] ? '<b>shown</b>' : 'hidden (click to show)') + '</button>').join('') +
+        '<div class="mlabel">Public holidays (updated automatically)</div>' + holList().map(c => '<button type="button" data-holc="' + c + '">' + I.cal + esc(ccName(c)) + ': ' + (holSettings()[c] ? '<b>shown</b>' : 'hidden (click to show)') + '</button>').join('') +
+        '<select class="ctl holadd" data-holadd="1" aria-label="Add another country\u2019s holidays"><option value="">Add another country\u2026</option>' + ALL_CC.filter(c => !holList().includes(c)).map(c => [c, ccName(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => '<option value="' + c + '">' + esc(n) + '</option>').join('') + '</select>' +
         '<div class="mlabel">Calendar colors</div><div class="typecolors">' + Object.keys(TYPE_DEFAULTS).filter(k => (k !== 'outlook' || olOn()) && (k !== 'vac' || VAC_ON)).map(k => '<div class="tcrow"><span>' + TYPE_LABELS[k] + '</span><span class="tcsw">' + Object.entries(EVCOLORS).map(([cn, cv]) => '<button type="button" class="tcdot' + (tc(k) === cv ? ' on' : '') + '" data-tcolor="' + k + ':' + cn + '" style="background:' + cv + '" aria-label="' + TYPE_LABELS[k] + ' ' + cn + '" title="' + cn + '"></button>').join('') + '</span></div>').join('') + '</div>' +
         (QUIET && !NATIVE_LN ? '' : NATIVE_LN ? '<div class="mlabel">Reminders</div><button type="button" data-mact="phonenotif">' + I.bell + esc(phoneNotifStatus()) + '</button>' + (lnState.perm === 'granted' && (!QUIET || phoneNotifOn()) ? (lnState.exact === 'denied' ? '<button type="button" data-mact="exactalarm">' + I.bell + 'They may come a few minutes late: allow exact times\u2026</button>' : '') + '<button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button><button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' : '') : '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
@@ -11647,6 +11709,7 @@
   if (/[?&]task=/.test(location.search)) taskFromLink();
   startLock();
   setTimeout(sideMigrate, 8000);
+  setTimeout(() => { findPlace().catch(() => { }); }, 3000); // this device's city, for a copy that hasn't chosen one
   startSync();
   })(); // end of start-up (waits for the saved data)
 })();
