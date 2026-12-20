@@ -1,6 +1,6 @@
 /* ===== Themes with a skin =====
    A theme with a skin sets data-skin="<name>" on <html> (applyTheme in app.js). Bold themes also set data-bold,
-   which turns on the shared bold look below, and their colors include --pop1..--pop4. Calm skins (Hanji, Paper, Chartbook, Newspaper, Sage Paper, Ledger, Trading Terminal, Mashrabiya, Sheet Music, Mission Control) are at the end.
+   which turns on the shared bold look below, and their colors include --pop1..--pop4. Calm skins (Hanji, Chartbook, Newspaper, Ledger, Trading Terminal, Mashrabiya, Mission Control and others) are at the end.
    Everything here is CSS only (no extra work while the app runs), and its fonts load only when one is picked.
    Shared look first, then each skin's own type, borders and decorations. */
 
@@ -407,40 +407,6 @@
 :root[data-skin="mashrabiya"] .cal-bar h2, :root[data-skin="mashrabiya"] .cal-title { font-weight: 400; font-size: 21px; }
 :root[data-skin="mashrabiya"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent); }
 :root[data-skin="mashrabiya"] .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--brass); }
-
-
-/* ---------- Sheet Music: a staff with a treble clef under the title, note-head checkboxes, a final barline on each list ---------- */
-:root[data-skin="sheetmusic"] {
-  --font-display: "EB Garamond", Garamond, Georgia, serif;
-  --font-music: "Noto Music", "Segoe UI Symbol", serif;
-}
-:root[data-skin="sheetmusic"] .head { position: relative; padding-bottom: 30px; }
-:root[data-skin="sheetmusic"] .head::after { content: ''; position: absolute; left: 32px; right: 32px; bottom: 6px; height: 17px; pointer-events: none; opacity: .55;
-  background: repeating-linear-gradient(to bottom, var(--ink) 0 1px, transparent 1px 4px); border-left: 1px solid var(--ink); border-right: 4px solid var(--ink); box-shadow: inset -7px 0 0 -6px var(--ink); }
-:root[data-skin="sheetmusic"] .head::before { content: '\1D11E'; position: absolute; left: 36px; bottom: 0; font: 25px/1 var(--font-music); color: var(--ink); opacity: .75; pointer-events: none; }
-@media (max-width: 600px) {
-  :root[data-skin="sheetmusic"] .head::after { left: 8px; right: 12px; }
-  :root[data-skin="sheetmusic"] .head::before { left: 12px; }
-}
-:root[data-skin="sheetmusic"] .head h1 { font-weight: 600; font-size: 36px; letter-spacing: 0; }
-:root[data-skin="sheetmusic"] .head .sub { font: italic 400 16px var(--font-display); }
-:root[data-skin="sheetmusic"] .brand { font-weight: 600; font-size: 22px; letter-spacing: 0; }
-:root[data-skin="sheetmusic"] .ttitle, :root[data-skin="sheetmusic"] .daytitle, :root[data-skin="sheetmusic"] .d-title textarea { font-family: var(--font-display); font-size: 16.5px; }
-/* section labels read like tempo markings */
-:root[data-skin="sheetmusic"] .section-head:not(.heading) { font: italic 600 16px var(--font-display); color: var(--ink); letter-spacing: 0; }
-:root[data-skin="sheetmusic"] .section-head:not(.heading)::before { content: '\2669'; font: 16px/1 var(--font-music); color: var(--accent); }
-:root[data-skin="sheetmusic"] .section-head.overdue { color: var(--danger); }
-/* each list ends with a final barline (thin, thick) */
-:root[data-skin="sheetmusic"] .tasks { border-radius: 2px; border-right: 4px solid var(--ink);
-  background-image: linear-gradient(var(--ink), var(--ink)); background-size: 1px 100%; background-position: calc(100% - 4px) 0; background-repeat: no-repeat; }
-:root[data-skin="sheetmusic"] .cal, :root[data-skin="sheetmusic"] .calwrap, :root[data-skin="sheetmusic"] .qa { border-radius: 2px; }
-/* note-head checkboxes: tilted ovals, filled in when done */
-:root[data-skin="sheetmusic"] .check { border-radius: 50%; transform: rotate(-22deg) scaleX(1.18); border-width: 2px; border-color: var(--ink); }
-:root[data-skin="sheetmusic"] .task.done .check { background: var(--ink); border-color: var(--ink); color: var(--ink); }
-:root[data-skin="sheetmusic"] .nav-item[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-:root[data-skin="sheetmusic"] .cal-dow { font: italic 500 13px var(--font-display); }
-:root[data-skin="sheetmusic"] .cal-bar h2, :root[data-skin="sheetmusic"] .cal-title { font-weight: 600; font-size: 22px; }
-:root[data-skin="sheetmusic"] .cal-day.today .dnum { background: var(--ink); color: var(--surface); border-radius: 50%; }
 
 
 /* ---------- Mission Control: a 1960s launch console. Gray-green panels held on by screws, section names on
@@ -1937,14 +1903,14 @@
 @keyframes sc-word { 0% { transform: translate(-50%, -50%) scale(.2) rotate(-20deg); opacity: 1; } 55% { transform: translate(-50%, -50%) scale(1.15) rotate(-8deg); opacity: 1; } 80% { opacity: 1; } 100% { transform: translate(-50%, -60%) scale(1.2) rotate(-8deg); opacity: 0; } }
 
 /* ---------- Shore Leave: a 1930s seaside cartoon. Rope frames, pennant labels, life-ring "today", old-film flicker;
-   behind the page a sunburst turns, gulls glide over, a tugboat bobs and puffs, two rows of waves roll. AHOY! when you finish ---------- */
+   behind the page a sunburst turns, gulls glide over, two rows of waves roll. AHOY! when you finish ---------- */
 :root[data-skin="shoreleave"] {
   --font-display: "Alfa Slab One", Georgia, serif;
   --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
   --font-mono: "Figtree", "Segoe UI", system-ui, sans-serif;
   --rope: repeating-linear-gradient(45deg, #a7773b 0 3px, #e6c88e 3px 7px);
   --ring: conic-gradient(var(--pop2) 0 12.5%, #fbf4e0 0 25%, var(--pop2) 0 37.5%, #fbf4e0 0 50%, var(--pop2) 0 62.5%, #fbf4e0 0 75%, var(--pop2) 0 87.5%, #fbf4e0 0);
-  --gull: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M2 12Q11 1 20 11Q29 1 38 12' fill='none' stroke='%2314213a' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); --boat: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 80'%3E%3Cg stroke='%2314213a' stroke-width='3' stroke-linejoin='round'%3E%3Crect x='62' y='8' width='14' height='26' fill='%23e8b230'/%3E%3Cpath d='M62 16h14' /%3E%3Crect x='34' y='26' width='44' height='22' rx='3' fill='%23fbf4e0'/%3E%3Ccircle cx='46' cy='37' r='4.5' fill='%234fa3dc'/%3E%3Ccircle cx='64' cy='37' r='4.5' fill='%234fa3dc'/%3E%3Cpath d='M6 46h108l-10 24c-2 4-5 6-9 6H27c-4 0-7-2-9-6z' fill='%23c8302c'/%3E%3Cpath d='M8 52h104' /%3E%3C/g%3E%3C/svg%3E");
+  --gull: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M2 12Q11 1 20 11Q29 1 38 12' fill='none' stroke='%2314213a' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E");
   --wave1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='34'%3E%3Cpath d='M0 14Q15 0 30 14T60 14T90 14T120 14V34H0Z' fill='%232a7fb8'/%3E%3Cpath d='M0 14Q15 0 30 14T60 14T90 14T120 14' fill='none' stroke='%2314213a' stroke-width='2.5'/%3E%3C/svg%3E"); --wave2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='34'%3E%3Cpath d='M0 14Q15 0 30 14T60 14T90 14T120 14V34H0Z' fill='%2379b8dd'/%3E%3Cpath d='M0 14Q15 0 30 14T60 14T90 14T120 14' fill='none' stroke='%2314213a' stroke-width='2.5'/%3E%3C/svg%3E");
 }
 :root[data-skin="shoreleave"][data-skin-mode="dark"] { --gull: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 16'%3E%3Cpath d='M2 12Q11 1 20 11Q29 1 38 12' fill='none' stroke='%2314213a' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"); --wave1: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='34'%3E%3Cpath d='M0 14Q15 0 30 14T60 14T90 14T120 14V34H0Z' fill='%231f5f94'/%3E%3Cpath d='M0 14Q15 0 30 14T60 14T90 14T120 14' fill='none' stroke='%23050a14' stroke-width='2.5'/%3E%3C/svg%3E"); --wave2: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='34'%3E%3Cpath d='M0 14Q15 0 30 14T60 14T90 14T120 14V34H0Z' fill='%23173a63'/%3E%3Cpath d='M0 14Q15 0 30 14T60 14T90 14T120 14' fill='none' stroke='%23050a14' stroke-width='2.5'/%3E%3C/svg%3E"); }
@@ -1992,17 +1958,12 @@
   background: repeating-conic-gradient(var(--pop1) 0 7.5deg, transparent 7.5deg 15deg); animation: sl-turn 90s linear infinite; }
 :root[data-skin-mode="dark"] .sl-sun { opacity: .07; }
 .sl-gull { left: -60px; width: 40px; height: 16px; background: var(--gull) center/contain no-repeat; opacity: .55; animation: sl-fly var(--d) linear infinite, sl-flap .5s ease-in-out infinite alternate; }
-.sl-boat { right: 7%; bottom: 26px; width: 120px; height: 80px; background: var(--boat) center/contain no-repeat; opacity: .9; transform-origin: 50% 90%; animation: sl-bob 3.4s ease-in-out infinite; }
-.sl-boat .sl-puff { left: 58px; top: 0; width: 16px; height: 16px; border-radius: 50%; background: #fbf4e0; border: 2.5px solid #14213a; opacity: 0; animation: sl-puff 3s ease-out infinite; }
-.sl-boat .sl-puff:nth-child(2) { animation-delay: 1s; } .sl-boat .sl-puff:nth-child(3) { animation-delay: 2s; }
 .sl-wave { left: 0; width: calc(100% + 240px); height: 34px; background-size: 120px 34px; background-repeat: repeat-x; }
 .sl-wave.w1 { bottom: 14px; background-image: var(--wave2); opacity: .45; animation: sl-roll 9s linear infinite reverse; }
 .sl-wave.w2 { bottom: -6px; background-image: var(--wave1); opacity: .65; animation: sl-roll 6s linear infinite; }
 @keyframes sl-turn { to { transform: rotate(360deg); } }
 @keyframes sl-fly { to { translate: calc(100vw + 140px) 0; } }
 @keyframes sl-flap { from { transform: scaleY(1); } to { transform: scaleY(.55) translateY(2px); } }
-@keyframes sl-bob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(5px) rotate(3deg); } }
-@keyframes sl-puff { 0% { opacity: 0; transform: translate(0, 0) scale(.5); } 15% { opacity: .9; } 100% { opacity: 0; transform: translate(-28px, -70px) scale(2.2); } }
 @keyframes sl-roll { from { transform: translateX(-120px); } to { transform: translateX(0); } }
 /* the finish burst: a life ring spins in under a word */
 .fb-shoreleave .fb-ring { width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; background: var(--ring); border: 3px solid #14213a;
@@ -2011,14 +1972,27 @@
 @keyframes sl-ring { 0% { transform: scale(.2) rotate(-200deg); opacity: 1; } 60% { transform: scale(1.1) rotate(20deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: scale(1.15) rotate(30deg); opacity: 0; } }
 @keyframes sl-word { 0% { transform: translate(-50%, -20%) scale(.2); opacity: 1; } 55% { transform: translate(-50%, -140%) scale(1.1) rotate(-6deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(-50%, -170%) scale(1.1) rotate(-6deg); opacity: 0; } }
 
-/* ---------- Country flags: the flag stands in for the logo and sits by the title, a thin band of its colors runs
-   across the top, and the flag's main color is the accent. Fonts stay the plain ones ---------- */
-:root[data-skin="flag"] .brand-mark { width: 36px; height: 24px; border-radius: 4px; background: var(--flag) center / 100% 100% no-repeat !important; box-shadow: 0 0 0 1px rgba(0,0,0,.14); }
-:root[data-skin="flag"] .brand-mark svg { display: none; }
+/* ---------- Country flags: no flag pictures. The sidebar takes the flag's main color (some with a faint pattern: stars,
+   crosses), accents come from its other colors, and an element of the flag sits by the title and large and faint at the
+   top right (stars, taegeuk, sun, wheel, leaf, diamond, crescent, sword, cross). Striped flags get a band of their stripes ---------- */
+:root[data-skin="flag"] .side { --ink: var(--side-ink); --muted: var(--side-muted); --hover: var(--side-hover); --line: var(--side-line); color: var(--ink);
+  border-right: 0; box-shadow: inset 5px 0 0 var(--side-edge); background-image: var(--side-pat, none); background-size: 36px 36px; }
+:root[data-skin="flag"] .side .nav-item[aria-current="true"] { background: var(--side-cur); color: var(--side-ink); }
+:root[data-skin="flag"] .side .nav-item[aria-current="true"] .count { color: var(--side-ink); }
+:root[data-skin="flag"] .side .chipbtn { background: transparent; border-color: var(--side-line); color: var(--side-ink); }
+:root[data-skin="flag"] .brand-mark { background: var(--side-ink) !important; }
+:root[data-skin="flag"] .brand-mark path { stroke: var(--side); }
+:root[data-skin="flag"] .section-head:not(.heading) { color: var(--pop); }
+:root[data-skin="flag"] .head h1 { color: var(--accent); }
 :root[data-skin="flag"] .main { position: relative; }
-:root[data-skin="flag"] .main::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--flag-band); pointer-events: none; z-index: 3; }
-:root[data-skin="flag"] .head h1::after { content: ''; display: inline-block; width: 30px; height: 20px; margin-left: 12px; vertical-align: .08em; border-radius: 3px; background: var(--flag) center / 100% 100% no-repeat; box-shadow: 0 0 0 1px rgba(0,0,0,.14); }
-:root[data-skin="flag"][data-skin-mode="dark"] .brand-mark, :root[data-skin="flag"][data-skin-mode="dark"] .head h1::after { box-shadow: 0 0 0 1px rgba(255,255,255,.18); }
+:root[data-skin="flag"] .main::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--flag-band, none); pointer-events: none; z-index: 3; }
+:root[data-skin="flag"] .head h1::after { content: ''; display: inline-block; width: 28px; height: 24px; margin-left: 12px; vertical-align: -.02em; background: var(--motif, none) center / contain no-repeat; }
+@media (min-width: 900px) {
+  :root[data-skin="flag"] .main::after { content: ''; position: absolute; right: 36px; bottom: 28px; width: 260px; height: 190px; background: var(--motif, none) center / contain no-repeat; opacity: .1; pointer-events: none; z-index: 0; }
+  :root[data-skin="flag"][data-skin-mode="dark"] .main::after { opacity: .12; }
+  :root[data-skin="flag"] .head, :root[data-skin="flag"] .qa-wrap, :root[data-skin="flag"] .content { position: relative; z-index: 1; }
+}
+
 
 /* ---------- Konglish: English set in Korean fonts, whose Latin letters were drawn by Korean type designers:
    Gugi (signboard-style) for titles and labels, Yeon Sung for everything else ---------- */
@@ -2027,3 +2001,46 @@
 :root[data-skin="konglish"] .head h1 { font-weight: 400; font-size: 32px; letter-spacing: 0; }
 :root[data-skin="konglish"] .brand, :root[data-skin="konglish"] .section-head, :root[data-skin="konglish"] .nav-item[aria-current="true"] { font-weight: 400; }
 :root[data-skin="konglish"] .section-head:not(.heading) { font-family: var(--font-display); color: var(--accent); }
+
+/* ---------- Checkpoint: a border inspection booth. A dim booth for the sidebar, lists as paper documents on a grimy desk,
+   olive document headers, typewriter text, APPROVED stamped on finished tasks and DENIED on overdue ---------- */
+:root[data-skin="checkpoint"] { --font-display: "Silkscreen", ui-monospace, monospace; --font-body: "Courier Prime", "Courier New", monospace; --cp-ok: #3d6b35; --cp-no: #9e2a22; --cp-olive: #66704f; }
+:root[data-skin="checkpoint"] body { background: #8f8775 repeating-linear-gradient(90deg, rgba(0,0,0,.03) 0 2px, transparent 2px 7px); }
+:root[data-skin="checkpoint"] .side { --ink: #e6dcc1; --muted: #a69c86; --line: #4d463c; --hover: #443d34; color: var(--ink); border-right: 4px solid #221e19; }
+:root[data-skin="checkpoint"] .brand { font: 700 18px/1 var(--font-display); text-transform: uppercase; letter-spacing: .06em; }
+:root[data-skin="checkpoint"] .brand-mark { background: var(--cp-no) !important; border-radius: 2px; }
+:root[data-skin="checkpoint"] .nav-item { border-radius: 0; font-family: var(--font-display); font-size: 12px; text-transform: uppercase; }
+/* the page you're on is a paper slip pulled from the booth's slot */
+:root[data-skin="checkpoint"] .nav-item[aria-current="true"] { background: #e9e0c7; color: #27231d; box-shadow: 2px 2px 0 rgba(0,0,0,.35); font-weight: 400; }
+:root[data-skin="checkpoint"] .nav-item[aria-current="true"] .count { color: #27231d; }
+:root[data-skin="checkpoint"] .side .chipbtn { background: #5a5348; border-color: #6c6457; color: #e6dcc1; }
+:root[data-skin="checkpoint"] .head h1 { font: 700 30px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: .02em; color: #f1e9d2; text-shadow: 2px 2px 0 rgba(0,0,0,.35); }
+:root[data-skin="checkpoint"] .head h1::before { content: 'Inspection desk'; display: block; font: 400 11px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: #3a342c; margin-bottom: 4px; text-shadow: none; }
+:root[data-skin="checkpoint"] .head .sub { color: #3a342c; font-family: var(--font-display); font-size: 11px; text-transform: uppercase; }
+/* documents: cream paper, faint ruled lines, an olive header strip, lying a little crooked on the desk */
+:root[data-skin="checkpoint"] .tasks { border: 1px solid #7d735f; border-radius: 1px; border-top: 8px solid var(--cp-olive); box-shadow: 3px 4px 0 rgba(0,0,0,.28);
+  background: #e9e0c7 repeating-linear-gradient(180deg, transparent 0 23px, rgba(102,112,79,.14) 23px 24px); transform: rotate(-.25deg); }
+:root[data-skin="checkpoint"] .section:nth-child(even) .tasks { transform: rotate(.3deg); }
+:root[data-skin="checkpoint"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: var(--cp-olive); color: #efe7cf; padding: 3px 10px; margin-bottom: 0; font: 400 11px var(--font-display); text-transform: uppercase; letter-spacing: .06em; }
+:root[data-skin="checkpoint"] .section-head:not(.heading) button, :root[data-skin="checkpoint"] .section-head:not(.heading) .n { color: #efe7cf; }
+:root[data-skin="checkpoint"] .section-head.heading { font: 400 13px var(--font-display); text-transform: uppercase; color: #27231d; }
+/* overdue: the header turns red and gets a DENIED stamp */
+:root[data-skin="checkpoint"] .section-head.overdue { background: var(--cp-no); }
+:root[data-skin="checkpoint"] .section-head.overdue::after { content: 'Denied'; margin-left: 12px; padding: 0 6px; border: 2px solid #f2d6cf; color: #f2d6cf; font-size: 10px; transform: rotate(-4deg); }
+/* finished: a green APPROVED stamp across the row */
+:root[data-skin="checkpoint"] .task { position: relative; }
+:root[data-skin="checkpoint"] .task.done::after { content: 'Approved'; position: absolute; right: 70px; top: 50%; transform: translateY(-50%) rotate(-7deg); pointer-events: none;
+  border: 2.5px solid var(--cp-ok); color: var(--cp-ok); padding: 1px 8px; font: 700 13px var(--font-display); text-transform: uppercase; letter-spacing: .08em; opacity: .78; border-radius: 3px; }
+:root[data-skin="checkpoint"] .check { border-radius: 0; border: 2px solid #4c4538; }
+:root[data-skin="checkpoint"] .task.done .check { background: var(--cp-ok); border-color: var(--cp-ok); color: #efe7cf; }
+:root[data-skin="checkpoint"] .check.p1 { border-color: var(--cp-no); }
+:root[data-skin="checkpoint"] .qa, :root[data-skin="checkpoint"] .search { border-radius: 0; border: 1px solid #7d735f; box-shadow: 2px 3px 0 rgba(0,0,0,.25); background: #e9e0c7; }
+/* buttons: chunky booth switches; the main one is the red stamp */
+:root[data-skin="checkpoint"] .chipbtn, :root[data-skin="checkpoint"] .qamode { border-radius: 2px; background: #b4ab95; border: 1px solid #6c6457; color: #27231d; font: 400 11px var(--font-display); text-transform: uppercase; box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); }
+:root[data-skin="checkpoint"] .chipbtn.solid, :root[data-skin="checkpoint"] .chipbtn.on { background: var(--cp-no); border-color: #6d1c16; color: #f3ecd8; }
+:root[data-skin="checkpoint"] .cal, :root[data-skin="checkpoint"] .calwrap, :root[data-skin="checkpoint"] .jcal, :root[data-skin="checkpoint"] .pcal { border-radius: 1px; box-shadow: 3px 4px 0 rgba(0,0,0,.28); }
+:root[data-skin="checkpoint"] .cal-dow { background: var(--cp-olive); color: #efe7cf; font: 400 10px var(--font-display); }
+:root[data-skin="checkpoint"] .cal-bar h2, :root[data-skin="checkpoint"] .cal-title { font-family: var(--font-display); text-transform: uppercase; color: #f1e9d2; }
+:root[data-skin="checkpoint"] .cal-day.today .dnum { background: var(--cp-no); color: #f3ecd8; border-radius: 0; }
+:root[data-skin="checkpoint"] .jside-head { color: #27231d; font-family: var(--font-display); }
+:root[data-skin="checkpoint"] .toast { background: #e9e0c7; color: #27231d; border: 1px solid #7d735f; border-radius: 0; font-family: var(--font-display); text-transform: uppercase; box-shadow: 3px 4px 0 rgba(0,0,0,.3); }
