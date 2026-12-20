@@ -1,6 +1,6 @@
 /* ===== Themes with a skin =====
    A theme with a skin sets data-skin="<name>" on <html> (applyTheme in app.js). Bold themes also set data-bold,
-   which turns on the shared bold look below, and their colors include --pop1..--pop4. Calm skins (Hanji, Paper) are at the end.
+   which turns on the shared bold look below, and their colors include --pop1..--pop4. Calm skins (Hanji, Paper, Chartbook, Newspaper) are at the end.
    Everything here is CSS only (no extra work while the app runs), and its fonts load only when one is picked.
    Shared look first, then each skin's own type, borders and decorations. */
 
@@ -273,6 +273,97 @@
 :root[data-skin="paper"] .cal-day.today .dnum { background: var(--ink); color: var(--surface); }
 :root[data-skin="paper"] .cal-week .cal-day.today::after { color: var(--ink); }
 :root[data-skin="paper"] .qa-wrap { backdrop-filter: none; }
+
+
+/* ---------- Chartbook: a data-journal chart page. Cream paper, a heavy serif headline, kicker labels with a slate rule,
+   the subtitle in a pink pill, and lists drawn like bars hanging off a dark axis ---------- */
+:root[data-skin="chartbook"] {
+  --font-display: "Source Serif 4", Georgia, serif;
+  --font-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --slate: #7fa0b8; --navy: #13294b; --kicker: #ece2cf;
+  --shadow: 0 1px 0 rgba(60,40,20,.05);
+}
+:root[data-skin="chartbook"][data-skin-mode="dark"] { --slate: #86a7c0; --navy: #f2eadd; --kicker: #2e2720; --shadow: none; }
+:root[data-skin="chartbook"] .head h1 { font-weight: 800; font-size: 32px; letter-spacing: -.015em; color: var(--navy); }
+:root[data-skin="chartbook"] .head .sub { font: italic 400 13.5px var(--font-display); color: var(--ink); background: var(--accent-soft); border-radius: 14px; padding: 4px 12px; margin-bottom: 2px; }
+:root[data-skin="chartbook"] .head .sub:empty { display: none; }
+:root[data-skin="chartbook"] .brand { font-weight: 800; color: var(--navy); letter-spacing: -.01em; }
+:root[data-skin="chartbook"] .brand-mark { background: var(--navy) !important; border-radius: 4px; }
+:root[data-skin="chartbook"] .brand-mark path { stroke: var(--surface); }
+:root[data-skin="chartbook"] .ttitle, :root[data-skin="chartbook"] .daytitle, :root[data-skin="chartbook"] .d-title textarea { font-family: var(--font-display); font-size: 15px; }
+/* kicker: small spaced capitals, then a thin slate rule across */
+:root[data-skin="chartbook"] .section-head:not(.heading) { font: 700 11px var(--font-display); text-transform: uppercase; letter-spacing: .18em; color: var(--ink); }
+:root[data-skin="chartbook"] .section-head:not(.heading)::after { content: ''; flex: 1; height: 1.5px; background: var(--slate); opacity: .75; }
+:root[data-skin="chartbook"] .section-head.overdue { color: var(--danger); }
+:root[data-skin="chartbook"] .section-head.heading { font-weight: 800; color: var(--navy); }
+/* lists hang off a dark axis line, like the bars */
+:root[data-skin="chartbook"] .tasks { border-radius: 0 4px 4px 0; border-left: 2px solid var(--ink); }
+:root[data-skin="chartbook"] .cal, :root[data-skin="chartbook"] .qa, :root[data-skin="chartbook"] .sheet, :root[data-skin="chartbook"] .menu { border-radius: 4px; }
+:root[data-skin="chartbook"] .qa:focus-within { border-color: var(--slate); }
+:root[data-skin="chartbook"] .qa svg { color: var(--slate); }
+:root[data-skin="chartbook"] .nav-item[aria-current="true"] { background: var(--accent-soft); color: var(--ink); box-shadow: inset 4px 0 0 var(--accent); border-radius: 2px 6px 6px 2px; font-weight: 600; }
+:root[data-skin="chartbook"] .nav-item[aria-current="true"] svg { color: var(--accent); }
+:root[data-skin="chartbook"] .chipbtn, :root[data-skin="chartbook"] .search { border-radius: 4px; }
+:root[data-skin="chartbook"] .chipbtn.solid, :root[data-skin="chartbook"] .chipbtn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:root[data-skin="chartbook"] .task.done .check { background: var(--slate); border-color: var(--slate); color: #fff; }
+:root[data-skin="chartbook"] .cal-dow { font: 700 10.5px var(--font-display); text-transform: uppercase; letter-spacing: .16em; }
+:root[data-skin="chartbook"] .cal-bar h2, :root[data-skin="chartbook"] .cal-title { font-weight: 800; color: var(--navy); }
+:root[data-skin="chartbook"] .cal-day.today { background-color: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
+:root[data-skin="chartbook"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent); border-radius: 3px; }
+
+
+/* ---------- Newspaper: a front page. Blackletter nameplate, a double rule under the headline,
+   ruled section labels, serif titles, square corners, ink on newsprint ---------- */
+:root[data-skin="newspaper"] {
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-body: "Libre Franklin", "Segoe UI", system-ui, sans-serif;
+  --font-old: "Old Standard TT", Georgia, serif;
+  --shadow: none;
+  /* newsprint: a very light speckle, one small tile drawn once */
+  --print: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .3 0 0 0 0 .28 0 0 0 0 .24 0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-skin="newspaper"][data-skin-mode="dark"] { --print: none; }
+:root[data-skin="newspaper"] body, :root[data-skin="newspaper"] .side, :root[data-skin="newspaper"] .tasks { background-image: var(--print); }
+:root[data-skin="newspaper"] *, :root[data-skin="newspaper"] *::before, :root[data-skin="newspaper"] *::after { box-shadow: none; }
+/* nameplate */
+:root[data-skin="newspaper"] .brand { font: 400 27px/1 "UnifrakturMaguntia", var(--font-display); letter-spacing: 0; }
+:root[data-skin="newspaper"] .brand-mark { background: transparent !important; border: 1.5px solid var(--ink); border-radius: 50%; }
+:root[data-skin="newspaper"] .brand-mark path { stroke: var(--ink); }
+:root[data-skin="newspaper"] .side { border-right: 1px solid var(--ink); }
+/* headline with a thick-thin double rule under it */
+:root[data-skin="newspaper"] .head { position: relative; padding-bottom: 12px; }
+:root[data-skin="newspaper"] .head::after { content: ''; position: absolute; left: 32px; right: 32px; bottom: 0; height: 4px; border-top: 3px solid var(--ink); border-bottom: 1px solid var(--ink); pointer-events: none; }
+:root[data-skin="newspaper"] .head h1 { font-weight: 900; font-size: 38px; letter-spacing: -.01em; line-height: 1.02; }
+:root[data-skin="newspaper"] .head .sub { font: 600 10.5px var(--font-body); text-transform: uppercase; letter-spacing: .16em; color: var(--ink); padding-bottom: 6px; }
+@media (max-width: 600px) {
+  :root[data-skin="newspaper"] .head::after { left: 8px; right: 12px; }
+  :root[data-skin="newspaper"] .head h1 { font-size: 28px; }
+}
+/* section labels: ruled above and below, small capitals */
+:root[data-skin="newspaper"] .section-head:not(.heading) { font: 700 10.5px var(--font-body); text-transform: uppercase; letter-spacing: .18em; color: var(--ink);
+  border-top: 2px solid var(--ink); border-bottom: 1px solid var(--ink); padding: 5px 2px; margin-bottom: 6px; }
+:root[data-skin="newspaper"] .section-head.overdue { color: var(--danger); }
+:root[data-skin="newspaper"] .section-head.heading { font: italic 700 17px var(--font-display); }
+:root[data-skin="newspaper"] .ttitle, :root[data-skin="newspaper"] .daytitle, :root[data-skin="newspaper"] .d-title textarea { font-family: var(--font-old); font-size: 15.5px; }
+:root[data-skin="newspaper"] .d-title textarea { font: 700 20px/1.25 var(--font-display); }
+/* square everything, hairline borders */
+:root[data-skin="newspaper"] .tasks, :root[data-skin="newspaper"] .cal, :root[data-skin="newspaper"] .calwrap, :root[data-skin="newspaper"] .jcal, :root[data-skin="newspaper"] .pcal, :root[data-skin="newspaper"] .qa, :root[data-skin="newspaper"] .sheet,
+:root[data-skin="newspaper"] .menu, :root[data-skin="newspaper"] .search, :root[data-skin="newspaper"] .chipbtn, :root[data-skin="newspaper"] .qamode,
+:root[data-skin="newspaper"] .scope, :root[data-skin="newspaper"] .scope button, :root[data-skin="newspaper"] .cchip, :root[data-skin="newspaper"] .toast, :root[data-skin="newspaper"] .nav-item { border-radius: 0; }
+:root[data-skin="newspaper"] .tasks { border: 0; border-left: 1px solid var(--line); border-right: 1px solid var(--line); background-color: transparent; }
+:root[data-skin="newspaper"] .qa { border-color: var(--ink); }
+:root[data-skin="newspaper"] .check { border-radius: 1px; border-color: var(--ink); }
+:root[data-skin="newspaper"] .task.done .check { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+:root[data-skin="newspaper"] .nav-item[aria-current="true"] { background: transparent; color: var(--ink); font-weight: 700; box-shadow: inset 3px 0 0 var(--ink); }
+:root[data-skin="newspaper"] .chipbtn.solid, :root[data-skin="newspaper"] .chipbtn.on { background: var(--ink); border-color: var(--ink); color: var(--surface); }
+:root[data-skin="newspaper"] .toast { background: var(--ink); color: var(--surface); }
+:root[data-skin="newspaper"] .cal-dow { font: 700 10px var(--font-body); text-transform: uppercase; letter-spacing: .18em; border-bottom: 1px solid var(--ink); }
+:root[data-skin="newspaper"] .cal-bar h2, :root[data-skin="newspaper"] .cal-title { font: italic 700 22px var(--font-display); }
+:root[data-skin="newspaper"] .cal-day.today { outline: 2px solid var(--ink); outline-offset: -2px; }
+:root[data-skin="newspaper"] .cal-day.today .dnum { background: var(--ink); color: var(--surface); border-radius: 0; }
+/* colors stay, but muted like spot color on newsprint */
+:root[data-skin="newspaper"] .cal-bars, :root[data-skin="newspaper"] .cchip, :root[data-skin="newspaper"] .dot,
+:root[data-skin="newspaper"] .evicon, :root[data-skin="newspaper"] .nav-item svg, :root[data-skin="newspaper"] .spanpill { filter: saturate(.45); }
 
 
 /* ---------- Pixel: retro RPG. Pixel headlines, dialog-box frames, a blinking menu cursor ---------- */
