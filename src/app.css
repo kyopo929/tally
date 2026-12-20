@@ -298,6 +298,13 @@ textarea.ctl { resize: vertical; min-height: 90px; }
 
 /* Appearance picker */
 .themes { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px 4px 4px; }
+.menu .tgrp { display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; border-radius: 8px; text-align: left; font-weight: 600; }
+.menu .tgrp:hover { background: var(--hover); }
+.menu .tgrp > svg { transition: transform .15s; color: var(--muted); }
+.menu .tgrp[aria-expanded="true"] > svg { transform: rotate(90deg); }
+.tgrp-name { flex: 1; }
+.tgrp-cur { font-weight: 500; font-size: 12px; color: var(--accent); background: var(--accent-soft); padding: 1px 8px; border-radius: 999px; }
+.tgrp-n { font-weight: 500; font-size: 12px; color: var(--muted); min-width: 18px; text-align: right; }
 .theme-opt { display: flex; align-items: center; gap: 10px; padding: 7px 8px; border-radius: 8px; text-align: left; width: 100%; }
 .theme-opt:hover { background: var(--hover); }
 .theme-opt[aria-pressed="true"] { background: var(--accent-soft); font-weight: 600; }

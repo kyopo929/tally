@@ -360,6 +360,17 @@
       dark: { bg: '#07090b', surface: '#0d1114', side: '#090c0e', ink: '#ffe8d6', muted: '#a08672', line: '#3a2a1d', accent: '#ff7a1a', 'accent-soft': '#3a1f0a', hover: '#14191d', pop1: '#ff7a1a', pop2: '#ff3b3b', pop3: '#3ad6c4', pop4: '#ffe8d6', 'on-pop': '#07090b', 'on-accent': '#07090b' } }
   };
   Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
+  // How the theme picker in Settings groups them (any theme left out shows under "Other")
+  const THEME_GROUPS = [
+    ['calm', 'Calm', ['harbor', 'sage', 'nordic', 'lavender', 'sand', 'rosewood', 'graphite', 'hanji', 'paper']],
+    ['live', 'Changes by itself', ['daycycle', 'seasonal']],
+    ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'rosepine', 'everforest', 'kanagawa', 'onedark', 'monokai', 'nightowl', 'ayu']],
+    ['places', 'Places', ['fountain', 'desert', 'dancheong', 'seoul']],
+    ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map']],
+    ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha']],
+    ['games', 'Games', ['pixel', 'colony', 'wasteland', 'starfighter', 'invasion', 'maze', 'emerald', 'inferno', 'outpost', 'swarm', 'radiant']],
+    ['toons', 'Cartoons and comics', ['toon', 'comic', 'hero', 'confetti']]
+  ];
   const skinFontsLoaded = {};
   function loadSkinFonts(th) {
     if (!th.fonts || skinFontsLoaded[th.skin]) return;
@@ -2554,10 +2565,18 @@
         return '<button type="button" class="theme-opt" data-theme-pick="' + k + '" aria-pressed="' + (S.settings.theme === k) + '"><span class="swatch">' + sw.map(x => '<i style="background:' + x + '"></i>').join('') + '</span><span>' + esc(th.name) + '<small>' + esc(typeof th.note === 'function' ? th.note() : th.note) + '</small></span></button>';
       };
       const all = Object.entries(THEMES);
-      h += '<div class="mlabel">Tally themes</div><div class="themes">' + all.filter(([, th]) => !th.popular && !th.bold).map(opt).join('') + '</div>' +
-        '<div class="mlabel">Bold themes (new type, shapes and borders)</div><div class="themes">' + all.filter(([, th]) => th.bold).map(opt).join('') + '</div>' +
-        '<button type="button" data-mact="themeanim">' + I.repeat + (S.settings.themeAnim === false ? 'Bold theme animation: off' : 'Bold theme animation: on') + '</button>' +
-        '<div class="mlabel">Popular color schemes</div><div class="themes">' + all.filter(([, th]) => th.popular).map(opt).join('') + '</div><div class="mlabel">Light or dark</div><div class="seg" role="group" aria-label="Light or dark">' +
+      // Themes in groups of like ones, each folded until opened (the open ones stay open while the menu is up)
+      const open = ui.themeOpen || (ui.themeOpen = new Set()), cur = S.settings.theme;
+      const grp = ([gk, label, keys]) => {
+        const list = keys.filter(k => THEMES[k]).map(k => [k, THEMES[k]]), on = open.has(gk), here = list.find(([k]) => k === cur);
+        return '<button type="button" class="tgrp" data-tgrp="' + gk + '" aria-expanded="' + on + '">' + I.right + '<span class="tgrp-name">' + esc(label) + '</span>' +
+          (here ? '<span class="tgrp-cur">' + esc(here[1].name) + '</span>' : '') + '<span class="tgrp-n">' + list.length + '</span></button>' +
+          (on ? '<div class="themes">' + list.map(opt).join('') + '</div>' : '');
+      };
+      const grouped = new Set(THEME_GROUPS.flatMap(g => g[2])), rest = all.filter(([k]) => !grouped.has(k)).map(([k]) => k);
+      h += '<div class="mlabel">Theme</div>' + THEME_GROUPS.concat(rest.length ? [['other', 'Other', rest]] : []).map(grp).join('') +
+        '<button type="button" data-mact="themeanim">' + I.repeat + (S.settings.themeAnim === false ? 'Theme animation: off' : 'Theme animation: on') + '</button>' +
+        '<div class="mlabel">Light or dark</div><div class="seg" role="group" aria-label="Light or dark">' +
         [['system', IS_ANDROID ? 'Match phone' : 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => '<button type="button" data-mode="' + k + '" aria-pressed="' + (mode === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Public holidays (updated automatically)</div>' + Object.entries(HOL_COUNTRIES).map(([c, n]) => '<button type="button" data-holc="' + c + '">' + I.cal + n + ': ' + (holSettings()[c] ? '<b>shown</b>' : 'hidden (click to show)') + '</button>').join('') +
@@ -2912,6 +2931,7 @@
       const [type, id] = ui.menu.key.split(':');
       const jy = e.target.closest('[data-jyear]'); if (jy) { ui.menu.year = (ui.menu.year || (ui.calMonth || new Date()).getFullYear()) + Number(jy.dataset.jyear); renderMenu(); return; }
       const jm = e.target.closest('[data-jmonth]'); if (jm) { ui.calMonth = new Date(ui.menu.year || (ui.calMonth || new Date()).getFullYear(), Number(jm.dataset.jmonth), 1); ui.menu = null; renderMenu(); renderMain(); if (ui.awayPanel) renderDetail(); return; }
+      const tg = e.target.closest('[data-tgrp]'); if (tg) { const o = ui.themeOpen || (ui.themeOpen = new Set()), g = tg.dataset.tgrp; if (o.has(g)) o.delete(g); else o.add(g); renderMenu(); return; }
       const tp = e.target.closest('[data-theme-pick]'); if (tp) { S.settings.theme = tp.dataset.themePick; save(); applyTheme(); renderMenu(); return; }
       const md = e.target.closest('[data-mode]'); if (md) { S.settings.mode = md.dataset.mode; save(); applyTheme(); renderMenu(); return; }
       const ma = e.target.closest('[data-mact]');
