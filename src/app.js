@@ -270,7 +270,7 @@
       return h;
     },
     arcade: () => fxMany(34, 'fx-pix', i => 'left:' + fxPct(i, 0, 100) + ';top:' + fxPct(i + 1, 0, 100) + ';--d:' + fxRand(i + 2, .8, 2.4).toFixed(1) + 's;animation-delay:-' + fxRand(i + 3, 0, 2).toFixed(1) + 's;--c:var(--pop' + (1 + i % 4) + ')'),
-    starship: () => fxMany(46, 'fx-warp', i => '--a:' + fxRand(i, 0, 360).toFixed(0) + 'deg;--d:' + fxRand(i + 1, 4, 9).toFixed(1) + 's;animation-delay:-' + fxRand(i + 2, 0, 9).toFixed(1) + 's'),
+    starship: () => '<i class="ss-field"></i><i class="ss-field f2"></i>' + fxMany(120, 'fx-warp', i => '--a:' + fxRand(i, 0, 360).toFixed(0) + 'deg;--d:' + fxRand(i + 1, 4, 9).toFixed(1) + 's;animation-delay:-' + fxRand(i + 2, 0, 9).toFixed(1) + 's'),
     snow: () => fxMany(40, 'fx-flake', i => 'left:' + fxPct(i, 0, 100) + ';--s:' + fxRand(i + 1, 3, 8).toFixed(0) + 'px;--d:' + fxRand(i + 2, 10, 22).toFixed(0) + 's;animation-delay:-' + fxRand(i + 3, 0, 22).toFixed(0) + 's') + '<i class="fx-drift"></i>',
     origami: () => fxMany(9, 'fx-fold', i => 'top:' + fxPct(i, 10, 80) + ';--s:' + fxRand(i + 1, .7, 1.3).toFixed(2) + ';--d:' + fxRand(i + 2, 40, 80).toFixed(0) + 's;animation-delay:-' + fxRand(i + 3, 0, 80).toFixed(0) + 's;color:var(--pop' + (1 + i % 4) + ')', ) .replace(/<i class="fx-fold"([^>]*)><\/i>/g, (m, a, o) => '<i class="fx-fold"' + a + '>' + FX_PLANE + '</i>')
   };

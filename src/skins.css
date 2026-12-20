@@ -1786,3 +1786,11 @@
 /* Colony Base: the title sits over space, which is dark in both modes */
 :root[data-skin="base"] .head h1 { color: #f2f5ff; text-shadow: 0 2px 0 #05060f, 0 0 14px rgba(90,184,232,.4); }
 :root[data-skin="base"] .head .menu-toggle { color: #f2f5ff; }
+/* Starship Bridge: two layers of fine distant stars behind the streaming ones, drifting slowly outward, for a dense field */
+.ss-field { inset: -10%; opacity: .8; animation: ss-drift 60s linear infinite;
+  background: radial-gradient(1px 1px at 10px 20px, #fff 50%, transparent), radial-gradient(1px 1px at 70px 90px, #cfe0ff 50%, transparent),
+    radial-gradient(1.5px 1.5px at 130px 40px, #fff 50%, transparent), radial-gradient(1px 1px at 40px 140px, #fff 50%, transparent),
+    radial-gradient(1px 1px at 160px 120px, #ffe9c0 50%, transparent), radial-gradient(1px 1px at 100px 170px, #fff 50%, transparent); background-size: 180px 180px; }
+.ss-field.f2 { opacity: .5; animation-duration: 90s; background-size: 110px 110px; background-position: 37px 53px; }
+:root[data-skin-mode="light"] .ss-field { filter: invert(1) brightness(.4) sepia(1) hue-rotate(180deg); opacity: .35; }
+@keyframes ss-drift { from { transform: scale(1); } to { transform: scale(1.25); } }
