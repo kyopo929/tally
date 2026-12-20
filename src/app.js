@@ -142,6 +142,35 @@
       fonts: 'family=UnifrakturMaguntia&family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=Old+Standard+TT:ital,wght@0,400;0,700;1,400&family=Libre+Franklin:wght@400;500;600;700',
       light: { bg: '#e6e1d4', surface: '#f5f1e6', side: '#efeadf', ink: '#141414', muted: '#5a564d', line: '#cdc6b5', accent: '#1c1c1c', 'accent-soft': '#e0dacb', hover: '#ebe6da' },
       dark: { bg: '#11100e', surface: '#1b1a17', side: '#161513', ink: '#ece6d8', muted: '#9b958a', line: '#3a3731', accent: '#ece6d8', 'accent-soft': '#2e2b27', hover: '#24221e', 'on-accent': '#11100e' } },
+    // True Black: pure black for phone screens that switch black pixels off; always dark
+    trueblack: { name: 'True Black', note: 'Pure black for phone screens, saves battery (always dark)', mode: 'dark',
+      light: { bg: '#000000', surface: '#0a0a0a', side: '#000000', ink: '#f2f2f2', muted: '#9a9a9a', line: '#242424', accent: '#5fc28a', 'accent-soft': '#0f2618', hover: '#141414', 'on-accent': '#000000' },
+      dark: { bg: '#000000', surface: '#0a0a0a', side: '#000000', ink: '#f2f2f2', muted: '#9a9a9a', line: '#242424', accent: '#5fc28a', 'accent-soft': '#0f2618', hover: '#141414', 'on-accent': '#000000' } },
+    // Sage Paper: the Sage colors on textured paper, with a book serif
+    sagepaper: { name: 'Sage Paper', note: 'Sage on textured paper, with a book serif', skin: 'sagepaper',
+      fonts: 'family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,600;0,6..72,700;1,6..72,400',
+      light: { bg: '#dde7df', surface: '#f8faf4', side: '#ebf2ec', ink: '#16241b', muted: '#52685a', line: '#c7d8cc', accent: '#2f7a50', 'accent-soft': '#d4eadb', hover: '#e7f0e9' },
+      dark: { bg: '#0e1611', surface: '#162019', side: '#121b15', ink: '#e2ede5', muted: '#8fa596', line: '#24362a', accent: '#5fc28a', 'accent-soft': '#183a26', hover: '#1c2a20' } },
+    // Ledger: green-bar accounting paper, a red margin rule, double-underlined totals
+    ledger: { name: 'Ledger', note: 'Accounting paper: green bars, red margin rule, typewriter numbers', skin: 'ledger',
+      fonts: 'family=Libre+Baskerville:wght@400;700&family=IBM+Plex+Mono:wght@400;500;600',
+      light: { bg: '#e6ebdc', surface: '#fbfcf4', side: '#f0f4e7', ink: '#1c2a21', muted: '#5b6a5e', line: '#c4d3bb', accent: '#2d6a44', 'accent-soft': '#d6e8d3', hover: '#edf3e3' },
+      dark: { bg: '#0f1411', surface: '#161d18', side: '#121814', ink: '#e4ece0', muted: '#97a596', line: '#2a3a2e', accent: '#7cc49a', 'accent-soft': '#1c3526', hover: '#1c251f', 'on-accent': '#0f1411' } },
+    // Trading Terminal: amber on black, dense monospace, green for done; always dark
+    terminal: { name: 'Trading Terminal', note: 'Amber on black, dense monospace data screen (always dark)', skin: 'terminal', mode: 'dark',
+      fonts: 'family=IBM+Plex+Mono:wght@400;500;600;700',
+      light: { bg: '#05070a', surface: '#0b0f14', side: '#080b0f', ink: '#e8e6df', muted: '#8d8a7c', line: '#1f2630', accent: '#ffa318', 'accent-soft': '#3a2606', hover: '#121820', 'on-accent': '#05070a' },
+      dark: { bg: '#05070a', surface: '#0b0f14', side: '#080b0f', ink: '#e8e6df', muted: '#8d8a7c', line: '#1f2630', accent: '#ffa318', 'accent-soft': '#3a2606', hover: '#121820', 'on-accent': '#05070a' } },
+    // Mashrabiya: Gulf latticework as a faint eight-point-star pattern; sand, teal and brass
+    mashrabiya: { name: 'Mashrabiya', note: 'Gulf latticework pattern: sand, teal and brass', skin: 'mashrabiya',
+      fonts: 'family=Marcellus&family=Mulish:wght@400;500;600;700',
+      light: { bg: '#ede3d1', surface: '#fbf7ef', side: '#f4ecde', ink: '#1d2826', muted: '#69675c', line: '#dccfb8', accent: '#1f6f6a', 'accent-soft': '#d3e8e4', hover: '#f2eadb' },
+      dark: { bg: '#0d1918', surface: '#142322', side: '#101e1d', ink: '#efe6d6', muted: '#a8a08e', line: '#27403d', accent: '#d4ad5f', 'accent-soft': '#3a3018', hover: '#1a2c2b', 'on-accent': '#0d1918' } },
+    // Sheet Music: a staff under the title, note-head checkboxes, a final barline on each list
+    sheetmusic: { name: 'Sheet Music', note: 'Engraved score: staff lines, note-head checks, barlines', skin: 'sheetmusic',
+      fonts: 'family=EB+Garamond:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Music',
+      light: { bg: '#e9e3d3', surface: '#faf7ee', side: '#f3eee2', ink: '#151311', muted: '#625c52', line: '#d8d0bf', accent: '#7a1f2b', 'accent-soft': '#f0dadb', hover: '#f1ece0' },
+      dark: { bg: '#12110f', surface: '#1b1a17', side: '#161513', ink: '#ece6d8', muted: '#9b958a', line: '#35322c', accent: '#e07a86', 'accent-soft': '#45222a', hover: '#24221e', 'on-accent': '#12110f' } },
     // Korean: every word Tally itself shows is in Korean (what you write stays as you wrote it); see KO below
     hangul: { name: '\ud55c\uae00 (Korean)', note: 'Tally in Korean; what you write stays as is', skin: 'hangul', lang: 'ko',
       fonts: 'family=Jua&family=Gowun+Dodum',
@@ -203,6 +232,8 @@
     return '<i class="ss-layer ' + cls + '" style="background-image:url(&quot;' + url + '&quot;)"></i>';
   }
   const FX = {
+    shoreleave: () => '<i class="sl-sun"></i>' + fxMany(4, 'sl-gull', i => 'top:' + fxPct(i + 20, 6, 34) + ';--d:' + fxRand(i + 21, 26, 44).toFixed(0) + 's;animation-delay:-' + fxRand(i + 22, 0, 40).toFixed(1) + 's,-' + fxRand(i + 23, 0, 1).toFixed(2) + 's') +
+      '<i class="sl-wave w1"></i><i class="sl-boat"><i class="sl-puff"></i><i class="sl-puff"></i><i class="sl-puff"></i></i><i class="sl-wave w2"></i>',
     sunday: () => fxMany(7, 'sc-sfx', i => 'left:' + fxPct(i, 3, 85) + ';top:' + fxPct(i + 1, 8, 85) + ';--r:' + fxRand(i + 2, -18, 18).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 3) + ');animation-delay:-' + fxRand(i + 3, 0, 4).toFixed(1) + 's').replace(/(<i class="sc-sfx"[^>]*)><\/i>/g, (() => { let n = 0; return (m, a) => a + '>' + ['BAM!', 'POW!', 'ZAP!', 'WHAM!', 'KRAK!', 'ZOK!', 'BOOM!'][n++ % 7] + '</i>'; })()),
     arcade: () => fxMany(34, 'fx-pix', i => 'left:' + fxPct(i, 0, 100) + ';top:' + fxPct(i + 1, 0, 100) + ';--d:' + fxRand(i + 2, .8, 2.4).toFixed(1) + 's;animation-delay:-' + fxRand(i + 3, 0, 2).toFixed(1) + 's;--c:var(--pop' + (1 + i % 4) + ')'),
     starship: () => ssLayer(1, 1600, .5, 1.1, .55, 'far') + ssLayer(2, 520, .9, 1.7, .8, 'mid') + ssLayer(3, 130, 1.4, 2.4, 1, 'near') + fxMany(120, 'fx-warp', i => '--a:' + fxRand(i, 0, 360).toFixed(0) + 'deg;--d:' + fxRand(i + 1, 4, 9).toFixed(1) + 's;animation-delay:-' + fxRand(i + 2, 0, 9).toFixed(1) + 's'),
@@ -211,6 +242,7 @@
   const FX_BURST = {
     sunday: () => '<i class="fb-star"></i><b class="fb-word">' + ['POW!', 'BAM!', 'ZAP!', 'WHAM!', 'KAPOW!', 'DONE!'][Math.floor(Math.random() * 6)] + '</b>',
     arcade: () => '<b class="fb-score">+100</b>' + fxMany(12, 'fb-pix', i => '--a:' + (i * 30).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 4) + ')'),
+    shoreleave: () => '<i class="fb-ring"></i><b class="fb-word">' + ['AHOY!', 'TOOT TOOT!', 'SHIPSHAPE!', 'ALL ABOARD!', 'DONE!'][Math.floor(Math.random() * 5)] + '</b>',
     starship: () => '<i class="fb-ring"></i><i class="fb-ring r2"></i>',
   };
   let fxKey = '', fxPt = { x: 0, y: 0, at: 0 };
@@ -475,6 +507,10 @@
       fonts: 'family=Orbitron:wght@600;700&family=Figtree:wght@400;500;600;700&family=Share+Tech+Mono',
       light: { bg: '#e3e8f0', surface: '#fafcff', side: '#18202e', ink: '#121a29', muted: '#56627a', line: '#cbd4e2', accent: '#1e7bd6', 'accent-soft': '#d6e6f8', hover: '#eef2f8', pop1: '#e09010', pop2: '#1e7bd6', pop3: '#19b39a', pop4: '#d6453a', 'on-pop': '#ffffff' },
       dark: { bg: '#02040a', surface: '#0a0f1a', side: '#060a12', ink: '#dfe8f7', muted: '#8292ad', line: '#1c2638', accent: '#4fb0ff', 'accent-soft': '#102a45', hover: '#111a2a', pop1: '#ffb02e', pop2: '#4fb0ff', pop3: '#2fe0c0', pop4: '#ff5a4d', 'on-pop': '#02040a', 'on-accent': '#02040a' } },
+    shoreleave: { name: 'Shore Leave', note: '1930s seaside cartoon: tugboat, gulls, rolling waves; AHOY! when you finish', skin: 'shoreleave', fx: 'shoreleave',
+      fonts: 'family=Alfa+Slab+One&family=Figtree:wght@400;500;600;700;800',
+      light: { bg: '#f1e6c8', surface: '#fbf4e0', side: '#f6ecd2', ink: '#14213a', muted: '#5f6478', line: '#14213a', accent: '#c8302c', 'accent-soft': '#f4d3c6', hover: '#f3e8cc', pop1: '#e8b230', pop2: '#c8302c', pop3: '#2a7fb8', pop4: '#14213a', 'on-pop': '#14213a' },
+      dark: { bg: '#0b1424', surface: '#13203a', side: '#0e1a30', ink: '#f1e6c8', muted: '#9aa6bd', line: '#5a6a88', accent: '#f05a52', 'accent-soft': '#3d1c22', hover: '#1a2a48', pop1: '#f0c04a', pop2: '#f05a52', pop3: '#4fa3dc', pop4: '#f1e6c8', 'on-pop': '#0b1424', 'on-accent': '#0b1424' } },
     sunday: { name: 'Sunday Comics', note: 'Newsprint, halftone, caption boxes; POW! when you finish', skin: 'sunday', fx: 'sunday',
       fonts: 'family=Luckiest+Guy&family=Comic+Neue:wght@400;700',
       light: { bg: '#f3ead2', surface: '#fffbef', side: '#f8f0da', ink: '#111111', muted: '#55504a', line: '#111111', accent: '#e0457b', 'accent-soft': '#f8d2df', hover: '#f6edd6', pop1: '#f6d33c', pop2: '#e0457b', pop3: '#2ba6d9', pop4: '#111111', 'on-pop': '#111111' },
@@ -529,12 +565,12 @@
   Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
-    ['calm', 'Calm', ['harbor', 'sage', 'nordic', 'lavender', 'sand', 'rosewood', 'graphite', 'paper', 'chartbook', 'newspaper']],
-    ['animated', 'Animated', ['toon', 'sunday', 'daycycle', 'starship', 'arcade']],
+    ['calm', 'Calm', ['harbor', 'sage', 'nordic', 'lavender', 'sand', 'rosewood', 'graphite', 'paper', 'chartbook', 'newspaper', 'trueblack', 'sagepaper', 'ledger', 'sheetmusic']],
+    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'daycycle', 'starship', 'arcade']],
     ['korean', 'Korean', ['hangul', 'hanji', 'dancheong', 'seoul']],
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'rosepine', 'everforest', 'kanagawa', 'onedark', 'monokai', 'nightowl', 'ayu']],
-    ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert']],
-    ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha']],
+    ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
+    ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha', 'terminal']],
     ['games', 'Games', ['pixel', 'colony', 'wasteland', 'starfighter', 'invasion', 'maze', 'emerald', 'inferno', 'outpost', 'swarm', 'radiant']],
     ['toons', 'Cartoons and comics', ['comic', 'hero', 'confetti']]
   ];
@@ -554,6 +590,7 @@
   function resolvedMode() {
     const th = THEMES[S.settings.theme];
     if (th && th.sky) return skyNow().mode; // Time of Day picks light or dark itself
+    if (th && th.mode) return th.mode; // True Black and Trading Terminal are always dark
     const m = S.settings.mode || 'system';
     if (m !== 'system') return m;
     const host = document.documentElement.getAttribute('data-theme');
