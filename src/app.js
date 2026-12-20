@@ -167,6 +167,10 @@
       light: { bg: '#000000', surface: '#0b0a0d', side: '#000000', ink: '#f3e7cf', muted: '#cc99cc', line: '#2e2833', accent: '#ff9966', 'accent-soft': '#3a2418', hover: '#17141b', 'on-accent': '#000000' },
       dark: { bg: '#000000', surface: '#0b0a0d', side: '#000000', ink: '#f3e7cf', muted: '#cc99cc', line: '#2e2833', accent: '#ff9966', 'accent-soft': '#3a2418', hover: '#17141b', 'on-accent': '#000000' } },
     // Vintage computers: original looks in the spirit of late-70s and 80s home and office machines (skins.css, "Vintage computers")
+    bios: { name: 'BIOS', note: 'Blue setup screen: gray boxes, yellow and red highlights, a help bar along the bottom; [ OK ] when you finish (always dark)', skin: 'bios', fx: 'bios', mode: 'dark',
+      fonts: 'family=IBM+Plex+Mono:wght@400;500;600;700',
+      light: { bg: '#0000a8', surface: '#0000a8', side: '#0000a8', ink: '#c6c6c6', muted: '#8f8fd0', line: '#c6c6c6', accent: '#ffff55', 'accent-soft': '#2a2ab8', hover: '#1414b4', 'on-accent': '#0000a8' },
+      dark: { bg: '#0000a8', surface: '#0000a8', side: '#0000a8', ink: '#c6c6c6', muted: '#8f8fd0', line: '#c6c6c6', accent: '#ffff55', 'accent-soft': '#2a2ab8', hover: '#1414b4', 'on-accent': '#0000a8' } },
     homecomp: { name: 'Home Computer \'77', note: 'Late-70s home computer: ] prompt, blinking block cursor, inverse video, scanlines (always dark)', skin: 'homecomp', mode: 'dark',
       fonts: 'family=VT323',
       light: { bg: '#050805', surface: '#0b110b', side: '#050805', ink: '#e4f5e2', muted: '#7fbf87', line: '#1f3a24', accent: '#4af26a', 'accent-soft': '#123a1b', hover: '#102014', 'on-accent': '#000000' },
@@ -286,6 +290,10 @@
       fonts: 'family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;500;600;700',
       light: { bg: '#f4ead2', surface: '#fffaf0', side: '#efe2c4', ink: '#2b2622', muted: '#6e6457', line: '#e0d2b3', accent: '#e0603c', 'accent-soft': '#f8d9cc', hover: '#f6ecd6', 'on-accent': '#ffffff' },
       dark: { bg: '#231d18', surface: '#2e2721', side: '#1d1814', ink: '#f2e8d6', muted: '#ad9f8a', line: '#433a31', accent: '#ff8a62', 'accent-soft': '#4a2a1f', hover: '#372f28', 'on-accent': '#231d18' } },
+    backrooms: { name: 'Backrooms', note: 'Endless yellow rooms: old wallpaper, damp carpet, humming ceiling lights that stutter; an EXIT sign when you finish (always light)', skin: 'backrooms', fx: 'backrooms', mode: 'light',
+      fonts: 'family=Roboto+Condensed:wght@400;500;700&family=Roboto+Mono:wght@400;500',
+      light: { bg: '#cdbf72', surface: '#efe6bc', side: '#c3b465', ink: '#2c2816', muted: '#6a6136', line: '#b3a55c', accent: '#1d7a46', 'accent-soft': '#d7e2b4', hover: '#e6dcab', 'on-accent': '#f4f1dc' },
+      dark: { bg: '#cdbf72', surface: '#efe6bc', side: '#c3b465', ink: '#2c2816', muted: '#6a6136', line: '#b3a55c', accent: '#1d7a46', 'accent-soft': '#d7e2b4', hover: '#e6dcab', 'on-accent': '#f4f1dc' } },
     rain: { name: 'Rainy Window', note: 'Rain running down the glass over blurred city lights; a ripple where you tick a task', skin: 'rain', fx: 'rain',
       fonts: 'family=Josefin+Sans:wght@500;600;700&family=Nunito+Sans:wght@400;500;600;700',
       light: { bg: '#9aa6b3', surface: '#f2f5f8', side: '#e6ebf0', ink: '#1c2430', muted: '#5b6676', line: '#ccd5df', accent: '#2f6fb0', 'accent-soft': '#d6e4f3', hover: '#e9eef3' },
@@ -373,6 +381,8 @@
     sketch: () => fxMany(9, 'sk-doodle', i => 'left:' + ['74%', '88%', '80%', '93%', '70%', '84%', '30%', '52%', '62%'][i] + ';top:' + ['62%', '70%', '84%', '48%', '90%', '30%', '88%', '92%', '76%'][i] + ';--r:' + fxRand(i + 60, -20, 20).toFixed(0) + 'deg;animation-delay:-' + fxRand(i + 61, 0, 1).toFixed(2) + 's').replace(/class="sk-doodle"/g, (() => { let n = 0; return () => 'class="sk-doodle d' + (1 + (n++ % 7)) + '"'; })()),
     jazz: () => '<i class="jz-shape a"></i><i class="jz-shape b"></i><i class="jz-rec"></i><b class="jz-eq">' + '<i></i>'.repeat(9) + '</b>',
     popup: () => '<i class="pu-gutter"></i><i class="pu-cloud c1"></i><i class="pu-cloud c2"></i><i class="pu-hill h3"></i><i class="pu-hill h2"></i><i class="pu-hill h1"></i>',
+    backrooms: () => '<i class="br-wall"></i><i class="br-ceil"></i>' + fxMany(4, 'br-light', i => 'left:' + [8, 33, 58, 83][i] + '%;animation-duration:' + [7.3, 11.9, 5.1, 9.7][i] + 's;animation-delay:-' + [1.2, 4.4, 2.8, 6.1][i] + 's') + '<i class="br-carpet"></i><i class="br-fog"></i>',
+    bios: () => '',
     rain: () => '<i class="rn-city"></i>' + fxMany(60, 'rn-drop', i => 'left:' + fxPct(i + 70, 0, 100) + ';--d:' + fxRand(i + 71, .55, 1.3).toFixed(2) + 's;--h:' + fxRand(i + 72, 14, 34).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 73, 0, 1.3).toFixed(2) + 's') +
       fxMany(14, 'rn-big', i => 'left:' + fxPct(i + 80, 2, 98) + ';top:' + fxPct(i + 81, -10, 60) + ';--d:' + fxRand(i + 82, 7, 15).toFixed(1) + 's;--s:' + fxRand(i + 83, 6, 11).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 84, 0, 15).toFixed(1) + 's'),
     starship: () => ssLayer(1, 1600, .5, 1.1, .55, 'far') + ssLayer(2, 520, .9, 1.7, .8, 'mid') + ssLayer(3, 130, 1.4, 2.4, 1, 'near') + fxMany(120, 'fx-warp', i => '--a:' + fxRand(i, 0, 360).toFixed(0) + 'deg;--d:' + fxRand(i + 1, 4, 9).toFixed(1) + 's;animation-delay:-' + fxRand(i + 2, 0, 9).toFixed(1) + 's'),
@@ -389,6 +399,8 @@
     sketch: () => '<svg class="fb-check" viewBox="0 0 60 50" aria-hidden="true"><path d="M6 28 L22 42 L54 6"/></svg>',
     jazz: () => ['\u266a', '\u266b', '\u266a', '\u266c'].map((n, i) => '<b class="fb-note" style="--x:' + [-26, -6, 14, 32][i] + 'px;animation-delay:' + (i * .09).toFixed(2) + 's">' + n + '</b>').join(''),
     popup: () => '<i class="fb-flap"></i>',
+    backrooms: () => '<b class="fb-exit">EXIT</b>',
+    bios: () => '<b class="fb-ok">[ <span>OK</span> ]</b>',
     rain: () => '<i class="fb-ripple"></i><i class="fb-ripple r2"></i><i class="fb-ripple r3"></i>',
   };
   // What undo shows on themes that have something to say about it
@@ -533,7 +545,7 @@
     b.className = 'fx-burst fb-' + th.fx; b.setAttribute('aria-hidden', 'true');
     b.style.left = (near ? fxPt.x : innerWidth / 2) + 'px'; b.style.top = (near ? fxPt.y : innerHeight - 80) + 'px';
     b.innerHTML = FX_BURST[th.fx](); document.body.appendChild(b); setTimeout(() => b.remove(), 2200);
-    if (th.fx === 'marquee' || th.fx === 'jazz') { const r = document.documentElement; r.setAttribute('data-fxhit', ''); clearTimeout(fxBurst.t); fxBurst.t = setTimeout(() => r.removeAttribute('data-fxhit'), 1300); } // every bulb flashes / the bars jump
+    if (th.fx === 'marquee' || th.fx === 'jazz' || th.fx === 'backrooms') { const r = document.documentElement; r.setAttribute('data-fxhit', ''); clearTimeout(fxBurst.t); fxBurst.t = setTimeout(() => r.removeAttribute('data-fxhit'), 1300); } // every bulb flashes / the bars jump
   }
   document.addEventListener('visibilitychange', () => { if (!document.hidden && skyTimer) applyTheme(); }); // catch up after sleep
   const POPULAR = {
@@ -745,12 +757,12 @@
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
     ['calm', 'Calm', ['harbor', 'sage', 'lavender', 'sand', 'rosewood', 'graphite', 'chartbook', 'newspaper', 'trueblack', 'ledger']],
-    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'daycycle', 'starship', 'arcade', 'vhs', 'marquee', 'chalk', 'sketch', 'jazz', 'popup', 'rain']],
+    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'daycycle', 'starship', 'arcade', 'vhs', 'marquee', 'chalk', 'sketch', 'jazz', 'popup', 'rain', 'backrooms']],
 
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'everforest', 'kanagawa', 'onedark', 'monokai', 'ayu']],
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
     ['neon', 'Neon and sci-fi', ['cyber', 'synthwave', 'mecha', 'terminal', 'mission', 'telemetry']],
-    ['vintage', 'Vintage computers', ['homecomp', 'basic64', 'woodgrain', 'dosprompt', 'desk84', 'rainbow48', 'workbench']],
+    ['vintage', 'Vintage computers', ['homecomp', 'basic64', 'woodgrain', 'dosprompt', 'bios', 'desk84', 'rainbow48', 'workbench']],
     ['games', 'Games', ['checkpoint', 'pixel', 'colony', 'invasion', 'maze', 'inferno', 'outpost', 'swarm', 'radiant']],
     ['toons', 'Cartoons and comics', ['hero', 'confetti']],
     ['flags', 'Country flags', ['flag_us', 'flag_kr', 'flag_ae', 'flag_cn', 'flag_de', 'flag_jp', 'flag_in', 'flag_gb', 'flag_fr', 'flag_it', 'flag_ca', 'flag_br', 'flag_ru', 'flag_es', 'flag_mx', 'flag_au', 'flag_id', 'flag_tr', 'flag_nl', 'flag_sa', 'flag_ch']]
