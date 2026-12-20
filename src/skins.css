@@ -1398,8 +1398,8 @@
 
 
 /* ===== Rubber Hose: a 1930s cartoon. Heavily animated, but only with cheap moves (transforms, opacity, small shadows)
-   and only a few times a second, like hand-drawn animation; all of it stops with "Bold theme animation: off" or reduced motion.
-   Old film: flicker, grain, scratches and a vignette. Ink: thick outlines that "boil" (wobble frame to frame).
+   and only a few times a second, like hand-drawn animation; all of it stops with "Theme animation: off" or reduced motion.
+   Old film: grain, scratches and a vignette (no flicker). Ink: thick outlines that "boil" (wobble frame to frame).
    Bounce: hopping icons, a dancing logo, a spinning sunburst behind the title, ribbon labels, springy buttons, a bouncing toast. ===== */
 :root[data-skin="toon"] {
   --font-display: "Shrikhand", Georgia, serif; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; --font-mono: "Ultra", Georgia, serif;
@@ -1463,10 +1463,9 @@
 @media (max-width: 600px) { :root[data-skin="toon"] .head h1 { font-size: 32px !important; } :root[data-skin="toon"] .head::before { width: 240px; height: 240px; left: -60px; top: -100px; } }
 
 @media (prefers-reduced-motion: no-preference) {
-  /* the film: flickers, the grain dances, the scratches jump */
+  /* the film: the grain dances, the scratches jump */
   :root[data-skin="toon"]:not([data-calm]) body::after { animation: tl-toon-grain .42s steps(1) infinite; }
   :root[data-skin="toon"]:not([data-calm]) body::before { animation: tl-toon-film 2.1s steps(1) infinite; }
-  :root[data-skin="toon"]:not([data-calm]) .app { animation: tl-toon-flicker 3.3s steps(1) infinite; }
   /* boiling ink: outlines and titles wobble a little, frame by frame (8 drawings a second) */
   :root[data-skin="toon"]:not([data-calm]) .head h1 { animation: tl-toon-boil .5s steps(1) infinite, tl-toon-sway 2.4s ease-in-out infinite; }
   :root[data-skin="toon"]:not([data-calm]) .section-head { animation: tl-toon-boil .5s steps(1) infinite; }
@@ -1483,9 +1482,8 @@
   :root[data-skin="toon"]:not([data-calm]) .toast:not([hidden]) { animation: tl-toon-toast .55s cubic-bezier(.3,1.7,.5,1) 1; }
 }
 @keyframes tl-toon-grain { 0% { transform: translate(0, 0); } 25% { transform: translate(-17px, 9px); } 50% { transform: translate(11px, -14px); } 75% { transform: translate(-6px, -19px); } }
-@keyframes tl-toon-film { 0% { background-position: 0 0, 0 0, 0 0; opacity: 1; } 14% { background-position: -9% 0, 6% 0, 0 0; } 29% { background-position: 31% 0, -38% 0, 0 0; opacity: .7; }
-  43% { background-position: 12% 0, 14% 0, 0 0; opacity: 1; } 57% { background-position: -18% 0, -52% 0, 0 0; } 71% { background-position: 47% 0, 21% 0, 0 0; opacity: .8; } 86% { background-position: 3% 0, -12% 0, 0 0; opacity: 1; } }
-@keyframes tl-toon-flicker { 0%, 100% { opacity: 1; } 31% { opacity: .93; } 33% { opacity: 1; } 62% { opacity: .96; } 64% { opacity: 1; } 88% { opacity: .9; } 89% { opacity: 1; } }
+@keyframes tl-toon-film { 0% { background-position: 0 0, 0 0, 0 0; } 14% { background-position: -9% 0, 6% 0, 0 0; } 29% { background-position: 31% 0, -38% 0, 0 0; }
+  43% { background-position: 12% 0, 14% 0, 0 0; } 57% { background-position: -18% 0, -52% 0, 0 0; } 71% { background-position: 47% 0, 21% 0, 0 0; } 86% { background-position: 3% 0, -12% 0, 0 0; } }
 @keyframes tl-toon-boil { 0% { transform: translate(0, 0) rotate(0); } 25% { transform: translate(.6px, -.5px) rotate(-.5deg); } 50% { transform: translate(-.5px, .5px) rotate(.4deg); } 75% { transform: translate(.4px, .6px) rotate(-.25deg); } }
 @keyframes tl-toon-sway { 0%, 100% { translate: 0 0; } 50% { translate: 0 -3px; } }
 @keyframes tl-toon-ink { 0% { box-shadow: 4px 4px 0 var(--shade); border-radius: 16px 18px 15px 19px; } 25% { box-shadow: 5px 3px 0 var(--shade); border-radius: 18px 15px 19px 16px; }
