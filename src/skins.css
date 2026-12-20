@@ -1,6 +1,6 @@
 /* ===== Themes with a skin =====
    A theme with a skin sets data-skin="<name>" on <html> (applyTheme in app.js). Bold themes also set data-bold,
-   which turns on the shared bold look below, and their colors include --pop1..--pop4. Calm skins (Hanji, Paper, Chartbook, Newspaper, Sage Paper, Ledger, Trading Terminal, Mashrabiya, Sheet Music) are at the end.
+   which turns on the shared bold look below, and their colors include --pop1..--pop4. Calm skins (Hanji, Paper, Chartbook, Newspaper, Sage Paper, Ledger, Trading Terminal, Mashrabiya, Sheet Music, Mission Control) are at the end.
    Everything here is CSS only (no extra work while the app runs), and its fonts load only when one is picked.
    Shared look first, then each skin's own type, borders and decorations. */
 
@@ -519,6 +519,71 @@
 :root[data-skin="sheetmusic"] .cal-dow { font: italic 500 13px var(--font-display); }
 :root[data-skin="sheetmusic"] .cal-bar h2, :root[data-skin="sheetmusic"] .cal-title { font-weight: 600; font-size: 22px; }
 :root[data-skin="sheetmusic"] .cal-day.today .dnum { background: var(--ink); color: var(--surface); border-radius: 50%; }
+
+
+/* ---------- Mission Control: a 1960s launch console. Gray-green panels held on by screws, section names on
+   label-maker tape, indicator lamps for checkboxes (green when done), and a row of status lamps by the title ---------- */
+:root[data-skin="mission"] {
+  --font-display: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+  --lamp-off: #7d8780; --go: #43d16b; --caution: #f0b429; --stop: #e5483a; --tape: #1b1d1c;
+  --screw: radial-gradient(circle, #9aa39c 0 2.2px, #59625c 2.4px 3.2px, transparent 3.4px);
+  --bevel: inset 0 1px 0 rgba(255,255,255,.55), inset 0 -2px 0 rgba(0,0,0,.12);
+}
+:root[data-skin="mission"][data-skin-mode="dark"] { --lamp-off: #39423f; --tape: #050606; --screw: radial-gradient(circle, #4b5551 0 2.2px, #262d2b 2.4px 3.2px, transparent 3.4px); --bevel: inset 0 1px 0 rgba(255,255,255,.05), inset 0 -2px 0 rgba(0,0,0,.35); }
+/* the sidebar is a dark instrument panel in both modes */
+:root[data-skin="mission"] .side { --ink: #dfe7e1; --muted: #93a09a; --line: #46504c; --hover: #3a4542; color: var(--ink); box-shadow: inset -3px 0 0 #1f2725; }
+:root[data-skin="mission"][data-skin-mode="dark"] .side { box-shadow: inset -3px 0 0 #050707; }
+:root[data-skin="mission"] .brand { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; font-size: 17px; }
+:root[data-skin="mission"] .brand-mark { background: var(--accent) !important; border-radius: 50%; box-shadow: 0 0 0 3px #1f2725, 0 0 0 4px #6b7570; }
+:root[data-skin="mission"] .brand-mark path { stroke: #f3f6f2; }
+:root[data-skin="mission"] .side .chipbtn { background: #3a4542; border-color: #56615c; color: #e6ece7; }
+/* sidebar buttons: a lamp on the left that lights for the page you're on */
+:root[data-skin="mission"] .nav-item { border-radius: 4px; padding-left: 18px; }
+:root[data-skin="mission"] .nav-item::before { content: ''; position: absolute; left: 5px; top: 50%; width: 7px; height: 7px; margin-top: -3.5px; border-radius: 50%; background: var(--lamp-off); box-shadow: inset 0 1px 1px rgba(0,0,0,.4); }
+:root[data-skin="mission"] .nav-item[aria-current="true"] { background: #3d4946; color: #f3f6f2; box-shadow: var(--bevel); }
+:root[data-skin="mission"] .nav-item[aria-current="true"]::before { background: var(--caution); box-shadow: 0 0 8px var(--caution), inset 0 -1px 1px rgba(0,0,0,.2); }
+/* title, with a row of status lamps after it */
+:root[data-skin="mission"] .head h1 { font-weight: 700; font-size: 30px; letter-spacing: .02em; text-transform: uppercase; }
+:root[data-skin="mission"] .head h1::after { content: ''; display: inline-block; vertical-align: middle; margin-left: 14px; width: 78px; height: 12px;
+  background: radial-gradient(circle at 6px 6px, var(--go) 0 4.5px, transparent 5px), radial-gradient(circle at 24px 6px, var(--go) 0 4.5px, transparent 5px),
+    radial-gradient(circle at 42px 6px, var(--caution) 0 4.5px, transparent 5px), radial-gradient(circle at 60px 6px, var(--lamp-off) 0 4.5px, transparent 5px); }
+:root[data-skin="mission"] .head .sub { font: 600 11.5px var(--font-mono); text-transform: uppercase; letter-spacing: .1em; }
+/* panels: beveled plates with a screw in each corner */
+:root[data-skin="mission"] .tasks, :root[data-skin="mission"] .cal, :root[data-skin="mission"] .calwrap, :root[data-skin="mission"] .qa, :root[data-skin="mission"] .jcal, :root[data-skin="mission"] .pcal { border-radius: 6px; }
+:root[data-skin="mission"] .tasks { position: relative; padding: 6px 10px; box-shadow: var(--bevel), 0 2px 0 rgba(0,0,0,.08);
+  background-image: var(--screw), var(--screw), var(--screw), var(--screw); background-size: 8px 8px; background-repeat: no-repeat;
+  background-position: 5px 5px, calc(100% - 5px) 5px, 5px calc(100% - 5px), calc(100% - 5px) calc(100% - 5px); }
+:root[data-skin="mission"] .qa { box-shadow: var(--bevel); }
+:root[data-skin="mission"] .qa:focus-within { border-color: var(--accent); }
+/* section names on label-maker tape: raised white capitals on black, a little crooked */
+:root[data-skin="mission"] .section-head:not(.heading) { display: inline-flex; width: fit-content; font: 700 11px var(--font-mono); text-transform: uppercase; letter-spacing: .16em;
+  color: #f4f4ef; background: var(--tape); padding: 3px 12px 2px; border-radius: 2px; transform: rotate(-.6deg); margin-bottom: 7px;
+  text-shadow: 0 1px 0 rgba(0,0,0,.7), 0 -1px 0 rgba(255,255,255,.18); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+:root[data-skin="mission"] .section:nth-child(even) .section-head:not(.heading) { transform: rotate(.5deg); }
+:root[data-skin="mission"] .section-head:not(.heading) button { color: inherit; }
+:root[data-skin="mission"] .section-head .n { background: rgba(255,255,255,.16); color: #f4f4ef; }
+:root[data-skin="mission"] .section-head.overdue { background: #9e2b20; }
+:root[data-skin="mission"] .section-head.heading { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .04em; }
+/* checkboxes are indicator lamps: dark when open, glowing green when done */
+:root[data-skin="mission"] .check { border: 2px solid #59625c; background: radial-gradient(circle at 40% 35%, #a5aea7, var(--lamp-off) 70%); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px #8d978f; }
+:root[data-skin="mission"][data-skin-mode="dark"] .check { border-color: #59625c; background: radial-gradient(circle at 40% 35%, #4d5753, var(--lamp-off) 70%); box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px #3c4542; }
+:root[data-skin="mission"] .task.done .check { border-color: #2c8a47; background: radial-gradient(circle at 40% 35%, #b8ffc9, var(--go) 60%); color: #0d3a1b; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px #8d978f, 0 0 10px var(--go); }
+:root[data-skin="mission"] .check.p1 { border-color: var(--stop); } :root[data-skin="mission"] .check.p2 { border-color: var(--caution); }
+:root[data-skin="mission"] .tmeta { font-family: var(--font-mono); font-size: 11.5px; }
+/* buttons: square-shouldered push buttons */
+:root[data-skin="mission"] .chipbtn, :root[data-skin="mission"] .qamode, :root[data-skin="mission"] .search { border-radius: 4px; box-shadow: var(--bevel); font-weight: 600; }
+:root[data-skin="mission"] .chipbtn.solid, :root[data-skin="mission"] .chipbtn.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:root[data-skin="mission"] .chipbtn:active { box-shadow: inset 0 2px 3px rgba(0,0,0,.25); transform: translateY(1px); }
+:root[data-skin="mission"] .cal-dow { font: 700 10.5px var(--font-mono); letter-spacing: .14em; text-transform: uppercase; background: var(--tape); color: #f4f4ef; }
+:root[data-skin="mission"] .cal-bar h2, :root[data-skin="mission"] .cal-title { text-transform: uppercase; letter-spacing: .04em; }
+:root[data-skin="mission"] .cal-day.today .dnum { background: var(--caution); color: #1b1d1c; border-radius: 50%; box-shadow: 0 0 8px var(--caution); }
+:root[data-skin="mission"] .toast { font-family: var(--font-mono); background: var(--tape); color: #f4f4ef; border-radius: 4px; }
+/* the lamp for the page you are on breathes slowly */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-skin="mission"]:not([data-calm]) .nav-item[aria-current="true"]::before { animation: mc-lamp 2.4s ease-in-out infinite; }
+}
+@keyframes mc-lamp { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
 
 
 /* ---------- Pixel: retro RPG. Pixel headlines, dialog-box frames, a blinking menu cursor ---------- */
