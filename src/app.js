@@ -2189,7 +2189,7 @@
       html = smsWarnMyDay() + html;
       html += insMyDay() + msgSections('biz'); // the Wishlist stays on its own page, not on My Day (Dec 2026)
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
-      if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', 'Tap the sun on any task to add it here, or type "today" in the box above.') + html;
+      if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', '') + html;
     } else if (v === 'upcoming') {
       title = 'Upcoming'; sub = 'Next two weeks';
       const over = sortTasks(o.filter(isLate));
@@ -2204,7 +2204,7 @@
       }
       const end = D.toISO(D.addDays(new Date(), 13));
       html += section('Later', sortTasks(o.filter(t => t.due && t.due > end)), { showList: true });
-      if (!html) html = empty('No dates yet', 'Tasks with a due date show up here.');
+      if (!html) html = empty('No dates yet', '');
     } else if (v === 'all') {
       title = 'All tasks'; { const nl = o.filter(isLater).length; sub = (o.length - nl) + ' open' + (nl ? ' · ' + nl + ' later' : ''); }
       const multi = S.lists.length > 1;
@@ -2221,7 +2221,7 @@
         section('Next 7 days', sortTasks(oo.filter(t => t.due > T1 && t.due <= T7)), opt) +
         section('Later', sortTasks(oo.filter(t => t.due > T7)), opt) +
         section('On them: no follow-up needed', them, Object.assign({ key: 'onthem' }, opt));
-      if (!html) html = empty('All clear', 'Nothing to do. Type a task in the box above to add one.');
+      if (!html) html = empty('All clear', '');
       const nTrash = viewCount('trash');
       actions = isPhone() ? '' : '<button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>';
       const weekAgo = Date.now() - 7 * 86400000;
@@ -2248,7 +2248,7 @@
           es.map(e => e.rep ? repRow(e.t, e.rep, e.skipped) : taskRow(e.t, { showList: true })).join('') + '</div></div>';
       });
       if (entries.length > lim) html += '<div class="more-wrap"><button type="button" class="chipbtn" data-more-done="1">Show older</button></div>';
-      if (!entries.length) html = empty('Nothing completed yet', 'Tasks you finish show up here, newest first. Click a checkmark to bring a task back.');
+      if (!entries.length) html = empty('Nothing completed yet', '');
     } else if (v === 'notes' || v === 'notes-archive') {
       ({ title, sub, html, actions } = renderNotes(v === 'notes-archive'));
     } else if (v === 'docs') {
@@ -2305,7 +2305,7 @@
       const ts = sortTasks(o.filter(t => tagsOf(t).includes(g)));
       html = section('Open', ts, { showList: true });
       html += section('Completed', S.tasks.filter(t => t.done && taskInScope(t) && tagsOf(t).includes(g)).sort((a, b) => b.doneAt - a.doneAt), { key: 'tagdone', showList: true });
-      if (!ts.length) html = empty('No open tasks with @' + g, 'Add @' + g + ' when you type a task, or in a task’s Tags box.') + html;
+      if (!ts.length) html = empty('No open tasks with @' + g, '') + html;
     } else if (v.startsWith('list:')) {
       const l = listById(v.slice(5));
       if (!l) { ui.view = 'myday'; return renderMain(); }
@@ -2319,7 +2319,7 @@
           const withDate = sortTasks(ts.filter(t => t.due)), noDate = ts.filter(t => !t.due).sort(byOrder);
           html = section('Scheduled', withDate) + section(withDate.length ? 'No date (drag to reorder)' : 'Tasks (drag to reorder)', noDate, { reorder: true });
         } else html = section('Tasks', sorter(ts));
-        if (!ts.length) html = empty('This list is empty', 'Type a task above. It will land here.');
+        if (!ts.length) html = empty('This list is empty', '');
       } else {
         const loose = ts.filter(t => !t.sectionId || !secs.some(x => x.id === t.sectionId));
         if (loose.length) html += section('No heading', sorter(loose), { reorder: sort === 'default', sectionId: '' });
@@ -2472,7 +2472,7 @@
     h += '<div class="pagenda"><div class="section-head pag-head"><span>' + (pick === T ? 'Today · ' : '') + D.WD_LONG[pd.getDay()] + ', ' + D.MON_SHORT[pd.getMonth()] + ' ' + pd.getDate() + '</span>' +
       '<button type="button" class="sect-act" data-dayopen="' + pick + '">' + (jes.length ? 'Journal' : 'Journal or event') + '</button></div>' +
       (jes.length && !hide.note ? '<div class="pnote" data-jopen="' + pick + '">' + I.journal + '<div class="pnotes">' + jes.map(n => meetHead(n) + (n.notes ? olView(n) : '')).join('<hr class="jsep">') + '</div></div>' : '') +
-      (rows ? '<div class="tasks">' + rows + '</div>' : '<p class="hint pempty">Nothing on this day. Type in the box below to add a task, or tap “Note or event”.</p>') + '</div>';
+      (rows ? '<div class="tasks">' + rows + '</div>' : '<p class="hint pempty">Nothing on this day.</p>') + '</div>';
     return h;
   }
 
@@ -3075,19 +3075,15 @@
   function updatePreview() {
     const v = $('#qa').value.trim(), el = $('#qaPreview');
     el.classList.toggle('idle', !v && !ui.qaEvent);
-    if (!v && ui.qaEvent) { el.innerHTML = 'Adding an <b>event</b>' + (ui.qaDate ? ' on ' + esc(D.dueLabel(ui.qaDate)) : '') + '. It shows on your calendar without a checkbox. <button type="button" class="example" id="qaTaskMode">Add a task instead</button>'; return; }
-    if (!v && koOn() && ui.view === 'korean' && !gSearch()) { el.innerHTML = 'Try <button type="button" class="example" data-ex="막상 = when it actually comes to it | 막상 해보니까 쉽더라 #Netflix">막상 = when it actually comes to it | 막상 해보니까 쉽더라 #Netflix</button>'; return; }
-    if (!v) {
-      el.innerHTML = 'Try <button type="button" class="example" data-ex="Pay rent every month on the 1st 9am">Pay rent every month on the 1st 9am</button> or <button type="button" class="example" data-ex="Call mom tomorrow 6pm">Call mom tomorrow 6pm</button>';
-      return;
-    }
+    if (!v && ui.qaEvent) { el.innerHTML = 'Adding an <b>event</b>' + (ui.qaDate ? ' on ' + esc(D.dueLabel(ui.qaDate)) : '') + '. <button type="button" class="example" id="qaTaskMode">Add a task instead</button>'; return; }
+    if (!v) { el.innerHTML = ''; return; } // no example hints under the box
     if (koOn() && !ui.qaEvent && (/^ko\s*:/i.test(v) || (ui.view === 'korean' && !gSearch()))) { el.innerHTML = koPreview(v); return; }
     const p = quickParse(v);
     const icon = { date: I.cal, recur: I.repeat, list: I.folder, warn: I.x, rem: I.bell, tag: I.tag, start: I.up, event: I.star };
     const defaultList = currentDefaultList();
     const toks = p.tokens.slice();
     if (!p.listId && !p.isEvent && S.lists.length > 1) toks.push({ kind: 'list', text: defaultList.name });
-    el.innerHTML = '<span class="tok list" style="background:transparent;padding-left:0">' + esc(trunc(p.title, 60)) + '</span>' + toks.map(t => '<span class="tok ' + t.kind + '">' + icon[t.kind] + esc(t.text) + '</span>').join('') + '<span class="hint">Enter to add</span>';
+    el.innerHTML = '<span class="tok list" style="background:transparent;padding-left:0">' + esc(trunc(p.title, 60)) + '</span>' + toks.map(t => '<span class="tok ' + t.kind + '">' + icon[t.kind] + esc(t.text) + '</span>').join('') + '';
   }
   function currentDefaultList() {
     if (ui.view.startsWith('list:')) { const l = listById(ui.view.slice(5)); if (l) return l; }
@@ -4845,7 +4841,7 @@
     const next = k => k.known ? 'Known' : k.aside ? 'Set aside' : !k.s || !k.s.due ? 'New' : k.s.due <= T ? 'Due now' : K.diffDays(k.s.due, T) === 1 ? 'Tomorrow' : 'In ' + K.ivlLabel(K.diffDays(k.s.due, T));
     let h = compact ? '' : '<input class="ctl ko-find" id="koFind" placeholder="Filter cards: Korean, meaning, sentence or pack" value="' + esc(ui.ko.find || '') + '" aria-label="Filter cards">';
     if (!compact && ui.ko.only === 'aside') h += '<div class="section-head">Set aside <button type="button" class="sect-act" data-kotab="cards">Show all cards</button>' + (xs.length ? '<button type="button" class="sect-act" data-koasideall="1">Bring all back</button>' : '') + '</div>';
-    if (!xs.length) return h + (compact ? '' : empty(cs.length ? 'No matches' : 'No cards yet', cs.length ? 'Try a different word.' : 'Add a word pack on the Review tab, or type a word in the box above.'));
+    if (!xs.length) return h + (compact ? '' : empty(cs.length ? 'No matches' : 'No cards yet', ''));
     const more = !compact && xs.length > ui.doneLimit ? xs.length - ui.doneLimit : 0;
     h += '<div class="tasks ko-list">' + xs.slice(0, compact ? xs.length : ui.doneLimit).map(c => {
       const k = c.ko || {};
@@ -4876,7 +4872,7 @@
     const p = K.parseLine(v);
     if (!p) return '<span class="hint">Type the Korean, then = meaning | the sentence #where</span>';
     const have = koByFront(p.front);
-    return '<span class="tok list" style="background:transparent;padding-left:0" lang="ko">' + esc(trunc(p.front, 40)) + '</span>' + (p.back ? '<span class="tok">' + esc(trunc(p.back, 40)) + '</span>' : '') + (p.ex ? '<span class="tok list" lang="ko">' + esc(trunc(p.ex, 40)) + '</span>' : '') + (p.src ? '<span class="tok tag">' + I.tag + esc(p.src) + '</span>' : '') + '<span class="hint">' + (have ? 'Already a card: Enter adds a tally mark' : 'Enter to add a Korean card') + '</span>';
+    return '<span class="tok list" style="background:transparent;padding-left:0" lang="ko">' + esc(trunc(p.front, 40)) + '</span>' + (p.back ? '<span class="tok">' + esc(trunc(p.back, 40)) + '</span>' : '') + (p.ex ? '<span class="tok list" lang="ko">' + esc(trunc(p.ex, 40)) + '</span>' : '') + (p.src ? '<span class="tok tag">' + I.tag + esc(p.src) + '</span>' : '') + '' + (have ? '<span class="hint">Already a card</span>' : '') + '';
   }
   function koForm(id, pre) {
     const c = id && taskById(id), k = (c && c.ko) || pre || {};
@@ -7263,7 +7259,7 @@
     html += '<div class="ngrid">' + (cut ? list.slice(0, NOTES_FIRST) : list).map(n => isDoc(n) ? docCard(n) : noteCard(n)).join('') + '</div>';
     if (cut) html += '<div class="nmore"><button type="button" class="chipbtn" data-nall="1">Show all ' + list.length.toLocaleString() + (pinned.length && rest.length ? ' others' : ' notes') + '</button><span class="hint">Search finds every note either way.</span></div>';
     if (!arch) html = expiredBanner() + html;
-    if (!ns.length) html += empty(arch ? 'Nothing archived' : 'No notes yet', arch ? 'Archive a note to tuck it away here.' : 'Type above, or drop a photo or PDF here.');
+    if (!ns.length) html += empty(arch ? 'Nothing archived' : 'No notes yet', '');
     const actions = lockBtn();
     return { title: 'Notes', sub: ns.length + ' note' + (ns.length === 1 ? '' : 's'), html, actions };
   }
