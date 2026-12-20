@@ -2347,3 +2347,7 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .menu .snzrow { padding: 2px 10px 6px; }
 .snzrow .snzn { width: 64px; text-align: center; }
 .snzrow input[type=date] { width: auto; flex: 1; min-width: 140px; }
+
+/* No hints: no shortcut badges on boxes and buttons, no Examples button by the add box (? still opens the examples) */
+.qa kbd, .search kbd, .chipbtn kbd, .ko-g kbd, .qa .help { display: none !important; }
+.qa-preview.idle:empty { display: none; }
