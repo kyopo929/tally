@@ -131,8 +131,60 @@
     paper: { name: 'Paper', note: 'E-reader calm, almost no color', skin: 'paper',
       fonts: 'family=Literata:opsz,wght@7..72,400;7..72,600',
       light: { bg: '#e7e7e2', surface: '#f4f4ef', side: '#edede8', ink: '#141414', muted: '#5a5a56', line: '#cfcfc8', accent: '#141414', 'accent-soft': '#dcdcd5', hover: '#e9e9e3' },
-      dark: { bg: '#121212', surface: '#1a1a19', side: '#161615', ink: '#d6d3cc', muted: '#8c8a84', line: '#2d2c2a', accent: '#d6d3cc', 'accent-soft': '#2a2a28', hover: '#212120' } }
+      dark: { bg: '#121212', surface: '#1a1a19', side: '#161615', ink: '#d6d3cc', muted: '#8c8a84', line: '#2d2c2a', accent: '#d6d3cc', 'accent-soft': '#2a2a28', hover: '#212120' } },
+    // Changes by itself: the colors of the current season (northern hemisphere months)
+    seasonal: { name: 'Seasonal', note: () => 'Changes with the season (now ' + SEASON_NAME[seasonNow()] + ')',
+      seasons: {
+        winter: { light: { bg: '#e3ebf2', surface: '#fbfdff', side: '#eef3f8', ink: '#16212e', muted: '#566679', line: '#cfdbe6', accent: '#2f6f9f', 'accent-soft': '#d7e6f2', hover: '#eaf1f7' },
+          dark: { bg: '#0d131b', surface: '#151d28', side: '#111821', ink: '#e6eef6', muted: '#91a2b6', line: '#24303f', accent: '#8cc4ec', 'accent-soft': '#1c3346', hover: '#1b2532' } },
+        spring: { light: { bg: '#f3e6ea', surface: '#fffbfc', side: '#f9eff2', ink: '#2a1c22', muted: '#74606a', line: '#e8d3da', accent: '#3f8f4f', 'accent-soft': '#d9eedb', hover: '#f8edf0' },
+          dark: { bg: '#17121a', surface: '#221a25', side: '#1c161f', ink: '#f3e9ee', muted: '#b09fae', line: '#372a3a', accent: '#f29bb8', 'accent-soft': '#48263a', hover: '#2b2130' } },
+        summer: { light: { bg: '#e0f0ee', surface: '#ffffff', side: '#effaf8', ink: '#0f2a2a', muted: '#4c6b6a', line: '#c7e2df', accent: '#d9502f', 'accent-soft': '#fbdcd3', hover: '#eaf6f4' },
+          dark: { bg: '#0b1716', surface: '#122220', side: '#0e1c1b', ink: '#e2f4f1', muted: '#8eb3ae', line: '#1f3a37', accent: '#ffb45a', 'accent-soft': '#3d2e18', hover: '#18302d' } },
+        autumn: { light: { bg: '#efe4d6', surface: '#fffaf2', side: '#f6eee2', ink: '#2b1d12', muted: '#6f5a45', line: '#e0d0bb', accent: '#b5521b', 'accent-soft': '#f4dcc9', hover: '#f5ecdf' },
+          dark: { bg: '#17110c', surface: '#221a13', side: '#1c150f', ink: '#f1e6d8', muted: '#ad9a82', line: '#3a2d20', accent: '#f0954a', 'accent-soft': '#452a16', hover: '#2b2118' } } } },
+    // Follows the sun where the Weather box is set (Dubai if not): dawn, day, dusk and night colors, light by day and dark by night,
+    // and a sun (or moon) crossing an arc above the title from sunrise to sunset (or sunset to sunrise)
+    daycycle: { name: 'Time of Day', note: 'Sun and moon cross the sky; colors follow the time (sets light or dark itself)', skin: 'daycycle', sky: true,
+      phases: {
+        dawn: { bg: '#f6e4dc', surface: '#fffaf6', side: '#fbeee8', ink: '#2b1d24', muted: '#7a6470', line: '#ecd6cf', accent: '#c4506c', 'accent-soft': '#f8dbe2', hover: '#fbefe9', sky1: '#f7b7a3', sky2: '#fde3c8', orb: '#ffb347' },
+        day: { bg: '#dcecf8', surface: '#ffffff', side: '#eef6fc', ink: '#10243a', muted: '#4f6880', line: '#c9dceb', accent: '#1f6fd0', 'accent-soft': '#d8e9fb', hover: '#eaf3fb', sky1: '#7fc0f2', sky2: '#d8efff', orb: '#ffcf33' },
+        dusk: { bg: '#1f1530', surface: '#2a1d3d', side: '#231833', ink: '#f4e7ec', muted: '#b39ab8', line: '#3d2c52', accent: '#ff9a5a', 'accent-soft': '#4a2b2a', hover: '#33244a', 'on-accent': '#1f1530', sky1: '#3b2560', sky2: '#e07a52', orb: '#ff8c42' },
+        night: { bg: '#070c1c', surface: '#0f1730', side: '#0b1226', ink: '#e4eaff', muted: '#8b97bd', line: '#1f2a4a', accent: '#9db4ff', 'accent-soft': '#1f2c55', hover: '#162042', 'on-accent': '#070c1c', sky1: '#03060f', sky2: '#16224a', orb: '#f3efd8' } } }
   };
+  const SEASON_NAME = { winter: 'winter', spring: 'spring', summer: 'summer', autumn: 'autumn' };
+  function seasonNow() { const m = new Date().getMonth(); return m === 11 || m < 2 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn'; }
+  // Sunrise and sunset (the usual sunrise equation, good to a minute or two) for the Time of Day theme
+  function sunTimes(date, lat, lon) {
+    const rad = Math.PI / 180, J2000 = 2451545, J0 = 0.0009, e = rad * 23.4397;
+    const d = date.valueOf() / 86400000 - 0.5 + 2440588 - J2000, lw = rad * -lon, phi = rad * lat;
+    const n = Math.round(d - J0 - lw / (2 * Math.PI));
+    const transit = (ht) => J0 + (ht + lw) / (2 * Math.PI) + n;
+    const ds = transit(0), M = rad * (357.5291 + 0.98560028 * ds);
+    const L = M + rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) + rad * 102.9372 + Math.PI;
+    const dec = Math.asin(Math.sin(e) * Math.sin(L)), jDate = (j) => new Date((j + 0.5 - 2440588) * 86400000);
+    const solarJ = (s) => J2000 + s + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
+    const cosW = (Math.sin(-0.833 * rad) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
+    const w = Math.acos(Math.max(-1, Math.min(1, cosW))), noon = solarJ(ds), set = solarJ(transit(w));
+    return { rise: jDate(noon - (set - noon)), set: jDate(set) };
+  }
+  function skyPlace() { try { const w = sideCfg().wx; if (w && isFinite(w.lat) && isFinite(w.lon)) return w; } catch (e) { } return { lat: 25.2048, lon: 55.2708 }; }
+  // Where the sun or moon is right now: p is 0 at the left (rising) to 1 at the right (setting)
+  function skyNow() {
+    const now = new Date(), pl = skyPlace(), day = 86400000, H = 3600000;
+    const t = sunTimes(now, pl.lat, pl.lon), y = sunTimes(new Date(now - day), pl.lat, pl.lon), tm = sunTimes(new Date(+now + day), pl.lat, pl.lon);
+    let body, from, to;
+    if (now >= t.rise && now < t.set) { body = 'sun'; from = t.rise; to = t.set; }
+    else if (now >= t.set) { body = 'moon'; from = t.set; to = tm.rise; } else { body = 'moon'; from = y.set; to = t.rise; }
+    const p = Math.max(0, Math.min(1, (now - from) / (to - from)));
+    const phase = now >= t.rise - H / 2 && now < +t.rise + 1.25 * H ? 'dawn' : now >= t.set - 1.25 * H && now < +t.set + H / 2 ? 'dusk' : body === 'sun' ? 'day' : 'night';
+    const hm = (x) => x.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+    const label = body === 'sun' ? 'Sunrise ' + hm(from) + '  \u00b7  Sunset ' + hm(to) : 'Sunset ' + hm(from) + '  \u00b7  Sunrise ' + hm(to);
+    return { body, p, phase, mode: phase === 'dawn' || phase === 'day' ? 'light' : 'dark', label };
+  }
+  function themePal(th, mode) { return th.sky ? th.phases[skyNow().phase] : th.seasons ? th.seasons[seasonNow()][mode] : th[mode]; }
+  let skyTimer = null;
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && skyTimer) applyTheme(); }); // catch up after sleep
   const POPULAR = {
     github: { name: 'GitHub', note: 'Clean and crisp',
       light: { bg: '#eaeef2', surface: '#ffffff', side: '#f6f8fa', ink: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', 'accent-soft': '#ddf4ff', hover: '#f3f5f7' },
@@ -157,7 +209,22 @@
       dark: { bg: '#191724', surface: '#1f1d2e', side: '#1a1826', ink: '#e0def4', muted: '#908caa', line: '#2a2837', accent: '#c4a7e7', 'accent-soft': '#352f4d', hover: '#26233a' } },
     everforest: { name: 'Everforest', note: 'Soft forest greens',
       light: { bg: '#efebd4', surface: '#fdf6e3', side: '#f4f0d9', ink: '#5c6a72', muted: '#829181', line: '#e0dcc7', accent: '#3a9474', 'accent-soft': '#dcece0', hover: '#f2eed6' },
-      dark: { bg: '#232a2e', surface: '#2d353b', side: '#293136', ink: '#d3c6aa', muted: '#9da9a0', line: '#3d484d', accent: '#a7c080', 'accent-soft': '#3c4841', hover: '#343f44' } }
+      dark: { bg: '#232a2e', surface: '#2d353b', side: '#293136', ink: '#d3c6aa', muted: '#9da9a0', line: '#3d484d', accent: '#a7c080', 'accent-soft': '#3c4841', hover: '#343f44' } },
+    kanagawa: { name: 'Kanagawa', note: 'Ink and indigo, from the great wave print (Lotus / Wave)',
+      light: { bg: '#e5ddb0', surface: '#f2ecbc', side: '#e7dba0', ink: '#545464', muted: '#7d7c72', line: '#d5cea3', accent: '#4d699b', 'accent-soft': '#d2dbe0', hover: '#ebe4b8' },
+      dark: { bg: '#16161d', surface: '#1f1f28', side: '#1a1a22', ink: '#dcd7ba', muted: '#8a8980', line: '#2a2a37', accent: '#7e9cd8', 'accent-soft': '#2d4f67', hover: '#2a2a37' } },
+    onedark: { name: 'One Dark', note: 'The code-editor classic (One Light / One Dark)',
+      light: { bg: '#eaeaeb', surface: '#fafafa', side: '#f0f0f1', ink: '#383a42', muted: '#696c77', line: '#d4d4d6', accent: '#4078f2', 'accent-soft': '#dce6fc', hover: '#f0f0f1' },
+      dark: { bg: '#21252b', surface: '#282c34', side: '#21252b', ink: '#abb2bf', muted: '#7f848e', line: '#3e4451', accent: '#61afef', 'accent-soft': '#2c3e55', hover: '#2c313a' } },
+    monokai: { name: 'Monokai', note: 'Warm charcoal, lime and pink',
+      light: { bg: '#ecebe4', surface: '#fafaf8', side: '#f3f2ec', ink: '#272822', muted: '#6e6a58', line: '#d8d6c8', accent: '#c4105a', 'accent-soft': '#fbd9e6', hover: '#f2f1ea' },
+      dark: { bg: '#1e1f1c', surface: '#272822', side: '#22231f', ink: '#f8f8f2', muted: '#a59f85', line: '#3e3d32', accent: '#a6e22e', 'accent-soft': '#354016', hover: '#31322b', 'on-accent': '#1e1f1c' } },
+    nightowl: { name: 'Night Owl', note: 'Deep midnight blue, easy at night',
+      light: { bg: '#eef0f3', surface: '#fbfbfb', side: '#f0f0f0', ink: '#403f53', muted: '#6c7682', line: '#d9d9d9', accent: '#4876d6', 'accent-soft': '#dfe7fa', hover: '#f0f2f5' },
+      dark: { bg: '#010e1a', surface: '#011627', side: '#01111d', ink: '#d6deeb', muted: '#7f9bb3', line: '#1d3b53', accent: '#82aaff', 'accent-soft': '#1d3b63', hover: '#0b2942' } },
+    ayu: { name: 'Ayu', note: 'Simple, with a warm orange accent',
+      light: { bg: '#eff0f1', surface: '#fcfcfc', side: '#f3f4f5', ink: '#5c6166', muted: '#8a9199', line: '#dcdee1', accent: '#d9700f', 'accent-soft': '#fde6d2', hover: '#f0f1f2' },
+      dark: { bg: '#0b0e14', surface: '#11151c', side: '#0d1017', ink: '#bfbdb6', muted: '#8a9199', line: '#1e232b', accent: '#e6b450', 'accent-soft': '#3a2f14', hover: '#161a22', 'on-accent': '#0b0e14' } }
   };
   Object.keys(POPULAR).forEach(k => { POPULAR[k].popular = true; THEMES[k] = POPULAR[k]; });
   // Bold themes: colors plus a "skin" (src/skins.css, under :root[data-skin]) that changes type, shapes and borders.
@@ -235,7 +302,57 @@
     radiant: { name: 'Radiant', note: 'Golden empire: gold trim, psionic blue glow', skin: 'radiant',
       fonts: 'family=Michroma&family=Exo+2:wght@400;500;600;700',
       light: { bg: '#e8ecf6', surface: '#ffffff', side: '#f4f1e6', ink: '#121a33', muted: '#56628a', line: '#d0d8ea', accent: '#0a7fb8', 'accent-soft': '#d4eefa', hover: '#eef2fa', pop1: '#b08420', pop2: '#0a7fb8', pop3: '#4a5ad6', pop4: '#121a33', 'on-pop': '#ffffff' },
-      dark: { bg: '#070b18', surface: '#0e1528', side: '#0a1020', ink: '#eef3ff', muted: '#8e9cc0', line: '#1f2b4d', accent: '#3fc8ff', 'accent-soft': '#0f3350', hover: '#142041', pop1: '#e2b44a', pop2: '#3fc8ff', pop3: '#7a8cff', pop4: '#eef3ff', 'on-pop': '#070b18', 'on-accent': '#070b18' } }
+      dark: { bg: '#070b18', surface: '#0e1528', side: '#0a1020', ink: '#eef3ff', muted: '#8e9cc0', line: '#1f2b4d', accent: '#3fc8ff', 'accent-soft': '#0f3350', hover: '#142041', pop1: '#e2b44a', pop2: '#3fc8ff', pop3: '#7a8cff', pop4: '#eef3ff', 'on-pop': '#070b18', 'on-accent': '#070b18' } },
+    // Home
+    fountain: { name: 'Fountain Night', note: 'Night show: dark water, gold and silver sparkles', skin: 'fountain',
+      fonts: 'family=Marcellus&family=Figtree:wght@400;500;600;700',
+      light: { bg: '#e3ebf3', surface: '#fbfdff', side: '#0e2340', ink: '#0f1f36', muted: '#52647e', line: '#cbd7e5', accent: '#0f5fa8', 'accent-soft': '#d6e5f5', hover: '#edf3f9', pop1: '#b8902a', pop2: '#0f5fa8', pop3: '#1a93a8', pop4: '#8a99ad', 'on-pop': '#ffffff' },
+      dark: { bg: '#040b18', surface: '#0a1528', side: '#06101f', ink: '#e9f0fa', muted: '#8c9bb8', line: '#1a2a46', accent: '#e8c46a', 'accent-soft': '#3a3018', hover: '#101e36', pop1: '#e8c46a', pop2: '#9fd8ff', pop3: '#3ad0e8', pop4: '#cfd8e6', 'on-pop': '#040b18', 'on-accent': '#040b18' } },
+    desert: { name: 'Desert Dusk', note: 'Sand, apricot and a violet sky over dunes', skin: 'desert',
+      fonts: 'family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,600&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700',
+      light: { bg: '#f3e6d3', surface: '#fffaf2', side: '#f8eee0', ink: '#2c1d24', muted: '#7a6458', line: '#e6d3ba', accent: '#b9562a', 'accent-soft': '#f7dcc8', hover: '#f7ecdc', pop1: '#f2a65a', pop2: '#b9562a', pop3: '#5b3a7a', pop4: '#e7c28f', 'on-pop': '#2c1d24' },
+      dark: { bg: '#1a1226', surface: '#251a33', side: '#1e152c', ink: '#f6e7d8', muted: '#b59fae', line: '#3b2b4a', accent: '#f2a65a', 'accent-soft': '#4a2f24', hover: '#2e2140', pop1: '#f2a65a', pop2: '#ff7f6b', pop3: '#a682d6', pop4: '#e7c28f', 'on-pop': '#1a1226', 'on-accent': '#1a1226' } },
+    dancheong: { name: 'Dancheong', note: 'Korean temple eaves: green, red and blue bands', skin: 'dancheong',
+      fonts: 'family=Gowun+Batang:wght@700&family=Gowun+Dodum',
+      light: { bg: '#e9efe8', surface: '#fffdf8', side: '#1f5a43', ink: '#1d2420', muted: '#5c6b62', line: '#d2ddd3', accent: '#b8322a', 'accent-soft': '#f4d7d2', hover: '#f1f5ef', pop1: '#2f7d5b', pop2: '#b8322a', pop3: '#2b5fa8', pop4: '#e8b23a', 'on-pop': '#fffdf8' },
+      dark: { bg: '#0f1813', surface: '#17241d', side: '#122019', ink: '#eef2ea', muted: '#9db0a3', line: '#2a3d31', accent: '#e5574a', 'accent-soft': '#47211d', hover: '#1d2d24', pop1: '#3fae7f', pop2: '#e5574a', pop3: '#5b8fe0', pop4: '#f2c04a', 'on-pop': '#0f1813' } },
+    seoul: { name: 'Seoul Night', note: 'Hangul neon signs on wet asphalt', skin: 'seoul',
+      fonts: 'family=Black+Han+Sans&family=Figtree:wght@400;500;600;700',
+      light: { bg: '#e7e8ee', surface: '#fbfbfd', side: '#15161d', ink: '#14151c', muted: '#5a5e70', line: '#d3d5df', accent: '#d81b60', 'accent-soft': '#fbd5e3', hover: '#eff0f5', pop1: '#d81b60', pop2: '#0a9e93', pop3: '#b89400', pop4: '#5b3fd6', 'on-pop': '#ffffff' },
+      dark: { bg: '#0c0d12', surface: '#15161d', side: '#0e0f15', ink: '#eef0f7', muted: '#8a8fa3', line: '#262836', accent: '#ff3d7f', 'accent-soft': '#3d1428', hover: '#1c1d27', pop1: '#ff3d7f', pop2: '#2ee6d6', pop3: '#ffe14d', pop4: '#7b5cff', 'on-pop': '#0c0d12', 'on-accent': '#0c0d12' } },
+    // Design styles
+    blueprint: { name: 'Blueprint', note: 'White lines on engineering blue, grid paper', skin: 'blueprint',
+      fonts: 'family=IBM+Plex+Mono:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600;700',
+      light: { bg: '#f4f7fb', surface: '#ffffff', side: '#eaf0f8', ink: '#123a72', muted: '#4d6a94', line: '#9db7dd', accent: '#1a4f9c', 'accent-soft': '#dbe6f6', hover: '#eef3fa', pop1: '#1a4f9c', pop2: '#d14b1f', pop3: '#3d7fd6', pop4: '#4d6a94', 'on-pop': '#ffffff' },
+      dark: { bg: '#12386e', surface: '#164282', side: '#0f3263', ink: '#eaf2ff', muted: '#a8c1e6', line: '#5b84c0', accent: '#ffffff', 'accent-soft': '#2b5797', hover: '#1b4a8e', pop1: '#ffffff', pop2: '#ffd54a', pop3: '#9fd0ff', pop4: '#a8c1e6', 'on-pop': '#12386e', 'on-accent': '#12386e' } },
+    retro: { name: 'Retro OS', note: '90s desktop: gray bevels, title bars, teal', skin: 'retro',
+      fonts: 'family=Figtree:wght@400;600;700',
+      light: { bg: '#008080', surface: '#ffffff', side: '#c0c0c0', ink: '#000000', muted: '#404040', line: '#808080', accent: '#000080', 'accent-soft': '#c6cbe8', hover: '#e8e8e8', pop1: '#000080', pop2: '#1084d0', pop3: '#c0c0c0', pop4: '#008080', 'on-pop': '#ffffff' },
+      dark: { bg: '#1f3a3a', surface: '#2b2b2b', side: '#3a3a3a', ink: '#f0f0f0', muted: '#b0b0b0', line: '#5a5a5a', accent: '#6f8cff', 'accent-soft': '#263566', hover: '#353535', pop1: '#1f2f8a', pop2: '#3a7cc4', pop3: '#4a4a4a', pop4: '#2f6f6f', 'on-pop': '#ffffff', 'on-accent': '#0b0b0b' } },
+    deco: { name: 'Art Deco', note: 'Black and gold, sunburst fans, 1920s type', skin: 'deco',
+      fonts: 'family=Poiret+One&family=Josefin+Sans:wght@400;600;700',
+      light: { bg: '#efe8d6', surface: '#fbf7ec', side: '#111111', ink: '#141414', muted: '#5e5644', line: '#d8cdb0', accent: '#8c6c14', 'accent-soft': '#efe1b8', hover: '#f3ecda', pop1: '#b08d2a', pop2: '#1f6f5c', pop3: '#141414', pop4: '#8c7330', 'on-pop': '#fbf7ec' },
+      dark: { bg: '#0b0b0b', surface: '#141414', side: '#0e0e0e', ink: '#f1e9d2', muted: '#a89d80', line: '#3a3222', accent: '#d4af37', 'accent-soft': '#3a3016', hover: '#1c1a15', pop1: '#d4af37', pop2: '#2a8f76', pop3: '#f1e9d2', pop4: '#8c7330', 'on-pop': '#0b0b0b', 'on-accent': '#0b0b0b' } },
+    bauhaus: { name: 'Bauhaus', note: 'Red, yellow, blue; circles, squares, strict type', skin: 'bauhaus',
+      fonts: 'family=Jost:wght@400;500;700;800',
+      light: { bg: '#f1ede4', surface: '#fbf9f4', side: '#f1ede4', ink: '#111111', muted: '#4f4b44', line: '#111111', accent: '#d42a20', 'accent-soft': '#f6d6d2', hover: '#ebe6da', pop1: '#f2c200', pop2: '#d42a20', pop3: '#1d4fa3', pop4: '#111111', 'on-pop': '#111111' },
+      dark: { bg: '#121212', surface: '#1c1c1c', side: '#121212', ink: '#f1ede4', muted: '#a39f95', line: '#f1ede4', accent: '#ffcf1a', 'accent-soft': '#3a320a', hover: '#252525', pop1: '#ffcf1a', pop2: '#ef3b2f', pop3: '#3a73d6', pop4: '#f1ede4', 'on-pop': '#121212', 'on-accent': '#121212' } },
+    synthwave: { name: 'Synthwave', note: '80s sunset, horizon grid, chrome type', skin: 'synthwave',
+      fonts: 'family=Audiowide&family=Figtree:wght@400;500;600;700',
+      light: { bg: '#fde8f4', surface: '#fffafd', side: '#2a0f4a', ink: '#2a0f4a', muted: '#7a5a96', line: '#efcde3', accent: '#b0168c', 'accent-soft': '#f9d3ee', hover: '#fbeef7', pop1: '#b0168c', pop2: '#e8790a', pop3: '#0b9bbf', pop4: '#6a3fd6', 'on-pop': '#ffffff' },
+      dark: { bg: '#120526', surface: '#1d0b38', side: '#150630', ink: '#fbe9ff', muted: '#b49ad1', line: '#3b1d63', accent: '#ff4fd8', 'accent-soft': '#4a1450', hover: '#261045', pop1: '#ff4fd8', pop2: '#ffb347', pop3: '#36e3ff', pop4: '#8a5cff', 'on-pop': '#120526', 'on-accent': '#120526' } },
+    noir: { name: 'Noir', note: 'Black and white film, grain, typewriter', skin: 'noir',
+      fonts: 'family=Special+Elite&family=Courier+Prime:wght@400;700',
+      light: { bg: '#e6e3dc', surface: '#f6f4ef', side: '#ece9e2', ink: '#111111', muted: '#555555', line: '#c9c5bc', accent: '#111111', 'accent-soft': '#dcd8cf', hover: '#ebe8e1', pop1: '#111111', pop2: '#a3121a', pop3: '#555555', pop4: '#111111', 'on-pop': '#f6f4ef' },
+      dark: { bg: '#0a0a0a', surface: '#151515', side: '#0d0d0d', ink: '#ececec', muted: '#8f8f8f', line: '#2e2e2e', accent: '#ececec', 'accent-soft': '#2a2a2a', hover: '#1f1f1f', pop1: '#ececec', pop2: '#d4252f', pop3: '#8f8f8f', pop4: '#ececec', 'on-pop': '#0a0a0a', 'on-accent': '#0a0a0a' } },
+    map: { name: 'Fantasy Map', note: 'Parchment, compass rose, old serif', skin: 'map',
+      fonts: 'family=IM+Fell+English+SC&family=EB+Garamond:wght@400;500;600',
+      light: { bg: '#e8d8b4', surface: '#f4e8cc', side: '#ead9b2', ink: '#3b2a17', muted: '#74603f', line: '#cdb688', accent: '#8b2e1a', 'accent-soft': '#ecd2b6', hover: '#efe1c0', pop1: '#8b2e1a', pop2: '#2e5a6b', pop3: '#4f6b2e', pop4: '#a07a35', 'on-pop': '#f4e8cc' },
+      dark: { bg: '#1a140d', surface: '#241c12', side: '#1d160e', ink: '#ead9b2', muted: '#a8926a', line: '#3d3020', accent: '#d9a54a', 'accent-soft': '#3d2c14', hover: '#2c2216', pop1: '#d9a54a', pop2: '#7fb0c2', pop3: '#9bbf6a', pop4: '#c98a5a', 'on-pop': '#1a140d', 'on-accent': '#1a140d' } },
+    mecha: { name: 'Mecha HUD', note: 'Cockpit display: thin orange lines, brackets', skin: 'mecha',
+      fonts: 'family=Oxanium:wght@500;700&family=Share+Tech+Mono&family=Figtree:wght@400;500;600;700',
+      light: { bg: '#eceae6', surface: '#fbfaf8', side: '#e4e1dc', ink: '#1c1410', muted: '#6a5a4e', line: '#d2c8bd', accent: '#c75200', 'accent-soft': '#fbe0cc', hover: '#f2efea', pop1: '#c75200', pop2: '#c62828', pop3: '#0f8f82', pop4: '#1c1410', 'on-pop': '#ffffff' },
+      dark: { bg: '#07090b', surface: '#0d1114', side: '#090c0e', ink: '#ffe8d6', muted: '#a08672', line: '#3a2a1d', accent: '#ff7a1a', 'accent-soft': '#3a1f0a', hover: '#14191d', pop1: '#ff7a1a', pop2: '#ff3b3b', pop3: '#3ad6c4', pop4: '#ffe8d6', 'on-pop': '#07090b', 'on-accent': '#07090b' } }
   };
   Object.keys(BOLD).forEach(k => { BOLD[k].bold = true; THEMES[k] = BOLD[k]; });
   const skinFontsLoaded = {};
@@ -252,6 +369,8 @@
   };
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function resolvedMode() {
+    const th = THEMES[S.settings.theme];
+    if (th && th.sky) return skyNow().mode; // Time of Day picks light or dark itself
     const m = S.settings.mode || 'system';
     if (m !== 'system') return m;
     const host = document.documentElement.getAttribute('data-theme');
@@ -260,9 +379,17 @@
   }
   function applyTheme() {
     const th = THEMES[S.settings.theme] || THEMES.harbor, mode = resolvedMode();
-    const vars = Object.assign({}, SEMANTIC[mode], th[mode]); // a theme may set its own on-accent
+    const vars = Object.assign({}, SEMANTIC[mode], themePal(th, mode)); // a theme may set its own on-accent
     const root = document.documentElement, st = root.style;
-    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme
+    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop', 'sky1', 'sky2', 'orb'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme or Time of Day
+    if (th.sky) { // where the sun or moon sits on its arc, and the sunrise/sunset line under it
+      const k = skyNow(); root.setAttribute('data-sky', k.body);
+      st.setProperty('--sky-n', k.p.toFixed(4)); st.setProperty('--sky-lift', (2 * Math.sqrt(k.p * (1 - k.p))).toFixed(3));
+      st.setProperty('--sky-label', JSON.stringify(k.label));
+    } else root.removeAttribute('data-sky');
+    // Time of Day and Seasonal change by themselves: look again every minute (cheap: a few style values)
+    if ((th.sky || th.seasons) && !skyTimer) skyTimer = setInterval(applyTheme, 60000);
+    if (!th.sky && !th.seasons && skyTimer) { clearInterval(skyTimer); skyTimer = null; }
     for (const k in vars) st.setProperty('--' + k, vars[k]);
     st.setProperty('color-scheme', mode);
     if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
@@ -2418,8 +2545,8 @@
     } else if (type === 'settings') {
       const mode = S.settings.mode || 'system';
       const opt = ([k, th]) => {
-        const c = th[resolvedMode()], sw = th.bold ? [c.bg, c.pop1, c.pop2, c.accent] : [c.bg, c.surface, c.accent];
-        return '<button type="button" class="theme-opt" data-theme-pick="' + k + '" aria-pressed="' + (S.settings.theme === k) + '"><span class="swatch">' + sw.map(x => '<i style="background:' + x + '"></i>').join('') + '</span><span>' + esc(th.name) + '<small>' + esc(th.note) + '</small></span></button>';
+        const c = themePal(th, resolvedMode()), sw = th.bold ? [c.bg, c.pop1, c.pop2, c.accent] : th.sky ? [c.sky1, c.orb, c.accent] : [c.bg, c.surface, c.accent];
+        return '<button type="button" class="theme-opt" data-theme-pick="' + k + '" aria-pressed="' + (S.settings.theme === k) + '"><span class="swatch">' + sw.map(x => '<i style="background:' + x + '"></i>').join('') + '</span><span>' + esc(th.name) + '<small>' + esc(typeof th.note === 'function' ? th.note() : th.note) + '</small></span></button>';
       };
       const all = Object.entries(THEMES);
       h += '<div class="mlabel">Tally themes</div><div class="themes">' + all.filter(([, th]) => !th.popular && !th.bold).map(opt).join('') + '</div>' +
