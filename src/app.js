@@ -204,14 +204,59 @@
   }
   let fxWxAsked = 0;
   const FX = {
-    aquarium: () => fxMany(16, 'fx-bub', i => 'left:' + fxPct(i, 2, 98) + ';--s:' + fxRand(i + 9, 5, 16).toFixed(0) + 'px;--d:' + fxRand(i + 3, 7, 15).toFixed(1) + 's;animation-delay:-' + fxRand(i + 5, 0, 15).toFixed(1) + 's') +
-      fxMany(6, 'fx-fish', i => 'top:' + fxPct(i + 20, 12, 80) + ';--s:' + fxRand(i + 21, .7, 1.4).toFixed(2) + ';--d:' + fxRand(i + 22, 22, 46).toFixed(0) + 's;animation-delay:-' + fxRand(i + 23, 0, 46).toFixed(0) + 's;--c:var(--pop' + (1 + i % 4) + ')' + (i % 2 ? ';--dir:-1;--rev:reverse' : '')) +
-      fxMany(9, 'fx-weed', i => 'left:' + fxPct(i + 40, 1, 99) + ';--h:' + fxRand(i + 41, 60, 150).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 42, 0, 4).toFixed(1) + 's'),
-    fshow: () => fxMany(11, 'fx-jet', i => 'left:' + (5 + i * 9) + '%;--h:' + fxRand(i, 35, 75).toFixed(0) + 'vh;--d:' + fxRand(i + 1, 2.2, 3.6).toFixed(2) + 's;animation-delay:-' + (i % 2 ? 0 : 1.1 + i * .13).toFixed(2) + 's') +
-      fxMany(26, 'fx-spark', i => 'left:' + fxPct(i + 30, 2, 98) + ';top:' + fxPct(i + 31, 5, 60) + ';--d:' + fxRand(i + 32, 1.6, 3.4).toFixed(1) + 's;animation-delay:-' + fxRand(i + 33, 0, 3).toFixed(1) + 's'),
+    aquarium: () => {
+      const FISH = [['#ff8a3d', '#fff'], ['#ffd23f', '#2a4a8a'], ['#3a7bd5', '#ffd23f'], ['#ff6b8a', '#fff'], ['#2bb39a', '#fff4c2'], ['#9b6bff', '#fff']];
+      const fish = (c, st) => '<svg viewBox="0 0 60 30"><g class="aq-tail"><path d="M15 15 1 3Q5 15 1 27Z" fill="' + c + '"/></g><path d="M12 15Q24 1 42 4 58 8 59 15 58 22 42 26 24 29 12 15Z" fill="' + c + '"/>' +
+        '<path d="M28 5Q35 15 28 25" stroke="' + st + '" stroke-width="3.5" fill="none" opacity=".9"/><path d="M39 5Q43 15 39 25" stroke="' + st + '" stroke-width="2" fill="none" opacity=".6"/>' +
+        '<path d="M28 6Q35-3 45 5Z" fill="' + c + '"/><path d="M33 23Q37 31 45 25Z" fill="' + c + '"/><path d="M14 15Q30 18 56 16" stroke="#000" stroke-opacity=".12" stroke-width="5" fill="none"/>' +
+        '<circle cx="50" cy="12" r="3.2" fill="#fff"/><circle cx="51" cy="12" r="1.7" fill="#111"/></svg>';
+      const tiny = '<svg viewBox="0 0 120 50">' + [[10, 10], [40, 4], [70, 14], [25, 30], [55, 34], [90, 26], [100, 6]].map(([x, y]) => '<path transform="translate(' + x + ' ' + y + ')" d="M0 5 4 0Q12 0 16 5 12 10 4 10Z M0 5-4 1V9Z" fill="currentColor"/>').join('') + '</svg>';
+      const kelp = (c) => '<svg viewBox="0 0 40 200" preserveAspectRatio="none"><path d="M20 200C10 165 30 140 18 112 8 84 30 62 20 34 16 18 22 6 20 0" stroke="' + c + '" stroke-width="6" fill="none" stroke-linecap="round"/>' +
+        '<path d="M19 150Q2 140 4 124 16 132 19 150M21 104Q38 94 36 78 24 86 21 104M19 62Q4 52 6 38 16 46 19 62" fill="' + c + '"/></svg>';
+      return '<i class="aq-water"></i><i class="aq-caustic"></i>' + fxMany(5, 'aq-ray', i => 'left:' + (8 + i * 19) + '%;--r:' + (14 + i * 3) + 'deg;animation-delay:-' + (i * 2.3) + 's') +
+        fxMany(4, 'aq-far', i => 'top:' + fxPct(i + 50, 25, 65) + ';--d:' + fxRand(i + 51, 50, 80).toFixed(0) + 's;animation-delay:-' + fxRand(i + 52, 0, 80).toFixed(0) + 's;--s:' + fxRand(i + 53, .5, .8).toFixed(2)).replace(/><\/i>/g, '>' + fish('#0b3a4a', '#0b3a4a') + '</i>') +
+        '<i class="aq-school" style="top:30%">' + tiny + '</i><i class="aq-school s2" style="top:52%">' + tiny + '</i>' +
+        '<i class="aq-sand"></i>' + fxMany(3, 'aq-rock', i => 'left:' + [6, 58, 84][i] + '%;--s:' + [1.2, .9, 1.4][i]) +
+        fxMany(10, 'aq-kelp', i => 'left:' + fxPct(i + 60, 1, 97) + ';--h:' + fxRand(i + 61, 120, 260).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 62, 0, 5).toFixed(1) + 's;--d:' + fxRand(i + 63, 4, 7).toFixed(1) + 's').replace(/(<i class="aq-kelp"[^>]*)><\/i>/g, (() => { let n = 0; return (m, a) => a + '>' + kelp(['#2e9e6a', '#4cbf7a', '#1f7d58', '#6fbf5a'][n++ % 4]) + '</i>'; })()) +
+        fxMany(12, 'aq-bub col', i => 'left:calc(6% + ' + (Math.sin(i) * 6).toFixed(0) + 'px);--s:' + fxRand(i + 70, 4, 9).toFixed(0) + 'px;--d:6s;animation-delay:-' + (i * .5).toFixed(1) + 's') +
+        fxMany(12, 'aq-bub', i => 'left:' + fxPct(i, 10, 98) + ';--s:' + fxRand(i + 9, 5, 14).toFixed(0) + 'px;--d:' + fxRand(i + 3, 9, 16).toFixed(1) + 's;animation-delay:-' + fxRand(i + 5, 0, 16).toFixed(1) + 's') +
+        FISH.map(([c, st], i) => '<i class="aq-fish" style="top:' + fxPct(i + 20, 14, 72) + ';--s:' + fxRand(i + 21, .8, 1.35).toFixed(2) + ';--d:' + fxRand(i + 22, 24, 42).toFixed(0) + 's;animation-delay:-' + fxRand(i + 23, 0, 42).toFixed(0) + 's' + (i % 2 ? ';--dir:-1;--rev:reverse' : '') + '">' + fish(c, st) + '</i>').join('');
+    },
+    fshow: () => {
+      const N = 17, city = 'url(&quot;data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" preserveAspectRatio="xMidYMax meet"><g fill="#070b18">' +
+        '<path d="M0 220V170h40v-30h30v50h20v-70h35v70h25v-45h40v45h30V130h25v-20h10v20h20v90z"/><path d="M330 220v-80h30v-40h40v120h20v-60h35v60h30V90h45v130z"/><path d="M580 220V120l6-30 6-40 6-30 4-20 4 20 6 30 6 40 6 30v100z"/>' +
+        '<path d="M650 220v-90h40v-30h35v120h25v-70h45v70h25V110h30v-25h20v135h35v-60h40v60h30v-95h45v95h30v-50h40v50h35v-80h40v80z"/></g>' +
+        '<g fill="#ffd98a" fill-opacity=".7">' + Array.from({ length: 70 }, (_, i) => '<rect x="' + Math.round(fxRand(i, 10, 1180)) + '" y="' + Math.round(fxRand(i + 99, 130, 205)) + '" width="3" height="3"/>').join('') + '</g>' +
+        '<g fill="#ffe7b0" fill-opacity=".85">' + Array.from({ length: 14 }, (_, i) => '<rect x="' + (592 + (i % 2) * 6) + '" y="' + (60 + i * 11) + '" width="3" height="4"/>').join('') + '</g></svg>') + '&quot;)';
+      const xs = i => (6 + i * 88 / (N - 1)).toFixed(1) + '%', big = i => i === 8 || i === 4 || i === 12;
+      return '<i class="fs-sky"></i>' + fxMany(24, 'fs-star', i => 'left:' + fxPct(i, 0, 100) + ';top:' + fxPct(i + 1, 0, 40) + ';animation-delay:-' + fxRand(i + 2, 0, 4).toFixed(1) + 's') +
+        '<i class="fs-glow g1"></i><i class="fs-glow g2"></i><i class="fs-glow g3"></i><i class="fs-city" style="background-image:' + city + '"></i><i class="fs-lake"></i>' +
+        fxMany(N, 'fs-refl', i => 'left:' + xs(i) + ';animation-delay:' + (i * .18).toFixed(2) + 's' + (big(i) ? ';--h:.9' : '')) +
+        fxMany(7, 'fs-ripple', i => 'top:' + (68 + i * 4.5) + '%;--d:' + (7 + i) + 's;animation-delay:-' + i + 's') +
+        fxMany(N, 'fs-jet', i => 'left:' + xs(i) + ';--h:' + (big(i) ? 52 : fxRand(i, 24, 36).toFixed(0)) + 'vh;animation-delay:' + (big(i) ? 1.5 : i * .18).toFixed(2) + 's' + (big(i) ? ';--dur:6s' : '') + (i % 3 === 1 ? ';--sw:1' : i % 3 === 2 ? ';--sw:-1' : ''));
+    },
+    base: () => {
+      const F = [24, 40, 56, 72, 87], h = [];
+      h.push('<i class="bx-space"></i>' + fxMany(30, 'bx-star', i => 'left:' + fxPct(i, 0, 100) + ';top:' + fxPct(i + 1, 0, 14) + ';animation-delay:-' + fxRand(i + 2, 0, 5).toFixed(1) + 's') + '<i class="bx-wall"></i><i class="bx-crust"></i>');
+      // pools of liquid sitting on floors, between them
+      [[1, 8, 9, '#5ab8e8'], [1, 70, 12, '#36c9c9'], [2, 40, 10, '#b0a8e8'], [3, 14, 14, '#d8b860'], [3, 80, 8, '#e8907a'], [4, 52, 11, '#5ab8e8']].forEach(([f, x, w, c]) => h.push('<i class="bx-pool" style="left:' + x + '%;width:' + w + '%;top:' + (F[f] - 7) + '%;height:7%;--c:' + c + '"></i>'));
+      // machines: little blinking boxes on floors
+      h.push(fxMany(14, 'bx-mach', i => 'left:' + fxPct(i + 30, 2, 96) + ';top:calc(' + F[i % 5] + '% - 22px);--c:var(--pop' + (1 + i % 4) + ');animation-delay:-' + fxRand(i, 0, 3).toFixed(1) + 's'));
+      F.forEach(f => h.push('<i class="bx-floor" style="top:' + f + '%"></i>'));
+      // ladders joining floors
+      [[0, 30], [0, 88], [1, 18], [1, 62], [2, 34], [2, 92], [3, 46], [3, 6]].forEach(([f, x]) => h.push('<i class="bx-ladder" style="left:' + x + '%;top:' + F[f] + '%;height:' + (F[f + 1] - F[f]) + '%"></i>'));
+      // pipes with packets of liquid and gas moving along them
+      [[F[0] + 3, '#5ab8e8', 14], [F[1] + 3, '#e8907a', 18], [F[2] + 3, '#36c9c9', 12], [F[3] + 3, '#d8b860', 16]].forEach(([y, c, d], i) => h.push('<i class="bx-pipe" style="top:' + y + '%;--c:' + c + '"></i>' +
+        fxMany(6, 'bx-pkt', j => 'top:calc(' + y + '% - 2px);--c:' + c + ';--d:' + d + 's;animation-delay:-' + (j * d / 6).toFixed(1) + 's' + (i % 2 ? ';--rev:reverse' : ''))));
+      h.push('<i class="bx-vpipe" style="left:24%"></i>' + fxMany(5, 'bx-vpkt', j => 'left:24%;animation-delay:-' + (j * 2) + 's'));
+      // workers: walking the floors, and some climbing ladders
+      h.push(fxMany(12, 'bx-w', i => 'top:calc(' + F[i % 5] + '% - 26px);left:' + fxPct(i + 80, 2, 70) + ';--run:' + fxRand(i + 81, 12, 28).toFixed(0) + 'vw;--d:' + fxRand(i + 82, 7, 14).toFixed(1) + 's;animation-delay:-' + fxRand(i + 83, 0, 14).toFixed(1) + 's;--suit:' + ['#e8c060', '#5ab8e8', '#e0607a', '#7ed08a', '#b0a8e8', '#f0a050'][i % 6]));
+      [[0, 30], [1, 62], [2, 92], [3, 46]].forEach(([f, x], i) => h.push('<i class="bx-w climb" style="left:calc(' + x + '% + 1px);top:calc(' + F[f] + '% - 26px);--climb:' + (F[f + 1] - F[f]) + 'vh;--d:' + (5 + i) + 's;animation-delay:-' + i * 2 + 's;--suit:' + ['#5ab8e8', '#e8c060', '#e0607a', '#7ed08a'][i] + '"></i>'));
+      h.push('<i class="bx-magma"></i><i class="bx-magma m2"></i>');
+      return h.join('');
+    },
     paper: () => '<i class="fx-psun"></i>' + fxMany(5, 'fx-pcloud', i => 'top:' + fxPct(i, 4, 40) + ';--s:' + fxRand(i + 1, .7, 1.4).toFixed(2) + ';--d:' + fxRand(i + 2, 60, 110).toFixed(0) + 's;animation-delay:-' + fxRand(i + 3, 0, 110).toFixed(0) + 's') +
       '<i class="fx-hill h3"></i><i class="fx-hill h2"></i><i class="fx-hill h1"></i>',
-    clay: () => fxMany(5, 'fx-clay', i => 'bottom:' + fxRand(i, 2, 22).toFixed(0) + 'px;--s:' + fxRand(i + 1, .7, 1.3).toFixed(2) + ';--d:' + fxRand(i + 2, 26, 50).toFixed(0) + 's;animation-delay:-' + fxRand(i + 3, 0, 50).toFixed(0) + 's;--c:var(--pop' + (1 + i % 4) + ')'),
     lava: () => fxMany(7, 'fx-lava', i => 'left:' + fxPct(i, 5, 85) + ';--s:' + fxRand(i + 1, 140, 300).toFixed(0) + 'px;--d:' + fxRand(i + 2, 26, 48).toFixed(0) + 's;animation-delay:-' + fxRand(i + 3, 0, 48).toFixed(0) + 's;--c:var(--pop' + (1 + i % 4) + ')'),
     weather: () => {
       const k = weatherKind(); let h = '<i class="fx-wsky" data-w="' + k + '"></i>';
@@ -231,10 +276,10 @@
   };
   // The burst where a task was ticked (x, y on screen)
   const FX_BURST = {
+    base: () => fxMany(10, 'fb-pix', i => '--a:' + (i * 36) + 'deg;--c:var(--pop' + (1 + i % 4) + ')'),
     aquarium: () => fxMany(9, 'fb-bub', i => '--x:' + fxRand(i, -26, 26).toFixed(0) + 'px;--s:' + fxRand(i + 1, 5, 13).toFixed(0) + 'px;animation-delay:' + (i * .06).toFixed(2) + 's'),
-    fshow: () => fxMany(14, 'fb-ray', i => '--a:' + (i * 360 / 14).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 3) + ')'),
+    fshow: () => fxMany(18, 'fb-drop', i => '--a:' + (-160 + i * 140 / 17).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 3) + ');animation-delay:' + (i % 3 * .05).toFixed(2) + 's'),
     paper: () => fxMany(12, 'fb-conf', i => '--a:' + (i * 30).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 4) + ')'),
-    clay: () => '<i class="fb-squish"></i>',
     lava: () => '<i class="fb-blob"></i>',
     weather: () => fxMany(10, 'fb-ray', i => '--a:' + (i * 36).toFixed(0) + 'deg;--c:var(--pop1)'),
     arcade: () => '<b class="fb-score">+100</b>' + fxMany(12, 'fb-pix', i => '--a:' + (i * 30).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 4) + ')'),
@@ -407,10 +452,10 @@
       fonts: 'family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700',
       light: { bg: '#f4ead8', surface: '#fffaf0', side: '#f8efdf', ink: '#2b2420', muted: '#75685a', line: '#e2d4bc', accent: '#e0603a', 'accent-soft': '#f9dccf', hover: '#f7eedd', pop1: '#f2b134', pop2: '#e0603a', pop3: '#4f9d8f', pop4: '#6f8fcf', 'on-pop': '#2b2420' },
       dark: { bg: '#1d1a24', surface: '#29253a', side: '#221f30', ink: '#f4ecdf', muted: '#b2a6bb', line: '#3d3752', accent: '#ff8a5c', 'accent-soft': '#4a2a26', hover: '#312c44', pop1: '#f5c04a', pop2: '#ff8a5c', pop3: '#5fc0ad', pop4: '#8aa8ec', 'on-pop': '#1d1a24', 'on-accent': '#1d1a24' } },
-    clay: { name: 'Clay', note: 'Stop-motion: lumpy clay that moves a few frames a second', skin: 'clay', fx: 'clay',
-      fonts: 'family=Chewy&family=Nunito:wght@400;600;700;800',
-      light: { bg: '#f1e4d6', surface: '#fdf6ee', side: '#f6ebdf', ink: '#3a2418', muted: '#806252', line: '#e0cbb6', accent: '#d9542f', 'accent-soft': '#f7d6c8', hover: '#f6ebde', pop1: '#f2b33d', pop2: '#d9542f', pop3: '#4a9a6a', pop4: '#4f7fc9', 'on-pop': '#3a2418' },
-      dark: { bg: '#20160f', surface: '#2d2017', side: '#261b13', ink: '#f5e6d8', muted: '#b8998a', line: '#463326', accent: '#f07a52', 'accent-soft': '#4d2a1d', hover: '#36271c', pop1: '#f5c050', pop2: '#f07a52', pop3: '#63b583', pop4: '#6b98e0', 'on-pop': '#20160f', 'on-accent': '#20160f' } },
+    base: { name: 'Colony Base', note: 'Underground base: pipes, pools, magma, little workers on the move', skin: 'base', fx: 'base',
+      fonts: 'family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700',
+      light: { bg: '#c9d1e2', surface: '#f3f5fa', side: '#e6eaf3', ink: '#1a2033', muted: '#55607a', line: '#b3bdd2', accent: '#2f7fb8', 'accent-soft': '#d6e6f4', hover: '#eceff6', pop1: '#b8901e', pop2: '#c8405a', pop3: '#1f9a9a', pop4: '#6f63c8', 'on-pop': '#ffffff' },
+      dark: { bg: '#1b2133', surface: '#232b40', side: '#161b2a', ink: '#e6ebf7', muted: '#98a3bf', line: '#3a4560', accent: '#5ab8e8', 'accent-soft': '#1f3a52', hover: '#2a3350', pop1: '#e8c060', pop2: '#e0607a', pop3: '#36c9c9', pop4: '#b0a8e8', 'on-pop': '#1b2133', 'on-accent': '#1b2133' } },
     lava: { name: 'Lava Lamp', note: 'Slow warm blobs rising, merging and splitting', skin: 'lava', fx: 'lava',
       fonts: 'family=Righteous&family=Figtree:wght@400;500;600;700',
       light: { bg: '#fbe3d6', surface: '#fff7f2', side: '#fcece3', ink: '#3a1424', muted: '#7f5566', line: '#f0cbbd', accent: '#d6336c', 'accent-soft': '#fbd2df', hover: '#fdeee6', pop1: '#ff7a3d', pop2: '#d6336c', pop3: '#8e44ad', pop4: '#ffb347', 'on-pop': '#ffffff' },
@@ -496,7 +541,7 @@
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map']],
     ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha']],
     ['games', 'Games', ['pixel', 'colony', 'wasteland', 'starfighter', 'invasion', 'maze', 'emerald', 'inferno', 'outpost', 'swarm', 'radiant']],
-    ['animated', 'Animated', ['aquarium', 'fshow', 'weather', 'snow', 'lava', 'paper', 'clay', 'origami', 'starship', 'arcade']],
+    ['animated', 'Animated', ['base', 'aquarium', 'fshow', 'weather', 'snow', 'lava', 'paper', 'origami', 'starship', 'arcade']],
     ['toons', 'Cartoons and comics', ['toon', 'comic', 'hero', 'confetti']]
   ];
   const skinFontsLoaded = {};
@@ -2695,8 +2740,9 @@
         return '<button type="button" class="theme-opt" data-theme-pick="' + k + '" aria-pressed="' + (S.settings.theme === k) + '"><span class="swatch">' + sw.map(x => '<i style="background:' + x + '"></i>').join('') + '</span><span>' + esc(th.name) + '<small>' + esc(typeof th.note === 'function' ? th.note() : th.note) + '</small></span></button>';
       };
       const all = Object.entries(THEMES);
-      // Themes in groups of like ones, each folded until opened (the open ones stay open while the menu is up)
-      const open = ui.themeOpen || (ui.themeOpen = new Set()), cur = S.settings.theme;
+      // Themes in groups of like ones: all folded when Settings opens, and opening one group folds the others
+      if (!ui.menu.themesFolded) { ui.menu.themesFolded = true; ui.themeOpen = new Set(); } // every time Settings opens, all groups start folded
+      const open = ui.themeOpen, cur = S.settings.theme;
       const grp = ([gk, label, keys]) => {
         const list = keys.filter(k => THEMES[k]).map(k => [k, THEMES[k]]), on = open.has(gk), here = list.find(([k]) => k === cur);
         return '<button type="button" class="tgrp" data-tgrp="' + gk + '" aria-expanded="' + on + '">' + I.right + '<span class="tgrp-name">' + esc(label) + '</span>' +
@@ -3061,7 +3107,7 @@
       const [type, id] = ui.menu.key.split(':');
       const jy = e.target.closest('[data-jyear]'); if (jy) { ui.menu.year = (ui.menu.year || (ui.calMonth || new Date()).getFullYear()) + Number(jy.dataset.jyear); renderMenu(); return; }
       const jm = e.target.closest('[data-jmonth]'); if (jm) { ui.calMonth = new Date(ui.menu.year || (ui.calMonth || new Date()).getFullYear(), Number(jm.dataset.jmonth), 1); ui.menu = null; renderMenu(); renderMain(); if (ui.awayPanel) renderDetail(); return; }
-      const tg = e.target.closest('[data-tgrp]'); if (tg) { const o = ui.themeOpen || (ui.themeOpen = new Set()), g = tg.dataset.tgrp; if (o.has(g)) o.delete(g); else o.add(g); renderMenu(); return; }
+      const tg = e.target.closest('[data-tgrp]'); if (tg) { const g = tg.dataset.tgrp; ui.themeOpen = (ui.themeOpen && ui.themeOpen.has(g)) ? new Set() : new Set([g]); renderMenu(); return; } // one group open at a time
       const tp = e.target.closest('[data-theme-pick]'); if (tp) { S.settings.theme = tp.dataset.themePick; save(); applyTheme(); renderMenu(); return; }
       const md = e.target.closest('[data-mode]'); if (md) { S.settings.mode = md.dataset.mode; save(); applyTheme(); renderMenu(); return; }
       const ma = e.target.closest('[data-mact]');
