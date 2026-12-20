@@ -2369,3 +2369,73 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .tq-list button[aria-selected="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .tq-list small { margin-left: auto; color: var(--muted); font-size: 11.5px; font-weight: 400; }
 .tq-none { margin: 6px 10px; color: var(--muted); }
+
+/* ---- Notes, Google Keep style (Dec 2026): note colors, labels, card buttons, slim editor ---- */
+.ncapture .ncap-in { flex: 1; text-align: left; font: inherit; font-size: 15px; font-weight: 500; color: var(--muted); padding: 11px 0; cursor: text; }
+.ncapture .iconbtn svg { width: 20px; height: 20px; }
+.ncard.tinted, .detail.tinted, .detail.tinted .d-foot { background: color-mix(in srgb, var(--ncl) 82%, var(--surface)); }
+.ncard.tinted { border-color: color-mix(in srgb, var(--ncl) 60%, var(--line)); }
+:root[data-theme="dark"] .ncard.tinted, :root[data-theme="dark"] .detail.tinted, :root[data-theme="dark"] .detail.tinted .d-foot { background: color-mix(in srgb, var(--ncd) 70%, var(--surface)); }
+:root[data-theme="dark"] .ncard.tinted { border-color: color-mix(in srgb, var(--ncd) 70%, var(--line)); }
+.ncard.tinted .npin, .ncard.tinted .nhover .iconbtn { background: transparent; box-shadow: none; }
+.nlabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 0 12px 8px; }
+.noteedit .nlabs { padding: 4px 0 0; }
+.nlab { font-size: 11.5px; padding: 2px 8px; border-radius: 10px; background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nhover { display: flex; gap: 2px; padding: 0 6px 4px; opacity: 0; transition: opacity .15s; }
+.nhover .iconbtn { padding: 6px; border-radius: 50%; color: var(--muted); }
+.nhover .iconbtn:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); color: var(--ink); }
+.nhover svg { width: 17px; height: 17px; }
+.ncard:hover .nhover, .ncard:focus-within .nhover { opacity: 1; }
+@media (hover: none) { .nhover { display: none; } }
+.nlabbar { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; max-width: 820px; margin: 2px auto 16px; }
+.nlabf { display: inline-flex; align-items: center; gap: 5px; padding: 5px 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--ink); }
+.nlabf svg { width: 13px; height: 13px; }
+.nlabf[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ncapture + .ngrid, .ncapture + .nlabel, .ncapture + p + .ngrid { margin-top: 18px; }
+/* the pop-ups (colors, labels, more) */
+.npop { z-index: 40; min-width: 0; }
+.npop button.danger { color: var(--danger, #c0392b); }
+.npop svg { width: 16px; height: 16px; flex: none; }
+.nswatches { display: grid; grid-template-columns: repeat(6, 32px); gap: 6px; padding: 6px; }
+.nsw { width: 32px; height: 32px; border-radius: 50% !important; padding: 0 !important; background: var(--ncl) !important; border: 2px solid transparent; display: grid !important; place-items: center; }
+:root[data-theme="dark"] .nsw { background: var(--ncd) !important; }
+.nsw.none { background: var(--surface) !important; border-color: var(--line); color: var(--muted); }
+.nsw.none svg { width: 14px; height: 14px; }
+.nsw.on { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.nsw:hover { border-color: var(--ink); }
+.nlabpick { display: grid; gap: 1px; min-width: 220px; max-height: 320px; overflow: auto; }
+.nlabpick .mlabel { font-size: 12px; font-weight: 600; color: var(--muted); padding: 4px 10px 2px; }
+.nlabpick .ctl { margin: 4px 6px 6px; width: auto; }
+.nlbox { width: 16px; height: 16px; border: 1.5px solid var(--muted); border-radius: 3px; display: grid; place-items: center; flex: none; }
+.nlbox svg { width: 12px; height: 12px; }
+.nlabpick button[aria-pressed="true"] .nlbox { background: var(--accent); border-color: var(--accent); color: #fff; }
+/* the open note: sized to what's in it, like Keep (documents keep the big card) */
+.detail.paper-modal:has(.kedit) { width: min(640px, calc(100vw - 48px)); top: 10vh; max-height: 80vh; }
+.detail.paper-modal .kedit .nbody-in, .detail.paper-modal .kedit .nrich-wrap { min-height: 120px; max-height: none; }
+.kedit { gap: 8px !important; }
+.kedit .nbody-in { border: 0; padding: 2px 0; background: transparent; box-shadow: none; resize: none; font-size: 15px; line-height: 1.5; min-height: 140px; }
+.kedit .nbody-in:focus { outline: none; }
+.kedit .attgrid { margin: -4px -4px 4px; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.kedit .attopen { aspect-ratio: auto; height: 180px; }
+.kedit .d-title { padding: 0; }
+.kedit .nrich-wrap { min-height: 120px; }
+.nedited { font-size: 12px; color: var(--muted); text-align: right; }
+.ktools { gap: 2px !important; padding: 6px 12px !important; flex-wrap: nowrap !important; border-top: 0 !important; }
+.ktools .iconbtn { padding: 7px; border-radius: 50%; color: var(--ink); opacity: .8; }
+.ktools .iconbtn:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); opacity: 1; }
+.ktools svg { width: 18px; height: 18px; }
+.ktools .kclose { font-weight: 600; border: 0; background: transparent; padding: 7px 16px; }
+.ktools .kclose:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.detail.tinted .nbody-in, .detail.tinted .ntitle-in, .detail.tinted .nitext { background: transparent; }
+
+/* ---- the photo / PDF viewer: zoom in (wheel, pinch, double-click, + and −) and move around ---- */
+.lb-zoom { display: inline-flex; align-items: center; gap: 2px; }
+.lb-zoom .lb-pct { min-width: 54px; color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; padding: 6px 4px; border-radius: 6px; }
+.lb-zoom .lb-pct:hover { background: rgba(255,255,255,.12); }
+.lb-body.zoomable { overflow: hidden; touch-action: none; cursor: zoom-in; position: relative; }
+.lb-body.zoomable.zoomed { cursor: grab; }
+.lb-body.zoomable.dragging { cursor: grabbing; }
+.lb-body.zoomable img { transform-origin: 0 0; will-change: transform; user-select: none; -webkit-user-drag: none; }
+.lb-pages { touch-action: pan-x pan-y; align-items: flex-start; }
+.lb-pages canvas { margin: 0 auto; }
+.lb-pages.zoomed canvas { max-width: none; }

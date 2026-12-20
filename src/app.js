@@ -59,6 +59,10 @@
     right: '<svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>',
     plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
     dots: '<svg viewBox="0 0 24 24"><circle cx="5.5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="18.5" cy="12" r="1"/></svg>',
+    vdots: '<svg viewBox="0 0 24 24"><circle cx="12" cy="5.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="18.5" r="1"/></svg>',
+    palette: '<svg viewBox="0 0 24 24"><path d="M12 3.5a8.5 8.5 0 100 17c1.1 0 1.6-.8 1.6-1.6 0-.5-.2-.8-.4-1.1-.3-.3-.4-.6-.4-1 0-.9.7-1.6 1.6-1.6h1.9a4.2 4.2 0 004.2-4.2C20.5 7 16.7 3.5 12 3.5z"/><circle cx="7.6" cy="11.6" r="1"/><circle cx="10.2" cy="7.8" r="1"/><circle cx="14.6" cy="7.9" r="1"/></svg>',
+    zin: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6M11 8v6"/></svg>',
+    zout: '<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2M8 11h6"/></svg>',
     pin: '<svg viewBox="0 0 24 24"><path d="M9 3.5h6l-1 6 3.5 3.5h-11L10 9.5zM12 13v7.5"/></svg>',
     image: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8.5 8.5"/></svg>',
     archive: '<svg viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="4" rx="1"/><path d="M5 8.5v10a1 1 0 001 1h12a1 1 0 001-1v-10M10 12.5h4"/></svg>',
@@ -2703,7 +2707,10 @@
   }
   function renderDetail() {
     const el = $('#detail');
+    // a note started with "Take a note…" and closed without anything in it: gone again (Keep does the same)
+    if (ui.freshNote && ui.freshNote !== ui.selected) { const f = taskById(ui.freshNote); ui.freshNote = null; if (f && isKNote(f) && blankNote(f)) { S.tasks = S.tasks.filter(x => x !== f); save(); renderMain(); } }
     const t = ui.selected && taskById(ui.selected);
+    const tint = t && isKNote(t) && nColor(t.color); el.classList.toggle('tinted', !!tint); if (tint) { el.style.setProperty('--ncl', tint[2]); el.style.setProperty('--ncd', tint[3]); }
     paperModal(!!t && isPaper(t) && !isPhone());
     if (!t) {
       if (ui.dayPanel) { el.hidden = false; el.innerHTML = dayPanelHtml(ui.dayPanel); return; }
@@ -7385,7 +7392,7 @@
   }
   function paperText(n) {
     const v = E(n), p = vault.plain[n.id];
-    return [v.title, v.holder, shut(n) ? '' : v.body, shut(n) ? '' : v.number].concat(shut(n) ? [] : (v.items || []).map(i => i.text), (v.attachments || []).map(a => a.name + ' ' + (a.text || (p && p.texts && p.texts[a.id]) || ''))).join('\n').toLowerCase();
+    return [v.title, v.holder, (n.labels || []).join(' '), shut(n) ? '' : v.body, shut(n) ? '' : v.number].concat(shut(n) ? [] : (v.items || []).map(i => i.text), (v.attachments || []).map(a => a.name + ' ' + (a.text || (p && p.texts && p.texts[a.id]) || ''))).join('\n').toLowerCase();
   }
   const attHit = (t, q) => (t.attachments || []).some(a => (a.name + ' ' + (a.text || '')).toLowerCase().includes(q));
 
@@ -7429,9 +7436,19 @@
   const showLvls = xs => { let prev = -1; return xs.map(i => { const l = Math.min(ilvl(i), prev + 1); prev = l; return l; }); };
   const kidsOf = (items, idx) => { const out = [], L = ilvl(items[idx]); for (let j = idx + 1; j < items.length && ilvl(items[j]) > L; j++) out.push(items[j]); return out; };
   const noteTools = () => '<div class="ntools"><button type="button" class="chipbtn" data-nins="chk" title="Checkbox on this line">' + I.check + 'Checkbox</button><button type="button" class="chipbtn" data-nins="bul" title="Bullet on this line"><span class="nbul"></span>Bullet</button></div>';
+  // ---- Keep-style note colors (a light and a dark shade of each) and labels
+  const NCOLORS = [['coral', 'Coral', '#faafa8', '#77172e'], ['peach', 'Peach', '#f39f76', '#692b17'], ['sand', 'Sand', '#fff8b8', '#7c4a03'], ['mint', 'Mint', '#e2f6d3', '#264d3b'], ['sage', 'Sage', '#b4ddd3', '#0c625d'], ['fog', 'Fog', '#d4e4ed', '#256377'], ['storm', 'Storm', '#aeccdc', '#284255'], ['dusk', 'Dusk', '#d3bfdb', '#472e5b'], ['blossom', 'Blossom', '#f6e2dd', '#6c394f'], ['clay', 'Clay', '#e9e3d4', '#4b443a'], ['chalk', 'Chalk', '#efeff1', '#232427']];
+  const nColor = k => NCOLORS.find(c => c[0] === k);
+  const nTint = raw => { const c = nColor(raw && raw.color); return c ? ' tinted" style="--ncl:' + c[2] + ';--ncd:' + c[3] : ''; };
+  const allLabels = () => [...new Set(S.tasks.filter(isKNote).flatMap(t => t.labels || []))].sort((a, b) => a.localeCompare(b));
+  const labelChips = raw => (raw.labels || []).length ? '<div class="nlabs">' + raw.labels.map(l => '<span class="nlab">' + esc(l) + '</span>').join('') + '</div>' : '';
+  const nEdited = raw => { const t = raw.editedAt || raw.createdAt; if (!t) return ''; const d = new Date(t), today = new Date().toDateString() === d.toDateString(); return 'Edited ' + (today ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' })); };
+  const blankNote = raw => !raw.title && !(raw.body || '').trim() && !(raw.items || []).some(i => (i.text || '').trim()) && !(raw.attachments || []).length && !raw.locked;
+  // the little row of buttons along the bottom of a card (computer, on hover)
+  const cardTools = raw => '<div class="nhover" aria-label="Note actions"><button type="button" class="iconbtn" data-nact="color" data-id="' + raw.id + '" title="Background color" aria-label="Background color">' + I.palette + '</button><button type="button" class="iconbtn" data-nact="files" data-id="' + raw.id + '" title="Add image" aria-label="Add image">' + I.image + '</button><button type="button" class="iconbtn" data-nact="archive" data-id="' + raw.id + '" title="' + (raw.archived ? 'Unarchive' : 'Archive') + '" aria-label="' + (raw.archived ? 'Unarchive' : 'Archive') + '">' + I.archive + '</button><button type="button" class="iconbtn" data-nact="more" data-id="' + raw.id + '" title="More" aria-label="More">' + I.vdots + '</button></div>';
   function noteCard(raw) {
     const n = E(raw), items = n.items || [], s = shut(raw);
-    return '<div class="ncard' + (n.pinned ? ' pinned' : '') + (ui.selected === n.id ? ' sel' : '') + '" data-note="' + n.id + '" tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
+    return '<div class="ncard' + (n.pinned ? ' pinned' : '') + (ui.selected === n.id ? ' sel' : '') + nTint(raw) + '" data-note="' + n.id + '" tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
       collage(raw) +
       ((n.title || n.body || items.length || s) ? '<div class="nbody">' +
         (n.title ? '<div class="ntitle">' + linkify(n.title) + '</div>' : '') +
@@ -7439,6 +7456,7 @@
           : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span><span>' + linkify(i.text) + '</span></li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
             : (n.body ? (hasRich(n.body) ? richBody(n.body.split('\n').slice(0, 14).join('\n'), n.id) : '<div class="ntext">' + linkify(n.body.slice(0, 400), true) + '</div>') : '')) +
         (n.expires ? '<div class="expbadge ' + expInfo(n.expires).cls + '">' + esc(expInfo(n.expires).text) + '</div>' : '') + '</div>' : '') +
+      labelChips(raw) + cardTools(raw) +
       '<button type="button" class="npin" data-npin="' + n.id + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin') + '" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>';
   }
   function docCard(raw) {
@@ -7455,11 +7473,14 @@
   const NOTES_FIRST = 60;
   function renderNotes(arch) {
     const all = S.tasks.filter(arch ? isPaper : isKNote);
-    const ns = all.filter(n => !!n.archived === arch).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.editedAt || b.createdAt) - (a.editedAt || a.createdAt));
+    const lab = ui.nLabel && allLabels().includes(ui.nLabel) ? ui.nLabel : null;
+    const ns = all.filter(n => !!n.archived === arch && !(n.id === ui.freshNote && blankNote(n)) && (!lab || (n.labels || []).includes(lab))).sort((a, b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || (b.editedAt || b.createdAt) - (a.editedAt || a.createdAt));
     const nArch = all.filter(n => n.archived).length;
     let html = noteTabs();
-    if (!arch) html += '<div class="ncapture"><input id="nNew" placeholder="Take a note or paste one… (Enter saves a typed line as the title)" autocomplete="off" aria-label="Take a note"><button type="button" class="chipbtn nnewlist" data-nnew="list" title="New checklist note">' + I.check + 'Checklist</button><button type="button" class="iconbtn" data-nnew="files" title="New note with photos or PDFs" aria-label="New note with photos or PDFs">' + I.image + '</button></div>' +
-      '<p class="hint ndrophint">Drop photos, PDFs or other files anywhere here to make a note, or onto a note to add them.</p>';
+    // Keep's "Take a note…": opens a fresh note straight away (an empty one disappears again when you close it)
+    if (!arch) html += '<div class="ncapture"><button type="button" class="ncap-in" data-nnew="text">Take a note…</button><button type="button" class="iconbtn" data-nnew="list" title="New list" aria-label="New list">' + I.done + '</button><button type="button" class="iconbtn" data-nnew="files" title="New note with image" aria-label="New note with image">' + I.image + '</button></div>';
+    const labs = allLabels();
+    if (labs.length) html += '<div class="nlabbar" role="toolbar" aria-label="Labels"><button type="button" class="nlabf" data-nlabel="" aria-pressed="' + !lab + '">All</button>' + labs.map(l => '<button type="button" class="nlabf" data-nlabel="' + esc(l) + '" aria-pressed="' + (lab === l) + '">' + I.tag + esc(l) + '</button>').join('') + '</div>';
     html += syncHint();
     const pinned = ns.filter(n => n.pinned), rest = ns.filter(n => !n.pinned);
     if (pinned.length && rest.length) html += '<div class="nlabel">Pinned</div><div class="ngrid">' + pinned.map(n => isDoc(n) ? docCard(n) : noteCard(n)).join('') + '</div><div class="nlabel">Others</div>';
@@ -7532,16 +7553,26 @@
     const n = E(raw), items = n.items || [];
     const open_ = items.filter(i => !i.done), done_ = items.filter(i => i.done), lv = new Map(); [open_, done_].forEach(xs => showLvls(xs).forEach((l, k) => lv.set(xs[k].id, l)));
     const itemRow = i => '<div class="nitem' + (i.done ? ' done' : '') + '" style="--ind:' + (lv.get(i.id) || 0) + '" data-nitemrow="' + i.id + '"><button type="button" class="check small" data-nitemdone="' + i.id + '" aria-label="' + (i.done ? 'Uncheck' : 'Check') + '">' + I.check + '</button>' + (linkish(i.text) ? '<div class="nitext nview" data-nitemedit="' + i.id + '" title="Click to edit">' + linkify(i.text) + '</div>' : '') + '<input class="nitext" data-nitem="' + i.id + '" value="' + esc(i.text) + '" aria-label="List item" title="Tab: move under the item above · Shift+Tab: move back out"' + (linkish(i.text) ? ' hidden' : '') + '><button type="button" class="iconbtn" data-nitemdel="' + i.id + '" aria-label="Delete item">' + I.x + '</button></div>';
-    return '<div class="d-scroll noteedit" data-notepanel="' + n.id + '">' +
-      '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Title" value="' + esc(n.title || '') + '" aria-label="Note title"><button type="button" class="iconbtn' + (n.pinned ? ' on' : '') + '" data-ndact="pin" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button><button type="button" class="iconbtn" data-ndact="close" aria-label="Close">' + I.x + '</button></div>' +
+    // Keep-style: pictures on top, title, the note itself (always ready to type in), then one slim row of icons
+    const plainText = !(hasRich(n.body) && ui.nRaw !== n.id); // ticked boxes in a text note: shown as boxes until you click to type
+    return '<div class="d-scroll noteedit kedit" data-notepanel="' + n.id + '">' +
+      attGrid(n) +
+      '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Title" value="' + esc(n.title || '') + '" aria-label="Note title"><button type="button" class="iconbtn' + (n.pinned ? ' on' : '') + '" data-ndact="pin" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>' +
       (raw.locked ? '<div class="lockednote">' + I.lock + 'Locked · scrambled before it syncs</div>' : '') +
       (n.kind === 'list'
-        ? '<div class="ntools"><button type="button" class="chipbtn" data-ndact="totext" title="Turn the items back into plain lines">Hide checkboxes</button><span class="hint">Tab puts an item under the one above it; Shift+Tab moves it back out.</span></div><div class="nitems">' + items.filter(i => !i.done).map(itemRow).join('') + '<input id="nNewItem" class="nitext add" placeholder="+ List item" aria-label="Add list item">' + (items.some(i => i.done) ? '<div class="nlabel">' + items.filter(i => i.done).length + ' checked</div>' + items.filter(i => i.done).map(itemRow).join('') : '') + '</div>'
-        : noteTools().replace('</div>', '<button type="button" class="chipbtn" data-ndact="tolist" title="Every line becomes a tick box; ticked ones drop to the bottom">' + I.check + 'Make it a checklist</button></div>') + ((hasRich(n.body) || hasUrl(n.body)) && ui.nRaw !== n.id ? '<div class="nrich-wrap" data-nraw="1" title="Click to edit">' + richBody(n.body, n.id) + '</div><textarea id="nBody" class="ctl nbody-in" hidden aria-label="Note">' + esc(n.body || '') + '</textarea>' : '<textarea id="nBody" class="ctl nbody-in" placeholder="Note" aria-label="Note">' + esc(n.body || '') + '</textarea>')) +
+        ? '<div class="nitems">' + items.filter(i => !i.done).map(itemRow).join('') + '<input id="nNewItem" class="nitext add" placeholder="+ List item" aria-label="Add list item">' + (items.some(i => i.done) ? '<div class="nlabel">' + items.filter(i => i.done).length + ' checked</div>' + items.filter(i => i.done).map(itemRow).join('') : '') + '</div>'
+        : (plainText ? '<textarea id="nBody" class="ctl nbody-in" placeholder="Take a note…" aria-label="Note">' + esc(n.body || '') + '</textarea>' : '<div class="nrich-wrap" data-nraw="1">' + richBody(n.body, n.id) + '</div><textarea id="nBody" class="ctl nbody-in" hidden aria-label="Note">' + esc(n.body || '') + '</textarea>')) +
       '<div class="links" id="dLinks">' + linksHtml({ title: n.title, notes: n.kind === 'list' ? items.map(i => i.text).join(' ') : n.body }) + '</div>' +
-      attGrid(n) + dropZone() + noteExpLine(raw) +
-      
-      '</div><div class="d-foot nfoot"><button type="button" class="chipbtn" data-ndact="archive">' + I.archive + (n.archived ? 'Unarchive' : 'Archive') + '</button><button type="button" class="chipbtn" data-ndact="lock">' + I.lock + (raw.locked ? 'Unlock' : 'Lock') + '</button><button type="button" class="chipbtn" data-ndact="move">Move to Important Documents</button><span class="spacer"></span><button type="button" class="danger-btn" data-ndact="del">Delete</button></div>';
+      labelChips(raw) + noteExpLine(raw) +
+      '<div class="nedited">' + esc(nEdited(raw)) + '</div>' +
+      '</div><div class="d-foot nfoot ktools">' +
+      '<button type="button" class="iconbtn" data-nact="color" data-id="' + n.id + '" title="Background color" aria-label="Background color">' + I.palette + '</button>' +
+      '<button type="button" class="iconbtn" data-pickfiles="1" title="Add image or file" aria-label="Add image or file">' + I.image + '</button>' +
+      '<button type="button" class="iconbtn" data-ndact="' + (n.kind === 'list' ? 'totext' : 'tolist') + '" title="' + (n.kind === 'list' ? 'Hide checkboxes' : 'Show checkboxes') + '" aria-label="' + (n.kind === 'list' ? 'Hide checkboxes' : 'Show checkboxes') + '">' + I.done + '</button>' +
+      '<button type="button" class="iconbtn" data-nact="labels" data-id="' + n.id + '" title="Labels" aria-label="Labels">' + I.tag + '</button>' +
+      '<button type="button" class="iconbtn" data-ndact="archive" title="' + (n.archived ? 'Unarchive' : 'Archive') + '" aria-label="' + (n.archived ? 'Unarchive' : 'Archive') + '">' + I.archive + '</button>' +
+      '<button type="button" class="iconbtn" data-nact="more" data-id="' + n.id + '" data-inside="1" title="More" aria-label="More">' + I.vdots + '</button>' +
+      '<span class="spacer"></span><button type="button" class="chipbtn kclose" data-ndact="close">Close</button></div>';
   }
   function docEditor(raw) {
     if (shut(raw)) return lockedPanel(raw);
@@ -7581,6 +7612,13 @@
     if (IN_APP) {
       if (NATIVE_FILES()) { blob64(b).then(data => filesCall('save', { name, mime: b.type || 'application/octet-stream', data })).then(r => toast(r && r.where === 'share' ? 'Pick where to save ' + name : 'Saved to Downloads: ' + name), e => toast('Couldn’t save it: ' + ((e && e.message) || 'unknown error'))); return; }
       toast('Downloading needs the newest Tally app. Install it when the update box shows (or from the link in Settings).'); return;
+    }
+    // The Windows program's window ignored web downloads: the program saves the file in Downloads itself and shows it in File Explorer
+    // (a program from before this falls back to the web download)
+    if (DESK && !downloadBlob.web) {
+      blob64(b).then(data => DESK.invoke('save_download', { name, data })).then(saved => toast('Saved to Downloads: ' + (saved || name)),
+        e => { if (/save_download|not (found|allowed)|unknown/i.test(String(e))) { downloadBlob.web = true; downloadBlob(b, name); } else toast('Couldn’t save it: ' + String(e).slice(0, 90)); });
+      return;
     }
     const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
   const safeName = s => (s || 'Document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document';
@@ -7647,16 +7685,129 @@
     const el = $('#lightbox'); const u = await urlFor(a, false);
     if (!u) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
     const atts = (n.attachments || []).filter(isMedia), i = atts.indexOf(a);
-    el.innerHTML = '<div class="lb-bar"><span class="lb-name" title="' + esc(a.name) + '">' + esc(isPaper(n) ? noteTitle(n) || a.name : a.name) + '</span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + (isPaper(n) ? '<button type="button" class="chipbtn" data-lbdetails="1" title="Name, number, expiry and notes">Details</button>' : '') + '<button type="button" class="iconbtn" data-lbshare="1" aria-label="Share" title="Share">' + I.share + '</button><button type="button" class="iconbtn" data-lbdown="1" aria-label="Download" title="Download">' + I.download + '</button><button type="button" class="iconbtn lb-x" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
+    el.innerHTML = '<div class="lb-bar"><span class="lb-name" title="' + esc(a.name) + '">' + esc(isPaper(n) ? noteTitle(n) || a.name : a.name) + '</span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + (isPaper(n) ? '<button type="button" class="chipbtn" data-lbdetails="1" title="Name, number, expiry and notes">Details</button>' : '') + (a.mime !== 'application/pdf' || drawPdf ? '<span class="lb-zoom"><button type="button" class="iconbtn" data-lbz="out" aria-label="Zoom out" title="Zoom out (−)">' + I.zout + '</button><button type="button" class="lb-pct" data-lbz="fit" title="Fit to screen (0)">100%</button><button type="button" class="iconbtn" data-lbz="in" aria-label="Zoom in" title="Zoom in (+)">' + I.zin + '</button></span>' : '') + '<button type="button" class="iconbtn" data-lbshare="1" aria-label="Share" title="Share">' + I.share + '</button><button type="button" class="iconbtn" data-lbdown="1" aria-label="Download" title="Download">' + I.download + '</button><button type="button" class="iconbtn lb-x" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
       (a.mime === 'application/pdf' && drawPdf ? '<div class="lb-body lb-pages"><div class="lb-load">Opening ' + esc(a.name) + '…</div></div>' :
-      '<div class="lb-body" data-lbclose="1">' + (a.mime === 'application/pdf' ? '<iframe src="' + u + '" title="' + esc(a.name) + '"></iframe>' : '<img src="' + u + '" alt="' + esc(a.name) + '">') + '</div>');
+      '<div class="lb-body' + (a.mime === 'application/pdf' ? '' : ' zoomable') + '" data-lbclose="1">' + (a.mime === 'application/pdf' ? '<iframe src="' + u + '" title="' + esc(a.name) + '"></iframe>' : '<img src="' + u + '" alt="' + esc(a.name) + '" draggable="false">') + '</div>');
     el.hidden = false; el.dataset.note = n.id; el.dataset.att = a.id;
+    lbz.reset(el);
     if (a.mime === 'application/pdf' && drawPdf) showPdfPages(el, a);
   }
   // The phone app (and phone browsers) can't show a PDF inside the page, so it hung on a blank white sheet.
   // There Tally draws the pages itself, one under the other, sharp enough to zoom.
   const drawPdf = IN_APP || navigator.pdfViewerEnabled === false;
-  function closeLightbox() { $('#lightbox').hidden = true; pdfShowing++; }
+  function closeLightbox() { $('#lightbox').hidden = true; pdfShowing++; lbz.dropPdf(); }
+  /* ---- zooming in the viewer (Dec 2026): mouse wheel, pinch, double-click or double-tap, the + and − buttons, + − 0 keys.
+     A photo is scaled and moved with a transform; drawn PDF pages are made wider in their scrolling box and drawn again sharper. */
+  const lbz = {
+    z: 1, tx: 0, ty: 0, pdf: null, drag: null, pts: new Map(), pinch: null, tapAt: 0, moved: false, sharpT: 0,
+    MAX: 8,
+    img() { const el = $('#lightbox'); return el && !el.hidden && el.querySelector('.lb-body.zoomable img'); },
+    pages() { const el = $('#lightbox'); return el && !el.hidden && el.querySelector('.lb-pages'); },
+    reset(el) { this.dropPdf(); this.z = 1; this.tx = this.ty = 0; this.pts.clear(); this.pinch = null; this.apply(); },
+    dropPdf() { const p = this.pdf; this.pdf = null; if (p && p.doc && p.doc.destroy) try { p.doc.destroy(); } catch (e) { } },
+    label() { const b = document.querySelector('#lightbox .lb-pct'); if (b) b.textContent = Math.round(this.z * 100) + '%'; },
+    // the photo where it sits at 100% (no transform)
+    base(img) { const t = img.style.transform; img.style.transform = 'none'; const r = img.getBoundingClientRect(); img.style.transform = t; return r; },
+    clamp(img) {
+      const body = img.parentElement.getBoundingClientRect(), b = this.base(img), w = b.width * this.z, h = b.height * this.z;
+      const fit = (pos, size, lo, span) => size <= span ? lo + (span - size) / 2 : Math.min(lo, Math.max(lo + span - size, pos));
+      this.tx = fit(b.left + this.tx, w, body.left, body.width) - b.left; this.ty = fit(b.top + this.ty, h, body.top, body.height) - b.top;
+    },
+    apply() {
+      const img = this.img(), body = img && img.parentElement;
+      if (img) { if (this.z <= 1.001) { this.z = 1; this.tx = this.ty = 0; } else this.clamp(img); img.style.transform = this.z === 1 ? '' : 'translate(' + this.tx + 'px,' + this.ty + 'px) scale(' + this.z + ')'; body.classList.toggle('zoomed', this.z > 1); }
+      this.label();
+    },
+    // zoom to z, keeping the point (cx, cy) on the screen where it is
+    to(z, cx, cy) {
+      z = Math.max(1, Math.min(this.MAX, z));
+      const img = this.img();
+      if (img) {
+        const r = img.getBoundingClientRect(); if (cx == null) { const p = img.parentElement.getBoundingClientRect(); cx = p.left + p.width / 2; cy = p.top + p.height / 2; }
+        const ux = (cx - r.left) / this.z, uy = (cy - r.top) / this.z, nl = cx - ux * z, nt = cy - uy * z;
+        this.tx += nl - r.left; this.ty += nt - r.top; this.z = z; this.apply(); return;
+      }
+      const box = this.pages(); if (!box) return;
+      const br = box.getBoundingClientRect(); if (cx == null) { cx = br.left + br.width / 2; cy = br.top + br.height / 2; }
+      const f = z / this.z, ox = box.scrollLeft + (cx - br.left), oy = box.scrollTop + (cy - br.top);
+      this.z = z; box.classList.toggle('zoomed', z > 1);
+      box.querySelectorAll('canvas').forEach(c => { c.style.width = Math.round((parseFloat(c.dataset.w) || c.clientWidth) * z) + 'px'; });
+      box.scrollLeft = ox * f - (cx - br.left); box.scrollTop = oy * f - (cy - br.top);
+      this.label(); clearTimeout(this.sharpT); this.sharpT = setTimeout(() => this.sharpen(), 250);
+    },
+    step(dir, cx, cy) { const levels = [1, 1.5, 2, 3, 4, 6, 8]; const z = dir > 0 ? (levels.find(l => l > this.z + .01) || this.MAX) : ([...levels].reverse().find(l => l < this.z - .01) || 1); this.to(z, cx, cy); },
+    toggle(cx, cy) { this.to(this.z > 1.01 ? 1 : 2.5, cx, cy); },
+    // drawn PDF pages: once zoomed, the pages on screen are drawn again with enough pixels to stay sharp
+    async sharpen() {
+      const p = this.pdf, box = this.pages(); if (!p || !box || p.me !== pdfShowing) return;
+      const br = box.getBoundingClientRect(), cs = [...box.querySelectorAll('canvas')];
+      for (let i = 0; i < cs.length; i++) {
+        const c = cs[i], r = c.getBoundingClientRect(); if (r.bottom < br.top - 200 || r.top > br.bottom + 200) continue;
+        const want = Math.min(5000, Math.round(r.width * p.dpr)); if (want <= c.width * 1.15) continue;
+        try {
+          const page = await p.doc.getPage(i + 1); if (this.pdf !== p) return;
+          const vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: want / vp0.width });
+          const off = document.createElement('canvas'); off.width = Math.round(vp.width); off.height = Math.round(vp.height);
+          const g = off.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, off.width, off.height);
+          await page.render({ canvasContext: g, viewport: vp }).promise; if (this.pdf !== p) return;
+          c.width = off.width; c.height = off.height; c.getContext('2d').drawImage(off, 0, 0);
+        } catch (e) { return; }
+      }
+    },
+    bind() {
+      const lb = $('#lightbox');
+      lb.addEventListener('click', e => {
+        const b = e.target.closest('[data-lbz]'); if (b) { e.stopPropagation(); const k = b.dataset.lbz; if (k === 'fit') this.to(1); else this.step(k === 'in' ? 1 : -1); return; }
+        if (this.moved) { e.stopPropagation(); this.moved = false; } // the end of a drag isn't a click that closes the viewer
+      }, true);
+      lb.addEventListener('wheel', e => {
+        const img = this.img(), box = this.pages();
+        if (img && e.target.closest('.lb-body')) { e.preventDefault(); this.to(this.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.clientX, e.clientY); return; }
+        if (box && (e.ctrlKey || e.metaKey) && e.target.closest('.lb-pages')) { e.preventDefault(); this.to(this.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.004)), e.clientX, e.clientY); }
+      }, { passive: false });
+      lb.addEventListener('dblclick', e => { if (e.target.closest('.lb-body img, .lb-pages')) { e.preventDefault(); this.toggle(e.clientX, e.clientY); } });
+      // the photo: drag to move around, two fingers to pinch, double-tap
+      lb.addEventListener('pointerdown', e => {
+        const img = this.img(); if (!img || !e.target.closest('.lb-body.zoomable')) return;
+        this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); try { e.target.setPointerCapture(e.pointerId); } catch (er) { }
+        if (this.pts.size === 2) { const [a, b] = [...this.pts.values()]; this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: this.z, mx: (a.x + b.x) / 2, my: (a.y + b.y) / 2 }; this.drag = null; }
+        else if (this.pts.size === 1) { this.drag = { x: e.clientX, y: e.clientY, tx: this.tx, ty: this.ty, sx: e.clientX, sy: e.clientY }; this.moved = false; }
+      });
+      lb.addEventListener('pointermove', e => {
+        if (!this.pts.has(e.pointerId)) return; this.pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        const img = this.img(); if (!img) return;
+        if (this.pinch && this.pts.size >= 2) {
+          const [a, b] = [...this.pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+          this.tx += mx - this.pinch.mx; this.ty += my - this.pinch.my; this.pinch.mx = mx; this.pinch.my = my; this.apply();
+          this.to(this.pinch.z * d / (this.pinch.d || 1), mx, my); this.moved = true; return;
+        }
+        const g = this.drag; if (!g) return;
+        if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > 6) this.moved = true;
+        if (this.z > 1) { this.tx = g.tx + e.clientX - g.x; this.ty = g.ty + e.clientY - g.y; img.parentElement.classList.add('dragging'); this.apply(); }
+      });
+      const up = e => {
+        if (!this.pts.has(e.pointerId)) return; this.pts.delete(e.pointerId);
+        const body = document.querySelector('#lightbox .lb-body.zoomable'); if (body) body.classList.remove('dragging');
+        if (this.pts.size < 2) this.pinch = null;
+        if (!this.pts.size) {
+          const g = this.drag; this.drag = null;
+          if (e.pointerType === 'touch' && g && !this.moved) { const now = Date.now(); if (now - this.tapAt < 320) { this.toggle(e.clientX, e.clientY); this.tapAt = 0; this.moved = true; } else this.tapAt = now; }
+        } else { const [p] = [...this.pts.values()]; this.drag = { x: p.x, y: p.y, tx: this.tx, ty: this.ty, sx: p.x, sy: p.y }; }
+      };
+      lb.addEventListener('pointerup', up); lb.addEventListener('pointercancel', up);
+      // drawn PDF pages on a phone: one finger scrolls (the browser), two fingers pinch (here), double-tap zooms
+      let tp = null, lastTap = 0;
+      lb.addEventListener('touchstart', e => { if (!this.pages() || !e.target.closest('.lb-pages')) return; if (e.touches.length === 2) { const [a, b] = e.touches; tp = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: this.z }; } else if (e.touches.length === 1) { const now = Date.now(); if (now - lastTap < 320) { e.preventDefault(); this.toggle(e.touches[0].clientX, e.touches[0].clientY); lastTap = 0; } else lastTap = now; } }, { passive: false });
+      lb.addEventListener('touchmove', e => { if (!tp || e.touches.length < 2) return; e.preventDefault(); const [a, b] = e.touches; this.to(tp.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / (tp.d || 1), (a.clientX + b.clientX) / 2, (a.clientY + b.clientY) / 2); }, { passive: false });
+      lb.addEventListener('touchend', e => { if (e.touches.length < 2) tp = null; });
+      lb.addEventListener('scroll', e => { if (e.target.classList && e.target.classList.contains('lb-pages') && this.z > 1) { clearTimeout(this.sharpT); this.sharpT = setTimeout(() => this.sharpen(), 300); } }, true);
+      document.addEventListener('keydown', e => {
+        if (lb.hidden || /^(INPUT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
+        if (e.key === '+' || e.key === '=') { e.preventDefault(); this.step(1); } else if (e.key === '-' || e.key === '_') { e.preventDefault(); this.step(-1); } else if (e.key === '0') { e.preventDefault(); this.to(1); }
+      });
+      window.addEventListener('resize', () => { if (this.img()) this.apply(); });
+    }
+  };
   // Opening a note or document shows its photo or PDF straight away, big: you open it to look at it.
   // Details (name, number, expiry, notes) is one tap away in the viewer. A note with written text still opens as the note.
   function firstMedia(raw) { return (raw.attachments || []).find(a => !a.arch && isMedia(a)); }
@@ -7681,13 +7832,13 @@
       for (let n = 1; n <= doc.numPages; n++) {
         if (!live()) break;
         const page = await doc.getPage(n), vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: cssW * dpr / vp0.width });
-        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); c.style.width = cssW + 'px';
+        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); c.style.width = Math.round(cssW * lbz.z) + 'px'; c.dataset.w = cssW;
         c.setAttribute('aria-label', 'Page ' + n + ' of ' + doc.numPages);
         const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
         box.appendChild(c);
         await page.render({ canvasContext: g, viewport: vp }).promise;
       }
-      doc.destroy && doc.destroy();
+      if (live()) lbz.pdf = { doc, me, cssW, dpr }; else doc.destroy && doc.destroy();
     } catch (e) { if (live()) box.innerHTML = '<div class="lb-load">Couldn’t show this PDF here. Use Download to open it in another app.</div>'; }
   }
 
@@ -8034,7 +8185,9 @@
       const pn = e.target.closest('[data-npin]'); if (pn) { e.stopPropagation(); const n = taskById(pn.dataset.npin); n.pinned = !n.pinned; save(); renderMain(); return; }
       const nn = e.target.closest('[data-nnew]');
       if (nn) {
-        if (nn.dataset.nnew === 'list') { snapshot(); const n = newNote({ kind: 'list', items: [] }); save(); openNote(n.id); setTimeout(() => $('#nNewItem') && $('#nNewItem').focus(), 30); }
+        // a fresh note opens straight away; closing it empty leaves nothing behind (renderDetail)
+        if (nn.dataset.nnew === 'list') { const n = newNote({ kind: 'list', items: [], labels: ui.nLabel ? [ui.nLabel] : undefined }); ui.freshNote = n.id; openNote(n.id); setTimeout(() => $('#nNewItem') && $('#nNewItem').focus(), 30); }
+        else if (nn.dataset.nnew === 'text') { const n = newNote({ labels: ui.nLabel ? [ui.nLabel] : undefined }); ui.freshNote = n.id; openNote(n.id); setTimeout(() => { const b = $('#nBody'); if (b) b.focus(); }, 30); }
         else pickFiles(null, 'note');
         return;
       }
@@ -8283,6 +8436,81 @@
   }
 
   // checkboxes/bullets in notes: tick, edit, insert, keep the list going on Enter
+  // ---- Keep-style pop-ups on notes: colors, labels and "More" (from a card's buttons or the open note's toolbar)
+  function npopEl() { let el = $('#npop'); if (!el) { el = document.createElement('div'); el.id = 'npop'; el.className = 'menu npop'; el.hidden = true; el.setAttribute('role', 'dialog'); document.body.appendChild(el); } return el; }
+  function closeNPop() { const el = $('#npop'); if (el && !el.hidden) { el.hidden = true; ui.npop = null; return true; } return false; }
+  function npopHtml(kind, raw) {
+    if (kind === 'color') return '<div class="nswatches" role="group" aria-label="Background color"><button type="button" class="nsw none' + (raw.color ? '' : ' on') + '" data-ncolor="" title="Default" aria-label="Default">' + I.x + '</button>' + NCOLORS.map(c => '<button type="button" class="nsw' + (raw.color === c[0] ? ' on' : '') + '" data-ncolor="' + c[0] + '" style="--ncl:' + c[2] + ';--ncd:' + c[3] + '" title="' + c[1] + '" aria-label="' + c[1] + '"></button>').join('') + '</div>';
+    if (kind === 'labels') {
+      const mine = raw.labels || [];
+      return '<div class="nlabpick"><div class="mlabel">Label note</div><input class="ctl" id="nLabNew" placeholder="Enter label name" autocomplete="off" aria-label="New label">' +
+        allLabels().map(l => '<button type="button" data-nlabtog="' + esc(l) + '" aria-pressed="' + mine.includes(l) + '"><span class="nlbox">' + (mine.includes(l) ? I.check : '') + '</span>' + esc(l) + '</button>').join('') + '</div>';
+    }
+    const text = raw.kind !== 'list', open = $('#detail') && ui.selected === raw.id;
+    return (open && text ? '<button type="button" data-nins="chk">' + I.done + 'Add checkbox line</button><button type="button" data-nins="bul"><span class="nbul"></span>Add bullet line</button>' : '') +
+      '<button type="button" data-nmore="labels">' + I.tag + ((raw.labels || []).length ? 'Change labels' : 'Add label') + '</button>' +
+      (raw.locked ? '' : '<button type="button" data-nmore="copy">' + I.copy + 'Make a copy</button>') +
+      '<button type="button" data-nmore="lock">' + I.lock + (raw.locked ? 'Unlock' : 'Lock') + '</button>' +
+      '<button type="button" data-nmore="move">' + I.idcard + 'Move to Important Documents</button>' +
+      '<button type="button" data-nmore="del" class="danger">' + I.trash + 'Delete note</button>';
+  }
+  function openNPop(kind, id, at) {
+    const raw = taskById(id); if (!raw) return;
+    const el = npopEl(); ui.npop = { kind, id, at };
+    el.className = 'menu npop npop-' + kind; el.innerHTML = npopHtml(kind, raw); el.hidden = false;
+    const r = at.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+    el.style.left = Math.max(8, Math.min(vw - w - 8, r.left)) + 'px';
+    el.style.top = (r.bottom + h + 8 > vh ? Math.max(8, r.top - h - 6) : r.bottom + 6) + 'px';
+    if (kind === 'labels') setTimeout(() => { const i = $('#nLabNew'); if (i && !isPhone()) i.focus(); }, 20);
+  }
+  function refreshNPop() { const p = ui.npop, raw = p && taskById(p.id); if (!raw) { closeNPop(); return; } $('#npop').innerHTML = npopHtml(p.kind, raw); }
+  function setLabel(raw, l, on) { const xs = (raw.labels || []).filter(x => x !== l); if (on) xs.push(l); raw.labels = xs; if (!xs.length) delete raw.labels; touchNote(raw); save(); render(); }
+  function bindKeep() {
+    document.addEventListener('click', e => {
+      if (!e.target.closest) return;
+      const na = e.target.closest('[data-nact]');
+      if (na) {
+        e.stopPropagation(); e.preventDefault();
+        const raw = taskById(na.dataset.id), k = na.dataset.nact; if (!raw) return;
+        if (ui.npop && ui.npop.id === raw.id && ui.npop.kind === k && ui.npop.at === na) { closeNPop(); return; }
+        if (k === 'files') { pickFiles(raw); return; }
+        if (k === 'archive') { snapshot(); raw.archived = !raw.archived; if (raw.archived) raw.pinned = false; touchNote(raw); save(); render(); toast(raw.archived ? 'Note archived' : 'Note unarchived', true); return; }
+        openNPop(k, raw.id, na); return;
+      }
+      const pop = e.target.closest('#npop');
+      if (!pop) { if (ui.npop) closeNPop(); }
+      else {
+        const raw = ui.npop && taskById(ui.npop.id); if (!raw) { closeNPop(); return; }
+        const c = e.target.closest('[data-ncolor]');
+        if (c) { raw.color = c.dataset.ncolor; if (!raw.color) delete raw.color; touchNote(raw); save(); render(); refreshNPop(); return; }
+        const lt = e.target.closest('[data-nlabtog]'); if (lt) { setLabel(raw, lt.dataset.nlabtog, !(raw.labels || []).includes(lt.dataset.nlabtog)); refreshNPop(); return; }
+        const m = e.target.closest('[data-nmore]');
+        if (m) {
+          const a = m.dataset.nmore, at = ui.npop.at; closeNPop();
+          if (a === 'labels') { openNPop('labels', raw.id, at && at.isConnected ? at : m); return; }
+          if (a === 'copy') { snapshot(); const c2 = JSON.parse(JSON.stringify(raw)); ['id', 'createdAt', 'editedAt', 'pinned', 'reminder', 'remindedFor', 'expTold'].forEach(k => delete c2[k]); const n2 = newNote(c2); n2.title = raw.title ? raw.title + ' (copy)' : ''; save(); render(); toast('Copy made', true); return; }
+          if (a === 'lock') { raw.locked ? unlockItem(raw) : lockItem(raw); return; }
+          if (a === 'move') { snapshot(); const n = E(raw); if (n.kind === 'list') { n.body = (n.items || []).map(i => (i.done ? '[x] ' : '') + i.text).join('\n'); n.items = undefined; } raw.kind = 'text'; raw.type = 'doc'; raw.docByHand = true; raw.archived = false; raw.pinned = false; touchNote(raw); save(); if (ui.selected === raw.id) ui.view = 'docs'; render(); toast('Moved to Important Documents', true); return; }
+          if (a === 'del') { snapshot(); if (ui.selected === raw.id) ui.selected = null; trashTask(raw); save(); render(); toast('Note moved to Recently deleted', true); return; }
+        }
+        if (e.target.closest('[data-nins]')) closeNPop(); // the checkbox/bullet line is added by bindNoteLists
+      }
+      const lf = e.target.closest('[data-nlabel]'); if (lf) { ui.nLabel = lf.dataset.nlabel || null; renderMain(); }
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && ui.npop) { e.stopPropagation(); closeNPop(); return; }
+      if (e.target.id === 'nLabNew' && e.key === 'Enter') {
+        e.preventDefault(); const l = e.target.value.trim().slice(0, 40), raw = ui.npop && taskById(ui.npop.id); if (!l || !raw) return;
+        const same = allLabels().find(x => x.toLowerCase() === l.toLowerCase()) || l; setLabel(raw, same, true); refreshNPop(); const i = $('#nLabNew'); if (i) i.focus();
+      }
+    }, true);
+    document.addEventListener('input', e => { // typing a label name narrows the list
+      if (e.target.id !== 'nLabNew') return; const q = e.target.value.trim().toLowerCase();
+      document.querySelectorAll('#npop [data-nlabtog]').forEach(b => { b.hidden = q && !b.dataset.nlabtog.toLowerCase().includes(q); });
+    });
+    window.addEventListener('resize', () => closeNPop());
+    document.addEventListener('scroll', e => { if (ui.npop && !(e.target.closest && e.target.closest('#npop'))) closeNPop(); }, true);
+  }
   function bindNoteLists() {
     const lineAt = (v, pos) => { const a = v.lastIndexOf('\n', pos - 1) + 1, b = v.indexOf('\n', pos); return { a, b: b < 0 ? v.length : b }; };
     const fire = ta => ta.dispatchEvent(new Event('input', { bubbles: true }));
@@ -11975,7 +12203,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }

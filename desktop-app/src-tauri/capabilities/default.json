@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "What the live Tally site may ask the program to do: save, list and read backups, show notifications, open outside links in the browser, check Wishlist prices, install a downloaded update, say its version, and run its own window (move, minimize, maximize, full screen, zoom, close to the tray: the window has no Windows title bar)",
+  "description": "What the live Tally site may ask the program to do: save, list and read backups, save a file to Downloads, show notifications, open outside links in the browser, check Wishlist prices, install a downloaded update, say its version, and run its own window (move, minimize, maximize, full screen, zoom, close to the tray: the window has no Windows title bar)",
   "windows": [
     "main"
   ],
@@ -14,6 +14,7 @@
   "permissions": [
     "core:default",
     "allow-save-backup",
+    "allow-save-download",
     "allow-backup-folder",
     "allow-open-backup-folder",
     "allow-notify",

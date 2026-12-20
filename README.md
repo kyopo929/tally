@@ -52,6 +52,8 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 
 ## Notes, Documents, locks, backups
 - Notes (`type:'note'`) and Documents (`type:'doc'`: holder, number, expires) are task rows. Any item can have `attachments`.
+- Notes work like Google Keep: "Take a note…" opens a fresh note (closed empty, it's removed), `color` (one of `NCOLORS`, a light and a dark shade), `labels` (array of names; filter chips above the grid), hover buttons on cards, and pop-ups for colors, labels and More (`bindKeep`). The viewer zooms photos and drawn PDF pages (`lbz`: wheel, pinch, double-click/tap, + − 0).
+- Downloads in the Windows program go through its `save_download` command (Downloads folder, then File Explorer shows the file); the Android app uses `TallyFiles.save`.
 - Expiry: setting `expires` sets `reminder` to the next of 60/30/7/0 days before at 9am; after each fires the app moves `reminder` on (server push needs no SQL change).
 - Locked items: `locked:true`, `sealed` = AES-GCM(JSON {body, items, number, texts}) with a PBKDF2 key from the passphrase; the `vault` row holds salt + check. Locked files are stored and uploaded encrypted (`enc:true`). Auto-locks after 10 min idle / 5 min hidden.
 - Weekly backup: `attachments/<uid>/backups/YYYY-MM-DD.json`, last 8 kept (Settings → Automatic backups). Unreferenced files are removed from Storage after 30 days.
