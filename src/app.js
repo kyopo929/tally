@@ -568,6 +568,11 @@
       fonts: 'family=Michroma&family=Exo+2:wght@400;500;600;700',
       light: { bg: '#e8ecf6', surface: '#ffffff', side: '#f4f1e6', ink: '#121a33', muted: '#56628a', line: '#d0d8ea', accent: '#0a7fb8', 'accent-soft': '#d4eefa', hover: '#eef2fa', pop1: '#b08420', pop2: '#0a7fb8', pop3: '#4a5ad6', pop4: '#121a33', 'on-pop': '#ffffff' },
       dark: { bg: '#070b18', surface: '#0e1528', side: '#0a1020', ink: '#eef3ff', muted: '#8e9cc0', line: '#1f2b4d', accent: '#3fc8ff', 'accent-soft': '#0f3350', hover: '#142041', pop1: '#e2b44a', pop2: '#3fc8ff', pop3: '#7a8cff', pop4: '#eef3ff', 'on-pop': '#070b18', 'on-accent': '#070b18' } },
+    // Heavily animated: an old 1930s rubber-hose cartoon (all original: no characters, only the film look and the bounce)
+    toon: { name: 'Rubber Hose', note: '1930s cartoon: old film, boiling ink, everything bounces', skin: 'toon',
+      fonts: 'family=Shrikhand&family=Ultra&family=Figtree:wght@400;500;600;700;800',
+      light: { bg: '#efe0bd', surface: '#fbf1d8', side: '#f5e8c9', ink: '#1a120b', muted: '#6e5a40', line: '#1a120b', accent: '#c8262b', 'accent-soft': '#f4cfb6', hover: '#f3e5c3', pop1: '#e9b632', pop2: '#c8262b', pop3: '#2f6fb5', pop4: '#1a120b', 'on-pop': '#1a120b' },
+      dark: { bg: '#1b140d', surface: '#261c12', side: '#140e08', ink: '#f1e2bf', muted: '#b09c78', line: '#8a7656', accent: '#ef4a4f', 'accent-soft': '#4a1c1a', hover: '#30241a', pop1: '#f0c040', pop2: '#ef4a4f', pop3: '#5b9ae0', pop4: '#f1e2bf', 'on-pop': '#1b140d', 'on-accent': '#1b140d' } },
     // Animated: a layer of moving things behind the page (FX below), and a small burst where you tick a task
     arcade: { name: 'Arcade', note: 'Attract mode: INSERT COIN, a score that climbs as you finish tasks (always dark)', mode: 'dark', skin: 'arcade', fx: 'arcade',
       fonts: 'family=Press+Start+2P&family=Figtree:wght@400;500;600;700',
@@ -680,7 +685,7 @@
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
     ['calm', 'Calm', ['harbor', 'sage', 'lavender', 'sand', 'rosewood', 'graphite', 'chartbook', 'newspaper', 'trueblack', 'ledger']],
-    ['animated', 'Animated', ['shoreleave', 'sunday', 'daycycle', 'starship', 'arcade']],
+    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'daycycle', 'starship', 'arcade']],
 
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'everforest', 'kanagawa', 'onedark', 'monokai', 'ayu']],
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
@@ -759,7 +764,7 @@
     draw(); inp.focus();
   }
   // Themes that were removed because another one looked nearly the same: anyone still on one gets its twin
-  const THEME_MOVED = { wasteland: 'homecomp', emerald: 'homecomp', sagepaper: 'sage', paper: 'graphite', nordic: 'harbor', comic: 'sunday', starfighter: 'arcade', neon: 'synthwave', toon: 'shoreleave', nightowl: 'tokyo', rosepine: 'catppuccin', sheetmusic: 'chartbook' };
+  const THEME_MOVED = { wasteland: 'homecomp', emerald: 'homecomp', sagepaper: 'sage', paper: 'graphite', nordic: 'harbor', comic: 'sunday', starfighter: 'arcade', neon: 'synthwave', nightowl: 'tokyo', rosepine: 'catppuccin', sheetmusic: 'chartbook' };
   function applyTheme() {
     if (THEME_MOVED[S.settings.theme]) S.settings.theme = THEME_MOVED[S.settings.theme];
     const th = THEMES[S.settings.theme] || THEMES.harbor, mode = resolvedMode();
