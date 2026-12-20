@@ -615,6 +615,8 @@
 /* counts and pins sit at fixed spots so every label ends at the same place */
 :root[data-skin="telemetry"] .nav-item { padding-right: 44px; }
 :root[data-skin="telemetry"] .nav-item .count { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); }
+:root[data-skin="telemetry"] .nav-item .more-chev { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: #000; }
+:root[data-skin="telemetry"] .nav-item .label { padding-right: 0; margin-right: 0; }
 :root[data-skin="telemetry"] .nav-item .nav-pin { position: absolute; left: 34px; top: 50%; transform: translateY(-50%); margin: 0; color: #000; }
 /* the frame: elbow top left, orange header bar across, blue rail down (wide screens only) */
 @media (min-width: 761px) {
