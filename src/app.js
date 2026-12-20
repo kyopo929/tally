@@ -177,6 +177,12 @@
       fonts: 'family=Space+Grotesk:wght@500;700&family=IBM+Plex+Mono:wght@500;700',
       light: { bg: '#c3cabd', surface: '#e9ece3', side: '#2f3835', ink: '#1b2220', muted: '#56605a', line: '#b3bcae', accent: '#1d7f72', 'accent-soft': '#cfe3dc', hover: '#dfe4d8' },
       dark: { bg: '#121716', surface: '#1c2322', side: '#0e1312', ink: '#dfe7e1', muted: '#8e9a93', line: '#2c3533', accent: '#3fc4ad', 'accent-soft': '#163a33', hover: '#232b2a', 'on-accent': '#0e1312' } },
+    // Telemetry: a starship-style console. Black screen, a lavender elbow joining an orange header bar and a blue rail,
+    // pill and bullet buttons, section names as capped readouts (blue label, gold count, orange cap). Always dark
+    telemetry: { name: 'Telemetry', note: 'Console frame: rounded elbow, pill buttons, orange and lavender on black (always dark)', skin: 'telemetry', mode: 'dark',
+      fonts: 'family=Antonio:wght@400;600;700',
+      light: { bg: '#000000', surface: '#0b0a0d', side: '#000000', ink: '#f3e7cf', muted: '#cc99cc', line: '#2e2833', accent: '#ff9966', 'accent-soft': '#3a2418', hover: '#17141b', 'on-accent': '#000000' },
+      dark: { bg: '#000000', surface: '#0b0a0d', side: '#000000', ink: '#f3e7cf', muted: '#cc99cc', line: '#2e2833', accent: '#ff9966', 'accent-soft': '#3a2418', hover: '#17141b', 'on-accent': '#000000' } },
     // Korean: every word Tally itself shows is in Korean (what you write stays as you wrote it); see KO below
     hangul: { name: '\ud55c\uae00 (Korean)', note: 'Tally in Korean; what you write stays as is', skin: 'hangul', lang: 'ko',
       fonts: 'family=Jua&family=Gowun+Dodum',
@@ -576,7 +582,7 @@
 
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'rosepine', 'everforest', 'kanagawa', 'onedark', 'monokai', 'nightowl', 'ayu']],
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
-    ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha', 'terminal', 'mission']],
+    ['neon', 'Neon and sci-fi', ['neon', 'cyber', 'synthwave', 'mecha', 'terminal', 'mission', 'telemetry']],
     ['games', 'Games', ['pixel', 'colony', 'wasteland', 'starfighter', 'invasion', 'maze', 'emerald', 'inferno', 'outpost', 'swarm', 'radiant']],
     ['toons', 'Cartoons and comics', ['comic', 'hero', 'confetti']]
   ];
