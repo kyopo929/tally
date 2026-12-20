@@ -428,7 +428,7 @@
       fonts: 'family=Archivo+Black&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700',
       light: { bg: '#f3efe4', surface: '#ffffff', side: '#f3efe4', ink: '#0a0a0a', muted: '#4a4a4a', line: '#0a0a0a', accent: '#0a0a0a', 'accent-soft': '#d7ff3a', hover: '#ebe5d4', pop1: '#d7ff3a', pop2: '#ff5c39', pop3: '#7aa7ff', pop4: '#ffd23f', 'on-pop': '#0a0a0a', 'on-accent': '#d7ff3a' },
       dark: { bg: '#0c0c0c', surface: '#171717', side: '#0c0c0c', ink: '#f5f5f0', muted: '#a3a39b', line: '#f5f5f0', accent: '#d7ff3a', 'accent-soft': '#2c3510', hover: '#222222', pop1: '#d7ff3a', pop2: '#ff6b4a', pop3: '#7aa7ff', pop4: '#ffd23f', 'on-pop': '#0c0c0c', 'on-accent': '#0c0c0c' } },
-    neon: { name: 'Neon', note: 'Arcade glow, pink and cyan', skin: 'neon',
+    neon: { name: 'Neon', note: 'Arcade glow, pink and cyan (always dark)', mode: 'dark', skin: 'neon',
       fonts: 'family=Chakra+Petch:wght@600;700&family=Figtree:wght@400;500;600;700&family=Space+Mono:wght@400;700',
       light: { bg: '#f1ecff', surface: '#ffffff', side: '#f7f4ff', ink: '#1d1238', muted: '#655a86', line: '#dcd2f5', accent: '#d61f8c', 'accent-soft': '#fbe0f0', hover: '#f1ebff', pop1: '#00a3c4', pop2: '#d61f8c', pop3: '#7b3df0', pop4: '#ff8a00', 'on-pop': '#ffffff' },
       dark: { bg: '#0b0618', surface: '#150d29', side: '#100920', ink: '#f2ecff', muted: '#9d8fc4', line: '#2c1f4d', accent: '#ff3fb4', 'accent-soft': '#3a1440', hover: '#1d1336', pop1: '#22e6ff', pop2: '#ff3fb4', pop3: '#a970ff', pop4: '#ffb02e', 'on-pop': '#0b0618' } },
@@ -452,23 +452,23 @@
       fonts: 'family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700',
       light: { bg: '#dcdfe8', surface: '#f3f4f8', side: '#353a52', ink: '#23263a', muted: '#5f6480', line: '#c5c9d8', accent: '#b93d63', 'accent-soft': '#f3d6df', hover: '#e7e9f0', pop1: '#e7b43a', pop2: '#b93d63', pop3: '#4fb262', pop4: '#4b9fd6', 'on-pop': '#23263a' },
       dark: { bg: '#262938', surface: '#363a52', side: '#1f2230', ink: '#f2f1f7', muted: '#a8abc4', line: '#4a4f6c', accent: '#e7b43a', 'accent-soft': '#4a4230', hover: '#3f4460', pop1: '#e7b43a', pop2: '#c2456b', pop3: '#5bbf6a', pop4: '#56a9e0', 'on-pop': '#1f2230', 'on-accent': '#1f2230' } },
-    wasteland: { name: 'Wasteland', note: 'Green phosphor terminal, after the bombs', skin: 'wasteland',
+    wasteland: { name: 'Wasteland', note: 'Green phosphor terminal, after the bombs (always dark)', mode: 'dark', skin: 'wasteland',
       fonts: 'family=VT323&family=Share+Tech+Mono',
       light: { bg: '#e2e9d8', surface: '#f1f5ea', side: '#d9e2cc', ink: '#163b20', muted: '#4c6b52', line: '#b6c8ac', accent: '#1d6a33', 'accent-soft': '#cfe3cf', hover: '#e8eee0', pop1: '#1d6a33', pop2: '#a86400', pop3: '#1d6a33', pop4: '#4c6b52', 'on-pop': '#f1f5ea' },
       dark: { bg: '#071108', surface: '#0c1a0e', side: '#060e07', ink: '#7dff9b', muted: '#3f9a58', line: '#1b4424', accent: '#7dff9b', 'accent-soft': '#123018', hover: '#10240f', pop1: '#7dff9b', pop2: '#ffb847', pop3: '#7dff9b', pop4: '#3f9a58', 'on-pop': '#071108', 'on-accent': '#071108' } },
-    starfighter: { name: 'Starfighter', note: 'Arcade shooter: starfield, 8-bit type', skin: 'starfighter',
+    starfighter: { name: 'Starfighter', note: 'Arcade shooter: starfield, 8-bit type (always dark)', mode: 'dark', skin: 'starfighter',
       fonts: 'family=Press+Start+2P&family=Figtree:wght@400;500;600;700',
       light: { bg: '#e8ebf7', surface: '#ffffff', side: '#11113a', ink: '#14143a', muted: '#5b5d86', line: '#cfd3ea', accent: '#e02b2b', 'accent-soft': '#fbd8d8', hover: '#eef0fa', pop1: '#e0a800', pop2: '#e02b2b', pop3: '#1f7fe0', pop4: '#8b3be0', 'on-pop': '#14143a' },
       dark: { bg: '#00000a', surface: '#0b0b20', side: '#04040f', ink: '#f2f2ff', muted: '#8a8ab8', line: '#22224d', accent: '#ff3b3b', 'accent-soft': '#3a1020', hover: '#14142e', pop1: '#ffd93b', pop2: '#ff3b3b', pop3: '#3bb8ff', pop4: '#b04bff', 'on-pop': '#00000a' } },
-    invasion: { name: 'Invasion', note: 'Black-and-white arcade, green ground line', skin: 'invasion',
+    invasion: { name: 'Invasion', note: 'Black-and-white arcade, green ground line (always dark)', mode: 'dark', skin: 'invasion',
       fonts: 'family=Press+Start+2P&family=Figtree:wght@400;500;600;700',
       light: { bg: '#efefe7', surface: '#fbfbf6', side: '#e4e4da', ink: '#111111', muted: '#5c5c56', line: '#cdcdc3', accent: '#16900a', 'accent-soft': '#d4ecd0', hover: '#f2f2ea', pop1: '#16900a', pop2: '#d12020', pop3: '#16900a', pop4: '#111111', 'on-pop': '#ffffff' },
       dark: { bg: '#000000', surface: '#080808', side: '#000000', ink: '#f2f2f2', muted: '#8a8a8a', line: '#1f1f1f', accent: '#39ff14', 'accent-soft': '#0f2a0a', hover: '#121212', pop1: '#39ff14', pop2: '#ff3030', pop3: '#39ff14', pop4: '#f2f2f2', 'on-pop': '#000000', 'on-accent': '#000000' } },
-    maze: { name: 'Maze', note: 'Arcade maze: blue walls, yellow, pellets', skin: 'maze',
+    maze: { name: 'Maze', note: 'Arcade maze: blue walls, yellow, pellets (always dark)', mode: 'dark', skin: 'maze',
       fonts: 'family=Press+Start+2P&family=Figtree:wght@400;500;600;700',
       light: { bg: '#f3f3fb', surface: '#ffffff', side: '#ebebf8', ink: '#0b0b3a', muted: '#54568a', line: '#3434d6', accent: '#2a2ad6', 'accent-soft': '#dcdcfb', hover: '#eeeefb', pop1: '#f2c200', pop2: '#ff4f9a', pop3: '#00a7c4', pop4: '#ff9a2e', 'on-pop': '#0b0b3a' },
       dark: { bg: '#000000', surface: '#03031a', side: '#000000', ink: '#ffffff', muted: '#a0a3d8', line: '#2121de', accent: '#ffd800', 'accent-soft': '#2a2600', hover: '#0a0a2a', pop1: '#ffd800', pop2: '#ff5fa2', pop3: '#00e5ff', pop4: '#ffb847', 'on-pop': '#000000', 'on-accent': '#000000' } },
-    emerald: { name: 'Emerald', note: 'Green energy glow on black', skin: 'emerald',
+    emerald: { name: 'Emerald', note: 'Green energy glow on black (always dark)', mode: 'dark', skin: 'emerald',
       fonts: 'family=Exo+2:ital,wght@1,800&family=Figtree:wght@400;500;600;700',
       light: { bg: '#edf6f0', surface: '#ffffff', side: '#e3f0e7', ink: '#0b2a17', muted: '#4f705c', line: '#c6dfcf', accent: '#0d9e4b', 'accent-soft': '#cfeedc', hover: '#e8f4ec', pop1: '#0d9e4b', pop2: '#0a7a3a', pop3: '#21c46a', pop4: '#0b2a17', 'on-pop': '#ffffff' },
       dark: { bg: '#030805', surface: '#08140d', side: '#040b07', ink: '#e6fff0', muted: '#7cab8e', line: '#163824', accent: '#22e36b', 'accent-soft': '#0c3a1f', hover: '#0c1f14', pop1: '#22e36b', pop2: '#0fbf55', pop3: '#9dffbe', pop4: '#e6fff0', 'on-pop': '#03130a', 'on-accent': '#03130a' } },
@@ -485,7 +485,7 @@
       fonts: 'family=Saira+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&family=Share+Tech+Mono',
       light: { bg: '#d9dee4', surface: '#f4f6f8', side: '#2a3038', ink: '#151a20', muted: '#56606c', line: '#bcc4ce', accent: '#1d5fa8', 'accent-soft': '#d6e3f3', hover: '#e8ecf0', pop1: '#e0a000', pop2: '#c22e20', pop3: '#1d5fa8', pop4: '#6b7785', 'on-pop': '#151a20' },
       dark: { bg: '#0d1014', surface: '#171c22', side: '#11151a', ink: '#e3e8ee', muted: '#8b96a3', line: '#2c343e', accent: '#f2b01e', 'accent-soft': '#3a2d0c', hover: '#1e242c', pop1: '#f2b01e', pop2: '#e0402f', pop3: '#3f8fe0', pop4: '#7c8a99', 'on-pop': '#0d1014', 'on-accent': '#0d1014' } },
-    swarm: { name: 'Swarm', note: 'Living hive: purple flesh, acid glow', skin: 'swarm',
+    swarm: { name: 'Swarm', note: 'Living hive: purple flesh, acid glow (always dark)', mode: 'dark', skin: 'swarm',
       fonts: 'family=Rubik+Microbe&family=Rubik:wght@400;500;600;700',
       light: { bg: '#efe3e8', surface: '#fdf7f9', side: '#2a1422', ink: '#2a1320', muted: '#77586a', line: '#e0ccd6', accent: '#8a2d63', 'accent-soft': '#f4d9e7', hover: '#f6ecf1', pop1: '#6f9a12', pop2: '#a8285f', pop3: '#6a3394', pop4: '#c46a12', 'on-pop': '#fdf7f9' },
       dark: { bg: '#120a10', surface: '#1d1119', side: '#160c13', ink: '#f0e4ea', muted: '#a88a99', line: '#3a2232', accent: '#b8e04a', 'accent-soft': '#2c3510', hover: '#26161f', pop1: '#b8e04a', pop2: '#d2408a', pop3: '#9a55d6', pop4: '#f08a2a', 'on-pop': '#120a10', 'on-accent': '#120a10' } },
@@ -499,11 +499,11 @@
       light: { bg: '#efe0bd', surface: '#fbf1d8', side: '#f5e8c9', ink: '#1a120b', muted: '#6e5a40', line: '#1a120b', accent: '#c8262b', 'accent-soft': '#f4cfb6', hover: '#f3e5c3', pop1: '#e9b632', pop2: '#c8262b', pop3: '#2f6fb5', pop4: '#1a120b', 'on-pop': '#1a120b' },
       dark: { bg: '#1b140d', surface: '#261c12', side: '#140e08', ink: '#f1e2bf', muted: '#b09c78', line: '#8a7656', accent: '#ef4a4f', 'accent-soft': '#4a1c1a', hover: '#30241a', pop1: '#f0c040', pop2: '#ef4a4f', pop3: '#5b9ae0', pop4: '#f1e2bf', 'on-pop': '#1b140d', 'on-accent': '#1b140d' } },
     // Animated: a layer of moving things behind the page (FX below), and a small burst where you tick a task
-    arcade: { name: 'Arcade', note: 'Attract mode: INSERT COIN, a score that climbs as you finish tasks', skin: 'arcade', fx: 'arcade',
+    arcade: { name: 'Arcade', note: 'Attract mode: INSERT COIN, a score that climbs as you finish tasks (always dark)', mode: 'dark', skin: 'arcade', fx: 'arcade',
       fonts: 'family=Press+Start+2P&family=Figtree:wght@400;500;600;700',
       light: { bg: '#ece6f7', surface: '#ffffff', side: '#1a1033', ink: '#1a1033', muted: '#5d5480', line: '#d8d0ea', accent: '#e0247a', 'accent-soft': '#fbd6e7', hover: '#f2eefa', pop1: '#d9a800', pop2: '#e0247a', pop3: '#1fa84f', pop4: '#2f6bff', 'on-pop': '#1a1033' },
       dark: { bg: '#07040f', surface: '#110a22', side: '#0b0618', ink: '#f4f0ff', muted: '#9a8fc2', line: '#2a1f4d', accent: '#ff3d9a', 'accent-soft': '#3d1430', hover: '#1a1132', pop1: '#ffe14d', pop2: '#ff3d9a', pop3: '#3dff7a', pop4: '#4d8bff', 'on-pop': '#07040f', 'on-accent': '#07040f' } },
-    starship: { name: 'Starship Bridge', note: 'Stars streaming past, blinking console lights, a radar sweep', skin: 'starship', fx: 'starship',
+    starship: { name: 'Starship Bridge', note: 'Stars streaming past, blinking console lights, a radar sweep (always dark)', mode: 'dark', skin: 'starship', fx: 'starship',
       fonts: 'family=Orbitron:wght@600;700&family=Figtree:wght@400;500;600;700&family=Share+Tech+Mono',
       light: { bg: '#e3e8f0', surface: '#fafcff', side: '#18202e', ink: '#121a29', muted: '#56627a', line: '#cbd4e2', accent: '#1e7bd6', 'accent-soft': '#d6e6f8', hover: '#eef2f8', pop1: '#e09010', pop2: '#1e7bd6', pop3: '#19b39a', pop4: '#d6453a', 'on-pop': '#ffffff' },
       dark: { bg: '#02040a', surface: '#0a0f1a', side: '#060a12', ink: '#dfe8f7', muted: '#8292ad', line: '#1c2638', accent: '#4fb0ff', 'accent-soft': '#102a45', hover: '#111a2a', pop1: '#ffb02e', pop2: '#4fb0ff', pop3: '#2fe0c0', pop4: '#ff5a4d', 'on-pop': '#02040a', 'on-accent': '#02040a' } },
@@ -524,7 +524,7 @@
       fonts: 'family=Gowun+Batang:wght@700&family=Gowun+Dodum',
       light: { bg: '#e9efe8', surface: '#fffdf8', side: '#1f5a43', ink: '#1d2420', muted: '#5c6b62', line: '#d2ddd3', accent: '#b8322a', 'accent-soft': '#f4d7d2', hover: '#f1f5ef', pop1: '#2f7d5b', pop2: '#b8322a', pop3: '#2b5fa8', pop4: '#e8b23a', 'on-pop': '#fffdf8' },
       dark: { bg: '#0f1813', surface: '#17241d', side: '#122019', ink: '#eef2ea', muted: '#9db0a3', line: '#2a3d31', accent: '#e5574a', 'accent-soft': '#47211d', hover: '#1d2d24', pop1: '#3fae7f', pop2: '#e5574a', pop3: '#5b8fe0', pop4: '#f2c04a', 'on-pop': '#0f1813' } },
-    seoul: { name: 'Seoul Night', note: 'Hangul neon signs on wet asphalt', skin: 'seoul',
+    seoul: { name: 'Seoul Night', note: 'Hangul neon signs on wet asphalt (always dark)', mode: 'dark', skin: 'seoul',
       fonts: 'family=Black+Han+Sans&family=Figtree:wght@400;500;600;700',
       light: { bg: '#e7e8ee', surface: '#fbfbfd', side: '#15161d', ink: '#14151c', muted: '#5a5e70', line: '#d3d5df', accent: '#d81b60', 'accent-soft': '#fbd5e3', hover: '#eff0f5', pop1: '#d81b60', pop2: '#0a9e93', pop3: '#b89400', pop4: '#5b3fd6', 'on-pop': '#ffffff' },
       dark: { bg: '#0c0d12', surface: '#15161d', side: '#0e0f15', ink: '#eef0f7', muted: '#8a8fa3', line: '#262836', accent: '#ff3d7f', 'accent-soft': '#3d1428', hover: '#1c1d27', pop1: '#ff3d7f', pop2: '#2ee6d6', pop3: '#ffe14d', pop4: '#7b5cff', 'on-pop': '#0c0d12', 'on-accent': '#0c0d12' } },
@@ -545,7 +545,7 @@
       fonts: 'family=Jost:wght@400;500;700;800',
       light: { bg: '#f1ede4', surface: '#fbf9f4', side: '#f1ede4', ink: '#111111', muted: '#4f4b44', line: '#111111', accent: '#d42a20', 'accent-soft': '#f6d6d2', hover: '#ebe6da', pop1: '#f2c200', pop2: '#d42a20', pop3: '#1d4fa3', pop4: '#111111', 'on-pop': '#111111' },
       dark: { bg: '#121212', surface: '#1c1c1c', side: '#121212', ink: '#f1ede4', muted: '#a39f95', line: '#f1ede4', accent: '#ffcf1a', 'accent-soft': '#3a320a', hover: '#252525', pop1: '#ffcf1a', pop2: '#ef3b2f', pop3: '#3a73d6', pop4: '#f1ede4', 'on-pop': '#121212', 'on-accent': '#121212' } },
-    synthwave: { name: 'Synthwave', note: '80s sunset, horizon grid, chrome type', skin: 'synthwave',
+    synthwave: { name: 'Synthwave', note: '80s sunset, horizon grid, chrome type (always dark)', mode: 'dark', skin: 'synthwave',
       fonts: 'family=Audiowide&family=Figtree:wght@400;500;600;700',
       light: { bg: '#fde8f4', surface: '#fffafd', side: '#2a0f4a', ink: '#2a0f4a', muted: '#7a5a96', line: '#efcde3', accent: '#b0168c', 'accent-soft': '#f9d3ee', hover: '#fbeef7', pop1: '#b0168c', pop2: '#e8790a', pop3: '#0b9bbf', pop4: '#6a3fd6', 'on-pop': '#ffffff' },
       dark: { bg: '#120526', surface: '#1d0b38', side: '#150630', ink: '#fbe9ff', muted: '#b49ad1', line: '#3b1d63', accent: '#ff4fd8', 'accent-soft': '#4a1450', hover: '#261045', pop1: '#ff4fd8', pop2: '#ffb347', pop3: '#36e3ff', pop4: '#8a5cff', 'on-pop': '#120526', 'on-accent': '#120526' } },
@@ -590,7 +590,7 @@
   function resolvedMode() {
     const th = THEMES[S.settings.theme];
     if (th && th.sky) return skyNow().mode; // Time of Day picks light or dark itself
-    if (th && th.mode) return th.mode; // True Black and Trading Terminal are always dark
+    if (th && th.mode) return th.mode; // themes made for the dark (space, arcade, neon, night) are always dark
     const m = S.settings.mode || 'system';
     if (m !== 'system') return m;
     const host = document.documentElement.getAttribute('data-theme');
@@ -2784,7 +2784,7 @@
       const grouped = new Set(THEME_GROUPS.flatMap(g => g[2])), rest = all.filter(([k]) => !grouped.has(k)).map(([k]) => k);
       h += '<div class="mlabel">Theme</div>' + THEME_GROUPS.concat(rest.length ? [['other', 'Other', rest]] : []).map(grp).join('') +
         '<button type="button" data-mact="themeanim">' + I.repeat + (S.settings.themeAnim === false ? 'Theme animation: off' : 'Theme animation: on') + '</button>' +
-        '<div class="mlabel">Light or dark</div><div class="seg" role="group" aria-label="Light or dark">' +
+        '<div class="mlabel">Light or dark</div>' + ((THEMES[S.settings.theme] || {}).mode ? '<p class="hint" style="margin:0 12px 6px">' + esc(THEMES[S.settings.theme].name) + ' is always dark; this applies to the other themes.</p>' : '') + '<div class="seg" role="group" aria-label="Light or dark">' +
         [['system', IS_ANDROID ? 'Match phone' : 'Match Windows'], ['light', 'Light'], ['dark', 'Dark']].map(([k, n]) => '<button type="button" data-mode="' + k + '" aria-pressed="' + (mode === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Public holidays (updated automatically)</div>' + Object.entries(HOL_COUNTRIES).map(([c, n]) => '<button type="button" data-holc="' + c + '">' + I.cal + n + ': ' + (holSettings()[c] ? '<b>shown</b>' : 'hidden (click to show)') + '</button>').join('') +
