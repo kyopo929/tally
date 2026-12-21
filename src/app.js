@@ -2497,6 +2497,7 @@
     bg.hidden = !on;
   }
   function renderDetail() {
+    if (gridStale && !(ui.selected && isPaper(taskById(ui.selected)))) { gridStale = false; renderMain(); } // the note you were typing in closed: its card catches up
     if (DRAFT && ui.selected !== DRAFT.t.id) { // something else was opened, or the panel closed
       if (DRAFT.dirty) { DRAFT.ask = { sel: ui.selected, day: ui.dayPanel, ev: ui.evOcc }; ui.selected = DRAFT.t.id; ui.dayPanel = null; }
       else draftDrop();
@@ -7736,9 +7737,10 @@
   }
 
   // ---- Keep-style staggered columns: each card goes into the shortest column, in order
-  // Typing in an open note: the cards behind it catch up once you pause, not on every key (that redraw was the typing lag)
-  let gridT = null;
-  function gridLater() { clearTimeout(gridT); gridT = setTimeout(() => { gridT = null; renderMain(); }, 600); }
+  // Typing in an open note: the cards behind it catch up when you close the note or click out of it, not on every key
+  // (that redraw was the typing lag). Closing redraws the page anyway; this only notes that the cards are behind.
+  var gridStale = false; // var: renderDetail can run before this line on start-up
+  function gridLater() { gridStale = true; }
   function masonry() {
     document.querySelectorAll('#content .ngrid').forEach(g => {
       const cards = [...g.querySelectorAll('.ncard')]; if (!cards.length) return;
