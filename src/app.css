@@ -2492,3 +2492,11 @@ a.sd-docs { text-decoration: none; }
 .sp-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pform .pf-rcpt { display: flex; align-items: flex-end; }
 .pform .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 0 0 10px; cursor: pointer; }
+.sd-idcell { cursor: default; }
+.sd-idcell:hover { background: none; }
+.sd-no { all: unset; cursor: pointer; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; font-weight: 600; letter-spacing: .02em; border-radius: 4px; padding: 0 2px; margin-left: -2px; width: fit-content; }
+.sd-no:hover { background: var(--accent-soft); color: var(--accent); }
+.sd-no.sd-locked { font-family: inherit; font-weight: 500; color: var(--muted); display: inline-flex; align-items: center; gap: 4px; }
+.sd-no.sd-locked svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
+.sd-idcell .sd-exp { font-weight: 400; color: var(--muted); }
+.sd-idcell b { font-size: 13px; }
