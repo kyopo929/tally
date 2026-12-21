@@ -10323,7 +10323,16 @@
   const sdDue = t => !t.left && (sdVisaDue(t) || sdPassDue(t));
   const sdSoonest = t => Math.min(t.visa ? sdDays(t.visa) : -1e4, t.pass ? sdDays(t.pass) - SD_PASS_DAYS + SD_VISA_DAYS : 1e9);
   const sdDueList = () => sdLive().filter(sdDue).sort((a, b) => sdSoonest(a) - sdSoonest(b) || a.title.localeCompare(b.title));
-  const sdByName = name => { const k = normName(name); return k ? sdLive().find(t => normName(t.title) === k) : null; };
+  // Names are written differently across pages ("Max" in Vacation, "Max Itani" here, [[Juber]] for Mo Juber): the same name,
+  // or a one-word name that is one of the other's words, when only one person fits
+  const nameWords = s => String(s || '').toLowerCase().split(/[\s_]+/).map(w => w.replace(/[^a-z]/g, '')).filter(w => w.length >= 3);
+  const sameName = (a, b) => { if (normName(a) && normName(a) === normName(b)) return true; const A = nameWords(a), B = nameWords(b); return (A.length === 1 && B.includes(A[0])) || (B.length === 1 && A.includes(B[0])); };
+  function pickName(xs, ...names) {
+    for (const n of names) { const k = normName(n), ex = k && xs.find(t => normName(t.title) === k); if (ex) return ex; }
+    for (const n of names) { const m = xs.filter(t => sameName(t.title, n)); if (m.length === 1) return m[0]; }
+    return null;
+  }
+  const sdByName = name => pickName(sdLive(), name);
   const sdDocsLink = (t, label) => t.docs && /^https?:\/\//i.test(t.docs) ? '<a class="chipbtn sd-docs" href="' + esc(t.docs) + '" target="_blank" rel="noopener noreferrer" title="Opens their scans">' + I.folder + (label || 'Documents') + '</a>' : '';
   function sdLine(label, iso, due) {
     if (!iso) return '<span class="sd-d' + (label === 'Visa/EID' ? ' bad' : '') + '">' + label + ': no date</span>';
@@ -10460,8 +10469,8 @@
   function sdCard(name) {
     if (!SD_ON) return '';
     const t = sdByName(name); if (!t) return '';
-    const k = normName(name), ins = INS_ON ? S.tasks.find(x => isIns(x) && !x.left && normName(x.title) === k) : null;
-    const vac = VAC_ON ? S.tasks.find(x => isVac(x) && !x.left && normName(x.title) === k) : null;
+    const ins = INS_ON ? pickName(S.tasks.filter(x => isIns(x) && !x.left), t.title, name) : null;
+    const vac = VAC_ON ? pickName(S.tasks.filter(x => isVac(x) && !x.left), t.title, name) : null;
     let vacTxt = ''; if (vac && window.TallyVacation) { try { const b = window.TallyVacation.balanceOn(vac, todayISO()); vacTxt = (Math.round(b * 10) / 10) + ' days'; } catch (e) { } }
     const cell = (lab, val, cls, view) => '<div class="sd-cell' + (cls ? ' ' + cls : '') + '"' + (view ? ' data-view="' + view + '" role="button" tabindex="0"' : '') + '><small>' + lab + '</small><b>' + val + '</b></div>';
     const dc = (iso, due) => { if (!iso) return ['No date', 'bad']; const n = sdDays(iso); return [esc(sdDate(iso)) + (due || n < 0 ? '<em>' + esc(sdIn(n)) + '</em>' : ''), n < 0 ? 'bad' : due ? 'soon' : '']; };
