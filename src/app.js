@@ -183,10 +183,6 @@
       fonts: 'family=Press+Start+2P',
       light: { bg: '#40318d', surface: '#483a9c', side: '#40318d', ink: '#d2ccff', muted: '#a59ef0', line: '#7869c4', accent: '#b3aaff', 'accent-soft': '#5546b0', hover: '#4d3fa6', 'on-accent': '#40318d' },
       dark: { bg: '#40318d', surface: '#483a9c', side: '#40318d', ink: '#d2ccff', muted: '#a59ef0', line: '#7869c4', accent: '#b3aaff', 'accent-soft': '#5546b0', hover: '#4d3fa6', 'on-accent': '#40318d' } },
-    woodgrain: { name: 'Woodgrain', note: 'Wood-paneled game console: ribbed black top, orange switches, a color-cycling stripe (always dark)', skin: 'woodgrain', mode: 'dark',
-      fonts: 'family=Bungee',
-      light: { bg: '#0c0a09', surface: '#161312', side: '#4a2a14', ink: '#f3e6cf', muted: '#b8a58a', line: '#3a322c', accent: '#e8762b', 'accent-soft': '#3e2312', hover: '#211b17', 'on-accent': '#0c0a09' },
-      dark: { bg: '#0c0a09', surface: '#161312', side: '#4a2a14', ink: '#f3e6cf', muted: '#b8a58a', line: '#3a322c', accent: '#e8762b', 'accent-soft': '#3e2312', hover: '#211b17', 'on-accent': '#0c0a09' } },
     dosprompt: { name: 'DOS Prompt', note: 'Early PC: C:\\> prompt, blinking underscore, blue file-manager panel (always dark)', skin: 'dosprompt', mode: 'dark',
       fonts: 'family=IBM+Plex+Mono:wght@400;500;600;700',
       light: { bg: '#000000', surface: '#000000', side: '#0000aa', ink: '#d0d0d0', muted: '#8a8a8a', line: '#555555', accent: '#55ffff', 'accent-soft': '#003a3a', hover: '#141414', 'on-accent': '#000000' },
@@ -195,119 +191,19 @@
       fonts: 'family=Pixelify+Sans:wght@400;600;700',
       light: { bg: '#ffffff', surface: '#ffffff', side: '#ffffff', ink: '#000000', muted: '#555555', line: '#000000', accent: '#000000', 'accent-soft': '#dddddd', hover: '#eeeeee', 'on-accent': '#ffffff' },
       dark: { bg: '#ffffff', surface: '#ffffff', side: '#ffffff', ink: '#000000', muted: '#555555', line: '#000000', accent: '#000000', 'accent-soft': '#dddddd', hover: '#eeeeee', 'on-accent': '#ffffff' } },
-    rainbow48: { name: 'Rainbow 48K', note: 'Rubber-key micro: rainbow stripes, tape-loading border, a flashing L cursor (always light)', skin: 'rainbow48', mode: 'light',
-      fonts: 'family=Silkscreen:wght@400;700',
-      light: { bg: '#ffffff', surface: '#ffffff', side: '#d7d7d7', ink: '#000000', muted: '#505050', line: '#000000', accent: '#0000d7', 'accent-soft': '#d6d6ff', hover: '#ececec', 'on-accent': '#ffffff' },
-      dark: { bg: '#ffffff', surface: '#ffffff', side: '#d7d7d7', ink: '#000000', muted: '#505050', line: '#000000', accent: '#0000d7', 'accent-soft': '#d6d6ff', hover: '#ececec', 'on-accent': '#ffffff' } },
     workbench: { name: 'Workbench', note: 'Late-80s desktop: blue and orange, 3D gadgets, a bouncing checkered ball (always dark)', skin: 'workbench', mode: 'dark',
       fonts: 'family=VT323',
       light: { bg: '#0055aa', surface: '#0a5fb4', side: '#0055aa', ink: '#ffffff', muted: '#c6d8ef', line: '#7fa9d6', accent: '#ff8800', 'accent-soft': '#2a4f7a', hover: '#1a66b8', 'on-accent': '#000022' },
       dark: { bg: '#0055aa', surface: '#0a5fb4', side: '#0055aa', ink: '#ffffff', muted: '#c6d8ef', line: '#7fa9d6', accent: '#ff8800', 'accent-soft': '#2a4f7a', hover: '#1a66b8', 'on-accent': '#000022' } },
-    // Country flags: no flag pictures; the flag's colors run the theme (a sidebar in its main color, accents in the others)
-    // and some have one element of their flag: US and Australian stars, the taegeuk, China's stars, the red sun, the wheel,
-    // the maple leaf, the diamond, the crescent, the sword, the cross; striped flags get a band of their stripes (skins.css, "Country flags")
-    flag_us: { name: 'USA', note: 'Navy sidebar under faint stars, red and blue, a star by the title', skin: 'flag', flagc: ['#1f2a5c',  '#b22234',  '#3c3b6e'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpolygon points=%2210.00,1.00 12.16,7.63 19.13,7.63 13.49,11.73 15.64,18.37 10.00,14.27 4.36,18.37 6.51,11.73 0.87,7.63 7.84,7.63%22 fill=%22%23B22234%22/%3E%3C/svg%3E")', sidepat: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 36 36%22%3E%3Cpolygon points=%229.00,5.80 9.72,8.01 12.04,8.01 10.16,9.38 10.88,11.59 9.00,10.22 7.12,11.59 7.84,9.38 5.96,8.01 8.28,8.01%22 fill=%22rgba%28255,255,255,.10%29%22/%3E%3Cpolygon points=%2227.00,23.80 27.72,26.01 30.04,26.01 28.16,27.38 28.88,29.59 27.00,28.22 25.12,29.59 25.84,27.38 23.96,26.01 26.28,26.01%22 fill=%22rgba%28255,255,255,.10%29%22/%3E%3C/svg%3E")',
-      light: { bg: '#f0e7e7', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#d8c5ca', accent: '#b22234', 'accent-soft': '#f4e0e3', hover: '#f0e6e7', side: '#1f2a5c', 'side-ink': '#ffffff', 'side-muted': '#b7bbcb', 'side-hover': '#3a4470', 'side-line': '#4c557d', 'side-cur': '#4c557d', 'side-edge': 'transparent', pop: '#3c3b6e' },
-      dark: { bg: '#12141b', surface: '#191b24', ink: '#eceef2', muted: '#9ba1ad', line: '#282c3a', accent: '#ff6b7a', 'accent-soft': '#4c2c33', hover: '#20232e', 'on-accent': '#0c0d10', side: '#1f2a5c', 'side-ink': '#ffffff', 'side-muted': '#b7bbcb', 'side-hover': '#3a4470', 'side-line': '#4c557d', 'side-cur': '#4c557d', 'side-edge': 'transparent', pop: '#9fa8ff' } },
-    flag_kr: { name: 'South Korea', note: 'Deep blue and red, with the taegeuk by the title', skin: 'flag', flagc: ['#0b3a7e',  '#cd2e3a',  '#0047a0'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-11 -11 22 22%22%3E%3Cg transform=%22rotate%2833.7%29 scale%28-1 1%29%22%3E%3Ccircle r=%2210%22 fill=%22%230047A0%22/%3E%3Cpath d=%22M-10,0A10,10 0 0 1 10,0A5,5 0 0 1 0,0A5,5 0 0 0 -10,0%22 fill=%22%23CD2E3A%22/%3E%3C/g%3E%3C/svg%3E")',
-      light: { bg: '#f2e8e7', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dcc6ca', accent: '#cd2e3a', 'accent-soft': '#f8e2e3', hover: '#f2e7e7', side: '#0b3a7e', 'side-ink': '#ffffff', 'side-muted': '#b1c0d6', 'side-hover': '#28528d', 'side-line': '#3c6198', 'side-cur': '#3c6198', 'side-edge': 'transparent', pop: '#0047a0' },
-      dark: { bg: '#10151f', surface: '#181d27', ink: '#eceef2', muted: '#9ba1ad', line: '#252e3f', accent: '#ff6b76', 'accent-soft': '#4c2c32', hover: '#1e2431', 'on-accent': '#0c0d10', side: '#0b3a7e', 'side-ink': '#ffffff', 'side-muted': '#b1c0d6', 'side-hover': '#28528d', 'side-line': '#3c6198', 'side-cur': '#3c6198', 'side-edge': 'transparent', pop: '#7fb0ff' } },
-    flag_ae: { name: 'UAE', note: 'Black sidebar with a red edge, green and red, a band of the four colors', skin: 'flag', flagc: ['#121212',  '#00732f',  '#c8202c',  '#ef3340'], flagband: 'linear-gradient(90deg, #EF3340 0.0% 25.0%, #00732F 25.0% 50.0%, #fff 50.0% 75.0%, #000 75.0% 100.0%)',
-      light: { bg: '#e5ece6', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#bfd0c9', accent: '#00732f', 'accent-soft': '#dbebe2', hover: '#e4ece6', side: '#121212', 'side-ink': '#ffffff', 'side-muted': '#b3b3b3', 'side-hover': '#2e2e2e', 'side-line': '#414141', 'side-cur': '#414141', 'side-edge': '#EF3340', pop: '#c8202c' },
-      dark: { bg: '#101114', surface: '#18191e', ink: '#eceef2', muted: '#9ba1ad', line: '#26282e', accent: '#3fc47a', 'accent-soft': '#213f33', hover: '#1f2128', 'on-accent': '#0c0d10', side: '#121212', 'side-ink': '#ffffff', 'side-muted': '#b3b3b3', 'side-hover': '#2e2e2e', 'side-line': '#414141', 'side-cur': '#414141', 'side-edge': '#EF3340', pop: '#ff5a64' } },
-    flag_cn: { name: 'China', note: 'Red and gold, with the gold stars', skin: 'flag', flagc: ['#a01c0e',  '#de2910',  '#a37e00'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 14 10%22%3E%3Cpolygon points=%225.00,2.00 5.67,4.07 7.85,4.07 6.09,5.35 6.76,7.43 5.00,6.15 3.24,7.43 3.91,5.35 2.15,4.07 4.33,4.07%22 fill=%22%23FFDE00%22/%3E%3Cpolygon points=%2210.51,2.86 9.97,2.38 9.34,2.75 9.63,2.09 9.08,1.61 9.80,1.67 10.09,1.00 10.25,1.71 10.97,1.78 10.35,2.15%22 fill=%22%23FFDE00%22/%3E%3Cpolygon points=%2212.14,4.99 11.82,4.34 11.10,4.44 11.62,3.93 11.30,3.28 11.95,3.62 12.47,3.12 12.34,3.83 12.99,4.17 12.27,4.27%22 fill=%22%23FFDE00%22/%3E%3Cpolygon points=%2211.73,7.96 11.70,7.24 11.00,7.04 11.68,6.79 11.66,6.06 12.10,6.63 12.79,6.38 12.38,6.99 12.83,7.56 12.13,7.36%22 fill=%22%23FFDE00%22/%3E%3Cpolygon points=%229.38,9.78 9.63,9.10 9.06,8.65 9.79,8.68 10.05,8.00 10.24,8.70 10.96,8.74 10.36,9.13 10.55,9.84 9.98,9.38%22 fill=%22%23FFDE00%22/%3E%3C/svg%3E")',
-      light: { bg: '#f3e8e4', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dec6c5', accent: '#de2910', 'accent-soft': '#fae1de', hover: '#f3e7e4', side: '#a01c0e', 'side-ink': '#ffffff', 'side-muted': '#e1b6b2', 'side-hover': '#ab372b', 'side-line': '#b3493e', 'side-cur': '#b3493e', 'side-edge': 'transparent', pop: '#a37e00' },
-      dark: { bg: '#1e1213', surface: '#241a1e', ink: '#eceef2', muted: '#9ba1ad', line: '#3d292d', accent: '#ff6a52', 'accent-soft': '#4c2c2a', hover: '#2a2228', 'on-accent': '#0c0d10', side: '#a01c0e', 'side-ink': '#ffffff', 'side-muted': '#e1b6b2', 'side-hover': '#ab372b', 'side-line': '#b3493e', 'side-cur': '#b3493e', 'side-edge': 'transparent', pop: '#ffde00' } },
-    flag_de: { name: 'Germany', note: 'Black, red and gold', skin: 'flag', flagc: ['#161616',  '#dd0000',  '#9e7e00',  '#000'], flagband: 'linear-gradient(90deg, #000 0.0% 33.3%, #DD0000 33.3% 66.7%, #FFCE00 66.7% 100.0%)',
-      light: { bg: '#f3e5e3', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dec0c2', accent: '#dd0000', 'accent-soft': '#fadbdb', hover: '#f3e4e3', side: '#161616', 'side-ink': '#ffffff', 'side-muted': '#b4b4b4', 'side-hover': '#323232', 'side-line': '#454545', 'side-cur': '#454545', 'side-edge': '#FFCE00', pop: '#9e7e00' },
-      dark: { bg: '#111214', surface: '#191a1e', ink: '#eceef2', muted: '#9ba1ad', line: '#27282e', accent: '#ff5a4d', 'accent-soft': '#4c2829', hover: '#1f2128', 'on-accent': '#0c0d10', side: '#161616', 'side-ink': '#ffffff', 'side-muted': '#b4b4b4', 'side-hover': '#323232', 'side-line': '#454545', 'side-cur': '#454545', 'side-edge': '#FFCE00', pop: '#ffce00' } },
-    flag_jp: { name: 'Japan', note: 'Red and white, with the red sun', skin: 'flag', flagc: ['#9b0025',  '#bc002d'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Ccircle cx=%2210%22 cy=%2210%22 r=%229%22 fill=%22%23BC002D%22/%3E%3C/svg%3E")',
-      light: { bg: '#f1e5e6', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#d9c0c9', accent: '#bc002d', 'accent-soft': '#f6dbe2', hover: '#f1e4e6', side: '#9b0025', 'side-ink': '#ffffff', 'side-muted': '#dfadb9', 'side-hover': '#a71f3f', 'side-line': '#af3351', 'side-cur': '#af3351', 'side-edge': 'transparent', pop: '#bc002d' },
-      dark: { bg: '#1e0f16', surface: '#23181f', ink: '#eceef2', muted: '#9ba1ad', line: '#3c2531', accent: '#ff5c7a', 'accent-soft': '#4c2933', hover: '#2a1f2a', 'on-accent': '#0c0d10', side: '#9b0025', 'side-ink': '#ffffff', 'side-muted': '#dfadb9', 'side-hover': '#a71f3f', 'side-line': '#af3351', 'side-cur': '#af3351', 'side-edge': 'transparent', pop: '#ff5c7a' } },
-    flag_in: { name: 'India', note: 'Saffron, white and green, with the wheel by the title', skin: 'flag', flagc: ['#11307a',  '#c96a12',  '#138808',  '#ff9933'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cg stroke=%22%23000080%22 fill=%22none%22%3E%3Ccircle cx=%2210%22 cy=%2210%22 r=%228.6%22 stroke-width=%221.4%22/%3E%3Cg stroke-width=%22.55%22%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2218.00%22 y2=%2210.00%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2217.73%22 y2=%2212.07%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2216.93%22 y2=%2214.00%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2215.66%22 y2=%2215.66%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2214.00%22 y2=%2216.93%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2212.07%22 y2=%2217.73%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2210.00%22 y2=%2218.00%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%227.93%22 y2=%2217.73%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%226.00%22 y2=%2216.93%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%224.34%22 y2=%2215.66%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%223.07%22 y2=%2214.00%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%222.27%22 y2=%2212.07%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%222.00%22 y2=%2210.00%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%222.27%22 y2=%227.93%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%223.07%22 y2=%226.00%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%224.34%22 y2=%224.34%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%226.00%22 y2=%223.07%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%227.93%22 y2=%222.27%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2210.00%22 y2=%222.00%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2212.07%22 y2=%222.27%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2214.00%22 y2=%223.07%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2215.66%22 y2=%224.34%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2216.93%22 y2=%226.00%22/%3E%3Cline x1=%2210%22 y1=%2210%22 x2=%2217.73%22 y2=%227.93%22/%3E%3C/g%3E%3C/g%3E%3Ccircle cx=%2210%22 cy=%2210%22 r=%221.6%22 fill=%22%23000080%22/%3E%3C/svg%3E")', flagband: 'linear-gradient(90deg, #FF9933 0.0% 33.3%, #fff 33.3% 66.7%, #138808 66.7% 100.0%)',
-      light: { bg: '#f1ece5', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dbcfc5', accent: '#c96a12', 'accent-soft': '#f7eade', hover: '#f2ebe4', side: '#11307a', 'side-ink': '#ffffff', 'side-muted': '#b3bdd4', 'side-hover': '#2e498a', 'side-line': '#415995', 'side-cur': '#415995', 'side-edge': 'transparent', pop: '#138808' },
-      dark: { bg: '#10141e', surface: '#181c26', ink: '#eceef2', muted: '#9ba1ad', line: '#262d3e', accent: '#ffad5c', 'accent-soft': '#4c3a2c', hover: '#1f2330', 'on-accent': '#0c0d10', side: '#11307a', 'side-ink': '#ffffff', 'side-muted': '#b3bdd4', 'side-hover': '#2e498a', 'side-line': '#415995', 'side-cur': '#415995', 'side-edge': 'transparent', pop: '#4fd14a' } },
-    flag_gb: { name: 'United Kingdom', note: 'Navy sidebar with faint crosses, red and blue', skin: 'flag', flagc: ['#012169',  '#c8102e'], sidepat: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 60 40%22%3E%3Cpath d=%22M0,0L60,40M60,0L0,40M30,0V40M0,20H60%22 stroke=%22rgba%28255,255,255,.07%29%22 stroke-width=%223%22 fill=%22none%22/%3E%3C/svg%3E")',
-      light: { bg: '#f1e6e6', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dbc2c9', accent: '#c8102e', 'accent-soft': '#f7dee2', hover: '#f2e5e6', side: '#012169', 'side-ink': '#ffffff', 'side-muted': '#aeb8cf', 'side-hover': '#1f3c7b', 'side-line': '#344d87', 'side-cur': '#344d87', 'side-edge': '#C8102E', pop: '#012169' },
-      dark: { bg: '#0e131c', surface: '#171b25', ink: '#eceef2', muted: '#9ba1ad', line: '#232a3c', accent: '#ff5a6e', 'accent-soft': '#4c2830', hover: '#1e222f', 'on-accent': '#0c0d10', side: '#012169', 'side-ink': '#ffffff', 'side-muted': '#aeb8cf', 'side-hover': '#1f3c7b', 'side-line': '#344d87', 'side-cur': '#344d87', 'side-edge': '#C8102E', pop: '#8aa6ff' } },
-    flag_fr: { name: 'France', note: 'Blue, white and red', skin: 'flag', flagc: ['#0b3d91',  '#d1342b',  '#0055a4',  '#0055a4'], flagband: 'linear-gradient(90deg, #0055A4 0.0% 33.3%, #fff 33.3% 66.7%, #EF4135 66.7% 100.0%)',
-      light: { bg: '#f2e8e6', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dcc7c8', accent: '#d1342b', 'accent-soft': '#f9e3e1', hover: '#f2e7e6', side: '#0b3d91', 'side-ink': '#ffffff', 'side-muted': '#b1c1dc', 'side-hover': '#28549e', 'side-line': '#3c64a7', 'side-cur': '#3c64a7', 'side-edge': 'transparent', pop: '#0055a4' },
-      dark: { bg: '#101520', surface: '#181d28', ink: '#eceef2', muted: '#9ba1ad', line: '#252f42', accent: '#ff6a5f', 'accent-soft': '#4c2c2d', hover: '#1e2432', 'on-accent': '#0c0d10', side: '#0b3d91', 'side-ink': '#ffffff', 'side-muted': '#b1c1dc', 'side-hover': '#28549e', 'side-line': '#3c64a7', 'side-cur': '#3c64a7', 'side-edge': 'transparent', pop: '#6aa8ff' } },
-    flag_it: { name: 'Italy', note: 'Green, white and red', skin: 'flag', flagc: ['#00602f',  '#ce2b37',  '#00873f',  '#009246'], flagband: 'linear-gradient(90deg, #009246 0.0% 33.3%, #fff 33.3% 66.7%, #CE2B37 66.7% 100.0%)',
-      light: { bg: '#f2e8e7', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dcc6ca', accent: '#ce2b37', 'accent-soft': '#f8e1e3', hover: '#f2e7e7', side: '#00602f', 'side-ink': '#ffffff', 'side-muted': '#adccbc', 'side-hover': '#1f7348', 'side-line': '#338059', 'side-cur': '#338059', 'side-edge': 'transparent', pop: '#00873f' },
-      dark: { bg: '#0e1917', surface: '#172020', ink: '#eceef2', muted: '#9ba1ad', line: '#233432', accent: '#ff6670', 'accent-soft': '#4c2b31', hover: '#1d272a', 'on-accent': '#0c0d10', side: '#00602f', 'side-ink': '#ffffff', 'side-muted': '#adccbc', 'side-hover': '#1f7348', 'side-line': '#338059', 'side-cur': '#338059', 'side-edge': 'transparent', pop: '#3ccf7c' } },
-    flag_ca: { name: 'Canada', note: 'Red and white, with the maple leaf', skin: 'flag', flagc: ['#b01c13',  '#d52b1e',  '#8a1a12'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%228.4 3 13.2 12.8%22%3E%3Cpath d=%22M15,3.2L16.1,5.4L17.4,4.8L17,8.2L18.9,6.3L19.3,7.4L21.2,7L20.6,9.1L21.4,9.5L18.3,12L18.7,13.2L15.4,12.7L15.4,15.6H14.6L14.6,12.7L11.3,13.2L11.7,12L8.6,9.5L9.4,9.1L8.8,7L10.7,7.4L11.1,6.3L13,8.2L12.6,4.8L13.9,5.4Z%22 fill=%22%23D52B1E%22/%3E%3C/svg%3E")',
-      light: { bg: '#f2e8e5', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#ddc6c7', accent: '#d52b1e', 'accent-soft': '#f9e1df', hover: '#f3e7e5', side: '#b01c13', 'side-ink': '#ffffff', 'side-muted': '#e6b6b3', 'side-hover': '#b9372f', 'side-line': '#c04942', 'side-cur': '#c04942', 'side-edge': 'transparent', pop: '#8a1a12' },
-      dark: { bg: '#201214', surface: '#251a1e', ink: '#eceef2', muted: '#9ba1ad', line: '#3f292e', accent: '#ff6b5e', 'accent-soft': '#4c2c2d', hover: '#2c2228', 'on-accent': '#0c0d10', side: '#b01c13', 'side-ink': '#ffffff', 'side-muted': '#e6b6b3', 'side-hover': '#b9372f', 'side-line': '#c04942', 'side-cur': '#c04942', 'side-edge': 'transparent', pop: '#ff9a90' } },
-    flag_br: { name: 'Brazil', note: 'Green, gold and blue, with the gold diamond', skin: 'flag', flagc: ['#00632a',  '#009c3b',  '#002776'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 30 20%22%3E%3Cpath d=%22M15,1L29,10L15,19L1,10Z%22 fill=%22%23FFDF00%22/%3E%3Ccircle cx=%2215%22 cy=%2210%22 r=%224.6%22 fill=%22%23002776%22/%3E%3Cpath d=%22M10.6,9.1Q15,7.6 19.4,10.6%22 stroke=%22%23fff%22 stroke-width=%22.7%22 fill=%22none%22/%3E%3C/svg%3E")',
-      light: { bg: '#e5efe7', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#bfd6cb', accent: '#009c3b', 'accent-soft': '#dbf1e4', hover: '#e4efe7', side: '#00632a', 'side-ink': '#ffffff', 'side-muted': '#adcdbb', 'side-hover': '#1f7644', 'side-line': '#338255', 'side-cur': '#338255', 'side-edge': '#FFDF00', pop: '#002776' },
-      dark: { bg: '#0e1916', surface: '#172020', ink: '#eceef2', muted: '#9ba1ad', line: '#233532', accent: '#3fd17a', 'accent-soft': '#214233', hover: '#1d272a', 'on-accent': '#0c0d10', side: '#00632a', 'side-ink': '#ffffff', 'side-muted': '#adcdbb', 'side-hover': '#1f7644', 'side-line': '#338255', 'side-cur': '#338255', 'side-edge': '#FFDF00', pop: '#7fa0ff' } },
-    flag_ru: { name: 'Russia', note: 'White, blue and red', skin: 'flag', flagc: ['#0039a6',  '#d52b1e',  '#fff',  '#0039a6'], flagband: 'linear-gradient(90deg, #fff 0.0% 33.3%, #0039A6 33.3% 66.7%, #D52B1E 66.7% 100.0%)',
-      light: { bg: '#f2e8e5', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#ddc6c7', accent: '#d52b1e', 'accent-soft': '#f9e1df', hover: '#f3e7e5', side: '#0039a6', 'side-ink': '#ffffff', 'side-muted': '#adc0e3', 'side-hover': '#1f51b1', 'side-line': '#3361b8', 'side-cur': '#3361b8', 'side-edge': 'transparent', pop: '#0039a6' },
-      dark: { bg: '#0e1523', surface: '#171c2a', ink: '#eceef2', muted: '#9ba1ad', line: '#232e45', accent: '#ff6b5e', 'accent-soft': '#4c2c2d', hover: '#1d2434', 'on-accent': '#0c0d10', side: '#0039a6', 'side-ink': '#ffffff', 'side-muted': '#adc0e3', 'side-hover': '#1f51b1', 'side-line': '#3361b8', 'side-cur': '#3361b8', 'side-edge': 'transparent', pop: '#7f9fff' } },
-    flag_es: { name: 'Spain', note: 'Red and gold', skin: 'flag', flagc: ['#8c1015',  '#aa151b',  '#a37e00',  '#aa151b'], flagband: 'linear-gradient(90deg, #AA151B 0.0% 25.0%, #F1BF00 25.0% 50.0%, #F1BF00 50.0% 75.0%, #AA151B 75.0% 100.0%)',
-      light: { bg: '#f0e7e5', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#d7c3c6', accent: '#aa151b', 'accent-soft': '#f3dedf', hover: '#f0e5e5', side: '#8c1015', 'side-ink': '#ffffff', 'side-muted': '#dab3b4', 'side-hover': '#9a2d31', 'side-line': '#a34044', 'side-cur': '#a34044', 'side-edge': '#F1BF00', pop: '#a37e00' },
-      dark: { bg: '#1c1114', surface: '#22191e', ink: '#eceef2', muted: '#9ba1ad', line: '#3a282e', accent: '#ff6b62', 'accent-soft': '#4c2c2e', hover: '#292128', 'on-accent': '#0c0d10', side: '#8c1015', 'side-ink': '#ffffff', 'side-muted': '#dab3b4', 'side-hover': '#9a2d31', 'side-line': '#a34044', 'side-cur': '#a34044', 'side-edge': '#F1BF00', pop: '#f1bf00' } },
-    flag_mx: { name: 'Mexico', note: 'Green, white and red', skin: 'flag', flagc: ['#005a3c',  '#ce1126',  '#006847',  '#fff'], flagband: 'linear-gradient(90deg, #006847 0.0% 33.3%, #fff 33.3% 66.7%, #CE1126 66.7% 100.0%)',
-      light: { bg: '#f2e6e6', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dcc2c8', accent: '#ce1126', 'accent-soft': '#f8dee1', hover: '#f2e5e6', side: '#005a3c', 'side-ink': '#ffffff', 'side-muted': '#adcac1', 'side-hover': '#1f6e53', 'side-line': '#337b63', 'side-cur': '#337b63', 'side-edge': 'transparent', pop: '#006847' },
-      dark: { bg: '#0e1818', surface: '#171f21', ink: '#eceef2', muted: '#9ba1ad', line: '#233334', accent: '#ff5f6f', 'accent-soft': '#4c2931', hover: '#1d262b', 'on-accent': '#0c0d10', side: '#005a3c', 'side-ink': '#ffffff', 'side-muted': '#adcac1', 'side-hover': '#1f6e53', 'side-line': '#337b63', 'side-cur': '#337b63', 'side-edge': 'transparent', pop: '#3cc98d' } },
-    flag_au: { name: 'Australia', note: 'Navy with the Southern Cross', skin: 'flag', flagc: ['#012169',  '#e4002b'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 22 22%22%3E%3Cpolygon points=%2211.00,14.30 11.85,16.34 14.04,16.51 12.37,17.94 12.88,20.09 11.00,18.94 9.12,20.09 9.63,17.94 7.96,16.51 10.15,16.34%22 fill=%22%23012169%22/%3E%3Cpolygon points=%2211.00,1.10 11.63,2.63 13.28,2.76 12.03,3.83 12.41,5.44 11.00,4.58 9.59,5.44 9.97,3.83 8.72,2.76 10.37,2.63%22 fill=%22%23012169%22/%3E%3Cpolygon points=%224.50,7.60 5.13,9.13 6.78,9.26 5.53,10.33 5.91,11.94 4.50,11.08 3.09,11.94 3.47,10.33 2.22,9.26 3.87,9.13%22 fill=%22%23012169%22/%3E%3Cpolygon points=%2217.50,6.60 18.13,8.13 19.78,8.26 18.53,9.33 18.91,10.94 17.50,10.08 16.09,10.94 16.47,9.33 15.22,8.26 16.87,8.13%22 fill=%22%23012169%22/%3E%3Cpolygon points=%2214.00,11.80 14.37,12.69 15.33,12.77 14.60,13.39 14.82,14.33 14.00,13.83 13.18,14.33 13.40,13.39 12.67,12.77 13.63,12.69%22 fill=%22%23012169%22/%3E%3C/svg%3E")', sidepat: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 36 36%22%3E%3Cpolygon points=%229.00,5.80 9.72,8.01 12.04,8.01 10.16,9.38 10.88,11.59 9.00,10.22 7.12,11.59 7.84,9.38 5.96,8.01 8.28,8.01%22 fill=%22rgba%28255,255,255,.09%29%22/%3E%3Cpolygon points=%2227.00,23.80 27.72,26.01 30.04,26.01 28.16,27.38 28.88,29.59 27.00,28.22 25.12,29.59 25.84,27.38 23.96,26.01 26.28,26.01%22 fill=%22rgba%28255,255,255,.09%29%22/%3E%3C/svg%3E")',
-      light: { bg: '#f3e5e6', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dfc0c8', accent: '#e4002b', 'accent-soft': '#fbdbe1', hover: '#f4e4e6', side: '#012169', 'side-ink': '#ffffff', 'side-muted': '#aeb8cf', 'side-hover': '#1f3c7b', 'side-line': '#344d87', 'side-cur': '#344d87', 'side-edge': 'transparent', pop: '#012169' },
-      dark: { bg: '#0e131c', surface: '#171b25', ink: '#eceef2', muted: '#9ba1ad', line: '#232a3c', accent: '#ff5a72', 'accent-soft': '#4c2831', hover: '#1e222f', 'on-accent': '#0c0d10', side: '#012169', 'side-ink': '#ffffff', 'side-muted': '#aeb8cf', 'side-hover': '#1f3c7b', 'side-line': '#344d87', 'side-cur': '#344d87', 'side-edge': 'transparent', pop: '#8aa6ff' } },
-    flag_id: { name: 'Indonesia', note: 'Red and white', skin: 'flag', flagc: ['#a50e1f',  '#ce1126',  '#ce1126',  '#fff'], flagband: 'linear-gradient(90deg, #CE1126 0.0% 50.0%, #fff 50.0% 100.0%)',
-      light: { bg: '#f2e6e6', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dcc2c8', accent: '#ce1126', 'accent-soft': '#f8dee1', hover: '#f2e5e6', side: '#a50e1f', 'side-ink': '#ffffff', 'side-muted': '#e2b2b7', 'side-hover': '#b02b3a', 'side-line': '#b73e4c', 'side-cur': '#b73e4c', 'side-edge': 'transparent', pop: '#a50e1f' },
-      dark: { bg: '#1f1115', surface: '#24191f', ink: '#eceef2', muted: '#9ba1ad', line: '#3e2730', accent: '#ff6470', 'accent-soft': '#4c2a31', hover: '#2b2029', 'on-accent': '#0c0d10', side: '#a50e1f', 'side-ink': '#ffffff', 'side-muted': '#e2b2b7', 'side-hover': '#b02b3a', 'side-line': '#b73e4c', 'side-cur': '#b73e4c', 'side-edge': 'transparent', pop: '#ff8f99' } },
-    flag_tr: { name: 'Turkey', note: 'Red, with the white crescent and star', skin: 'flag', flagc: ['#b00710',  '#e30a17'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 24 20%22%3E%3Cmask id=%22m%22%3E%3Crect width=%2224%22 height=%2220%22 fill=%22%23fff%22/%3E%3Ccircle cx=%2211%22 cy=%2210%22 r=%226.4%22 fill=%22%23000%22/%3E%3C/mask%3E%3Ccircle cx=%229.3%22 cy=%2210%22 r=%228%22 fill=%22%23E30A17%22 mask=%22url%28%23m%29%22/%3E%3Cpolygon points=%2216.00,10.00 18.35,9.24 18.35,6.77 19.80,8.76 22.15,8.00 20.70,10.00 22.15,12.00 19.80,11.24 18.35,13.23 18.35,10.76%22 fill=%22%23E30A17%22/%3E%3C/svg%3E")',
-      light: { bg: '#f3e6e5', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dfc1c6', accent: '#e30a17', 'accent-soft': '#fbdddf', hover: '#f4e5e5', side: '#b00710', 'side-ink': '#ffffff', 'side-muted': '#e6b0b3', 'side-hover': '#b9252d', 'side-line': '#c03940', 'side-cur': '#c03940', 'side-edge': 'transparent', pop: '#b00710' },
-      dark: { bg: '#201014', surface: '#25181e', ink: '#eceef2', muted: '#9ba1ad', line: '#3f262d', accent: '#ff6068', 'accent-soft': '#4c292f', hover: '#2c2028', 'on-accent': '#0c0d10', side: '#b00710', 'side-ink': '#ffffff', 'side-muted': '#e6b0b3', 'side-hover': '#b9252d', 'side-line': '#c03940', 'side-cur': '#c03940', 'side-edge': 'transparent', pop: '#ff8f95' } },
-    flag_nl: { name: 'Netherlands', note: 'Red, white and blue, with orange', skin: 'flag', flagc: ['#21468b',  '#d35f00',  '#ae1c28',  '#ae1c28'], flagband: 'linear-gradient(90deg, #AE1C28 0.0% 33.3%, #fff 33.3% 66.7%, #21468B 66.7% 100.0%)',
-      light: { bg: '#f2ebe3', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#dccdc2', accent: '#d35f00', 'accent-soft': '#f9e9db', hover: '#f3eae3', side: '#21468b', 'side-ink': '#ffffff', 'side-muted': '#b8c4da', 'side-hover': '#3c5c99', 'side-line': '#4d6ba2', 'side-cur': '#4d6ba2', 'side-edge': '#FF7F00', pop: '#ae1c28' },
-      dark: { bg: '#121620', surface: '#1a1e28', ink: '#eceef2', muted: '#9ba1ad', line: '#293041', accent: '#ff8f1f', 'accent-soft': '#4c341f', hover: '#202532', 'on-accent': '#0c0d10', side: '#21468b', 'side-ink': '#ffffff', 'side-muted': '#b8c4da', 'side-hover': '#3c5c99', 'side-line': '#4d6ba2', 'side-cur': '#4d6ba2', 'side-edge': '#FF7F00', pop: '#ff7a85' } },
-    flag_sa: { name: 'Saudi Arabia', note: 'Green and white, with the sword', skin: 'flag', flagc: ['#005a2b',  '#006c35'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 40 10%22%3E%3Cpath d=%22M3,6.2H33Q36.5,6 38.5,3.6Q37.6,7.6 33,8H3Z%22 fill=%22%23006C35%22/%3E%3Crect x=%225%22 y=%223%22 width=%221.8%22 height=%226.4%22 rx=%22.5%22 fill=%22%23006C35%22/%3E%3Crect x=%220.6%22 y=%226.4%22 width=%224.6%22 height=%221.4%22 rx=%22.6%22 fill=%22%23006C35%22/%3E%3C/svg%3E")',
-      light: { bg: '#e5ece7', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#bfcfca', accent: '#006c35', 'accent-soft': '#dbeae3', hover: '#e4ebe7', side: '#005a2b', 'side-ink': '#ffffff', 'side-muted': '#adcabb', 'side-hover': '#1f6e44', 'side-line': '#337b55', 'side-cur': '#337b55', 'side-edge': 'transparent', pop: '#006c35' },
-      dark: { bg: '#0e1816', surface: '#171f20', ink: '#eceef2', muted: '#9ba1ad', line: '#233332', accent: '#3cc47e', 'accent-soft': '#213f34', hover: '#1d262a', 'on-accent': '#0c0d10', side: '#005a2b', 'side-ink': '#ffffff', 'side-muted': '#adcabb', 'side-hover': '#1f6e44', 'side-line': '#337b55', 'side-cur': '#337b55', 'side-edge': 'transparent', pop: '#3cc47e' } },
-    flag_ch: { name: 'Switzerland', note: 'Red and white, with the cross', skin: 'flag', flagc: ['#b81d14',  '#da291c'], motif: 'url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 20 20%22%3E%3Cpath d=%22M7.5,2.5h5v5h5v5h-5v5h-5v-5h-5v-5h5z%22 fill=%22%23DA291C%22/%3E%3C/svg%3E")',
-      light: { bg: '#f2e8e5', surface: '#ffffff', ink: '#16181d', muted: '#5b606b', line: '#ddc6c6', accent: '#da291c', 'accent-soft': '#fae1df', hover: '#f3e7e5', side: '#b81d14', 'side-ink': '#ffffff', 'side-muted': '#e8b7b4', 'side-hover': '#c13830', 'side-line': '#c64a43', 'side-cur': '#c64a43', 'side-edge': 'transparent', pop: '#b81d14' },
-      dark: { bg: '#211214', surface: '#261a1e', ink: '#eceef2', muted: '#9ba1ad', line: '#412a2e', accent: '#ff6b5e', 'accent-soft': '#4c2c2d', hover: '#2c2228', 'on-accent': '#0c0d10', side: '#b81d14', 'side-ink': '#ffffff', 'side-muted': '#e8b7b4', 'side-hover': '#c13830', 'side-line': '#c64a43', 'side-cur': '#c64a43', 'side-edge': 'transparent', pop: '#ff8f87' } },
-    // Seven more animated ones (a layer behind the page + a burst where you tick a task; see FX and FX_BURST)
-    vhs: { name: 'VHS Camcorder', note: 'Camcorder screen: blinking REC, a date stamp, tracking lines; PLAY when you finish, REW when you undo (always dark)', skin: 'vhs', fx: 'vhs', mode: 'dark',
-      fonts: 'family=VT323&family=IBM+Plex+Mono:wght@400;500;600;700',
-      light: { bg: '#07080c', surface: '#11141c', side: '#0a0c12', ink: '#eef1f6', muted: '#8f98aa', line: '#232937', accent: '#4fb4ff', 'accent-soft': '#12304a', hover: '#171b26', 'on-accent': '#05070b' },
-      dark: { bg: '#07080c', surface: '#11141c', side: '#0a0c12', ink: '#eef1f6', muted: '#8f98aa', line: '#232937', accent: '#4fb4ff', 'accent-soft': '#12304a', hover: '#171b26', 'on-accent': '#05070b' } },
-    marquee: { name: 'Marquee', note: 'Theater sign: chasing bulbs around every list, spotlights; every bulb flashes when you finish (always dark)', skin: 'marquee', fx: 'marquee', mode: 'dark',
-      fonts: 'family=Limelight&family=Figtree:wght@400;500;600;700',
-      light: { bg: '#160909', surface: '#221111', side: '#1b0c0c', ink: '#fff3dc', muted: '#cfae8c', line: '#3d2420', accent: '#ffc44d', 'accent-soft': '#3d2a10', hover: '#2b1715', 'on-accent': '#1b0c0c' },
-      dark: { bg: '#160909', surface: '#221111', side: '#1b0c0c', ink: '#fff3dc', muted: '#cfae8c', line: '#3d2420', accent: '#ffc44d', 'accent-soft': '#3d2a10', hover: '#2b1715', 'on-accent': '#1b0c0c' } },
+    // More animated ones (Chalkboard has a layer behind the page + a burst where you tick a task; see FX and FX_BURST)
     chalk: { name: 'Chalkboard', note: 'Slate in a wood frame: wobbly chalk lines, drifting dust; a puff of chalk when you finish (always dark)', skin: 'chalk', fx: 'chalk', mode: 'dark',
       fonts: 'family=Cabin+Sketch:wght@400;700&family=Patrick+Hand',
       light: { bg: '#24342d', surface: '#2a3c34', side: '#1f2d27', ink: '#efeee7', muted: '#a9b7ae', line: '#5b6f65', accent: '#f4d56c', 'accent-soft': '#3d4a32', hover: '#30443b', 'on-accent': '#1f2d27' },
       dark: { bg: '#24342d', surface: '#2a3c34', side: '#1f2d27', ink: '#efeee7', muted: '#a9b7ae', line: '#5b6f65', accent: '#f4d56c', 'accent-soft': '#3d4a32', hover: '#30443b', 'on-accent': '#1f2d27' } },
-    sketch: { name: 'Sketchbook', note: 'Pencil on paper: hand-drawn boxes that wobble, doodles in the margins; a scribbled check when you finish (always light)', skin: 'sketch', fx: 'sketch', mode: 'light',
+    sketch: { name: 'Sketchbook', note: 'Pencil on paper: hand-drawn boxes (always light)', skin: 'sketch', mode: 'light',
       fonts: 'family=Caveat:wght@500;600;700&family=Kalam:wght@400;700',
       light: { bg: '#f7f3e8', surface: '#fdfbf5', side: '#f1ecdf', ink: '#2c2c30', muted: '#6c6c72', line: '#8e8e95', accent: '#d2453c', 'accent-soft': '#f6dcd6', hover: '#f0ebde', 'on-accent': '#ffffff' },
       dark: { bg: '#f7f3e8', surface: '#fdfbf5', side: '#f1ecdf', ink: '#2c2c30', muted: '#6c6c72', line: '#8e8e95', accent: '#d2453c', 'accent-soft': '#f6dcd6', hover: '#f0ebde', 'on-accent': '#ffffff' } },
-    jazz: { name: 'Jazz Club', note: '50s album cover: navy and mustard, a spinning record, bouncing equalizer; notes fly when you finish', skin: 'jazz', fx: 'jazz',
-      fonts: 'family=Bebas+Neue&family=Karla:wght@400;500;600;700',
-      light: { bg: '#ede1c3', surface: '#f8f0dc', side: '#132548', ink: '#16161c', muted: '#5f5a4c', line: '#d6c69e', accent: '#c8421f', 'accent-soft': '#f2d3c3', hover: '#f0e5c9', 'on-accent': '#fff8e8' },
-      dark: { bg: '#0d1830', surface: '#14223f', side: '#091226', ink: '#f2e6c9', muted: '#a8a28c', line: '#26365a', accent: '#e8ab33', 'accent-soft': '#3a3018', hover: '#1a2a4b', 'on-accent': '#0d1830' } },
-    popup: { name: 'Pop-up Book', note: 'Paper craft: lists fold up out of the page when you switch pages, paper tabs, cardstock hills', skin: 'popup', fx: 'popup',
-      fonts: 'family=Baloo+2:wght@500;600;700;800&family=Nunito:wght@400;500;600;700',
-      light: { bg: '#f4ead2', surface: '#fffaf0', side: '#efe2c4', ink: '#2b2622', muted: '#6e6457', line: '#e0d2b3', accent: '#e0603c', 'accent-soft': '#f8d9cc', hover: '#f6ecd6', 'on-accent': '#ffffff' },
-      dark: { bg: '#231d18', surface: '#2e2721', side: '#1d1814', ink: '#f2e8d6', muted: '#ad9f8a', line: '#433a31', accent: '#ff8a62', 'accent-soft': '#4a2a1f', hover: '#372f28', 'on-accent': '#231d18' } },
-    backrooms: { name: 'Backrooms', note: 'Endless yellow rooms: old wallpaper, damp carpet, humming ceiling lights that stutter; an EXIT sign when you finish (always light)', skin: 'backrooms', fx: 'backrooms', mode: 'light',
-      fonts: 'family=Roboto+Condensed:wght@400;500;700&family=Roboto+Mono:wght@400;500',
-      light: { bg: '#cdbf72', surface: '#efe6bc', side: '#c3b465', ink: '#2c2816', muted: '#6a6136', line: '#b3a55c', accent: '#1d7a46', 'accent-soft': '#d7e2b4', hover: '#e6dcab', 'on-accent': '#f4f1dc' },
-      dark: { bg: '#cdbf72', surface: '#efe6bc', side: '#c3b465', ink: '#2c2816', muted: '#6a6136', line: '#b3a55c', accent: '#1d7a46', 'accent-soft': '#d7e2b4', hover: '#e6dcab', 'on-accent': '#f4f1dc' } },
-    rain: { name: 'Rainy Window', note: 'Rain running down the glass over blurred city lights; a ripple where you tick a task', skin: 'rain', fx: 'rain',
-      fonts: 'family=Josefin+Sans:wght@500;600;700&family=Nunito+Sans:wght@400;500;600;700',
-      light: { bg: '#9aa6b3', surface: '#f2f5f8', side: '#e6ebf0', ink: '#1c2430', muted: '#5b6676', line: '#ccd5df', accent: '#2f6fb0', 'accent-soft': '#d6e4f3', hover: '#e9eef3' },
-      dark: { bg: '#0b1018', surface: '#141b26', side: '#0f151e', ink: '#e6ecf4', muted: '#8f9bad', line: '#243042', accent: '#7fb6ff', 'accent-soft': '#1a2f4d', hover: '#1a2332', 'on-accent': '#0b1018' } },
-    // Checkpoint: a border inspection booth (in the spirit of a classic paperwork game, all original). A dim booth for the sidebar,
-    // lists as paper documents on a grimy desk, a green APPROVED stamp on finished tasks, DENIED on overdue
-    checkpoint: { name: 'Checkpoint', note: 'Border inspection booth: paper documents, APPROVED and DENIED stamps (always light)', skin: 'checkpoint', mode: 'light',
-      fonts: 'family=Silkscreen:wght@400;700&family=Courier+Prime:wght@400;700',
-      light: { bg: '#8f8775', surface: '#e9e0c7', side: '#35302a', ink: '#27231d', muted: '#5f574a', line: '#b7ab8f', accent: '#9e2a22', 'accent-soft': '#e7cbbf', hover: '#ddd3b8', 'on-accent': '#f3ecd8' },
-      dark: { bg: '#8f8775', surface: '#e9e0c7', side: '#35302a', ink: '#27231d', muted: '#5f574a', line: '#b7ab8f', accent: '#9e2a22', 'accent-soft': '#e7cbbf', hover: '#ddd3b8', 'on-accent': '#f3ecd8' } },
     // Konglish: English set in Korean fonts (Gugi titles, Yeon Sung text), whose Latin letters were drawn by Korean type designers
     konglish: { name: 'Konglish', note: 'English in Korean fonts: Gugi titles, Yeon Sung text, on hanji paper', skin: 'konglish',
       fonts: 'family=Gugi&family=Yeon+Sung&family=Jua',
@@ -318,45 +214,8 @@
       fonts: 'family=Jua&family=Gowun+Dodum',
       light: { bg: '#eef1f6', surface: '#ffffff', side: '#e6ebf3', ink: '#1b2230', muted: '#5a6478', line: '#d3dae6', accent: '#c23a4e', 'accent-soft': '#f7dbe0', hover: '#eef2f8' },
       dark: { bg: '#12161f', surface: '#1b2130', side: '#161b27', ink: '#e8ecf4', muted: '#97a1b5', line: '#2c3446', accent: '#ff7088', 'accent-soft': '#44202a', hover: '#222a3a' } },
-    // Follows the sun where the Weather box is set (this device's city if not): dawn, day, dusk and night colors, light by day and dark by night,
-    // and a sun (or moon) crossing an arc above the title from sunrise to sunset (or sunset to sunrise)
-    daycycle: { name: 'Time of Day', note: 'Sun and moon cross the sky; colors follow the time (sets light or dark itself)', skin: 'daycycle', sky: true,
-      phases: {
-        dawn: { bg: '#f6e4dc', surface: '#fffaf6', side: '#fbeee8', ink: '#2b1d24', muted: '#7a6470', line: '#ecd6cf', accent: '#c4506c', 'accent-soft': '#f8dbe2', hover: '#fbefe9', sky1: '#f7b7a3', sky2: '#fde3c8', orb: '#ffb347' },
-        day: { bg: '#dcecf8', surface: '#ffffff', side: '#eef6fc', ink: '#10243a', muted: '#4f6880', line: '#c9dceb', accent: '#1f6fd0', 'accent-soft': '#d8e9fb', hover: '#eaf3fb', sky1: '#7fc0f2', sky2: '#d8efff', orb: '#ffcf33' },
-        dusk: { bg: '#1f1530', surface: '#2a1d3d', side: '#231833', ink: '#f4e7ec', muted: '#b39ab8', line: '#3d2c52', accent: '#ff9a5a', 'accent-soft': '#4a2b2a', hover: '#33244a', 'on-accent': '#1f1530', sky1: '#3b2560', sky2: '#e07a52', orb: '#ff8c42' },
-        night: { bg: '#070c1c', surface: '#0f1730', side: '#0b1226', ink: '#e4eaff', muted: '#8b97bd', line: '#1f2a4a', accent: '#9db4ff', 'accent-soft': '#1f2c55', hover: '#162042', 'on-accent': '#070c1c', sky1: '#03060f', sky2: '#16224a', orb: '#f3efd8' } } }
   };
-  // Sunrise and sunset (the usual sunrise equation, good to a minute or two) for the Time of Day theme
-  function sunTimes(date, lat, lon) {
-    const rad = Math.PI / 180, J2000 = 2451545, J0 = 0.0009, e = rad * 23.4397;
-    const d = date.valueOf() / 86400000 - 0.5 + 2440588 - J2000, lw = rad * -lon, phi = rad * lat;
-    const n = Math.round(d - J0 - lw / (2 * Math.PI));
-    const transit = (ht) => J0 + (ht + lw) / (2 * Math.PI) + n;
-    const ds = transit(0), M = rad * (357.5291 + 0.98560028 * ds);
-    const L = M + rad * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) + rad * 102.9372 + Math.PI;
-    const dec = Math.asin(Math.sin(e) * Math.sin(L)), jDate = (j) => new Date((j + 0.5 - 2440588) * 86400000);
-    const solarJ = (s) => J2000 + s + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
-    const cosW = (Math.sin(-0.833 * rad) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
-    const w = Math.acos(Math.max(-1, Math.min(1, cosW))), noon = solarJ(ds), set = solarJ(transit(w));
-    return { rise: jDate(noon - (set - noon)), set: jDate(set) };
-  }
-  function skyPlace() { try { const w = sideCfg().wx; if (w && isFinite(w.lat) && isFinite(w.lon)) return w; } catch (e) { } return IS_ORIGINAL ? { lat: 25.2048, lon: 55.2708 } : guessPlace(); }
-  // Where the sun or moon is right now: p is 0 at the left (rising) to 1 at the right (setting)
-  function skyNow() {
-    const now = new Date(), pl = skyPlace(), day = 86400000, H = 3600000;
-    const t = sunTimes(now, pl.lat, pl.lon), y = sunTimes(new Date(now - day), pl.lat, pl.lon), tm = sunTimes(new Date(+now + day), pl.lat, pl.lon);
-    let body, from, to;
-    if (now >= t.rise && now < t.set) { body = 'sun'; from = t.rise; to = t.set; }
-    else if (now >= t.set) { body = 'moon'; from = t.set; to = tm.rise; } else { body = 'moon'; from = y.set; to = t.rise; }
-    const p = Math.max(0, Math.min(1, (now - from) / (to - from)));
-    const phase = now >= t.rise - H / 2 && now < +t.rise + 1.25 * H ? 'dawn' : now >= t.set - 1.25 * H && now < +t.set + H / 2 ? 'dusk' : body === 'sun' ? 'day' : 'night';
-    const hm = (x) => x.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-    const label = body === 'sun' ? 'Sunrise ' + hm(from) + '  \u00b7  Sunset ' + hm(to) : 'Sunset ' + hm(from) + '  \u00b7  Sunrise ' + hm(to);
-    return { body, p, phase, mode: phase === 'dawn' || phase === 'day' ? 'light' : 'dark', label };
-  }
-  function themePal(th, mode) { return th.sky ? th.phases[skyNow().phase] : th[mode]; }
-  let skyTimer = null;
+  const themePal = (th, mode) => th[mode];
   /* ---------- Animated themes: a layer of moving things behind the page, and a burst where a task is ticked ----------
      Everything moves with CSS (transforms and opacity only), so it costs almost nothing; the layer is rebuilt only when the
      theme (or, for Weather Window, the weather) changes. "Theme animation: off" and the system reduce-motion setting stop it. */
@@ -378,17 +237,9 @@
       '<i class="sl-wave w1"></i><i class="sl-wave w2"></i>',
     sunday: () => fxMany(7, 'sc-sfx', i => 'left:' + fxPct(i, 3, 85) + ';top:' + fxPct(i + 1, 8, 85) + ';--r:' + fxRand(i + 2, -18, 18).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 3) + ');animation-delay:-' + fxRand(i + 3, 0, 4).toFixed(1) + 's').replace(/(<i class="sc-sfx"[^>]*)><\/i>/g, (() => { let n = 0; return (m, a) => a + '>' + ['BAM!', 'POW!', 'ZAP!', 'WHAM!', 'KRAK!', 'ZOK!', 'BOOM!'][n++ % 7] + '</i>'; })()),
     arcade: () => fxMany(34, 'fx-pix', i => 'left:' + fxPct(i, 0, 100) + ';top:' + fxPct(i + 1, 0, 100) + ';--d:' + fxRand(i + 2, .8, 2.4).toFixed(1) + 's;animation-delay:-' + fxRand(i + 3, 0, 2).toFixed(1) + 's;--c:var(--pop' + (1 + i % 4) + ')'),
-    vhs: () => '<i class="vh-scan"></i><i class="vh-track"></i><i class="vh-corner c1"></i><i class="vh-corner c2"></i><i class="vh-corner c3"></i><i class="vh-corner c4"></i><b class="vh-rec"><i></i>REC</b><b class="vh-mode">SP \u25b6</b><b class="vh-stamp"></b>',
-    marquee: () => '<i class="mq-spot s1"></i><i class="mq-spot s2"></i><i class="mq-floor"></i>',
     chalk: () => fxMany(5, 'ch-smudge', i => 'left:' + fxPct(i + 40, 0, 80) + ';top:' + fxPct(i + 41, 0, 80) + ';--r:' + fxRand(i + 42, -30, 30).toFixed(0) + 'deg') +
       fxMany(22, 'ch-dust', i => 'left:' + fxPct(i + 50, 2, 98) + ';--d:' + fxRand(i + 51, 9, 18).toFixed(1) + 's;--s:' + fxRand(i + 52, 1.5, 3.5).toFixed(1) + 'px;animation-delay:-' + fxRand(i + 53, 0, 18).toFixed(1) + 's'),
-    sketch: () => fxMany(9, 'sk-doodle', i => 'left:' + ['24%', '38%', '52%', '64%', '30%', '46%', '58%', '34%', '68%'][i] + ';top:' + ['86%', '78%', '90%', '82%', '70%', '94%', '72%', '62%', '92%'][i] + ';--r:' + fxRand(i + 60, -20, 20).toFixed(0) + 'deg;animation-delay:-' + fxRand(i + 61, 0, 1).toFixed(2) + 's').replace(/class="sk-doodle"/g, (() => { let n = 0; return () => 'class="sk-doodle d' + (1 + (n++ % 7)) + '"'; })()),
-    jazz: () => '<i class="jz-shape a"></i><i class="jz-shape b"></i><i class="jz-rec"></i><b class="jz-eq">' + '<i></i>'.repeat(9) + '</b>',
-    popup: () => '<i class="pu-gutter"></i><i class="pu-cloud c1"></i><i class="pu-cloud c2"></i><i class="pu-hill h3"></i><i class="pu-hill h2"></i><i class="pu-hill h1"></i>',
-    backrooms: () => '<i class="br-wall"></i><i class="br-ceil"></i>' + fxMany(4, 'br-light', i => 'left:' + [8, 33, 58, 83][i] + '%;animation-duration:' + [7.3, 11.9, 5.1, 9.7][i] + 's;animation-delay:-' + [1.2, 4.4, 2.8, 6.1][i] + 's') + '<i class="br-carpet"></i><i class="br-fog"></i>',
     bios: () => '',
-    rain: () => '<i class="rn-city"></i>' + fxMany(60, 'rn-drop', i => 'left:' + fxPct(i + 70, 0, 100) + ';--d:' + fxRand(i + 71, .55, 1.3).toFixed(2) + 's;--h:' + fxRand(i + 72, 14, 34).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 73, 0, 1.3).toFixed(2) + 's') +
-      fxMany(14, 'rn-big', i => 'left:' + fxPct(i + 80, 2, 98) + ';top:' + fxPct(i + 81, -10, 60) + ';--d:' + fxRand(i + 82, 7, 15).toFixed(1) + 's;--s:' + fxRand(i + 83, 6, 11).toFixed(0) + 'px;animation-delay:-' + fxRand(i + 84, 0, 15).toFixed(1) + 's'),
     starship: () => ssLayer(1, 1600, .5, 1.1, .55, 'far') + ssLayer(2, 520, .9, 1.7, .8, 'mid') + ssLayer(3, 130, 1.4, 2.4, 1, 'near') + fxMany(120, 'fx-warp', i => '--a:' + fxRand(i, 0, 360).toFixed(0) + 'deg;--d:' + fxRand(i + 1, 4, 9).toFixed(1) + 's;animation-delay:-' + fxRand(i + 2, 0, 9).toFixed(1) + 's'),
   };
   // The burst where a task was ticked (x, y on screen)
@@ -397,41 +248,26 @@
     arcade: () => '<b class="fb-score">+100</b>' + fxMany(12, 'fb-pix', i => '--a:' + (i * 30).toFixed(0) + 'deg;--c:var(--pop' + (1 + i % 4) + ')'),
     shoreleave: () => '<i class="fb-ring"></i><b class="fb-word">' + ['AHOY!', 'TOOT TOOT!', 'SHIPSHAPE!', 'ALL ABOARD!', 'DONE!'][Math.floor(Math.random() * 5)] + '</b>',
     starship: () => '<i class="fb-ring"></i><i class="fb-ring r2"></i>',
-    vhs: () => '<b class="fb-osd">\u25b6 PLAY</b>',
-    marquee: () => fxMany(10, 'fb-spark', i => '--a:' + (i * 36) + 'deg'),
     chalk: () => fxMany(9, 'fb-dust', i => '--a:' + (i * 40 + 10) + 'deg;--s:' + (6 + (i % 3) * 4) + 'px'),
-    sketch: () => '<svg class="fb-check" viewBox="0 0 60 50" aria-hidden="true"><path d="M6 28 L22 42 L54 6"/></svg>',
-    jazz: () => ['\u266a', '\u266b', '\u266a', '\u266c'].map((n, i) => '<b class="fb-note" style="--x:' + [-26, -6, 14, 32][i] + 'px;animation-delay:' + (i * .09).toFixed(2) + 's">' + n + '</b>').join(''),
-    popup: () => '<i class="fb-flap"></i>',
-    backrooms: () => '<b class="fb-exit">EXIT</b>',
     bios: () => '<b class="fb-ok">[ <span>OK</span> ]</b>',
-    rain: () => '<i class="fb-ripple"></i><i class="fb-ripple r2"></i><i class="fb-ripple r3"></i>',
   };
-  // What undo shows on themes that have something to say about it
-  const FX_UNDO = { vhs: () => '<b class="fb-osd">\u25c0\u25c0 REW</b>' };
+  const FX_UNDO = {}; // what undo shows on themes that have something to say about it (none now)
   function fxUndo() {
     const th = THEMES[S.settings.theme]; if (!th || !th.fx || !FX_UNDO[th.fx] || !fxMoving()) return;
     const b = document.createElement('div'); b.className = 'fx-burst fb-' + th.fx; b.setAttribute('aria-hidden', 'true');
     b.style.left = (innerWidth / 2) + 'px'; b.style.top = (innerHeight / 2) + 'px'; b.innerHTML = FX_UNDO[th.fx](); document.body.appendChild(b); setTimeout(() => b.remove(), 1600);
   }
-  // Pop-up Book: lists fold up out of the page when you go to another page (only then, not on every redraw)
-  function fxTurn() { const th = THEMES[S.settings.theme]; if (!th || th.fx !== 'popup' || !fxMoving()) return; const r = document.documentElement; r.removeAttribute('data-turn'); void r.offsetWidth; r.setAttribute('data-turn', ''); clearTimeout(fxTurn.t); fxTurn.t = setTimeout(() => r.removeAttribute('data-turn'), 900); }
-  // VHS Camcorder: the date stamp in the corner, like a camcorder's (checked twice a minute, only while that theme is on)
-  let vhsTimer = null;
-  function vhsStamp() { const el = document.querySelector('#fxBg .vh-stamp'); if (!el) return; const d = new Date(); el.textContent = D.MON_SHORT[d.getMonth()].toUpperCase() + ' ' + String(d.getDate()).padStart(2, '0') + ' ' + d.getFullYear() + '  ' + (((d.getHours() + 11) % 12) + 1) + ':' + String(d.getMinutes()).padStart(2, '0') + (d.getHours() < 12 ? ' AM' : ' PM'); }
   let fxKey = '', fxPt = { x: 0, y: 0, at: 0 };
   document.addEventListener('pointerdown', e => { fxPt = { x: e.clientX, y: e.clientY, at: Date.now() }; }, true);
   const fxMoving = () => S.settings.themeAnim !== false && !(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   function renderFx(th) { try { renderFx1(th); } catch (e) { } }
   function renderFx1(th) {
     let el = document.getElementById('fxBg');
-    if (!th.fx) { if (el) el.remove(); fxKey = ''; if (vhsTimer) { clearInterval(vhsTimer); vhsTimer = null; } return; }
+    if (!th.fx) { if (el) el.remove(); fxKey = ''; return; }
     const key = th.fx;
     if (!el) { el = document.createElement('div'); el.id = 'fxBg'; el.setAttribute('aria-hidden', 'true'); document.body.prepend(el); fxKey = ''; }
     if (key !== fxKey) { fxKey = key; el.className = 'fxbg-' + th.fx; el.innerHTML = FX[th.fx](); }
     if (th.fx === 'arcade') arcadeScore();
-    if (th.fx === 'vhs') { vhsStamp(); if (!vhsTimer) vhsTimer = setInterval(vhsStamp, 30000); }
-    else if (vhsTimer) { clearInterval(vhsTimer); vhsTimer = null; }
   }
   function arcadeScore() { // 100 points for each task finished today
     const today = todayISO(), n = S.tasks.filter(t => t.done && t.doneAt && D.toISO(new Date(t.doneAt)) === today).length;
@@ -549,9 +385,7 @@
     b.className = 'fx-burst fb-' + th.fx; b.setAttribute('aria-hidden', 'true');
     b.style.left = (near ? fxPt.x : innerWidth / 2) + 'px'; b.style.top = (near ? fxPt.y : innerHeight - 80) + 'px';
     b.innerHTML = FX_BURST[th.fx](); document.body.appendChild(b); setTimeout(() => b.remove(), 2200);
-    if (th.fx === 'marquee' || th.fx === 'jazz' || th.fx === 'backrooms') { const r = document.documentElement; r.setAttribute('data-fxhit', ''); clearTimeout(fxBurst.t); fxBurst.t = setTimeout(() => r.removeAttribute('data-fxhit'), 1300); } // every bulb flashes / the bars jump
   }
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && skyTimer) applyTheme(); }); // catch up after sleep
   const POPULAR = {
     github: { name: 'GitHub', note: 'Clean and crisp',
       light: { bg: '#eaeef2', surface: '#ffffff', side: '#f6f8fa', ink: '#1f2328', muted: '#59636e', line: '#d1d9e0', accent: '#0969da', 'accent-soft': '#ddf4ff', hover: '#f3f5f7' },
@@ -631,19 +465,6 @@
       fonts: 'family=Cinzel:wght@600;700&family=Alegreya:wght@400;500;700',
       light: { bg: '#e8dec6', surface: '#f5eedc', side: '#1c1611', ink: '#2a1d12', muted: '#6e5b45', line: '#d2c3a2', accent: '#9e1712', 'accent-soft': '#efd0c6', hover: '#efe6d1', pop1: '#9a7428', pop2: '#9e1712', pop3: '#2f56b0', pop4: '#2f7a3a', 'on-pop': '#f5eedc' },
       dark: { bg: '#0c0907', surface: '#16110d', side: '#0e0b08', ink: '#d9c9a3', muted: '#8f7f63', line: '#3a2e21', accent: '#c4201a', 'accent-soft': '#3a120e', hover: '#1f1812', pop1: '#c9a24a', pop2: '#c4201a', pop3: '#6a8fd6', pop4: '#4fae5c', 'on-pop': '#0c0907' } },
-    // Three space-strategy factions: a human frontier, a living swarm and a golden psionic empire
-    outpost: { name: 'Outpost', note: 'Human frontier: steel plates, hazard stripes, amber', skin: 'outpost',
-      fonts: 'family=Saira+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&family=Share+Tech+Mono',
-      light: { bg: '#d9dee4', surface: '#f4f6f8', side: '#2a3038', ink: '#151a20', muted: '#56606c', line: '#bcc4ce', accent: '#1d5fa8', 'accent-soft': '#d6e3f3', hover: '#e8ecf0', pop1: '#e0a000', pop2: '#c22e20', pop3: '#1d5fa8', pop4: '#6b7785', 'on-pop': '#151a20' },
-      dark: { bg: '#0d1014', surface: '#171c22', side: '#11151a', ink: '#e3e8ee', muted: '#8b96a3', line: '#2c343e', accent: '#f2b01e', 'accent-soft': '#3a2d0c', hover: '#1e242c', pop1: '#f2b01e', pop2: '#e0402f', pop3: '#3f8fe0', pop4: '#7c8a99', 'on-pop': '#0d1014', 'on-accent': '#0d1014' } },
-    swarm: { name: 'Swarm', note: 'Living hive: purple flesh, acid glow (always dark)', mode: 'dark', skin: 'swarm',
-      fonts: 'family=Rubik+Microbe&family=Rubik:wght@400;500;600;700',
-      light: { bg: '#efe3e8', surface: '#fdf7f9', side: '#2a1422', ink: '#2a1320', muted: '#77586a', line: '#e0ccd6', accent: '#8a2d63', 'accent-soft': '#f4d9e7', hover: '#f6ecf1', pop1: '#6f9a12', pop2: '#a8285f', pop3: '#6a3394', pop4: '#c46a12', 'on-pop': '#fdf7f9' },
-      dark: { bg: '#120a10', surface: '#1d1119', side: '#160c13', ink: '#f0e4ea', muted: '#a88a99', line: '#3a2232', accent: '#b8e04a', 'accent-soft': '#2c3510', hover: '#26161f', pop1: '#b8e04a', pop2: '#d2408a', pop3: '#9a55d6', pop4: '#f08a2a', 'on-pop': '#120a10', 'on-accent': '#120a10' } },
-    radiant: { name: 'Radiant', note: 'Golden empire: gold trim, psionic blue glow', skin: 'radiant',
-      fonts: 'family=Michroma&family=Exo+2:wght@400;500;600;700',
-      light: { bg: '#e8ecf6', surface: '#ffffff', side: '#f4f1e6', ink: '#121a33', muted: '#56628a', line: '#d0d8ea', accent: '#0a7fb8', 'accent-soft': '#d4eefa', hover: '#eef2fa', pop1: '#b08420', pop2: '#0a7fb8', pop3: '#4a5ad6', pop4: '#121a33', 'on-pop': '#ffffff' },
-      dark: { bg: '#070b18', surface: '#0e1528', side: '#0a1020', ink: '#eef3ff', muted: '#8e9cc0', line: '#1f2b4d', accent: '#3fc8ff', 'accent-soft': '#0f3350', hover: '#142041', pop1: '#e2b44a', pop2: '#3fc8ff', pop3: '#7a8cff', pop4: '#eef3ff', 'on-pop': '#070b18', 'on-accent': '#070b18' } },
     // Heavily animated: an old 1930s rubber-hose cartoon (all original: no characters, only the film look and the bounce)
     toon: { name: 'Rubber Hose', note: '1930s cartoon: old film, boiling ink, everything bounces', skin: 'toon',
       fonts: 'family=Shrikhand&family=Ultra&family=Figtree:wght@400;500;600;700;800',
@@ -735,41 +556,19 @@
     onedark: ['Roboto Mono', 'Roboto', 'family=Roboto+Mono:wght@500;600;700&family=Roboto:wght@400;500;600;700'],
     monokai: ['Ubuntu Mono', 'Ubuntu', 'family=Ubuntu+Mono:wght@400;700&family=Ubuntu:wght@400;500;700'],
     ayu: ['Overpass Mono', 'Overpass', 'family=Overpass+Mono:wght@500;600;700&family=Overpass:wght@400;500;600;700'],
-    flag_us: ['Oswald', 'Inter', 'family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700'],
-    flag_kr: ['Jua', 'Gowun Dodum', 'family=Jua&family=Gowun+Dodum'],
-    flag_ae: ['Reem Kufi', 'Tajawal', 'family=Reem+Kufi:wght@500;600;700&family=Tajawal:wght@400;500;700'],
-    flag_cn: ['ZCOOL XiaoWei', 'Inter', 'family=ZCOOL+XiaoWei&family=Inter:wght@400;500;600;700'],
-    flag_de: ['Barlow Semi Condensed', 'Barlow', 'family=Barlow+Semi+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600;700'],
-    flag_jp: ['M PLUS Rounded 1c', 'M PLUS Rounded 1c', 'family=M+PLUS+Rounded+1c:wght@400;500;700'],
-    flag_in: ['Poppins', 'Poppins', 'family=Poppins:wght@400;500;600;700'],
-    flag_gb: ['Libre Caslon Text', 'Lato', 'family=Libre+Caslon+Text:wght@400;700&family=Lato:wght@400;700'],
-    flag_fr: ['Playfair Display', 'Inter', 'family=Playfair+Display:wght@500;600;700&family=Inter:wght@400;500;600;700'],
-    flag_it: ['Bodoni Moda', 'Inter', 'family=Bodoni+Moda:wght@500;600;700&family=Inter:wght@400;500;600;700'],
-    flag_ca: ['Nunito Sans', 'Nunito Sans', 'family=Nunito+Sans:wght@400;500;600;700'],
-    flag_br: ['Sora', 'Sora', 'family=Sora:wght@400;500;600;700'],
-    flag_ru: ['PT Sans', 'PT Sans', 'family=PT+Sans:wght@400;700'],
-    flag_es: ['Alegreya Sans', 'Alegreya Sans', 'family=Alegreya+Sans:wght@400;500;700'],
-    flag_mx: ['Rubik', 'Rubik', 'family=Rubik:wght@400;500;600;700'],
-    flag_au: ['Outfit', 'Outfit', 'family=Outfit:wght@400;500;600;700'],
-    flag_id: ['Plus Jakarta Sans', 'Plus Jakarta Sans', 'family=Plus+Jakarta+Sans:wght@400;500;600;700'],
-    flag_tr: ['Urbanist', 'Urbanist', 'family=Urbanist:wght@400;500;600;700'],
-    flag_nl: ['Archivo', 'Archivo', 'family=Archivo:wght@400;500;600;700'],
-    flag_sa: ['Tajawal', 'Tajawal', 'family=Tajawal:wght@400;500;700'],
-    flag_ch: ['Inter', 'Inter', 'family=Inter:wght@400;500;600;700']
   };
   Object.keys(THEME_FONTS).forEach(k => { const th = THEMES[k]; if (th) { th.ff = THEME_FONTS[k]; th.fonts = THEME_FONTS[k][2]; } });
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
     ['calm', 'Calm', ['harbor', 'sage', 'lavender', 'sand', 'rosewood', 'graphite', 'chartbook', 'newspaper', 'trueblack', 'ledger']],
-    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'daycycle', 'starship', 'arcade', 'vhs', 'marquee', 'chalk', 'sketch', 'jazz', 'popup', 'rain', 'backrooms']],
+    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'starship', 'arcade', 'chalk', 'sketch']],
 
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'everforest', 'kanagawa', 'onedark', 'monokai', 'ayu']],
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
     ['neon', 'Neon and sci-fi', ['cyber', 'synthwave', 'mecha', 'terminal', 'mission', 'telemetry']],
-    ['vintage', 'Vintage computers', ['homecomp', 'basic64', 'woodgrain', 'dosprompt', 'bios', 'desk84', 'rainbow48', 'workbench']],
-    ['games', 'Games', ['checkpoint', 'pixel', 'colony', 'invasion', 'maze', 'inferno', 'outpost', 'swarm', 'radiant']],
-    ['toons', 'Cartoons and comics', ['hero', 'confetti']],
-    ['flags', 'Country flags', ['flag_us', 'flag_kr', 'flag_ae', 'flag_cn', 'flag_de', 'flag_jp', 'flag_in', 'flag_gb', 'flag_fr', 'flag_it', 'flag_ca', 'flag_br', 'flag_ru', 'flag_es', 'flag_mx', 'flag_au', 'flag_id', 'flag_tr', 'flag_nl', 'flag_sa', 'flag_ch']]
+    ['vintage', 'Vintage computers', ['homecomp', 'basic64', 'dosprompt', 'bios', 'desk84', 'workbench']],
+    ['games', 'Games', ['pixel', 'colony', 'invasion', 'maze', 'inferno']],
+    ['toons', 'Cartoons and comics', ['hero', 'confetti']]
   ];
   // Korean themes: near the top on the original site, at the end everywhere else
   THEME_GROUPS.splice((((window.TALLY_CONFIG || {}).features) || []).length ? 2 : THEME_GROUPS.length, 0, ['korean', 'Korean', ['hangul', 'konglish', 'hanji', 'dancheong', 'seoul']]);
@@ -788,7 +587,6 @@
   const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
   function resolvedMode() {
     const th = THEMES[S.settings.theme];
-    if (th && th.sky) return skyNow().mode; // Time of Day picks light or dark itself
     if (th && th.mode) return th.mode; // themes made for the dark (space, arcade, neon, night) are always dark
     const m = S.settings.mode || 'system';
     if (m !== 'system') return m;
@@ -800,7 +598,7 @@
   function toggleLightDark() {
     const th = THEMES[S.settings.theme] || THEMES.harbor;
     S.settings.mode = resolvedMode() === 'dark' ? 'light' : 'dark'; save(); applyTheme(); if (ui.menu) renderMenu();
-    toast(th.mode || th.sky ? th.name + ' has its own light or dark; other themes will be ' + S.settings.mode : (S.settings.mode === 'dark' ? 'Dark' : 'Light'));
+    toast(th.mode ? th.name + ' has its own light or dark; other themes will be ' + S.settings.mode : (S.settings.mode === 'dark' ? 'Dark' : 'Light'));
   }
   // Alt T: a small theme picker. Type to filter, ↑ ↓ to try one on (it shows right away), Enter to keep it, Esc to go back.
   // Alt T again (or Tab) steps to the next one; Alt L inside it flips light and dark.
@@ -846,23 +644,13 @@
     const th = THEMES[S.settings.theme] || THEMES.harbor, mode = resolvedMode();
     const vars = Object.assign({}, SEMANTIC[mode], themePal(th, mode)); // a theme may set its own on-accent
     const root = document.documentElement, st = root.style;
-    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop', 'sky1', 'sky2', 'orb', 'pop', 'side-ink', 'side-muted', 'side-hover', 'side-line', 'side-cur', 'side-edge'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme or Time of Day
-    if (th.sky) { // where the sun or moon sits on its arc, and the sunrise/sunset line under it
-      const k = skyNow(); root.setAttribute('data-sky', k.body);
-      st.setProperty('--sky-n', k.p.toFixed(4)); st.setProperty('--sky-lift', (2 * Math.sqrt(k.p * (1 - k.p))).toFixed(3));
-      st.setProperty('--sky-label', JSON.stringify(k.label));
-    } else root.removeAttribute('data-sky');
-    // Time of Day changes by itself: look again every minute (cheap: a few style values)
-    const ticks = th.sky;
-    if (ticks && !skyTimer) skyTimer = setInterval(applyTheme, 60000);
-    if (!ticks && skyTimer) { clearInterval(skyTimer); skyTimer = null; }
+    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop', 'pop', 'side-ink', 'side-muted', 'side-hover', 'side-line', 'side-cur', 'side-edge'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme
     renderFx(th);
     koSet(!!th.lang);
     for (const k in vars) st.setProperty('--' + k, vars[k]);
     // a theme without a skin of its own may still have its own fonts (THEME_FONTS)
     if (th.ff) { loadSkinFonts(th); st.setProperty('--font-display', '"' + th.ff[0] + '", "Segoe UI", system-ui, sans-serif'); st.setProperty('--font-body', '"' + th.ff[1] + '", "Segoe UI", system-ui, sans-serif'); }
     else { st.removeProperty('--font-display'); st.removeProperty('--font-body'); }
-    [['motif', th.motif], ['side-pat', th.sidepat], ['flag-band', th.flagband]].forEach(([n, v]) => { if (v) st.setProperty('--' + n, v); else st.removeProperty('--' + n); }); // flag themes
     st.setProperty('color-scheme', mode);
     if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
     if (th.bold) root.setAttribute('data-bold', ''); else root.removeAttribute('data-bold');
@@ -1797,7 +1585,7 @@
     if (IS_ORIGINAL || !DEVICE_TZ || !TZ_CITY || (foundPlace && foundPlace.tz === DEVICE_TZ)) return;
     const list = await searchCities(TZ_CITY); const r = list.find(x => x.tz === DEVICE_TZ) || null;
     if (!r) return;
-    foundPlace = r; lsSet('tally-place', r); if (!((sideItem() || {}).cfg || {}).wx) { refreshNews(true); if ((THEMES[S.settings.theme] || {}).sky) applyTheme(); }
+    foundPlace = r; lsSet('tally-place', r); if (!((sideItem() || {}).cfg || {}).wx) { refreshNews(true); }
   }
   // Google News editions in English; elsewhere top stories come from the US edition
   const EDITIONS = { US: 'United States', GB: 'United Kingdom', CA: 'Canada', AU: 'Australia', IN: 'India', IE: 'Ireland', NZ: 'New Zealand', SG: 'Singapore', ZA: 'South Africa', PH: 'Philippines', PK: 'Pakistan', NG: 'Nigeria', KE: 'Kenya', AE: 'UAE', MY: 'Malaysia', IL: 'Israel' };
@@ -3113,7 +2901,7 @@
     } else if (type === 'settings') {
       const mode = S.settings.mode || 'system';
       const opt = ([k, th]) => {
-        const c = themePal(th, resolvedMode()), sw = th.flagc ? th.flagc : th.bold ? [c.bg, c.pop1, c.pop2, c.accent] : th.sky ? [c.sky1, c.orb, c.accent] : [c.bg, c.surface, c.accent];
+        const c = themePal(th, resolvedMode()), sw = th.bold ? [c.bg, c.pop1, c.pop2, c.accent] : [c.bg, c.surface, c.accent];
         return '<button type="button" class="theme-opt" data-theme-pick="' + k + '" aria-pressed="' + (S.settings.theme === k) + '"><span class="swatch">' + sw.map(x => '<i style="background:' + x + '"></i>').join('') + '</span><span>' + esc(th.name) + '<small>' + esc(typeof th.note === 'function' ? th.note() : th.note) + '</small></span></button>';
       };
       const all = Object.entries(THEMES);
@@ -3362,7 +3150,7 @@
   }
   function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-target').forEach(x => x.classList.remove('drop-before', 'drop-target')); }
   function openTaskMenu(id, rect, occ) { ui.menu = { key: 'task:' + id, rect, occ: occ || null }; renderMenu(); }
-  function setView(v, fromBack) { if (!fromBack && isPhone() && v !== ui.view) { if (viewBack[viewBack.length - 1] !== ui.view) viewBack.push(ui.view); if (viewBack.length > 30) viewBack.shift(); } if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); fxTurn(); }
+  function setView(v, fromBack) { if (!fromBack && isPhone() && v !== ui.view) { if (viewBack[viewBack.length - 1] !== ui.view) viewBack.push(ui.view); if (viewBack.length > 30) viewBack.shift(); } if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
 
   function bind() {
     $('#qa').addEventListener('input', updatePreview);
