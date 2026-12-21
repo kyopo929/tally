@@ -1329,7 +1329,7 @@
     return true;
   }
   const noteFor = iso => S.tasks.find(t => isNote(t) && t.due === iso);
-  const plainLinks = s => (s || '').replace(/\[\[([^\[\]\n]*)\]\]/g, '$1');
+  const plainLinks = s => unbr(s); // calendar chips, printouts, notifications: same as lists (stray brackets by a name hidden too)
   const noteLines = t => { const evk = new Set(S.tasks.filter(e => e.jFrom === t.id && e.type === 'event').map(e => e.jKey)); return (t.notes || t.title || '').split('\n').filter(x => !/^\t/.test(x) && !/^\[( |x|X)\]/.test(x) && !evk.has(x.trim().replace(/\s+/g, ' ').toLowerCase())).map(x => x.replace(/\[\[([^\]]*)\]\]/g, '$1').trim()).filter(Boolean); };
   function setDayNote(iso, text) {
     let n = noteFor(iso);
