@@ -6079,6 +6079,15 @@
   const CATS = ['Payroll', 'Rent & housing', 'Insurance', 'Expense reports', 'Visas', 'Bonuses', 'Bank fees', 'Other'];
   // Your own categories (paycfg.payCats) sit before Other
   const payCats = () => CATS.slice(0, -1).concat((payCfg().payCats || []).filter(c => !CATS.includes(c))).concat(['Other']);
+  // The category for a vendor: the one picked last time for them, else a guess from the words (catOf), else nothing
+  function payCatGuess(payee, what) {
+    const who = (payee || '').trim().toLowerCase(); if (!who && !(what || '').trim()) return '';
+    if (who) { const last = pays().filter(x => (x.p.payee || '').trim().toLowerCase() === who && x.p.cat && payCats().includes(x.p.cat)).sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || b.t.createdAt - a.t.createdAt)[0]; if (last) return last.p.cat; }
+    const cfg = payCfg(), rs = new Set(cfg.roster.flatMap(r => [normName(payName(r)), normName(r.name), normName(r.alias || '')]).filter(Boolean)), g = catOf({ payee, what }, rs);
+    return g && g !== 'Other' && payCats().includes(g) ? g : '';
+  }
+  // The task to get a payment's receipt (made from the payment form), if there is one still open
+  const payRcptTask = id => S.tasks.find(t => t.payFor === id && !t.done && !t.type) || null;
   function catOf(p, rosterSet) {
     if (p.cat && payCats().includes(p.cat)) return p.cat;
     const t = ((p.payee || '') + ' ' + (p.what || '')).toLowerCase();
@@ -6489,7 +6498,7 @@
 
   /* ---- one payment ---- */
   function openPayForm(id) {
-    const raw = id && taskById(id), p = raw ? payOf(raw) : Object.assign(BLANK_PAY(), { amount: '' });
+    const raw = id && taskById(id), p = raw ? payOf(raw) : Object.assign(BLANK_PAY(), { amount: '', check: 'Online' }); // a new payment's Check # starts as Online (most are)
     if (!p) return;
     const opt = (list, v) => list.map(([k, l]) => '<option value="' + k + '"' + (v === k ? ' selected' : '') + '>' + l + '</option>').join('');
     const f = (key, label, inner) => '<div class="field"><label for="pf_' + key + '">' + label + '</label>' + inner + '</div>';
@@ -6497,10 +6506,10 @@
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="pfTitle"><div class="sheet-head"><h2 id="pfTitle">' + (raw ? 'Payment' : 'New payment') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body pform" data-payid="' + (raw ? raw.id : '') + '">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
       '<div class="pgrid">' + inp('payee', 'Vendor / Customer', 'autocomplete="off"') + f('amount', 'Amount (AED)', '<input class="ctl" id="pf_amount" value="' + esc(p.amount == null ? '' : p.amount) + '" inputmode="decimal" autocomplete="off"><div class="usdline"><span>or USD $</span><input class="ctl" id="pf_usd" value="' + esc(p.usd == null ? '' : p.usd) + '" inputmode="decimal" autocomplete="off" aria-label="Amount in US dollars"><span>× ' + rateOf() + '</span></div>') +
-      f('date', 'Date', '<input class="ctl" type="date" id="pf_date" value="' + esc(p.date || '') + '">') + f('dir', 'Column', '<select class="ctl" id="pf_dir">' + opt([['out', 'Check (money out)'], ['in', 'Deposit (money in)']], p.dir) + '</select>') +
+      f('date', 'Date', '<input class="ctl" type="date" id="pf_date" value="' + esc(p.date || '') + '">') + f('dir', 'Column', '<select class="ctl" id="pf_dir">' + opt([['out', 'Debit (money out)'], ['in', 'Credit (money in)']], p.dir) + '</select>') +
       inp('site', 'Project', 'list="pfSites" autocomplete="off"') + inp('check', 'Check #', 'autocomplete="off"') + '</div>' +
       inp('what', 'Description / Invoice #', 'autocomplete="off"') +
-      '<div class="pgrid">' + f('status', 'Status', '<select class="ctl" id="pf_status">' + opt(PAY_ST, p.status) + '</select>') + f('receipt', 'Receipt', '<select class="ctl" id="pf_receipt">' + opt([['yes', 'Have it'], ['no', 'Missing'], ['na', 'Not needed']], p.receipt) + '</select>') + '</div>' +
+      '<div class="pgrid">' + f('status', 'Status', '<select class="ctl" id="pf_status">' + opt(PAY_ST, p.status) + '</select>') + '<div class="field pf-rcpt"><label class="chk"><input type="checkbox" id="pf_getrcpt"' + (raw && payRcptTask(raw.id) ? ' checked disabled' : '') + '> ' + (raw && payRcptTask(raw.id) ? 'Getting the receipt (a task)' : 'No receipt yet: make a task to get it') + '</label></div></div>' +
       f('cat', 'Category (for Spending)', '<select class="ctl" id="pf_cat">' + opt([['', 'Automatic']].concat(payCats().map(c => [c, c]), [['+new', '+ New category…']]), p.cat || '') + '</select><div class="row" id="pfCatNew" hidden style="gap:8px;margin-top:6px"><input class="ctl" id="pf_catname" placeholder="New category, e.g. Office supplies" autocomplete="off"><button type="button" class="chipbtn solid" id="pfCatAdd">Add</button></div>') +
       f('note', 'Notes (copied to the sheet)', '<textarea class="ctl" id="pf_note" rows="2">' + esc(p.note || '') + '</textarea>') +
       (p.run ? '<p class="hint">Part of payroll ' + esc(p.run) + '.</p>' : '') +
@@ -6510,7 +6519,7 @@
     typeAhead($('#pf_payee'), payeeList, name => {
       const last = pays().filter(x => x.p.payee === name).sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || b.t.createdAt - a.t.createdAt)[0]; if (!last) return;
       if (!$('#pf_site').value.trim() && last.p.site) $('#pf_site').value = last.p.site;
-      if (!$('#pf_check').value.trim() && last.p.check) $('#pf_check').value = last.p.check;
+      if ((!$('#pf_check').value.trim() || $('#pf_check').value.trim() === 'Online') && last.p.check) $('#pf_check').value = last.p.check;
       if (!$('#pf_cat').value && last.p.cat && payCats().includes(last.p.cat)) $('#pf_cat').value = last.p.cat;
       $('#pf_amount').focus();
     }, null, v => hideName('hidePayees', v));
@@ -6519,8 +6528,11 @@
     $('#pf_amount').addEventListener('input', () => { if (isUsd($('#pf_amount').value)) return; $('#pf_usd').value = ''; });
     $('#pf_amount').addEventListener('change', () => { const a = $('#pf_amount'); if (isUsd(a.value)) { const u = toNum(a.value); if (isFinite(u) && u > 0) { $('#pf_usd').value = u.toFixed(2); a.value = usdToAed(u, rateOf()).toFixed(2); } } });
     typeAhead($('#pf_site'), siteList, null, (q, all) => q && !all.some(v => v.toLowerCase() === q.toLowerCase()) ? { label: '+ Add “' + q + '” as a new project', act: async () => { $('#pf_site').value = q; await unhideName('hideSites', q); await setPayCfg({ projects: [...new Set((payCfg().projects || []).concat([q]))] }); toast('Project added: ' + q); } } : null, v => hideName('hideSites', v));
-    const cs = $('#pf_cat'); let prevCat = cs.value;
-    cs.addEventListener('change', () => { if (cs.value === '+new') { $('#pfCatNew').hidden = false; cs.value = prevCat; $('#pf_catname').focus(); } else prevCat = cs.value; });
+    const cs = $('#pf_cat'); let prevCat = cs.value, catPicked = !!p.cat;
+    cs.addEventListener('change', () => { catPicked = true; if (cs.value === '+new') { $('#pfCatNew').hidden = false; cs.value = prevCat; $('#pf_catname').focus(); } else prevCat = cs.value; });
+    // Like Spending: the category follows what you type (the one you last used for this vendor, or a guess from the words) until you pick one yourself
+    const guessCat = () => { if (catPicked) return; const g = payCatGuess($('#pf_payee').value, $('#pf_what').value); if (g && [...cs.options].some(o => o.value === g)) { cs.value = g; prevCat = g; } };
+    $('#pf_payee').addEventListener('input', guessCat); $('#pf_what').addEventListener('input', guessCat); $('#pf_payee').addEventListener('change', guessCat);
     const addCat = async () => {
       const n = $('#pf_catname').value.trim().replace(/\s+/g, ' '); if (!n) return;
       const have = payCats().find(c => c.toLowerCase() === n.toLowerCase());
@@ -6539,12 +6551,13 @@
   const dupLine = d => esc(d.payee) + ', AED ' + money(+d.amount) + (d.date ? ', ' + esc(payDate(d.date)) : ', no date');
   async function savePayForm() {
     const form = $('.pform'); if (!form) return;
+    const raw0 = form.dataset.payid && taskById(form.dataset.payid) && payOf(taskById(form.dataset.payid)), wantRcpt = $('#pf_getrcpt') && $('#pf_getrcpt').checked && !$('#pf_getrcpt').disabled;
     const v = k => $('#pf_' + k).value.trim(), usd = toNum(v('usd')), amt = isFinite(usd) && usd > 0 && !v('amount') ? usdToAed(usd, rateOf()) : amtIn(v('amount'));
     if (!v('payee') && !v('what')) { $('#pfMsg').textContent = 'Add who it’s for or a description.'; return; }
     if (!isFinite(amt) || amt <= 0) { $('#pfMsg').textContent = 'Type the amount, like 1500.00'; return; }
     if (!(await needVault())) return;
     if (v('status') === 'sched' && !v('date')) { $('#pfMsg').textContent = 'Pick the date it goes out.'; return; }
-    const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: v('check'), site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: v('receipt'), note: v('note'), cat: $('#pf_cat').value === '+new' ? '' : $('#pf_cat').value, usd: isFinite(usd) && usd > 0 && Math.abs(usdToAed(usd, rateOf()) - amt) < 0.005 ? usd : null }; // the USD it came from, while the AED still matches
+    const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: v('check'), site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: raw0 ? (raw0.receipt || 'yes') : 'yes', note: v('note'), cat: $('#pf_cat').value === '+new' ? '' : $('#pf_cat').value, usd: isFinite(usd) && usd > 0 && Math.abs(usdToAed(usd, rateOf()) - amt) < 0.005 ? usd : null }; // the USD it came from, while the AED still matches
     const dup = payDup(fields, form.dataset.payid), dupKey = [fields.payee.toLowerCase(), fields.amount, fields.date].join('|');
     if (dup && form.dataset.dupok !== dupKey) { form.dataset.dupok = dupKey; $('#pfMsg').innerHTML = '<b>Possible duplicate:</b> ' + dupLine(dup) + ' is already there. Press Save again to keep both.'; $('[data-paysave]').textContent = 'Save anyway'; return; }
     if (!form.dataset.payid) Object.assign(fields, { failed: false, redone: false, chase: '' }); // these left the form (Dec 2026); an existing payment keeps what it had
@@ -6552,6 +6565,7 @@
     snapshot();
     const raw = form.dataset.payid && taskById(form.dataset.payid);
     const t = raw || await addPayment(fields); if (raw) Object.assign(payOf(raw), fields);
+    if (wantRcpt && t && !payRcptTask(t.id)) newTask({ title: 'Get the receipt: ' + (fields.payee || fields.what) + ', AED ' + money(fields.amount) + (fields.date ? ' (' + payDate(fields.date) + ')' : ''), listId: 'inbox', payFor: t.id, myDay: todayISO(), notes: fields.what && fields.payee ? fields.what : '' });
     // Repeats: no longer in the form (Dec 2026); set up repeating payments in the Forecast tab
     const every = '', cfg = payCfg(), had = null;
     if (every) { let nx = stepDate(fields.date ? D.fromISO(fields.date) : D.startOfDay(new Date()), every); while (nx < D.startOfDay(new Date())) nx = stepDate(nx, every);

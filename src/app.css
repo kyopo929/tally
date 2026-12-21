@@ -2490,3 +2490,5 @@ a.sd-docs { text-decoration: none; }
 .sd-cardfoot { flex-wrap: wrap; }
 .sp-form .chk { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; }
 .sp-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pform .pf-rcpt { display: flex; align-items: flex-end; }
+.pform .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 0 0 10px; cursor: pointer; }
