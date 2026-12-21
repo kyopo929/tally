@@ -2479,3 +2479,14 @@ a.sd-docs { text-decoration: none; }
 :root[data-theme="dark"] .sd-cell.soon b, :root[data-theme="dark"] .sd-cell.soon em { color: #f2c46b; } :root[data-theme="dark"] .sd-cell.bad b, :root[data-theme="dark"] .sd-cell.bad em { color: #f19a92; }
 .sd-cardfoot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
 .sd-cardfoot .hint { flex: 1; }
+
+.sd-row.sd-left { opacity: .7; }
+.sd-proc { color: var(--accent); font-weight: 600; }
+.sd-cardhead { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 10px; }
+.sd-cardhead span { color: var(--muted); font-size: 13px; }
+.sd-cardhead .sd-leftbadge { color: #b3261e; font-weight: 600; }
+.sd-cardleft { border-style: dashed; }
+.sd-procs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sd-cardfoot { flex-wrap: wrap; }
+.sp-form .chk { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; }
+.sp-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
