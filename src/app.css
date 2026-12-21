@@ -2454,3 +2454,28 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .draft-q { font-weight: 600; color: var(--danger); }
 .detail.drafting #dTitle { cursor: default; }
 .detail.drafting #dTitle:placeholder-shown { font-style: italic; }
+
+/* Staff documents (More → Work) and the card on a person's page */
+.ico-sdoc { color: #0f766e; }
+.sp-addrow.sd-addrow { grid-template-columns: 1.6fr 110px auto auto auto; align-items: center; }
+@media (max-width: 760px) { .sp-addrow.sd-addrow { grid-template-columns: 1fr 1fr; } .sd-addrow #sdName { grid-column: 1 / -1; } }
+a.sd-docs { text-decoration: none; }
+.sd-addrow .sd-lab { display: inline-flex; white-space: nowrap; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
+.sd-row { display: flex; align-items: center; gap: 8px; padding: 0; }
+.sd-row .sd-main { flex: 1; min-width: 0; display: flex; text-align: left; padding: 10px 12px; background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.sd-row .sd-docs { margin-right: 10px; flex: none; }
+.sd-org { font-style: normal; font-weight: 500; font-size: 11px; color: var(--muted); margin-left: 4px; }
+.sd-d.soon { color: #b45309; font-weight: 600; }
+.sd-d.bad { color: #b3261e; font-weight: 600; }
+:root[data-theme="dark"] .sd-d.soon { color: #f2c46b; } :root[data-theme="dark"] .sd-d.bad { color: #f19a92; }
+.sd-card { border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 12px 14px; margin-bottom: 14px; }
+.sd-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
+.sd-cell { display: flex; flex-direction: column; gap: 2px; cursor: pointer; border-radius: 8px; padding: 4px 6px; }
+.sd-cell:hover { background: var(--accent-soft); }
+.sd-cell small { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.sd-cell b { font-weight: 600; }
+.sd-cell em { display: block; font-style: normal; font-size: 12px; font-weight: 500; }
+.sd-cell.soon b, .sd-cell.soon em { color: #b45309; } .sd-cell.bad b, .sd-cell.bad em { color: #b3261e; }
+:root[data-theme="dark"] .sd-cell.soon b, :root[data-theme="dark"] .sd-cell.soon em { color: #f2c46b; } :root[data-theme="dark"] .sd-cell.bad b, :root[data-theme="dark"] .sd-cell.bad em { color: #f19a92; }
+.sd-cardfoot { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+.sd-cardfoot .hint { flex: 1; }
