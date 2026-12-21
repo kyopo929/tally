@@ -2963,6 +2963,7 @@
         '<div class="msep"></div><button type="button" data-tact="myday">' + I.sun + (md ? 'Remove from My Day' : 'Add to My Day') + '</button>' + (isMyDay(t) ? '<button type="button" data-tact="mdhide">' + I.eyeoff + 'Hide from My Day for today</button>' : hidToday(t) ? '<button type="button" data-tact="mdshow">' + I.sun + 'Bring back to My Day</button>' : '') +
         '<div class="mlabel">Move to list</div><select class="ctl" id="mTaskList" aria-label="Move to list">' + listOptions(t.listId) + '</select>' +
         (((listById(t.listId) || {}).sections || []).length ? '<div class="mlabel">Heading</div><select class="ctl" id="mTaskSection" aria-label="Move to heading"><option value="">No heading</option>' + listById(t.listId).sections.map(x => '<option value="' + x.id + '"' + (t.sectionId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>' : '') +
+        waitMenu(t) +
         '<button type="button" data-tact="dup">' + I.steps + 'Duplicate</button><button type="button" class="danger" data-tact="del">' + I.trash + 'Delete task</button>';
     } else if (type === 'list') {
       const l = listById(id); if (!l) { ui.menu = null; el.hidden = true; return; }
@@ -3395,6 +3396,7 @@
         if (k === 'totask') { delete t.type; toast('Now a task', true); }
         if (k === 'skip') { ui.menu = null; renderMenu(); skipTask(t); return; }
         if (k === 'evoff') evToggleOff(t, ta.dataset.occ);
+        if (k === 'waiton') { setWaiting(t, ta.dataset.who, 3); toast('Waiting on ' + t.waiting.who + '. Tally nudges you ' + D.dueLabel(t.waiting.nudge) + '.', true); }
         if (k === 'dup') { const c2 = JSON.parse(JSON.stringify(t)); c2.id = uid(); c2.createdAt = Date.now(); c2.order = (t.order ?? t.createdAt) + 0.5; c2.steps.forEach(x => x.id = uid()); c2.remindedFor = null; S.tasks.push(c2); toast('Duplicated', true); }
         if (k === 'del') { trashTask(t); toast('Moved to Recently deleted', true); }
         ui.menu = null; save(); render(); return;
@@ -8486,6 +8488,8 @@
   const LINK_RE = /\[\[([^\[\]\n]{1,60})\]\]/g;
   const linksIn = text => [...new Set([...(text || '').matchAll(LINK_RE)].map(m => m[1].trim()).filter(Boolean))];
   const jlinkBtn = (x, label) => '<button type="button" class="jlink" data-jlink="' + esc(x) + '">' + esc(label || x) + '</button>';
+  // a comma or period right after a link sits against it, not after the highlight's padding
+  const tuckPunct = h => h.replace(/(<button type="button" class="jlink)(" data-jlink="[^"]*">[^<]*<\/button>)(?=[,.;:!?)])/g, '$1 jl-p$2');
   // Auto-links: a name you've put in [[ ]] once (or that has a page) shows as a link wherever it's written later.
   // Whole words. A capitalized name matches only as written ("Will", never "will"); a name you linked in lowercase
   // ([[timecode]]) is a plain word, so it matches however it's capitalized ("Timecode" too); a lone first name is skipped when two linked names share it
@@ -8534,7 +8538,7 @@
   const linkify = (s, urls) => {
     s = tidyBr(String(s ?? '')); let out = '', last = 0; const re = /\[\[([^\[\]\n]{1,60})\]\]|\b(?:https?:\/\/|www\.)\S+/g; let m;
     while ((m = re.exec(s))) { out += autoLinkText(s.slice(last, m.index)) + (m[1] ? jlinkBtn(m[1].trim()) : urls === true ? urlLink(m[0]) : esc(m[0])); last = m.index + m[0].length; }
-    return out + autoLinkText(s.slice(last));
+    return tuckPunct(out + autoLinkText(s.slice(last)));
   };
   const hasUrl = t => /\b(?:https?:\/\/|www\.)\S/i.test(t || '');
   const entryTitle = lines => (lines.find(l => l.text.trim()) || { text: '' }).text.trim().slice(0, 80);
@@ -9013,10 +9017,15 @@
       if (due) { const d = D.fromISO(due); out.push({ s: 9, icon: I.journal, label: 'Journal · ' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(), go: () => { ui.jEdit = due; setView('journal'); focusJournal(); } }); }
     }
     [['calendar', 'Calendar'], ['all', 'All tasks'], ['myday', 'My Day'], ['notes', 'Notes'], ['docs', 'Important Documents'], ['journal', 'Journal']].forEach(([v, n]) => { const s = score(n); if (s && low) out.push({ s: s + 0.5, icon: VIEWS[v].icon, label: n, go: () => setView(v) }); });
+    // the pages under More (Payments, Insurance, Vacation…) and your lists
+    if (low) moreAvail().forEach(v => { const n = startName(v), s = score(n); if (s) out.push({ s: s + 0.5, icon: (VIEWS[v] && VIEWS[v].icon) || I.menu, label: n, sub: 'More', go: () => setView(v) }); });
+    if (low) S.lists.forEach(l => { const s = score(l.name); if (s) out.push({ s: s + 0.3, icon: '<span class="dot" style="background:' + l.color + ';width:9px;height:9px;margin:0 3px"></span>', label: l.name, sub: 'List', go: () => setView('list:' + l.id) }); });
+    // events from today on, and repeating ones
+    if (low) S.tasks.filter(t => isEvent(t) && !t.holiday && t.due && (t.recur || t.due >= todayISO())).forEach(t => { const s = score(unbr(t.title)); if (s) out.push({ s: s - 0.3, icon: I.cal, label: unbr(t.title), sub: 'Event · ' + (t.recur ? D.recurText(t.recur) : D.dueLabel(t.due)), go: () => { ui.dayPanel = null; setView('calendar'); ui.selected = t.id; render(); } }); });
     const paperNames = new Set(S.tasks.filter(t => isPaper(t) && !shut(t)).map(t => noteTitle(t).toLowerCase()));
     linkNames().forEach(n => { if (paperNames.has(n.toLowerCase()) && !pageFor(n) && !isMeetName(n)) return; const s = score(n); if (s) out.push({ s: s + (pageFor(n) || isMeetName(n) ? 1 : 0.6), icon: isMeetName(n) ? I.meet : I.link, label: n, sub: isMeetName(n) ? 'Meetings' : pageFor(n) ? 'Page' : 'Mentions', go: () => openLink(n) }); });
     S.tasks.filter(isPaper).forEach(t => { const s = score(noteTitle(t)); if (s && low) out.push({ s, icon: isDoc(t) ? I.idcard : I.note, label: noteTitle(t), sub: isDoc(t) ? 'Important document' : 'Note', go: () => viewPaper(t.id) }); });
-    S.tasks.filter(t => !t.type && !t.done).forEach(t => { const s = score(t.title); if (s && low) out.push({ s: s - 0.2, icon: I.check, label: t.title, sub: t.due ? D.dueLabel(t.due) : 'Task', go: () => { ui.dayPanel = null; setView('all'); ui.selected = t.id; render(); } }); });
+    S.tasks.filter(t => !t.type && !t.done).forEach(t => { const s = score(unbr(t.title)); if (s && low) out.push({ s: s - 0.2, icon: I.check, label: unbr(t.title), sub: t.due ? D.dueLabel(t.due) : 'Task', go: () => { ui.dayPanel = null; setView('all'); ui.selected = t.id; render(); } }); });
     const seen = new Set();
     return out.sort((a, b) => b.s - a.s).filter(x => { const k = x.label + '|' + (x.sub || ''); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 9);
   }
@@ -9254,12 +9263,13 @@
     days = days === 0 ? 0 : days || (t.waiting && t.waiting.every) || 3;
     const T = todayISO(), keepSince = t.waiting && t.waiting.who.toLowerCase() === who.toLowerCase(), hadNudge = nudgeRem(t);
     if (t.waiting && !keepSince) waitLog(t); // the ball moved to someone else: remember who had it before
-    t.waiting = { who, since: keepSince ? t.waiting.since : T, every: days, nudge: days ? D.toISO(D.addDays(D.fromISO(T), days)) : null, count: keepSince ? (t.waiting.count || 0) : 0 };
+    t.waiting = { who, since: keepSince ? t.waiting.since : T, every: days, nudge: days ? D.toISO(D.addDays(D.fromISO(T), days)) : null, count: keepSince ? (t.waiting.count || 0) : 0, log: keepSince ? (t.waiting.log || []) : [], last: keepSince ? t.waiting.last : undefined };
     if (days) { t.reminder = t.waiting.nudge + AM; t.remindedFor = null; } else if (hadNudge) { t.reminder = null; t.remindedFor = null; }
   }
   function followedUp(t) {
     if (!isWaiting(t)) return;
     t.waiting.count = (t.waiting.count || 0) + 1; t.waiting.last = todayISO();
+    t.waiting.log = (t.waiting.log || []).concat(todayISO()).slice(-30); // the dates you followed up, for "when did I ask?"
     if (!t.waiting.every) return;
     t.waiting.nudge = D.toISO(D.addDays(new Date(), t.waiting.every || 3));
     t.reminder = t.waiting.nudge + AM; t.remindedFor = null;
@@ -9281,20 +9291,39 @@
     return '<div class="field waitform"><label for="wWho">' + label + '</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who? e.g. Axl" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + (d === defDays ? ' selected' : '') + '>' + (d === 1 ? 'Follow up tomorrow, then daily' : d ? 'Follow up in ' + n : 'Don’t nudge me: it’s on them') + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
       '<div class="row-btns"><button type="button" class="chipbtn solid" data-wait="set">' + btn + '</button><button type="button" class="chipbtn" data-wait="cancel">Cancel</button></div></div>';
   }
+  // When you followed up: "Dec 3, Dec 10, today" (older ones from before Dec 2026 only have the last date)
+  function followLog(w) {
+    const ds = (w.log && w.log.length ? w.log : w.last ? [w.last] : []).map(d => d === todayISO() ? 'today' : shortDate(d));
+    if (!ds.length) return '';
+    const more = (w.count || 0) - ds.length;
+    return (more > 0 ? more + ' earlier, then ' : '') + ds.join(', ');
+  }
+  // The people named in a task's title ([[Juber]] or a name that links by itself), for "Waiting on Juber" in its menu
+  function titleNames(t) {
+    const out = linksIn(t.title || ''), re = autoLinkRe(), plain = (t.title || '').replace(/\[\[[^\[\]\n]*\]\]/g, ' ');
+    if (re) { re.lastIndex = 0; let m; while ((m = re.exec(plain))) out.push(autoCache.canon.get(m[2].toLowerCase()) || m[2]); re.lastIndex = 0; }
+    const seen = new Set(); return out.filter(n => { const k = n.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  }
+  function waitMenu(t) {
+    if (t.done) return '';
+    const cur = isWaiting(t) ? t.waiting.who.toLowerCase() : '', ns = titleNames(t).filter(n => n.toLowerCase() !== cur).slice(0, 4);
+    return ns.length ? '<div class="mlabel">' + (cur ? 'Now waiting on' : 'Waiting on') + '</div>' + ns.map(n => '<button type="button" data-tact="waiton" data-who="' + esc(n) + '">' + I.clock + esc(n) + '</button>').join('') + '<div class="msep"></div>' : '';
+  }
   function waitChip(t) {
     if (!isWaiting(t)) return '';
     const w = t.waiting, days = D.diffDays(D.fromISO(todayISO()), D.fromISO(w.since));
     if (!w.every) return '<span class="waitchip">' + I.clock + 'On <b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · since ' + esc(shortDate(w.since)) : ' · since today') + '</span>';
-    return '<span class="waitchip' + (nudgeDue(t) ? ' due' : '') + '">' + I.clock + (nudgeDue(t) ? 'Follow up with ' : 'Waiting on ') + '<b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · for ' + days + ' day' + (days === 1 ? '' : 's') : ' · since today') + (w.count ? ' · nudged ' + w.count + '×' : '') + (resting(t) ? ' · next nudge ' + esc(D.dueLabel(w.nudge)) : '') + '</span>';
+    return '<span class="waitchip' + (nudgeDue(t) ? ' due' : '') + '">' + I.clock + (nudgeDue(t) ? 'Follow up with ' : 'Waiting on ') + '<b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · for ' + days + ' day' + (days === 1 ? '' : 's') : ' · since today') + (w.count ? ' · <span title="Followed up: ' + esc(followLog(w)) + '">nudged ' + w.count + '×</span>' : '') + (resting(t) ? ' · next nudge ' + esc(D.dueLabel(w.nudge)) : '') + '</span>';
   }
   function waitingField(t) {
     if (!isWaiting(t)) {
-      if (ui.waitForm !== t.id) return '<button type="button" class="toggle-row" data-wait="open">' + I.clock + 'Waiting on someone…</button>' + waitTrail(t);
+      if (ui.waitForm !== t.id) { const ns = t.done ? [] : titleNames(t).slice(0, 3);
+        return '<button type="button" class="toggle-row" data-wait="open">' + I.clock + 'Waiting on someone…</button>' + (ns.length ? '<div class="row-btns waitquick">' + ns.map(n => '<button type="button" class="chipbtn" data-wait="quick" data-who="' + esc(n) + '">' + I.clock + 'Waiting on ' + esc(n) + '</button>').join('') + '</div>' : '') + waitTrail(t); }
       return waitFormHtml('Waiting on', 'Start waiting', 3) + waitTrail(t);
     }
     const w = t.waiting;
     return '<div class="field waitbox' + (nudgeDue(t) ? ' due' : '') + '"><span class="field-label">' + I.clock + 'Waiting on <button type="button" class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</button> since ' + esc(shortDate(w.since)) + '</span>' +
-      '<div class="hint">' + (!w.every ? 'No nudges: it’s on them. It sits folded under <b>On them</b> at the bottom of All tasks until they get back to you.' : nudgeDue(t) ? 'Time to follow up.' : 'Next nudge ' + esc(D.dueLabel(w.nudge)) + '.') + (w.count ? ' Followed up ' + w.count + ' time' + (w.count === 1 ? '' : 's') + (w.last ? ', last ' + esc(shortDate(w.last)) : '') + '.' : '') + '</div>' +
+      '<div class="hint">' + (!w.every ? 'No nudges: it’s on them. It sits folded under <b>On them</b> at the bottom of All tasks until they get back to you.' : nudgeDue(t) ? 'Time to follow up.' : 'Next nudge ' + esc(D.dueLabel(w.nudge)) + '.') + (w.count ? ' Followed up ' + w.count + ' time' + (w.count === 1 ? '' : 's') + (followLog(w) ? ': ' + esc(followLog(w)) : '') + '.' : '') + '</div>' +
       (ui.waitForm === t.id ? waitFormHtml('They got back to you. Now waiting on', 'Switch', w.every || 0) :
       '<div class="row-btns"><button type="button" class="chipbtn' + (nudgeDue(t) ? ' solid' : '') + '" data-wait="nudged">Followed up</button><select class="ctl" id="wEvery" aria-label="Nudge every">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + ((w.every || 0) === d ? ' selected' : '') + '>' + (d ? 'Nudge every ' + n : 'No nudges: on them') + '</option>').join('') + '</select>' +
       '<button type="button" class="chipbtn" data-wait="open" title="' + esc(w.who) + ' got back to you and now it’s on someone else: switch who you’re waiting on (the task keeps who it waited on before)">Now waiting on someone else…</button>' +
@@ -11859,6 +11888,7 @@
       const a = b.dataset.wait;
       if (a === 'open') { ui.waitForm = t.id; renderDetail(); setTimeout(() => $('#wWho') && $('#wWho').focus(), 20); return; }
       if (a === 'cancel') { ui.waitForm = null; renderDetail(); return; }
+      if (a === 'quick') { snapshot(); setWaiting(t, b.dataset.who, 3); save(); render(); toast('Waiting on ' + t.waiting.who + '. Tally nudges you ' + D.dueLabel(t.waiting.nudge) + '.', true); return; }
       if (a === 'set') { const who = $('#wWho').value.trim(); if (!who) { $('#wWho').focus(); return; } const prev = isWaiting(t) ? t.waiting.who : ''; snapshot(); setWaiting(t, who, Number($('#wDays').value)); ui.waitForm = null; save(); render(); toast((prev && prev.toLowerCase() !== who.toLowerCase() ? 'Off ' + prev + '. ' : '') + (t.waiting.every ? 'Waiting on ' + who + '. Tally will nudge you ' + D.dueLabel(t.waiting.nudge) + '.' : 'On ' + who + ': no nudges. It’s folded under On them in All tasks.'), true); return; }
       if (a === 'nudged') { snapshot(); followedUp(t); save(); render(); toast(t.waiting.nudge ? 'Nice. Next nudge ' + D.dueLabel(t.waiting.nudge) + '.' : 'Noted.', true); return; }
       if (a === 'stop') { snapshot(); stopWaiting(t); save(); render(); toast('No longer waiting', true); }
