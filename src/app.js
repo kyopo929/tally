@@ -10480,7 +10480,7 @@
       '<div class="field"><label for="seNote">Note</label><input class="ctl" id="seNote" value="' + esc(t.note || '') + '" placeholder="Renewal in progress, waiting on DULSCO…"></div>' +
       (t.left ? '<div class="field"><label for="seLeft">Last working day</label><input class="ctl" id="seLeft" type="date" value="' + esc(t.left) + '"></div>' : '') +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="seSave">Save</button>' + sdDocsLink(t, 'Open documents') +
-      '<span class="spacer"></span><button type="button" class="chipbtn" id="seLeave">' + (t.left ? 'Back at the company' : 'Leaving…') + '</button></div></div></div>';
+      '<span class="spacer"></span><button type="button" class="linkbtn" id="seDel" title="For a mistake or a duplicate. Someone who left goes under Leaving… instead.">Delete</button><button type="button" class="chipbtn" id="seLeave">' + (t.left ? 'Back at the company' : 'Leaving…') + '</button></div></div></div>';
     el.hidden = false;
     const ul = $('#seUnlock'); if (ul) ul.onclick = async () => { if (await needVault()) { sdIds(t); setTimeout(() => openSdEdit(id), 150); } };
     $('#seSave').onclick = async () => {
@@ -10493,6 +10493,7 @@
       if (t.left && $('#seLeft') && $('#seLeft').value) t.left = $('#seLeft').value;
       closeSheet(); save(); render(); toast('Saved', true);
     };
+    $('#seDel').onclick = () => { snapshot(); trashTask(t); closeSheet(); save(); if (ui.view === 'jlink') setView('staffdocs'); else render(); toast(t.title + ' moved to Recently deleted', true); }; // a mistake or a duplicate (Ctrl+Z or Recently deleted brings it back)
     $('#seLeave').onclick = () => { if (t.left) { snapshot(); delete t.left; delete t.leftWhy; closeSheet(); save(); render(); toast(t.title + ' is back', true); } else openSdLeave(t.id); };
   }
   // Leaving: the last working day and why; they stay (under Left the company) with the date. Optionally marks them left in
