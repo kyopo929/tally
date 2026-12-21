@@ -2439,3 +2439,11 @@ html.deskframe.fullscr .brand { padding-top: 18px; }
 .lb-pages { touch-action: pan-x pan-y; align-items: flex-start; }
 .lb-pages canvas { margin: 0 auto; }
 .lb-pages.zoomed canvas { max-width: none; }
+
+/* Draft (Dec 2026): a new task or event being typed in the Add box, shown in the right-hand panel before it's saved */
+.draft-head { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--accent-soft); font-size: 13px; }
+.draft-head .spacer { flex: 1; }
+.draft-tag { font-weight: 600; color: var(--accent); letter-spacing: .02em; }
+.draft-q { font-weight: 600; color: var(--danger); }
+.detail.drafting #dTitle { cursor: default; }
+.detail.drafting #dTitle:placeholder-shown { font-style: italic; }

@@ -933,6 +933,7 @@
   // The index is checked on every use (the item must still be at that place with that id), so it can never give a wrong one.
   let tIdx = { arr: null, pos: new Map() };
   function taskById(id) {
+    if (DRAFT && id === DRAFT.t.id) return DRAFT.t; // the task or event being typed in the Add box (not saved yet)
     const a = S.tasks;
     if (tIdx.arr === a) { const i = tIdx.pos.get(id); if (i !== undefined && a[i] && a[i].id === id) return a[i]; }
     const pos = new Map(); for (let i = a.length - 1; i >= 0; i--) pos.set(a[i].id, i); // the first one wins, like find()
@@ -1415,10 +1416,8 @@
   function daysLeft(ts) { return Math.max(0, TRASH_DAYS - Math.floor((Date.now() - ts) / 86400000)); }
   function ago(ts) { const d = Math.floor((Date.now() - ts) / 86400000); return d === 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; }
 
-  function newTask(o) {
-    const t = Object.assign({ id: uid(), title: '', listId: 'inbox', due: null, time: null, recur: null, priority: null, myDay: null, done: false, doneAt: null, notes: '', steps: [], createdAt: Date.now(), projectId: null, reminder: null, remindedFor: null }, o);
-    S.tasks.push(t); return t;
-  }
+  function blankTask(o) { return Object.assign({ id: uid(), title: '', listId: 'inbox', due: null, time: null, recur: null, priority: null, myDay: null, done: false, doneAt: null, notes: '', steps: [], createdAt: Date.now(), projectId: null, reminder: null, remindedFor: null }, o); }
+  function newTask(o) { const t = blankTask(o); S.tasks.push(t); return t; }
 
   /* Snooze (Dec 2026): put a task off for a number of days you choose, or to a day you pick.
      A repeating task keeps its schedule: a Saturday task snoozed to Monday still comes back next Saturday.
@@ -2497,6 +2496,15 @@
     bg.hidden = !on;
   }
   function renderDetail() {
+    if (DRAFT && ui.selected !== DRAFT.t.id) { // something else was opened, or the panel closed
+      if (DRAFT.dirty) { DRAFT.ask = { sel: ui.selected, day: ui.dayPanel, ev: ui.evOcc }; ui.selected = DRAFT.t.id; ui.dayPanel = null; }
+      else draftDrop();
+    }
+    renderDetail0();
+    const el = $('#detail'), on = !!(DRAFT && ui.selected === DRAFT.t.id && !el.hidden);
+    el.classList.toggle('drafting', on); if (on) draftDress(el);
+  }
+  function renderDetail0() {
     const el = $('#detail');
     // a note started with "Take a note…" and closed without anything in it: gone again (Keep does the same)
     if (ui.freshNote && ui.freshNote !== ui.selected) { const f = taskById(ui.freshNote); ui.freshNote = null; if (f && isKNote(f) && blankNote(f)) { S.tasks = S.tasks.filter(x => x !== f); save(); renderMain(); } }
@@ -3013,7 +3021,7 @@
     ui.qaEvent = !!on; ui.qaDate = on ? (day || null) : null;
     const b = $('#qaMode'); b.setAttribute('aria-pressed', String(ui.qaEvent));
     $('#qa').placeholder = ui.qaEvent ? 'Add an event' + (ui.qaDate ? ' on ' + D.dueLabel(ui.qaDate) : '') + (isPhone() ? '' : ', e.g. Dinner with Sam 7pm') : (isPhone() ? 'Add a task' : 'Add a task');
-    updatePreview(); $('#qa').focus();
+    updatePreview(); if (DRAFT) draftFromBar(); $('#qa').focus();
   }
   // Editing the title of an existing task or event: dates, times, repeats, reminders (and #lists, start dates for tasks)
   // typed into it are read like in the add box when you leave the title. A time or repeat on its own keeps the item's date.
@@ -3091,18 +3099,78 @@
     if (ui.view.startsWith('list:')) { const l = listById(ui.view.slice(5)); if (l) return l; }
     return listById('inbox');
   }
+  /* ---------- Draft (Dec 2026): typing in the Add box opens the new task or event in the right-hand panel,
+     so documents, repeat, reminders, notes and steps can go in before it's saved. Nothing is saved until
+     Save (or Enter). Esc, Discard, clearing the box, or opening something else throws it away; once
+     something was added in the panel, Tally asks first. The name always comes from the Add box. */
+  var DRAFT = null; // (var: taskById reads it from the start) { t, applied: what the typing last filled in, dirty: changed in the panel, ask: asking "Discard?" }
+  const draftOk = v => !isPhone() && !['onspend', 'onko', 'onpay', 'ononi', 'onnotes'].some(c => document.body.classList.contains(c)) && !(koOn() && /^ko\s*:/i.test(v)) && !!$('#detail');
+  function draftSync() { // what's typed fills in the panel, except for anything changed in the panel itself
+    const v = $('#qa').value.trim(), t = DRAFT.t, a = DRAFT.applied, f = quickFields(v).f, same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+    Object.keys(f).forEach(k => { if (k === 'title' || same(t[k], a[k])) { if (f[k] === undefined) delete t[k]; else t[k] = f[k]; } });
+    DRAFT.applied = f;
+  }
+  function draftFromBar() {
+    const v = $('#qa').value.trim();
+    if (!DRAFT) {
+      if (!v || !draftOk(v)) return;
+      const f = quickFields(v).f, t = blankTask({}); Object.keys(f).forEach(k => { if (f[k] !== undefined) t[k] = f[k]; });
+      DRAFT = { t, applied: f, dirty: false, ask: null }; ui.selected = t.id; ui.dayPanel = null; ui.awayPanel = false; ui.confirmDelete = false; ui.multi.clear(); renderMultibar();
+      renderDetail(); return;
+    }
+    if (!v) { if (DRAFT.dirty) { draftSync(); DRAFT.ask = DRAFT.ask || {}; renderDetail(); } else { draftDrop(); renderDetail(); } return; }
+    draftSync(); renderDetail();
+  }
+  function draftDrop() {
+    if (!DRAFT) return; const files = (DRAFT.t.attachments || []).length, id = DRAFT.t.id;
+    DRAFT = null; if (ui.selected === id) ui.selected = null;
+    const q = $('#qa'); if (q && q.value) { q.value = ''; updatePreview(); }
+    const d = $('#detail'); if (d) d.classList.remove('drafting');
+    if (files) gcFiles();
+  }
+  function draftDress(el) {
+    const t = DRAFT.t, ev = isEvent(t);
+    const ti = $('#dTitle'); if (ti) { ti.readOnly = true; ti.tabIndex = -1; ti.placeholder = 'Type the name in the Add box'; }
+    const chk = el.querySelector('.d-title [data-dact="toggle"]'); if (chk) chk.remove();
+    el.querySelectorAll('#dSnzN').forEach(x => { const f = x.closest('.field'); if (f) f.remove(); });
+    const head = document.createElement('div'); head.className = 'draft-head';
+    head.innerHTML = DRAFT.ask
+      ? '<span class="draft-q">Discard this draft?</span><span class="spacer"></span><button type="button" class="chipbtn" data-draft="keep">Keep editing</button><button type="button" class="danger-btn solid" data-draft="discard">Discard</button>'
+      : '<span class="draft-tag">New ' + (ev ? 'event' : 'task') + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-draft="discard">Discard</button><button type="button" class="chipbtn solid" data-draft="save">Save</button>';
+    el.prepend(head);
+    const foot = el.querySelector('.d-foot'); if (foot) foot.innerHTML = ev ? '<span>Not saved yet</span>' : '<span>Not saved yet \u00b7 <button type="button" class="linkbtn" data-dact="toevent">Make it an event</button></span>';
+  }
+  function draftAct(k) {
+    if (!DRAFT) return;
+    if (k === 'save') { if (!$('#qa').value.trim()) { toast('Type a name in the Add box first'); $('#qa').focus(); return; } addFromQuick(); return; }
+    if (k === 'keep') { DRAFT.ask = null; renderDetail(); if ($('#qa').value.trim()) $('#qa').focus(); return; }
+    if (k === 'discard') {
+      if (DRAFT.dirty && !DRAFT.ask) { DRAFT.ask = {}; renderDetail(); return; }
+      const a = DRAFT.ask || {}; draftDrop(); ui.selected = a.sel || null; ui.dayPanel = a.day || null; if (a.ev !== undefined) ui.evOcc = a.ev; render(); toast('Draft discarded');
+    }
+  }
+
+  // What a line typed in the Add box turns into (shared by Enter and the draft in the right-hand panel)
+  function quickFields(v0) {
+    const wt = parseWaiting(v0), v = wt ? wt.rest : v0;
+    const p = quickParse(v);
+    const listId = p.isEvent ? 'inbox' : (p.listId || currentDefaultList().id);
+    const f = { title: p.title, listId, due: p.due, recur: p.recur, reminder: p.reminder || null, tags: p.tags.length ? p.tags : undefined, start: p.isEvent ? null : (p.start || null), myDay: !p.isEvent && ui.view === 'myday' && !p.due ? todayISO() : null, type: p.isEvent ? 'event' : undefined, since: p.since || undefined, end: p.isEvent && p.end ? p.end : undefined, time: p.end ? null : p.time };
+    return { p, wt, f };
+  }
   function addFromQuick() {
     const inp = $('#qa'), v0 = inp.value.trim();
     if (!v0) return;
     if (koOn() && !ui.qaEvent && (/^ko\s*:/i.test(v0) || (ui.view === 'korean' && !gSearch())) && koQuick(v0)) return;
-    const wt = parseWaiting(v0), v = wt ? wt.rest : v0;
-    const p = quickParse(v);
-    const listId = p.isEvent ? 'inbox' : (p.listId || currentDefaultList().id);
-    const t = newTask({ title: p.title, listId, due: p.due, recur: p.recur, reminder: p.reminder || null, tags: p.tags.length ? p.tags : undefined, start: p.isEvent ? null : (p.start || null), myDay: !p.isEvent && ui.view === 'myday' && !p.due ? todayISO() : null, type: p.isEvent ? 'event' : undefined, since: p.since || undefined, end: p.isEvent && p.end ? p.end : undefined, time: p.end ? null : p.time });
-    if (wt && !p.isEvent) setWaiting(t, wt.who, 3);
+    const q = quickFields(v0), wt = q.wt;
+    let t;
+    if (DRAFT) { draftSync(); t = DRAFT.t; DRAFT = null; t.createdAt = Date.now(); S.tasks.push(t); if (ui.selected === t.id) ui.selected = null; $('#detail').classList.remove('drafting'); }
+    else t = newTask(q.f);
+    const p = { isEvent: t.type === 'event' }, listId = t.listId;
+    if (wt && !p.isEvent && !isWaiting(t)) setWaiting(t, wt.who, 3);
     snapshot(); // allow undo of the add
     ui.undoStack[ui.undoStack.length - 1].s = JSON.stringify(Object.assign({}, S, { tasks: S.tasks.filter(x => x.id !== t.id) }));
-    save(); inp.value = ''; updatePreview(); render();
+    save(); inp.value = ''; updatePreview(); render(); if ((t.attachments || []).length) uploadPending();
     const l = listById(listId);
     if (p.isEvent) { if (ui.qaDate) setQaEvent(false); if (spanLen(t) && overlapToast(t)) return; toast('Event added \u00b7 ' + D.dueLabel(t.due) + (t.end ? ' to ' + D.dueLabel(t.end) : '') + (t.recur ? ', ' + D.recurText(t.recur).toLowerCase() : ''), true); return; }
     toast('Added to ' + l.name + (t.due ? ' · ' + D.dueLabel(t.due) + (t.time ? ' ' + D.fmtTime(t.time) : '') : ''), true);
@@ -3153,13 +3221,13 @@
   }
   function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-target').forEach(x => x.classList.remove('drop-before', 'drop-target')); }
   function openTaskMenu(id, rect, occ) { ui.menu = { key: 'task:' + id, rect, occ: occ || null }; renderMenu(); }
-  function setView(v, fromBack) { if (!fromBack && isPhone() && v !== ui.view) { if (viewBack[viewBack.length - 1] !== ui.view) viewBack.push(ui.view); if (viewBack.length > 30) viewBack.shift(); } if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
+  function setView(v, fromBack) { if (!fromBack && isPhone() && v !== ui.view) { if (viewBack[viewBack.length - 1] !== ui.view) viewBack.push(ui.view); if (viewBack.length > 30) viewBack.shift(); } if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); if (DRAFT && v !== ui.view) { if (DRAFT.dirty) DRAFT.ask = DRAFT.ask || {}; else draftDrop(); } const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
 
   function bind() {
-    $('#qa').addEventListener('input', updatePreview);
+    $('#qa').addEventListener('input', () => { updatePreview(); draftFromBar(); });
     $('#qa').addEventListener('keydown', e => { if (sug && sug.inp === e.target && !(e.key === 'Enter' && sug.sel < 0)) return; // the [[ list takes the keys (Enter with nothing picked still adds)
       if (sug && sug.inp === e.target) hideSuggest();
-      if (e.key === 'Enter') { e.preventDefault(); addFromQuick(); } if (e.key === 'Escape') { e.target.value = ''; updatePreview(); e.target.blur(); } });
+      if (e.key === 'Enter') { e.preventDefault(); addFromQuick(); } if (e.key === 'Escape') { e.target.value = ''; updatePreview(); draftFromBar(); e.target.blur(); } });
     $('#qaMode').addEventListener('click', () => setQaEvent(!ui.qaEvent));
     $('#qaPreview').addEventListener('click', e => { if (e.target.id === 'qaTaskMode') { setQaEvent(false); return; } });
     $('#qaPreview').addEventListener('click', e => { if (e.target.closest('[data-help]')) { openSheet(); return; } const b = e.target.closest('[data-ex]'); if (b) { $('#qa').value = b.dataset.ex; updatePreview(); $('#qa').focus(); } });
@@ -3548,6 +3616,11 @@
 
     // detail
     const det = $('#detail');
+    det.addEventListener('click', e => {
+      const b = e.target.closest('[data-draft]'); if (b && DRAFT) { e.stopPropagation(); draftAct(b.dataset.draft); return; }
+      if (DRAFT && ui.selected === DRAFT.t.id && e.target.closest('button, [data-qdate], [data-sdate], [data-rem], [data-evcolor], [data-sact]') && !e.target.closest('[data-dact="close"]')) DRAFT.dirty = true;
+    }, true);
+    ['input', 'change', 'drop'].forEach(k => det.addEventListener(k, () => { if (DRAFT && ui.selected === DRAFT.t.id) DRAFT.dirty = true; }, true));
     det.addEventListener('click', e => {
       const t = taskById(ui.selected);
       const dopen = e.target.closest('[data-open]'); if (dopen && !t) { ui.selected = dopen.dataset.open; render(); return; }
@@ -6854,7 +6927,7 @@
   const fileFace = (a, small) => '<span class="fface ' + fileKind(a) + (small ? ' small' : '') + '">' + I.note + '<b>' + esc(fileExt(a)) + '</b>' + (small ? '<em>' + esc(a.name) + '</em>' : '') + '</span>';
   // Add photos/PDFs (or any other file) to any item (note, document, task, event). Large photos are resized to 2400px so they sync quickly.
   async function addFiles(n, files, quiet) {
-    n = taskById(n.id) || n;
+    n = taskById(n.id) || n; if (DRAFT && n === DRAFT.t) DRAFT.dirty = true;
     let added = 0, skipped = 0;
     for (const f of files) {
       const mime = f.type || (/\.pdf$/i.test(f.name) ? 'application/pdf' : /\.(jpe?g)$/i.test(f.name) ? 'image/jpeg' : /\.png$/i.test(f.name) ? 'image/png' : 'application/octet-stream');
@@ -6916,7 +6989,7 @@
   // Remove stored files nothing points to any more (after permanent delete or removing a file).
   async function gcFiles() {
     const keep = new Set();
-    allItems().forEach(n => (n.attachments || []).forEach(a => { keep.add(a.id); keep.add(a.id + '_t'); }));
+    allItems().concat(DRAFT ? [DRAFT.t] : []).forEach(n => (n.attachments || []).forEach(a => { keep.add(a.id); keep.add(a.id + '_t'); }));
     try {
       const db = await fdb();
       const keys = await new Promise(res => { const r = db.transaction('files').objectStore('files').getAllKeys(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); });
