@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -26,6 +26,8 @@
   const QUIET = (((window.TALLY_CONFIG || {}).features) || []).includes('nopopups'); // no reminder pop-ups or notifications (Dec 2, 2026): reminders are seen in My Day
   const INS_ON = feat('insurance'); // Insurance (staff health insurance) under More: original site only (api/_cfg.js)
   const isIns = t => !!t && t.type === 'ins';
+  const SD_ON = feat('staffdocs'); // Staff documents (visa/Emirates ID and passport expiry, a link to each person's scans) under More → Work: original site only (api/_cfg.js)
+  const isSdoc = t => !!t && t.type === 'sdoc';
   const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
   const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
@@ -1519,7 +1521,7 @@
 
   /* ---------- views ---------- */
   // Pages under More search only themselves; everywhere else the search box searches all of Tally
-  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'shifts', 'vacation', 'invest', 'wish', 'steam', 'korean'];
+  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'staffdocs', 'shifts', 'vacation', 'invest', 'wish', 'steam', 'korean'];
   const gSearch = () => !!ui.search && !MOD_VIEWS.includes(ui.view);
   const modQ = v => ui.search && ui.view === v ? ui.search.toLowerCase() : '';
   const VIEWS = {
@@ -1534,6 +1536,7 @@
     spend: { title: 'Spending', icon: I.wallet, cls: 'ico-spend' },
     texts: { title: 'Texts', icon: I.chat, cls: 'ico-texts' },
     insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
+    staffdocs: { title: 'Staff documents', icon: I.idcard, cls: 'ico-sdoc' },
     shifts: { title: 'Shifts', icon: I.shifts, cls: 'ico-sh' },
     vacation: { title: 'Vacation', icon: I.beach, cls: 'ico-vac' },
     invest: { title: 'Investments', icon: I.trend, cls: 'ico-iv' },
@@ -1553,6 +1556,7 @@
     if (v === 'korean') return koCount();
     if (v === 'texts') return msgWaiting().length || '';
     if (v === 'insure') return insDueList().length || '';
+    if (v === 'staffdocs') return sdDueList().length || '';
     if (v === 'trash') return S.trash.tasks.length + S.trash.lists.length;
     return '';
   }
@@ -1919,20 +1923,20 @@
   }
   const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
   // More, in your groups (Settings → More groups…, or drag a page between groups). Kept in the synced 'appcfg' item.
-  const MORE_DEF = [['Work', ['payments', 'insure', 'shifts', 'vacation']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
+  const MORE_DEF = [['Work', ['payments', 'insure', 'staffdocs', 'shifts', 'vacation']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
   function moreGroups() {
     const g = ((appCfgItem() || {}).cfg || {}).moreGroups;
     const gs = (Array.isArray(g) && g.length ? g : MORE_DEF).map(([n, vs]) => [String(n || 'Group'), (vs || []).filter(v => MOD_VIEWS.includes(v))]);
     const seen = new Set(); gs.forEach(x => { x[1] = x[1].filter(v => !seen.has(v) && seen.add(v)); });
     // Pages added later go next to their neighbor: Steam after the Wishlist, Shifts after Insurance, Vacation after Shifts
-    const NEAR = { steam: 'wish', shifts: 'insure', vacation: 'shifts' };
+    const NEAR = { steam: 'wish', shifts: 'insure', vacation: 'shifts', staffdocs: 'insure' };
     MOD_VIEWS.forEach(v => { if (seen.has(v)) return; const nb = NEAR[v], near = nb && gs.find(x => x[1].includes(nb)); if (near) near[1].splice(near[1].indexOf(nb) + 1, 0, v); else gs[gs.length - 1][1].push(v); });
     return gs;
   }
   // Settings → More groups: rename, add, remove and order groups, and move pages between them
   function openMoreGroups() {
     const el = $('#sheet'); let gs = moreGroups();
-    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
+    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
     const draw = () => {
       el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="sheet-head"><h2 id="mgTitle">More groups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body mg">' +
         '<p class="hint" style="margin-top:0">Name your groups and put pages where you want them. You can also drag pages between groups in the sidebar.</p>' +
@@ -1982,7 +1986,7 @@
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Pages under More, in groups; any of them can be pinned up here with the core pages
-    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
     const pinned = morePinned().filter(v => avail.includes(v));
     pinned.forEach(v => h += navBtn(v, 'on'));
     const more = avail.filter(v => !pinned.includes(v));
@@ -2182,7 +2186,7 @@
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
       html += section('Hidden for today', hidEv.concat(hid), { key: 'mdhid', showList: true, day: T });
       html = smsWarnMyDay() + html;
-      html += insMyDay() + msgSections('biz'); // the Wishlist stays on its own page, not on My Day (Dec 2026)
+      html += insMyDay() + sdMyDay() + msgSections('biz'); // the Wishlist stays on its own page, not on My Day (Dec 2026)
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', '') + html;
     } else if (v === 'upcoming') {
@@ -2259,6 +2263,9 @@
     } else if (v === 'insure') {
       if (!INS_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderInsurance());
+    } else if (v === 'staffdocs') {
+      if (!SD_ON) { ui.view = 'myday'; return renderMain(); }
+      ({ title, sub, html, actions } = renderStaffDocs());
     } else if (v === 'shifts') {
       if (!SH_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderShifts());
@@ -2344,7 +2351,7 @@
     document.body.classList.toggle('onpay', v === 'payments' && !gSearch());
     document.body.classList.toggle('ononi', (v === 'wish' || v === 'steam') && !gSearch());
     const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || SD_ON && v === 'staffdocs' || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
@@ -8661,7 +8668,7 @@
     const hits = s => (s || '').toLowerCase().includes('[[' + low + ']]') || word.test((s || '').toLowerCase());
     const pid = pg ? pg.id : 'newp:' + name;
     const meets = S.tasks.filter(t => isMeet(t) && mName(t).toLowerCase() === low).sort((a, b) => (b.due || '').localeCompare(a.due || '') || (b.createdAt || 0) - (a.createdAt || 0));
-    let html = '<div class="jentry editing jpage" data-jiso=""><div class="jhead"><span class="jdate">About ' + esc(name) + '</span></div><div class="jitem" data-jid="' + esc(pid) + '"><button type="button" class="jcam" data-jphoto="' + esc(pid) + '" title="Add a photo" aria-label="Add a photo">' + I.image + '</button>' +
+    let html = sdCard(name) + '<div class="jentry editing jpage" data-jiso=""><div class="jhead"><span class="jdate">About ' + esc(name) + '</span></div><div class="jitem" data-jid="' + esc(pid) + '"><button type="button" class="jcam" data-jphoto="' + esc(pid) + '" title="Add a photo" aria-label="Add a photo">' + I.image + '</button>' +
       olEditor(pid, '', pg && pg.notes ? parseOutline(pg.notes) : [{ lvl: 0, text: '' }], (meets.length ? 'Standing notes about this meeting: who comes, what it\u2019s for…' : 'Facts to keep about ' + esc(name) + ': school, doctor, sizes, plate number…'), name) + (pg ? attGrid(pg) : '') + '</div>' + tools('', { page: true }) + '</div>';
     let count = 0, body = '';
     if (meets.length) {
@@ -10299,6 +10306,181 @@
       closeSheet(); save(); render(); toast('Added ' + r.length + ' ' + (r.length === 1 ? 'person' : 'people'), true);
     };
   }
+  /* ---------- Staff documents (More → Work; original site only, api/_cfg.js features 'staffdocs') ----------
+     One item per person, type:'sdoc' { title: name, org: 'WET'|'DULSCO', visa: 'YYYY-MM-DD' (visa / Emirates ID expiry),
+     pass: 'YYYY-MM-DD' (passport expiry), docs: link to their folder of scans (SharePoint), note, left: 'YYYY-MM-DD' when removed }.
+     Tally keeps the dates; the scans stay where they are and Tally only links to them, so nothing heavy loads here.
+     Due (shown in My Day, the reminder): a visa/EID within SD_VISA_DAYS or past, a passport under SD_PASS_DAYS (a visa renewal
+     needs 6 months on the passport), or no visa date at all. */
+  const SD_VISA_DAYS = 60, SD_PASS_DAYS = 183;
+  const sdItems = () => S.tasks.filter(isSdoc);
+  const sdLive = () => sdItems().filter(t => !t.left);
+  const sdDays = iso => iso ? Math.round((D.fromISO(iso) - D.fromISO(todayISO())) / 864e5) : null;
+  const sdDate = iso => iso ? D.fromISO(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
+  const sdIn = n => n === null ? '' : n < 0 ? 'expired ' + (-n) + ' day' + (n === -1 ? '' : 's') + ' ago' : n === 0 ? 'today' : 'in ' + n + ' day' + (n === 1 ? '' : 's');
+  const sdVisaDue = t => !t.visa || sdDays(t.visa) <= SD_VISA_DAYS;
+  const sdPassDue = t => !!t.pass && sdDays(t.pass) <= SD_PASS_DAYS;
+  const sdDue = t => !t.left && (sdVisaDue(t) || sdPassDue(t));
+  const sdSoonest = t => Math.min(t.visa ? sdDays(t.visa) : -1e4, t.pass ? sdDays(t.pass) - SD_PASS_DAYS + SD_VISA_DAYS : 1e9);
+  const sdDueList = () => sdLive().filter(sdDue).sort((a, b) => sdSoonest(a) - sdSoonest(b) || a.title.localeCompare(b.title));
+  // Names are written differently across pages ("Max" in Vacation, "Max Itani" here, [[Juber]] for Mo Juber): the same name,
+  // or a one-word name that is one of the other's words, when only one person fits
+  const nameWords = s => String(s || '').toLowerCase().split(/[\s_]+/).map(w => w.replace(/[^a-z]/g, '')).filter(w => w.length >= 3);
+  const sameName = (a, b) => { if (normName(a) && normName(a) === normName(b)) return true; const A = nameWords(a), B = nameWords(b); return (A.length === 1 && B.includes(A[0])) || (B.length === 1 && A.includes(B[0])); };
+  function pickName(xs, ...names) {
+    for (const n of names) { const k = normName(n), ex = k && xs.find(t => normName(t.title) === k); if (ex) return ex; }
+    for (const n of names) { const m = xs.filter(t => sameName(t.title, n)); if (m.length === 1) return m[0]; }
+    return null;
+  }
+  const sdByName = name => pickName(sdLive(), name);
+  const sdDocsLink = (t, label) => t.docs && /^https?:\/\//i.test(t.docs) ? '<a class="chipbtn sd-docs" href="' + esc(t.docs) + '" target="_blank" rel="noopener noreferrer" title="Opens their scans">' + I.folder + (label || 'Documents') + '</a>' : '';
+  function sdLine(label, iso, due) {
+    if (!iso) return '<span class="sd-d' + (label === 'Visa/EID' ? ' bad' : '') + '">' + label + ': no date</span>';
+    const n = sdDays(iso);
+    return '<span class="sd-d' + (n < 0 ? ' bad' : due ? ' soon' : '') + '">' + label + ' ' + esc(sdDate(iso)) + (due || n < 0 ? ' · ' + esc(sdIn(n)) : '') + '</span>';
+  }
+  function sdRow(t) {
+    const bad = (t.visa && sdDays(t.visa) < 0) || (t.pass && sdDays(t.pass) < 0);
+    return '<div class="sp-row ins-row sd-row' + (t.left ? '' : bad ? ' ins-bad' : sdDue(t) ? ' ins-soon' : '') + '">' +
+      '<button type="button" class="sd-main" data-sdedit="' + esc(t.id) + '"><span class="sp-what"><b>' + esc(t.title) + ' <em class="sd-org">' + esc(t.org || '') + '</em></b><small>' +
+      (t.left ? 'Removed ' + esc(sdDate(t.left)) : sdLine('Visa/EID', t.visa, sdVisaDue(t)) + ' · ' + sdLine('Passport', t.pass, sdPassDue(t))) + (t.note ? ' · ' + esc(t.note) : '') + '</small></span></button>' +
+      sdDocsLink(t) + '</div>';
+  }
+  // My Day: whose documents need renewing. This is the reminder (no pop-ups).
+  function sdMyDay() {
+    if (!SD_ON) return '';
+    const xs = sdDueList(); if (!xs.length) return '';
+    return '<div class="section"><div class="section-head">Staff documents to renew <span class="n">' + xs.length + '</span><button type="button" class="sect-act" data-view="staffdocs">Open Staff documents</button></div><div class="ins-list">' + xs.map(sdRow).join('') + '</div></div>';
+  }
+  function renderStaffDocs() {
+    const q = modQ('staffdocs'), m = t => !q || [t.title, t.org, t.note].join(' ').toLowerCase().includes(q);
+    const live = sdLive().filter(m), gone = sdItems().filter(t => t.left && m(t)).sort((a, b) => b.left.localeCompare(a.left));
+    const due = live.filter(sdDue).sort((a, b) => sdSoonest(a) - sdSoonest(b) || a.title.localeCompare(b.title));
+    const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+    const orgs = [...new Set(live.map(t => t.org || 'Other'))].sort((a, b) => a === 'WET' ? -1 : b === 'WET' ? 1 : a.localeCompare(b));
+    let h = '<div class="sp-addrow ins-addrow sd-addrow">' +
+      '<input class="ctl" id="sdName" placeholder="Name" autocomplete="off">' +
+      '<select class="ctl" id="sdOrg" aria-label="Company">' + ['WET', 'DULSCO'].map(o => '<option>' + o + '</option>').join('') + '</select>' +
+      '<label class="sd-lab">Visa/EID<input class="ctl" id="sdVisa" type="date" title="Visa / Emirates ID expiry"></label>' +
+      '<label class="sd-lab">Passport<input class="ctl" id="sdPass" type="date" title="Passport expiry"></label>' +
+      '<button type="button" class="chipbtn solid" data-sdadd="1">' + I.plus + 'Add</button></div>' +
+      '<div class="sp-top"><span class="hint">Tally keeps the dates. The scans stay in SharePoint: Documents opens them.</span><span><button type="button" class="chipbtn" data-sdpaste="1">Paste a list</button> <button type="button" class="chipbtn" data-sdcopy="1">' + I.copy + 'Copy for Excel</button></span></div>' +
+      '<div class="pcards sp-pcards">' +
+      '<div class="pcard"><small>People</small><b>' + live.length + '</b><em>' + orgs.map(o => live.filter(t => (t.org || 'Other') === o).length + ' ' + esc(o)).join(' · ') + '</em></div>' +
+      '<div class="pcard"><small>Visa/EID to renew</small><b>' + live.filter(sdVisaDue).length + '</b><em>next ' + SD_VISA_DAYS + ' days or no date</em></div>' +
+      '<div class="pcard"><small>Passports</small><b>' + live.filter(sdPassDue).length + '</b><em>under 6 months left</em></div></div>';
+    if (due.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Needs attention (' + due.length + ')</span></div>' + due.map(sdRow).join('') + '</div>';
+    orgs.forEach(o => {
+      const xs = live.filter(t => (t.org || 'Other') === o && !sdDue(t)).sort(byName); if (!xs.length) return;
+      const key = 'sdorg-' + o, shown = q ? true : ui.showDone[key] !== false;
+      h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="' + esc(key) + '" aria-expanded="' + shown + '">' + I.chev + esc(o) + ' <span class="n">' + xs.length + '</span></button></div>' + (shown ? '<div class="ins-list">' + xs.map(sdRow).join('') + '</div>' : '') + '</div>';
+    });
+    if (gone.length) { const shown = ui.showDone.sdgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="sdgone" aria-expanded="' + shown + '">' + I.chev + 'Removed <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(sdRow).join('') : '') + '</div>'; }
+    if (!sdItems().length) h += empty('No one here yet', 'Add each person with their visa/Emirates ID and passport expiry, or paste your list.');
+    return { title: 'Staff documents', sub: 'Visa, Emirates ID and passport expiry', actions: '', html: h };
+  }
+  function sdAdd() {
+    const name = $('#sdName').value.trim(); if (!name) { $('#sdName').focus(); toast('Enter a name'); return; }
+    if (sdByName(name)) { toast(name + ' is already here'); return; }
+    snapshot(); newTask({ type: 'sdoc', title: name, org: $('#sdOrg').value, visa: $('#sdVisa').value || '', pass: $('#sdPass').value || '', docs: '', note: '' });
+    save(); render(); toast('Added ' + name, true); setTimeout(() => { const a = $('#sdName'); if (a) a.focus(); }, 30);
+  }
+  function openSdEdit(id) {
+    const t = taskById(id); if (!t) return;
+    const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="sdTitle"><div class="sheet-head"><h2 id="sdTitle">' + esc(t.title) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<div class="field"><label for="seName">Name</label><input class="ctl" id="seName" value="' + esc(t.title) + '"></div>' +
+      '<div class="field"><label for="seOrg">Company</label><select class="ctl" id="seOrg">' + [...new Set(['WET', 'DULSCO', t.org || 'WET'])].map(o => '<option' + (o === (t.org || 'WET') ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label for="seVisa">Visa / Emirates ID expiry</label><input class="ctl" id="seVisa" type="date" value="' + esc(t.visa || '') + '"></div>' +
+      '<div class="field"><label for="sePass">Passport expiry</label><input class="ctl" id="sePass" type="date" value="' + esc(t.pass || '') + '"></div>' +
+      '<div class="field"><label for="seDocs">Link to their documents</label><input class="ctl" id="seDocs" type="url" value="' + esc(t.docs || '') + '" placeholder="https://… (their SharePoint folder)"></div>' +
+      '<div class="field"><label for="seNote">Note</label><input class="ctl" id="seNote" value="' + esc(t.note || '') + '" placeholder="Renewal in progress, waiting on DULSCO…"></div>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="seSave">Save</button>' + sdDocsLink(t, 'Open documents') +
+      '<span class="spacer"></span><button type="button" class="chipbtn" id="seLeft">' + (t.left ? 'Bring back' : 'Left the company') + '</button></div></div></div>';
+    el.hidden = false;
+    $('#seSave').onclick = () => {
+      const name = $('#seName').value.trim(); if (!name) { $('#seName').focus(); return; }
+      const docs = $('#seDocs').value.trim();
+      if (docs && !/^https?:\/\//i.test(docs)) { toast('The link should start with https://'); $('#seDocs').focus(); return; }
+      snapshot(); Object.assign(t, { title: name, org: $('#seOrg').value, visa: $('#seVisa').value || '', pass: $('#sePass').value || '', docs, note: $('#seNote').value.trim() });
+      closeSheet(); save(); render(); toast('Saved', true);
+    };
+    $('#seLeft').onclick = () => { snapshot(); if (t.left) delete t.left; else t.left = todayISO(); closeSheet(); save(); render(); toast(t.left ? t.title + ' moved to Removed' : t.title + ' is back', true); };
+  }
+  // Paste: one person a line, tab-separated: name, company, visa/EID expiry, passport expiry, link (any order after the name;
+  // the first date is the visa, the second the passport; 01/28/27 is month/day/year). A name that's already here is updated.
+  function sdParse(text) {
+    const out = [];
+    text.split(/\r?\n/).forEach(line => {
+      const cells = line.split('\t').map(c => c.trim()); if (!cells.some(Boolean)) return;
+      let name = '', org = '', docs = '', note = ''; const dates = [];
+      cells.forEach(c => {
+        let m;
+        if (!c) { if (name) dates.push(''); return; }
+        if ((m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2}|\d{4})$/.exec(c))) { const y = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]); dates.push(y + '-' + String(m[1]).padStart(2, '0') + '-' + String(m[2]).padStart(2, '0')); }
+        else if (/^\d{4}-\d{2}-\d{2}$/.test(c)) dates.push(c);
+        else if (/^https?:\/\//i.test(c)) docs = c;
+        else if (/^(WET|DULSCO)$/i.test(c)) org = c.toUpperCase();
+        else if (!name && /[a-z]/i.test(c)) name = c;
+        else if (name) note = c;
+      });
+      if (name && !/^name$/i.test(name)) out.push({ name, org, visa: dates[0] || '', pass: dates[1] || '', docs, note });
+    });
+    return out;
+  }
+  function openSdPaste() {
+    const el = $('#sheet');
+    el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">Paste a list</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
+      '<p class="hint">One person a line, columns separated by tabs (as copied from Excel): name, WET or DULSCO, visa/EID expiry, passport expiry, link to their documents. Dates like 01/28/27 are month/day/year. A name that’s already here is updated.</p>' +
+      '<textarea class="ctl" id="spText" rows="10" placeholder="Max Itani&#9;WET&#9;2027-01-28&#9;2028-03-02&#9;https://…"></textarea><div id="spPrev" class="hint"></div>' +
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spGo" disabled>Add</button></div></div></div>';
+    el.hidden = false; setTimeout(() => $('#spText').focus(), 30);
+    const prev = () => { const r = sdParse($('#spText').value), upd = r.filter(x => sdItems().some(t => normName(t.title) === normName(x.name))).length; $('#spGo').disabled = !r.length; $('#spPrev').textContent = r.length ? r.length + ' ' + (r.length === 1 ? 'person' : 'people') + (upd ? ', ' + upd + ' already here (updated)' : '') : ''; };
+    $('#spText').oninput = prev;
+    $('#spGo').onclick = () => {
+      const r = sdParse($('#spText').value); if (!r.length) return;
+      snapshot();
+      r.forEach(x => {
+        const t = sdItems().find(o => normName(o.title) === normName(x.name));
+        if (t) { if (x.org) t.org = x.org; if (x.visa) t.visa = x.visa; if (x.pass) t.pass = x.pass; if (x.docs) t.docs = x.docs; if (x.note) t.note = x.note; delete t.left; }
+        else newTask({ type: 'sdoc', title: x.name, org: x.org || 'WET', visa: x.visa, pass: x.pass, docs: x.docs, note: x.note });
+      });
+      closeSheet(); save(); render(); toast('Added ' + r.length + ' ' + (r.length === 1 ? 'person' : 'people'), true);
+    };
+  }
+  function bindStaffDocs() {
+    $('#content').addEventListener('click', e => {
+      const sv = e.target.closest('.sd-card [data-view]'); if (sv) { setView(sv.dataset.view); return; } // a person's card: Visa → Staff documents, Insurance, Vacation
+      if (e.target.closest('[data-view="staffdocs"]')) { setView('staffdocs'); return; }
+      if (e.target.closest('a.sd-docs')) return; // the link opens their scans
+      const ed = e.target.closest('[data-sdedit]'); if (ed) { openSdEdit(ed.dataset.sdedit); return; }
+      if (ui.view !== 'staffdocs') return;
+      if (e.target.closest('[data-sdadd]')) { sdAdd(); return; }
+      if (e.target.closest('[data-sdpaste]')) { openSdPaste(); return; }
+      if (e.target.closest('[data-sdcopy]')) {
+        const rows = [['Name', 'Company', 'Visa/EID expiry', 'Passport expiry', 'Documents', 'Note']].concat(sdLive().sort((a, b) => (a.org || '').localeCompare(b.org || '') || a.title.localeCompare(b.title)).map(t => [t.title, t.org || '', t.visa || '', t.pass || '', t.docs || '', t.note || '']));
+        const txt = rows.map(r => r.join('\t')).join('\n');
+        (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied ' + (rows.length - 1) + ' rows: paste into Excel'), () => toast('Couldn’t copy'));
+      }
+    });
+    $('#content').addEventListener('keydown', e => { if (ui.view === 'staffdocs' && e.key === 'Enter' && e.target.closest('.sd-addrow')) { e.preventDefault(); sdAdd(); } });
+  }
+  // A WET person's page: their documents, insurance, vacation days left and the link to their scans, in one card
+  function sdCard(name) {
+    if (!SD_ON) return '';
+    const t = sdByName(name); if (!t) return '';
+    const ins = INS_ON ? pickName(S.tasks.filter(x => isIns(x) && !x.left), t.title, name) : null;
+    const vac = VAC_ON ? pickName(S.tasks.filter(x => isVac(x) && !x.left), t.title, name) : null;
+    let vacTxt = ''; if (vac && window.TallyVacation) { try { const b = window.TallyVacation.balanceOn(vac, todayISO()); vacTxt = (Math.round(b * 10) / 10) + ' days'; } catch (e) { } }
+    const cell = (lab, val, cls, view) => '<div class="sd-cell' + (cls ? ' ' + cls : '') + '"' + (view ? ' data-view="' + view + '" role="button" tabindex="0"' : '') + '><small>' + lab + '</small><b>' + val + '</b></div>';
+    const dc = (iso, due) => { if (!iso) return ['No date', 'bad']; const n = sdDays(iso); return [esc(sdDate(iso)) + (due || n < 0 ? '<em>' + esc(sdIn(n)) + '</em>' : ''), n < 0 ? 'bad' : due ? 'soon' : '']; };
+    const v = dc(t.visa, sdVisaDue(t)), p = dc(t.pass, sdPassDue(t));
+    const i = ins ? (ins.exp ? dc(ins.exp, insDue(ins)) : ['No date', '']) : null;
+    return '<div class="sd-card"><div class="sd-cells">' +
+      cell('Visa / EID', v[0], v[1], 'staffdocs') + cell('Passport', p[0], p[1], 'staffdocs') +
+      (i ? cell('Insurance', i[0], i[1], 'insure') : '') + (vacTxt ? cell('Vacation left', esc(vacTxt), '', 'vacation') : '') +
+      '</div><div class="sd-cardfoot"><span class="hint">' + esc(t.org || '') + (t.note ? ' · ' + esc(t.note) : '') + '</span>' + sdDocsLink(t) + '<button type="button" class="linkbtn" data-sdedit="' + esc(t.id) + '">Edit</button></div></div>';
+  }
   /* ---------- Investments (personal; original site only, api/_cfg.js features 'invest') ----------
      Tally never signs in to Schwab. You export the Positions page as a CSV and import it here (TallyInvest.parseSchwab);
      re-importing the same account replaces its holdings. Live prices come from /api/stocks (public quotes by ticker, about 15 minutes delayed).
@@ -11925,7 +12107,7 @@
     return { order, off, list: order.filter(v => !off.has(v)) };
   }
   // The opening page can also be one of your More pages (Payments, Wishlist, …) that's switched on for you
-  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
   const startView = () => { const v = S.settings.startView; return PAGE_NAME[v] || (VIEWS[v] && moreAvail().includes(v)) ? v : 'calendar'; };
   const startName = v => PAGE_NAME[v] || (VIEWS[v] ? VIEWS[v].title : v);
   function pagesSheetHtml() {
@@ -12195,7 +12377,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }

@@ -20,7 +20,8 @@ function holidaysFor(req) {
 // 'wishlist': Wishlist under More (prices checked hourly by the Tally Windows app; Supabase tables from supabase/wish.sql; signed in only).
 // 'shifts': Shifts under More → Work (crew roster by shift, filled in from each person's rules; signed in only).
 // 'vacation': Vacation under More → Work (staff start dates and unused vacation days, shown on the Calendar and in Shifts; signed in only).
-const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation'];
+// 'staffdocs': Staff documents under More → Work (visa/Emirates ID and passport expiry, a link to each person's scans; WET and DULSCO).
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();
