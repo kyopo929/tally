@@ -947,7 +947,7 @@
   const doneDay = t => t.doneAt ? D.toISO(new Date(t.doneAt)) : t.due; // the day a task was ticked off
   const isNote = t => t.type === 'daynote';
   const isMeet = t => isNote(t) && typeof t.meet === 'string'; // meeting notes: a journal entry with a meeting name
-  const unbr = s => (s || '').replace(/\[\[([^\[\]\n]*)\]\]/g, '$1'); // shows [[Ahmed]] as Ahmed in lists
+  const unbr = s => tidyBr(s || '').replace(/\[\[([^\[\]\n]*)\]\]/g, '$1'); // shows [[Ahmed]] as Ahmed in lists
   const mName = t => (t.meet || '').replace(/\[\[([^\[\]\n]*)\]\]/g, '$1').trim(); // the name without [[ ]], used to group meetings
   const AM = 'T06:00'; // automatic heads-ups (follow-ups, expiries, birthdays): early, before the workday
   const PHONE_MQ = window.matchMedia ? window.matchMedia('(max-width: 600px)') : null;
@@ -8515,8 +8515,23 @@
   const linkish = t => /\[\[|https?:\/\//.test(t || '') || autoHit(t); // something in it shows as a link
   // urls: true makes web addresses real links (used in notes); elsewhere they stay plain text inside clickable rows
   const urlLink = u => { const tail = (u.match(/[.,;:!?)\]'"]+$/) || [''])[0], core = u.slice(0, u.length - tail.length), href = /^https?:/i.test(core) ? core : 'https://' + core; return '<a class="nurl" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' + esc(core) + '</a>' + esc(tail); };
+  // Brackets that don't do anything next to a name that's a link anyway: "[] Juber" / "[[]] Juber" / "Juber []" lose the empty pair,
+  // and "[Juber]", "[[Juber]" or "[Juber]]" around a known name count as [[Juber]]. Only what's shown changes, the text stays as typed.
+  function tidyBr(s) {
+    if (!s || !s.includes('[')) return s;
+    autoLinkRe(); const canon = autoCache.canon || new Map();
+    s = s.replace(/\[{1,2}([^\[\]\n]{2,60})\]{1,2}/g, (m, x) => /^\[\[[^\[\]]*\]\]$/.test(m) || !canon.has(x.trim().toLowerCase()) ? m : '[[' + x.trim() + ']]');
+    const linkAt = t => { if (t.startsWith('[[')) return true; const re = autoLinkRe(); if (!re) return false; re.lastIndex = 0; const m = re.exec(t); re.lastIndex = 0; return !!m && m.index === 0 && m[1] === ''; };
+    const linkEnds = t => { if (t.endsWith(']]')) return true; for (const nm of autoCache.names || []) if (t.toLowerCase().endsWith(nm.toLowerCase()) && !/[A-Za-z0-9_]/.test(t[t.length - nm.length - 1] || '')) return true; return false; };
+    return s.replace(/[ \t]*\[{1,2}[ \t]*\]{1,2}[ \t]*/g, (m, at, all) => {
+      const before = all.slice(0, at), after = all.slice(at + m.length);
+      if (linkAt(after)) return before ? ' ' : '';
+      if (linkEnds(before)) return after && !/^[.,;:!?)]/.test(after) ? ' ' : '';
+      return m;
+    });
+  }
   const linkify = (s, urls) => {
-    s = String(s ?? ''); let out = '', last = 0; const re = /\[\[([^\[\]\n]{1,60})\]\]|\b(?:https?:\/\/|www\.)\S+/g; let m;
+    s = tidyBr(String(s ?? '')); let out = '', last = 0; const re = /\[\[([^\[\]\n]{1,60})\]\]|\b(?:https?:\/\/|www\.)\S+/g; let m;
     while ((m = re.exec(s))) { out += autoLinkText(s.slice(last, m.index)) + (m[1] ? jlinkBtn(m[1].trim()) : urls === true ? urlLink(m[0]) : esc(m[0])); last = m.index + m[0].length; }
     return out + autoLinkText(s.slice(last));
   };
