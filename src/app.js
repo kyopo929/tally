@@ -3730,6 +3730,22 @@
         restoreFrom($('#rsText').value).catch(() => { msg.textContent = 'That doesn\u2019t look like a Tally backup. Paste the whole thing.'; });
         return;
       }
+      const rl = e.target.closest('[data-rslocal]');
+      if (rl) { // a backup from the list (Documents\Tally backups, or the folder you picked)
+        const f = (rsLocal || [])[+rl.dataset.rslocal]; if (!f) return;
+        $('#rsFileMsg').textContent = 'Restoring…';
+        readLocalBackup(f).then(restoreFrom).catch(() => { if ($('#rsFileMsg')) $('#rsFileMsg').textContent = 'That file isn’t a Tally backup.'; });
+        return;
+      }
+      if (e.target.id === 'rsFile' && window.showOpenFilePicker) { // the window opens in the backup folder (or Documents), not wherever it was last
+        (async () => {
+          let dir = null; try { dir = folderOK() && await lbDir(); } catch (er) { }
+          let h; try { [h] = await window.showOpenFilePicker({ id: 'tally-backups', startIn: dir || 'documents', types: [{ description: 'Tally backup', accept: { 'application/json': ['.json'] } }] }); } catch (er) { return; } // closed without picking
+          $('#rsFileMsg').textContent = 'Restoring…';
+          try { await restoreFrom(await (await h.getFile()).text()); } catch (err) { if ($('#rsFileMsg')) $('#rsFileMsg').textContent = 'That file isn’t a Tally backup.'; }
+        })();
+        return;
+      }
       if (e.target.id === 'rsFile') {
         const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.json,application/json'; inp.hidden = true; document.body.appendChild(inp);
         inp.addEventListener('change', async () => {
@@ -3905,14 +3921,23 @@
     let wn = 0; if (d && d.wish) { try { wn = await wiRestore(d.wish); } catch (e) { } }
     toast('Backup restored: ' + S.tasks.length + ' item' + (S.tasks.length === 1 ? '' : 's') + (Object.keys(files).length ? ', with photos and files' : '') + (wn ? ', and ' + wn + ' Wishlist links' : ''), true);
   }
+  let rsLocal = null; // the backups listed in the restore box
   function openRestore() {
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="rsTitle"><div class="sheet-head"><h2 id="rsTitle">Restore from a backup</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
-      '<p>This replaces everything currently in Tally with the backup. You can undo right after.</p><div class="row" style="gap:8px;align-items:center"><button type="button" class="chipbtn solid" id="rsFile">Choose the backup file…</button><span class="hint" id="rsFileMsg"></span></div>' +
+      '<p>This replaces everything currently in Tally with the backup. You can undo right after.</p><div id="rsList" hidden></div><div class="row" style="gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="rsFile">Choose the backup file…</button><span class="hint" id="rsFileMsg"></span></div>' +
       '<h3 style="margin-top:16px">Or paste an older “Copy backup”</h3>' +
       '<textarea class="ctl" id="rsText" rows="10" placeholder="Paste backup here" style="font:12px ui-monospace,Consolas,monospace"></textarea>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="rsGo">Restore</button><span class="hint" id="rsMsg"></span></div></div></div>';
     el.hidden = false; $('#rsText').focus();
+    rsLocal = null;
+    localBackupFiles().then(fs => {
+      const box = $('#rsList'); if (!box || !fs || !fs.length) return;
+      rsLocal = fs.slice().sort((a, b) => b.name.localeCompare(a.name));
+      box.innerHTML = '<h3>' + (DESK ? 'Backups in Documents\\Tally backups' : 'Backups in your backup folder') + '</h3><div class="bklist">' + rsLocal.map((f, k) => { const m = f.name.match(LB.RX); return '<div class="bkrow"><span>' + esc(m ? fmtLong(m[1]) : f.name) + (f.size ? ' <span class="hint">' + Math.max(1, Math.round(f.size / 1024)) + ' KB</span>' : '') + '</span><button type="button" class="chipbtn" data-rslocal="' + k + '">Restore</button></div>'; }).join('') + '</div>';
+      const b = $('#rsFile'); if (b) { b.textContent = 'Choose a different file…'; b.classList.remove('solid'); }
+      box.hidden = false;
+    }, () => { });
   }
 
 
