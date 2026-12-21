@@ -181,6 +181,8 @@ svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; s
 .section-head button[aria-expanded="false"] svg { transform: rotate(-90deg); }
 .tasks { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
 .task { display: flex; align-items: flex-start; gap: 12px; padding: 11px 12px 11px 14px; border-top: 1px solid var(--line); }
+/* long lists: rows off-screen aren't laid out until you scroll near them (big speed-up with hundreds of tasks) */
+.tasks > .task { content-visibility: auto; contain-intrinsic-size: auto 58px; }
 .task:first-child { border-top: 0; }
 .task:hover { background: var(--hover); }
 .task.sel { background: var(--accent-soft); }

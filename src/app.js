@@ -2497,7 +2497,7 @@
     bg.hidden = !on;
   }
   function renderDetail() {
-    if (gridStale && !(ui.selected && isPaper(taskById(ui.selected)))) { gridStale = false; renderMain(); } // the note you were typing in closed: its card catches up
+    if (gridStale && ui.selected !== gridStale) { gridStale = null; renderMain(); } // the note or task you were typing in closed: the page behind catches up
     if (DRAFT && ui.selected !== DRAFT.t.id) { // something else was opened, or the panel closed
       if (DRAFT.dirty) { DRAFT.ask = { sel: ui.selected, day: ui.dayPanel, ev: ui.evOcc }; ui.selected = DRAFT.t.id; ui.dayPanel = null; }
       else draftDrop();
@@ -3292,7 +3292,7 @@
         e.preventDefault();
         let i = rows.findIndex(r => r.dataset.id === ui.selected);
         i = i < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, i + (e.key === 'ArrowDown' || e.key === 'j' ? 1 : -1)));
-        ui.selected = rows[i].dataset.id; ui.confirmDelete = false; renderMain(); renderDetail();
+        ui.selected = rows[i].dataset.id; ui.confirmDelete = false; markSel(); renderDetail();
         const sel = document.querySelector('#content .task.sel'); if (sel) sel.scrollIntoView({ block: 'nearest' });
       }
       else if (!typing && (e.key === ' ' || e.key === 'x') && ui.selected && !e.target.closest('button,[role="button"]')) { e.preventDefault(); const t = taskById(ui.selected); if (t) completeTask(t); }
@@ -3470,7 +3470,7 @@
       else if (act.dataset.act === 'myday') { t.myDay = t.myDay === todayISO() ? null : todayISO(); save(); render(); }
       else if (act.dataset.act === 'mdhide') { snapshot(); setHidden(t, true); save(); render(); toast('Hidden from My Day until tomorrow, reminders too', true); }
       else if (act.dataset.act === 'mdshow') { snapshot(); setHidden(t, false); save(); render(); toast('Back in My Day', true); }
-      else if (act.dataset.act === 'open') { ui.evOcc = (act.closest('[data-occ]') || { dataset: {} }).dataset.occ || null; ui.selected = ui.selected === t.id ? null : t.id; ui.confirmDelete = false; renderMain(); renderDetail(); }
+      else if (act.dataset.act === 'open') { ui.evOcc = (act.closest('[data-occ]') || { dataset: {} }).dataset.occ || null; ui.selected = ui.selected === t.id ? null : t.id; ui.confirmDelete = false; markSel(); renderDetail(); }
     });
     content.addEventListener('keydown', e => { if (e.target.id === 'hEdit') { if (e.key === 'Enter') commitHeading(e.target); if (e.key === 'Escape') { e.stopPropagation(); ui.hEdit = null; renderMain(); } } });
     content.addEventListener('focusout', e => { if (e.target.id === 'hEdit') setTimeout(() => { if (ui.hEdit) commitHeading(e.target); }, 0); });
@@ -3669,9 +3669,11 @@
     det.addEventListener('input', e => {
       if (e.target.id === 'dayNote' && ui.dayPanel) { setDayNote(ui.dayPanel, e.target.value); renderMain(); return; }
       const t = taskById(ui.selected); if (!t) return;
-      if (e.target.id === 'dTitle') { t.title = e.target.value.replace(/\n/g, ' '); autosize(e.target); save(); renderMain(); }
-      if (e.target.id === 'dNotes') { t.notes = e.target.value; save(); renderMain(); $('#dLinks').innerHTML = linksHtml(t); }
-      if (e.target.dataset.stepedit) { const s = t.steps.find(x => x.id === e.target.dataset.stepedit); if (s && e.target.value.trim()) { s.title = e.target.value.trim(); save(); renderMain(); } }
+      // typing here used to redraw the whole page behind on every key (slow with a long list): now only this row's title follows along,
+      // and the rest catches up when the panel closes or you open something else
+      if (e.target.id === 'dTitle') { t.title = e.target.value.replace(/\n/g, ' '); autosize(e.target); save(); rowTitle(t); gridLater(); }
+      if (e.target.id === 'dNotes') { t.notes = e.target.value; save(); gridLater(); $('#dLinks').innerHTML = linksHtml(t); }
+      if (e.target.dataset.stepedit) { const s = t.steps.find(x => x.id === e.target.dataset.stepedit); if (s && e.target.value.trim()) { s.title = e.target.value.trim(); save(); gridLater(); } }
       if (e.target.id === 'dRecurText') {
         const v = e.target.value.trim(); const hint = $('#dRecurHint');
         if (!v) { hint.textContent = 'Press Enter to apply.'; return; }
@@ -7739,8 +7741,11 @@
   // ---- Keep-style staggered columns: each card goes into the shortest column, in order
   // Typing in an open note: the cards behind it catch up when you close the note or click out of it, not on every key
   // (that redraw was the typing lag). Closing redraws the page anyway; this only notes that the cards are behind.
-  var gridStale = false; // var: renderDetail can run before this line on start-up
-  function gridLater() { gridStale = true; }
+  var gridStale = null; // the item you're typing in (var: renderDetail can run before this line on start-up)
+  // Opening a task only moves the highlight: redrawing a long list just for that was slow
+  function markSel() { document.querySelectorAll('#content .task.sel').forEach(r => r.classList.remove('sel')); if (ui.selected) document.querySelectorAll('#content .task[data-id="' + ui.selected + '"]').forEach(r => r.classList.add('sel')); }
+  function rowTitle(t) { document.querySelectorAll('#content [data-id="' + t.id + '"] > .tbody > .ttitle').forEach(el => { el.innerHTML = linkify(t.title); }); }
+  function gridLater() { gridStale = ui.selected || true; }
   function masonry() {
     document.querySelectorAll('#content .ngrid').forEach(g => {
       const cards = [...g.querySelectorAll('.ncard')]; if (!cards.length) return;
@@ -8882,7 +8887,9 @@
   let hlPending = false;
   const hlAll = () => { if (hlPending) return; hlPending = true; requestAnimationFrame(() => { hlPending = false; document.querySelectorAll(HL_FIELDS).forEach(hlSync); }); };
   new MutationObserver(ms => { if (ms.some(m => [...m.addedNodes].some(n => n.nodeType === 1 && (n.matches(HL_FIELDS) || n.querySelector(HL_FIELDS))))) hlAll(); }).observe(document.body, { childList: true, subtree: true });
-  document.addEventListener('input', e => { if (e.target.matches && e.target.matches(HL_FIELDS)) hlAll(); }, true);
+  // typing: only the box you type in (re-measuring every box on the page on each key was slow)
+  let hlOne = null;
+  document.addEventListener('input', e => { if (!(e.target.matches && e.target.matches(HL_FIELDS))) return; if (hlOne) return; const el = e.target; hlOne = requestAnimationFrame(() => { hlOne = null; if (el.isConnected) hlSync(el); }); }, true);
   document.addEventListener('scroll', e => { const el = e.target; if (el.matches && el.matches(HL_FIELDS) && el._hl) { el._hl.scrollLeft = el.scrollLeft; el._hl.scrollTop = el.scrollTop; } }, true);
   window.addEventListener('resize', hlAll);
   const hlAt = (el, x, y) => el._hl && el._hl.isConnected ? [...el._hl.querySelectorAll('.hl-link')].find(sp => [...sp.getClientRects()].some(r => x >= r.left - 1 && x <= r.right + 1 && y >= r.top && y <= r.bottom)) : null;
