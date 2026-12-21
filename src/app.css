@@ -194,6 +194,9 @@ svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; s
 .tbody { flex: 1; min-width: 0; text-align: left; cursor: pointer; }
 .ttitle { overflow-wrap: anywhere; }
 .task.done .ttitle { text-decoration: line-through; color: var(--muted); }
+/* followed up, waiting for the next nudge: grayed so it doesn't ask for attention */
+.task.resting .tbody, .task.resting .check { opacity: .5; transition: opacity .15s; }
+.task.resting:hover .tbody, .task.resting:hover .check, .task.resting.sel .tbody { opacity: .8; }
 .tmeta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; font-size: 12px; color: var(--muted); }
 .tmeta span { display: inline-flex; align-items: center; gap: 4px; }
 .tmeta svg { width: 12px; height: 12px; }

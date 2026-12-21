@@ -2067,7 +2067,7 @@
     if (opts.showList && l && S.lists.length > 1) meta.push('<span><span class="dot" style="background:' + l.color + ';margin:0;width:8px;height:8px"></span>' + esc(l.name) + '</span>');
     const skipBtns = (nudgeDue(t) ? '<button type="button" class="skipbtn" data-act="followed" title="You chased them: Tally nudges you again ' + ((t.waiting.every || 3) === 1 ? 'tomorrow' : 'in ' + (t.waiting.every || 3) + ' days') + '">Followed up</button>' : '') +
       (!t.done && t.recur && t.due && t.due < todayISO() ? '<button type="button" class="skipbtn" data-act="skip" title="Didn\u2019t do it? Skip to the next one (' + esc(D.dueLabel(nextAfter(t))) + ')">Skip</button>' : ''); // on the phone they sit under the task, so the title keeps its width
-    return '<div class="task' + (t.done ? ' done' : '') + (ui.selected === t.id ? ' sel' : '') + (ui.multi.has(t.id) ? ' msel' : '') + (notStarted(t) && !t.done ? ' later' : '') + '" data-id="' + t.id + '" draggable="' + !t.done + '">' +
+    return '<div class="task' + (t.done ? ' done' : '') + (ui.selected === t.id ? ' sel' : '') + (ui.multi.has(t.id) ? ' msel' : '') + (notStarted(t) && !t.done ? ' later' : '') + (resting(t) ? ' resting' : '') + '" data-id="' + t.id + '" draggable="' + !t.done + '">' +
       '<button type="button" class="check" data-act="toggle" aria-label="' + (t.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(t.title)) + '">' + I.check + '</button>' +
       '<div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div>' + (meta.length ? '<div class="tmeta">' + meta.join('') + '</div>' : '') + (!t.done && t.steps.length && !t.fold ? '<div class="isteps">' + t.steps.map(st => '<div class="istep' + (st.done ? ' done' : '') + '"><button type="button" class="check small" data-stepdone="' + t.id + ':' + st.id + '" aria-label="' + (st.done ? 'Mark not done' : 'Complete') + ': ' + esc(unbr(st.title)) + '">' + I.check + '</button><span>' + linkify(st.title) + '</span></div>').join('') + '</div>' : '') + (isPhone() && skipBtns ? '<div class="tbtns">' + skipBtns + '</div>' : '') + '</div>' +
       (isPhone() ? '' : skipBtns) +
@@ -2176,7 +2176,7 @@
       const hidEv = di.singles.filter(hidToday).concat(di.spans.filter(sp => hidToday(sp.t)).map(sp => sp.t));
       di.singles = di.singles.filter(ev => !hidToday(ev)); di.spans = di.spans.filter(sp => !hidToday(sp.t));
       html = msgSections('people') + section('Today\u2019s events', di.singles, { day: T, spans: di.spans }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true })
-        + section('Follow up', sortTasks(o.filter(t => nudgeDue(t) && !hidToday(t))), { showList: true }); // after what's on for today: these are nudges to chase someone (Dec 2026)
+        + section('Follow up', sortTasks(o.filter(t => nudgeDue(t) && !hidToday(t))).concat(sortTasks(o.filter(t => resting(t) && !hidToday(t)))), { showList: true }); // due ones first, then the grayed ones you've already chased // after what's on for today: these are nudges to chase someone (Dec 2026)
       const in3 = D.toISO(D.addDays(new Date(), 3));
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
@@ -9241,6 +9241,8 @@
   const isWaiting = t => !!(t && t.waiting && !t.done);
   const nudgeRem = t => !!(t && t.waiting && t.reminder && t.reminder.slice(0, 10) === t.waiting.nudge);
   const nudgeDue = t => isWaiting(t) && !!t.waiting.nudge && t.waiting.nudge <= todayISO();
+  // Followed up, now waiting for the next nudge: stays in Follow up on My Day, grayed out, so you can see you're done with it for now
+  const resting = t => !t.done && isWaiting(t) && !!t.waiting.every && !!t.waiting.count && !!t.waiting.nudge && !nudgeDue(t);
   // Past its date but not overdue while you're waiting on someone: the nudge decides when to chase (Follow up in My Day)
   const isLate = t => !!(t && t.due && !t.done && t.due < todayISO() && !isWaiting(t));
   const shortDate = iso => { const d = D.fromISO(iso); return D.MON_SHORT[d.getMonth()] + ' ' + d.getDate(); };
@@ -9283,7 +9285,7 @@
     if (!isWaiting(t)) return '';
     const w = t.waiting, days = D.diffDays(D.fromISO(todayISO()), D.fromISO(w.since));
     if (!w.every) return '<span class="waitchip">' + I.clock + 'On <b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · since ' + esc(shortDate(w.since)) : ' · since today') + '</span>';
-    return '<span class="waitchip' + (nudgeDue(t) ? ' due' : '') + '">' + I.clock + (nudgeDue(t) ? 'Follow up with ' : 'Waiting on ') + '<b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · for ' + days + ' day' + (days === 1 ? '' : 's') : ' · since today') + (w.count ? ' · nudged ' + w.count + '×' : '') + '</span>';
+    return '<span class="waitchip' + (nudgeDue(t) ? ' due' : '') + '">' + I.clock + (nudgeDue(t) ? 'Follow up with ' : 'Waiting on ') + '<b class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</b>' + (days > 0 ? ' · for ' + days + ' day' + (days === 1 ? '' : 's') : ' · since today') + (w.count ? ' · nudged ' + w.count + '×' : '') + (resting(t) ? ' · next nudge ' + esc(D.dueLabel(w.nudge)) : '') + '</span>';
   }
   function waitingField(t) {
     if (!isWaiting(t)) {
