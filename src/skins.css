@@ -81,7 +81,6 @@
   :root[data-bold] .head::before, :root[data-bold] .head::after, :root[data-bold] .main::before, :root[data-bold] .side::after { display: none; }
 }
 
-
 /* ---------- Confetti: chunky display type, colored shapes, mono date stickers ---------- */
 :root[data-skin="confetti"] {
   --font-display: "Bricolage Grotesque", "Segoe UI Variable Display", system-ui, sans-serif;
@@ -117,7 +116,6 @@
 :root[data-skin="confetti"] .cal-dow { background: var(--ink); color: var(--surface); }
 :root[data-skin="confetti"] .cal-bar h2 { font-weight: 800; font-size: 22px; }
 
-
 /* ---------- Brutal: paper, thick black lines, hard shadows, square corners ---------- */
 :root[data-skin="brutal"] {
   --font-display: "Archivo Black", "Arial Black", system-ui, sans-serif;
@@ -148,7 +146,6 @@
 :root[data-skin="brutal"] .toast { background: var(--pop1); color: #0a0a0a; border: var(--bw) solid #0a0a0a; box-shadow: 4px 4px 0 #0a0a0a; }
 :root[data-skin="brutal"] .toast button { color: #0a0a0a; text-decoration: underline; }
 
-
 /* ---------- Riso: printed zine, serif headlines, halftone dots, two ink colors ---------- */
 :root[data-skin="riso"] {
   --font-display: "DM Serif Display", Georgia, serif;
@@ -178,7 +175,6 @@
 :root[data-skin="riso"] .cal-bar h2 { font-weight: 400; font-size: 24px; color: var(--pop2); }
 :root[data-skin="confetti"][data-skin-mode="dark"] .check { border-color: var(--muted); }
 :root[data-bold][data-skin-mode="dark"] .cal-day.today { background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
-
 
 /* ===== Calm skins: small touches only, no thick lines or shapes ===== */
 
@@ -216,7 +212,6 @@
 :root[data-skin="hanji"] .cal-day.today .dnum { border-radius: 4px; transform: rotate(-4deg); }
 :root[data-skin="hanji"] .chipbtn.solid { border-radius: 4px; }
 
-
 /* ---------- Chartbook: a data-journal chart page. Cream paper, a heavy serif headline, kicker labels with a slate rule,
    the subtitle in a pink pill, and lists drawn like bars hanging off a dark axis ---------- */
 :root[data-skin="chartbook"] {
@@ -252,7 +247,6 @@
 :root[data-skin="chartbook"] .cal-bar h2, :root[data-skin="chartbook"] .cal-title { font-weight: 800; color: var(--navy); }
 :root[data-skin="chartbook"] .cal-day.today { background-color: color-mix(in srgb, var(--accent) 7%, var(--surface)); }
 :root[data-skin="chartbook"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent); border-radius: 3px; }
-
 
 /* ---------- Newspaper: a front page. Blackletter nameplate, a double rule under the headline,
    ruled section labels, serif titles, square corners, ink on newsprint ---------- */
@@ -307,7 +301,6 @@
 :root[data-skin="newspaper"] .cal-bars, :root[data-skin="newspaper"] .cchip, :root[data-skin="newspaper"] .dot,
 :root[data-skin="newspaper"] .evicon, :root[data-skin="newspaper"] .nav-item svg, :root[data-skin="newspaper"] .spanpill { filter: saturate(.45); }
 
-
 /* ---------- Ledger: green-bar accounting paper, a red double margin rule, double-underlined section "totals" ---------- */
 :root[data-skin="ledger"] {
   --font-display: "Libre Baskerville", Georgia, serif;
@@ -332,7 +325,6 @@
 :root[data-skin="ledger"] .cal-dow { font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; }
 :root[data-skin="ledger"] .cal-bar h2, :root[data-skin="ledger"] .cal-title { font-family: var(--font-display); font-weight: 700; }
 :root[data-skin="ledger"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent); border-radius: 2px; }
-
 
 /* ---------- Trading Terminal: amber on black, dense monospace, function-key labels, green for done. Always dark ---------- */
 :root[data-skin="terminal"] {
@@ -375,7 +367,6 @@
   :root[data-skin="terminal"]:not([data-calm]) .head h1::after { animation: tl-blink 1s steps(1) infinite; }
 }
 
-
 /* ---------- Mashrabiya: Gulf latticework as a faint eight-point-star pattern; sand, teal and brass, arched cards ---------- */
 :root[data-skin="mashrabiya"] {
   --font-display: "Marcellus", Georgia, serif;
@@ -407,7 +398,6 @@
 :root[data-skin="mashrabiya"] .cal-bar h2, :root[data-skin="mashrabiya"] .cal-title { font-weight: 400; font-size: 21px; }
 :root[data-skin="mashrabiya"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent); }
 :root[data-skin="mashrabiya"] .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--brass); }
-
 
 /* ---------- Mission Control: a 1960s launch console. Gray-green panels held on by screws, section names on
    label-maker tape, indicator lamps for checkboxes (green when done), and a row of status lamps by the title ---------- */
@@ -472,7 +462,6 @@
   :root[data-skin="mission"]:not([data-calm]) .nav-item[aria-current="true"]::before { animation: mc-lamp 2.4s ease-in-out infinite; }
 }
 @keyframes mc-lamp { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-
 
 /* ---------- Telemetry: a starship-style console. Black screen; a lavender elbow joins an orange header bar and a blue
    rail down the left; Exo 2 capitals; bullet and lozenge buttons; section names as capped readouts. Always dark ---------- */
@@ -557,7 +546,6 @@
 }
 @keyframes lc-blink { 0%, 92%, 100% { background: var(--lc-orange); } 94%, 98% { background: var(--lc-gold); } }
 
-
 /* ===== Vintage computers. Original looks in the spirit of late-70s and 80s machines. Cursors blink and stripes move only
    when the theme animations setting is on and the device doesn't ask for reduced motion ===== */
 @keyframes vc-blink { 50% { opacity: 0; } }
@@ -624,35 +612,6 @@
 :root[data-skin="basic64"] .cal-day.today .dnum { background: var(--ink); color: var(--bg); border-radius: 0; }
 :root[data-skin="basic64"] .toast { background: var(--ink); color: var(--bg); border-radius: 0; font: 400 10px/1.5 var(--font-display); text-transform: uppercase; }
 @media (max-width: 760px) { :root[data-skin="basic64"] .app { border-width: 8px; } :root[data-skin="basic64"] .head h1 { font-size: 16px; } }
-
-/* ---------- Woodgrain: a wood-paneled game console. Wood sidebar, a ribbed black top, orange switches,
-   and a rainbow stripe under the title that cycles colors like a game left in attract mode ---------- */
-:root[data-skin="woodgrain"] { --font-display: "Bungee", "Arial Black", sans-serif; --wg-orange: #e8762b;
-  --wood: repeating-linear-gradient(177deg, rgba(0,0,0,.18) 0 2px, transparent 2px 9px, rgba(255,200,140,.07) 9px 11px, transparent 11px 17px), linear-gradient(90deg, #5c3417, #6f4020 40%, #59321a); }
-:root[data-skin="woodgrain"] .side { background: var(--wood); --ink: #f6e7c8; --muted: #dcc39c; --line: #2d190b; --hover: rgba(0,0,0,.25); color: var(--ink); border-right: 4px solid #1a1009; }
-:root[data-skin="woodgrain"] .brand { background: repeating-linear-gradient(180deg, #1b1b1b 0 4px, #3c3c3c 4px 5px); margin: 0 0 8px; padding: 20px 18px 16px; color: #d9d9d9; font: 400 20px/1 var(--font-display); letter-spacing: .04em; }
-:root[data-skin="woodgrain"] .brand-mark { background: var(--wg-orange) !important; border-radius: 3px; }
-:root[data-skin="woodgrain"] .brand-mark path { stroke: #120c08; }
-:root[data-skin="woodgrain"] .nav-item { border-radius: 3px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; font-size: 13px; }
-:root[data-skin="woodgrain"] .nav-item[aria-current="true"] { background: var(--wg-orange); color: #120c08; box-shadow: inset 0 -3px 0 rgba(0,0,0,.25); }
-:root[data-skin="woodgrain"] .nav-item[aria-current="true"] .count { color: #120c08; }
-:root[data-skin="woodgrain"] .head { position: relative; padding-bottom: 18px; }
-:root[data-skin="woodgrain"] .head h1 { font: 400 32px/1.05 var(--font-display); letter-spacing: .02em; color: var(--wg-orange); }
-:root[data-skin="woodgrain"] .head::after { content: ''; position: absolute; left: 32px; right: 32px; bottom: 4px; height: 6px; pointer-events: none;
-  background: linear-gradient(90deg, #d03c20 0 16.6%, #e8762b 0 33.3%, #f0c040 0 50%, #58b848 0 66.6%, #3c88d8 0 83.3%, #8c50c8 0); }
-:root[data-skin="woodgrain"] .section-head:not(.heading) { font: 400 13px var(--font-display); letter-spacing: .06em; color: #f0c040; }
-:root[data-skin="woodgrain"] .section-head:not(.heading) button { font-weight: 400; }
-:root[data-skin="woodgrain"] .section-head.heading { font-family: var(--font-display); font-weight: 400; color: var(--wg-orange); }
-:root[data-skin="woodgrain"] .tasks { border: 2px solid #3a322c; border-radius: 4px; box-shadow: 0 3px 0 #000; }
-:root[data-skin="woodgrain"] .check { border-radius: 3px; border-color: #8a7a66; }
-:root[data-skin="woodgrain"] .task.done .check { background: var(--wg-orange); border-color: var(--wg-orange); color: #120c08; }
-:root[data-skin="woodgrain"] .chipbtn, :root[data-skin="woodgrain"] .qamode { border-radius: 3px; background: repeating-linear-gradient(180deg, #2a2a2a 0 3px, #353535 3px 4px); border: 1px solid #555; color: #eee; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
-:root[data-skin="woodgrain"] .chipbtn.solid, :root[data-skin="woodgrain"] .chipbtn.on { background: var(--wg-orange); border-color: var(--wg-orange); color: #120c08; }
-:root[data-skin="woodgrain"] .qa, :root[data-skin="woodgrain"] .search { border-radius: 4px; border: 2px solid #3a322c; }
-:root[data-skin="woodgrain"] .cal-dow { font: 400 11px var(--font-display); color: #f0c040; }
-:root[data-skin="woodgrain"] .cal-bar h2, :root[data-skin="woodgrain"] .cal-title { font-family: var(--font-display); font-weight: 400; color: var(--wg-orange); }
-:root[data-skin="woodgrain"] .cal-day.today .dnum { background: var(--wg-orange); color: #120c08; border-radius: 3px; }
-:root[data-skin="woodgrain"] .toast { background: var(--wg-orange); color: #120c08; border-radius: 4px; font-weight: 700; }
 
 /* ---------- DOS Prompt: C:\> and a blinking underscore, a blue file-manager panel with double lines,
    gray menu-bar section names, cyan highlight ---------- */
@@ -726,42 +685,6 @@
 :root[data-skin="desk84"] .toast { background: #fff; color: #000; border: 1px solid #000; border-radius: 0; box-shadow: 2px 2px 0 #000; font-family: var(--font-display); }
 @media (max-width: 760px) { :root[data-skin="desk84"] .app { padding: 0; gap: 0; } }
 
-/* ---------- Rainbow 48K: rainbow stripes in the corner, a border that flickers red and cyan like a tape loading,
-   blocky capitals, a flashing L cursor ---------- */
-:root[data-skin="rainbow48"] { --font-display: "Silkscreen", ui-monospace, monospace; --zx-red: #d70000; --zx-yel: #d7d700; --zx-grn: #00c000; --zx-cyn: #00d7d7; --zx-blu: #0000d7;
-  --zx-rainbow: linear-gradient(135deg, transparent 0 30%, var(--zx-red) 30% 40%, var(--zx-yel) 40% 50%, var(--zx-grn) 50% 60%, var(--zx-cyn) 60% 70%, transparent 70%); }
-:root[data-skin="rainbow48"] body { background: repeating-linear-gradient(180deg, var(--zx-red) 0 7px, var(--zx-cyn) 7px 14px); }
-:root[data-skin="rainbow48"] .app { border: 18px solid transparent; }
-:root[data-skin="rainbow48"] .main { background: var(--bg); position: relative; }
-:root[data-skin="rainbow48"] .main::after { content: ''; position: absolute; right: 0; bottom: 0; width: 160px; height: 80px; background: var(--zx-rainbow); pointer-events: none; z-index: 0; }
-:root[data-skin="rainbow48"] .content { position: relative; z-index: 1; }
-:root[data-skin="rainbow48"] .side { border-right: 3px solid #000; }
-:root[data-skin="rainbow48"] .brand { font: 700 20px/1 var(--font-display); text-transform: uppercase; }
-:root[data-skin="rainbow48"] .brand-mark { background: #000 var(--zx-rainbow) !important; border-radius: 0; }
-:root[data-skin="rainbow48"] .brand-mark svg { opacity: 0; }
-:root[data-skin="rainbow48"] .nav-item { border-radius: 0; font: 400 13px/1.3 var(--font-display); text-transform: uppercase; }
-:root[data-skin="rainbow48"] .nav-item[aria-current="true"] { background: var(--zx-blu); color: #fff; font-weight: 400; }
-:root[data-skin="rainbow48"] .nav-item[aria-current="true"] .count { color: #fff; }
-:root[data-skin="rainbow48"] .head h1 { font: 700 30px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0; }
-:root[data-skin="rainbow48"] .head h1::after { content: 'L'; display: inline-block; margin-left: .3em; padding: 0 .15em; background: #000; color: #fff; font-size: .8em; vertical-align: .05em; }
-:root[data-skin="rainbow48"] .head .sub { font: 400 12px var(--font-display); text-transform: uppercase; color: var(--zx-blu); }
-:root[data-skin="rainbow48"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: #000; color: #fff; padding: 3px 8px; margin-bottom: 6px; font: 400 12px var(--font-display); text-transform: uppercase; }
-:root[data-skin="rainbow48"] .section-head:not(.heading) button, :root[data-skin="rainbow48"] .section-head:not(.heading) .n { color: #fff; font-weight: 400; }
-:root[data-skin="rainbow48"] .section-head.overdue { background: var(--zx-red); }
-:root[data-skin="rainbow48"] .section-head.heading { font: 700 14px var(--font-display); text-transform: uppercase; color: var(--zx-blu); }
-:root[data-skin="rainbow48"] .tasks, :root[data-skin="rainbow48"] .cal, :root[data-skin="rainbow48"] .calwrap, :root[data-skin="rainbow48"] .jcal, :root[data-skin="rainbow48"] .pcal { border-radius: 0; box-shadow: none; }
-:root[data-skin="rainbow48"] .tasks { border: 2px solid #000; }
-:root[data-skin="rainbow48"] .qa, :root[data-skin="rainbow48"] .search { border-radius: 0; border: 2px solid #000; box-shadow: none; }
-:root[data-skin="rainbow48"] .check { border-radius: 0; border-color: #000; }
-:root[data-skin="rainbow48"] .task.done .check { background: var(--zx-grn); color: #000; }
-:root[data-skin="rainbow48"] .chipbtn, :root[data-skin="rainbow48"] .qamode { border-radius: 0; border: 2px solid #000; background: #fff; color: #000; font: 400 11px/1.3 var(--font-display); text-transform: uppercase; }
-:root[data-skin="rainbow48"] .chipbtn.solid, :root[data-skin="rainbow48"] .chipbtn.on { background: var(--zx-blu); color: #fff; border-color: var(--zx-blu); }
-:root[data-skin="rainbow48"] .cal-dow { font: 400 11px var(--font-display); background: #000; color: #fff; }
-:root[data-skin="rainbow48"] .cal-bar h2, :root[data-skin="rainbow48"] .cal-title { font-family: var(--font-display); text-transform: uppercase; }
-:root[data-skin="rainbow48"] .cal-day.today .dnum { background: var(--zx-blu); color: #fff; border-radius: 0; }
-:root[data-skin="rainbow48"] .toast { background: #000; color: #fff; border-radius: 0; font: 400 12px var(--font-display); text-transform: uppercase; }
-@media (max-width: 760px) { :root[data-skin="rainbow48"] .app { border-width: 6px; } :root[data-skin="rainbow48"] .main::after { width: 90px; height: 45px; } }
-
 /* ---------- Workbench: a late-80s desktop. Blue and orange, white lines, 3D gadget buttons,
    and a checkered ball bouncing by the title ---------- */
 :root[data-skin="workbench"] { --font-display: "VT323", ui-monospace, monospace; --wb-org: #ff8800; --wb-blk: #000022;
@@ -807,18 +730,12 @@
   :root[data-skin="dosprompt"]:not([data-calm]) .head h1::after,
   :root[data-skin="desk84"]:not([data-calm]) .head h1::after { animation: vc-blink 1.06s steps(1) infinite; }
   :root[data-skin="homecomp"]:not([data-calm]) .section-head.overdue { animation: vc-inverse 1s steps(1) infinite; }
-  :root[data-skin="woodgrain"]:not([data-calm]) .head::after { animation: vc-cycle 6s linear infinite; }
-  :root[data-skin="rainbow48"]:not([data-calm]) .head h1::after { animation: vc-flash .64s steps(1) infinite; }
-  :root[data-skin="rainbow48"]:not([data-calm]) body { animation: vc-tape 1.4s steps(9) infinite; }
+
   :root[data-skin="workbench"]:not([data-calm]) .head::after { animation: vc-bounce .9s cubic-bezier(.45,0,.55,1) infinite alternate, vc-spin .7s linear infinite; }
 }
 @keyframes vc-inverse { 50% { background: transparent; color: var(--ph); outline: 2px solid var(--ph); } }
-@keyframes vc-cycle { to { filter: hue-rotate(360deg); } }
-@keyframes vc-flash { 50% { background: #fff; color: #000; } }
-@keyframes vc-tape { to { background-position: 0 14px; } }
 @keyframes vc-bounce { from { transform: translateY(0); } to { transform: translateY(26px) scaleY(.94); } }
 @keyframes vc-spin { to { background-position: 0 0, 0 0, 15px 0; } }
-
 
 /* ---------- Pixel: retro RPG. Pixel headlines, dialog-box frames, a blinking menu cursor ---------- */
 :root[data-skin="pixel"] {
@@ -853,7 +770,6 @@
 :root[data-skin="pixel"] .cal-day.today .dnum { border-radius: 0; background: var(--pop1); clip-path: var(--stair); box-shadow: none; }
 :root[data-skin="pixel"] .cal-bar h2 { font-family: var(--font-display); }
 :root[data-skin="pixel"] .toast { font-family: var(--font-display); border: 3px solid #0d0e24; background: #0d0e24; color: #f2eede; box-shadow: inset 0 0 0 2px var(--pop1); }
-
 
 /* ---------- Cyberpunk: neon yellow on black, cut corners, scanlines, a glitching title ---------- */
 :root[data-skin="cyber"] {
@@ -893,7 +809,6 @@
 :root[data-skin="cyber"] .cal-bar h2 { font: 700 18px var(--font-display); text-transform: uppercase; letter-spacing: .06em; }
 :root[data-skin="cyber"] .toast { font-family: var(--font-mono); background: #07070c; color: var(--pop1); border: 1.5px solid var(--pop1); }
 :root[data-skin="cyber"] .toast button { color: var(--pop3); }
-
 
 /* ===== Animation (bold themes only): small, looping, only transform/opacity/text-shadow, so it stays light.
    Off when Windows or the phone is set to reduce motion, and in Settings → "Theme animation: off" (data-calm). ===== */
@@ -940,11 +855,9 @@
    :root[data-skin="cyber"] .search { box-shadow: none; }
   :root[data-skin="pixel"] .qa, :root[data-skin="pixel"] .tasks, :root[data-skin="pixel"] .cal { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--pop1) 55%, transparent), 2px 2px 0 #0d0e24; }
 
-
   :root[data-bold] .tasks { margin-right: 2px; }
   :root[data-skin="pixel"] .section-head { font-size: 10px; }
 }
-
 
 /* ---------- Colony: a space-colony sim look. Slate panels with a lit top edge, rose title bars, chunky rounded type,
    beveled buttons, a faint tile grid, oxygen bubbles rising behind the title ---------- */
@@ -1007,11 +920,10 @@
 }
 @keyframes tl-bubbles { 0% { transform: translateY(14px); opacity: 0; } 15% { opacity: .55; } 85% { opacity: .55; } 100% { transform: translateY(-22px); opacity: 0; } }
 
-
 /* ===== More bold themes. Each is an original look in the spirit of a classic game or comic:
    colors, type, frames and motion only (no characters, ships, aliens or emblems). ===== */
 
-/* shared by the three arcade ones: 8-bit headlines and labels, square corners */
+/* shared by the arcade ones: 8-bit headlines and labels, square corners */
  :root[data-skin="invasion"], :root[data-skin="maze"] {
   --font-display: "Press Start 2P", ui-monospace, monospace; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; --font-mono: "Press Start 2P", ui-monospace, monospace;
 }
@@ -1022,7 +934,6 @@
  :root[data-skin="invasion"] .cal-dow, :root[data-skin="maze"] .cal-dow { font-size: 9px; }
  :root[data-skin="invasion"] .nav-item { border-radius: 0; }
  :root[data-skin="invasion"] .jside-head, :root[data-skin="maze"] .jside-head { font: 400 9px var(--font-mono); }
-
 
 /* ---------- Invasion: black-and-white arcade, green ground line ---------- */
 :root[data-skin="invasion"] { --rad: 0px; --bw: 2px; --edge: var(--ink); --hard: none; }
@@ -1071,7 +982,6 @@
 :root[data-skin="maze"][data-skin-mode="light"] .cal-dow { color: #fff; background: var(--line); }
 :root[data-skin="maze"] .cal-day.today .dnum { background: var(--pop1); color: #000; }
 :root[data-skin="maze"] .toast { font-family: var(--font-mono); font-size: 10px; background: #000; color: var(--pop1); border: 4px double #2121de; border-radius: 14px; }
-
 
 /* ---------- Hero: primary blue, cape red, sun yellow ---------- */
 :root[data-skin="hero"] {
@@ -1145,7 +1055,6 @@
 /* motion for the seven (same rules as the others: off with the setting or reduced motion) */
 @media (prefers-reduced-motion: no-preference) {
 
-
   :root[data-skin="invasion"]:not([data-calm]) .head::after { animation: tl-march 1.4s steps(1) infinite; }
   :root[data-skin="maze"]:not([data-calm]) .head h1::after { animation: tl-blink .5s steps(1) infinite; }
 
@@ -1157,180 +1066,6 @@
 @keyframes tl-ember { 0%, 100% { box-shadow: 0 0 8px color-mix(in srgb, var(--pop2) 60%, transparent); } 50% { box-shadow: 0 0 16px color-mix(in srgb, var(--pop2) 95%, transparent), 0 0 2px var(--pop1); } }
  :root[data-skin="invasion"] kbd, :root[data-skin="maze"] kbd { font-family: var(--font-body) !important; }
 :root[data-skin="hero"][data-skin-mode] .toast button { color: var(--pop1); }
-
-
-/* ===== Three space-strategy factions. Original looks in the spirit of the genre:
-   colors, type, frames and motion only (no units, emblems or game art). ===== */
-
-/* ---------- Outpost: human frontier. Brushed steel, riveted panels, hazard-stripe labels, amber warning light ---------- */
-:root[data-skin="outpost"] {
-  --font-display: "Saira Condensed", "Segoe UI", system-ui, sans-serif; --font-body: "Barlow", "Segoe UI", system-ui, sans-serif; --font-mono: "Share Tech Mono", ui-monospace, Consolas, monospace;
-  --rad: 3px; --bw: 2px; --edge: color-mix(in srgb, var(--pop4) 70%, #000);
-  --hard: inset 0 1px 0 rgba(255,255,255,.06), 0 3px 0 rgba(0,0,0,.45);
-  --hazard: repeating-linear-gradient(-45deg, var(--pop1) 0 7px, #14171b 7px 14px);
-  --rivets: radial-gradient(circle at 8px 8px, color-mix(in srgb, var(--pop4) 70%, transparent) 0 2px, transparent 2.5px),
-    radial-gradient(circle at calc(100% - 8px) 8px, color-mix(in srgb, var(--pop4) 70%, transparent) 0 2px, transparent 2.5px);
-}
-:root[data-skin="outpost"][data-skin-mode="light"] { --hard: inset 0 1px 0 #fff, 0 3px 0 rgba(20,26,32,.2); }
-:root[data-skin="outpost"][data-skin-mode="light"] .side { --ink: #e3e8ee; --muted: #9aa5b2; --line: #3d4550; --hover: #343b45; --surface: #343b45; color: var(--ink); }
-:root[data-skin="outpost"] body {
-  background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--ink) 2.5%, transparent) 0 1px, transparent 1px 4px), var(--bg);
-}
-:root[data-skin="outpost"] .tasks, :root[data-skin="outpost"] .qa, :root[data-skin="outpost"] .cal { background-image: var(--rivets); background-repeat: no-repeat; }
-:root[data-skin="outpost"] .head h1 { font-weight: 700; font-size: 42px; letter-spacing: .04em; text-transform: uppercase; }
-:root[data-skin="outpost"] .brand { font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
-:root[data-skin="outpost"] .brand-mark { background: var(--pop1) !important; border-radius: 2px; box-shadow: 0 0 0 2px #14171b, 0 0 10px color-mix(in srgb, var(--pop1) 60%, transparent); }
-:root[data-skin="outpost"] .brand-mark path { stroke: #14171b; }
-:root[data-skin="outpost"] .nav-item { border-radius: 2px; font-family: var(--font-display); font-weight: 600; font-size: 15px; letter-spacing: .04em; text-transform: uppercase; }
-:root[data-skin="outpost"] .nav-item[aria-current="true"] { background: color-mix(in srgb, var(--pop1) 16%, transparent); color: var(--ink); border-color: transparent; box-shadow: inset 4px 0 0 var(--pop1); }
-:root[data-skin="outpost"] .nav-item[aria-current="true"] svg { color: var(--pop1); }
-/* section labels: a hazard-stripe tab before the name */
-:root[data-skin="outpost"] .section-head { font: 700 13px var(--font-display); letter-spacing: .12em; text-transform: uppercase; }
-:root[data-skin="outpost"] .section-head::before { content: ''; width: 22px; height: 10px; margin-right: 8px; flex: none; background: var(--hazard); border-radius: 1px; }
-:root[data-skin="outpost"] .section-head.overdue { color: var(--pop2); }
-:root[data-skin="outpost"] .section-head.overdue::before { background: repeating-linear-gradient(-45deg, var(--pop2) 0 7px, #14171b 7px 14px); }
-:root[data-skin="outpost"] .chipbtn, :root[data-skin="outpost"] .qamode, :root[data-skin="outpost"] .qa .help, :root[data-skin="outpost"] .search { border-radius: 2px; border-color: var(--edge); font-family: var(--font-display); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; }
-:root[data-skin="outpost"] .chipbtn.solid, :root[data-skin="outpost"] .chipbtn.on, :root[data-skin="outpost"] .qa .help { background: var(--pop1); color: #14171b; border-color: color-mix(in srgb, var(--pop1) 55%, #000); }
-:root[data-skin="outpost"] .check { border-radius: 2px; border-color: var(--pop4); }
-:root[data-skin="outpost"] .task.done .check { background: var(--pop3); border-color: color-mix(in srgb, var(--pop3) 55%, #000); color: #fff; }
-:root[data-skin="outpost"] .cal-dow { font-family: var(--font-display); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-:root[data-skin="outpost"] .cal-day.today .dnum { background: var(--pop1); color: #14171b; border-radius: 2px; }
-:root[data-skin="outpost"] .cal-day.today { box-shadow: inset 0 0 0 2px var(--pop1); }
-:root[data-skin="outpost"] .cal-bar h2 { font-family: var(--font-display); font-weight: 700; letter-spacing: .05em; text-transform: uppercase; }
-:root[data-skin="outpost"] .jside-head { font-family: var(--font-display); letter-spacing: .08em; text-transform: uppercase; color: var(--pop1); }
-:root[data-skin="outpost"][data-skin-mode="light"] .jside-head { color: var(--pop3); }
-:root[data-skin="outpost"] .toast { font-family: var(--font-mono); background: #171c22; color: #e3e8ee; border: 2px solid var(--pop1); border-radius: 2px; box-shadow: inset 0 3px 0 var(--pop1); }
-:root[data-skin="outpost"] .toast button { color: var(--pop1); }
-
-/* ---------- Swarm: a living hive. Purple flesh, spreading creep, blobby corners, acid-green glow that pulses ---------- */
-:root[data-skin="swarm"] {
-  --font-display: "Rubik Microbe", "Rubik", system-ui, sans-serif; --font-body: "Rubik", "Segoe UI", system-ui, sans-serif; --font-mono: "Rubik", "Segoe UI", system-ui, sans-serif;
-  --rad: 22px; --bw: 1.5px; --edge: color-mix(in srgb, var(--pop2) 45%, var(--line));
-  --hard: 0 0 0 1px color-mix(in srgb, var(--pop3) 25%, transparent), 0 8px 26px color-mix(in srgb, var(--pop3) 22%, rgba(0,0,0,.4));
-}
-:root[data-skin="swarm"][data-skin-mode="light"] { --hard: 0 6px 20px color-mix(in srgb, var(--pop2) 14%, transparent); }
-:root[data-skin="swarm"][data-skin-mode="light"] .side { --ink: #f0e4ea; --muted: #b79aa9; --line: #4a2a3e; --hover: #3a1e30; --surface: #3a1e30; color: var(--ink); }
-:root[data-skin="swarm"] body {
-  background: radial-gradient(ellipse 60% 40% at 8% 100%, color-mix(in srgb, var(--pop3) 18%, transparent), transparent 70%),
-    radial-gradient(ellipse 45% 30% at 95% 0%, color-mix(in srgb, var(--pop2) 14%, transparent), transparent 70%),
-    radial-gradient(circle at 70% 90%, color-mix(in srgb, var(--pop3) 10%, transparent) 0 120px, transparent 260px) fixed, var(--bg);
-}
-:root[data-skin="swarm"] .head h1 { font-weight: 400; font-size: 44px; letter-spacing: .01em; color: var(--accent); text-shadow: 0 0 18px color-mix(in srgb, var(--accent) 35%, transparent); }
-:root[data-skin="swarm"][data-skin-mode="light"] .head h1 { text-shadow: none; }
-:root[data-skin="swarm"] .brand { font-weight: 400; }
-:root[data-skin="swarm"] .brand-mark { background: radial-gradient(circle at 35% 35%, var(--pop4), var(--pop2) 70%) !important; border-radius: 48% 52% 44% 56% / 55% 45% 55% 45%; box-shadow: 0 0 12px color-mix(in srgb, var(--pop2) 60%, transparent); }
-:root[data-skin="swarm"] .brand-mark path { stroke: #fff; }
-:root[data-skin="swarm"] .nav-item { border-radius: 14px; font-weight: 500; }
-:root[data-skin="swarm"] .nav-item[aria-current="true"] { background: color-mix(in srgb, var(--pop3) 30%, transparent); color: var(--ink); border-color: color-mix(in srgb, var(--pop2) 50%, transparent); box-shadow: 0 0 14px color-mix(in srgb, var(--pop3) 30%, transparent); }
-:root[data-skin="swarm"] .nav-item[aria-current="true"] svg { color: var(--accent); }
-/* section labels sit on a vein that fades out */
-:root[data-skin="swarm"] .section-head { font: 400 14px var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--pop2); }
-:root[data-skin="swarm"] .section-head::after { content: ''; flex: 1; height: 3px; margin-left: 10px; max-width: 240px; border-radius: 3px; background: linear-gradient(90deg, var(--pop2), color-mix(in srgb, var(--pop3) 60%, transparent), transparent); }
-:root[data-skin="swarm"] .section-head.overdue { color: var(--pop4); }
-:root[data-skin="swarm"] .chipbtn, :root[data-skin="swarm"] .qamode, :root[data-skin="swarm"] .qa .help { border-radius: 999px; border-color: var(--edge); }
-:root[data-skin="swarm"] .chipbtn.solid, :root[data-skin="swarm"] .chipbtn.on, :root[data-skin="swarm"] .qa .help { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 45%, transparent); }
-:root[data-skin="swarm"] .check { border-radius: 50%; border-color: var(--pop2); }
-:root[data-skin="swarm"] .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); box-shadow: 0 0 8px var(--accent); }
-:root[data-skin="swarm"] .cal-dow { font-family: var(--font-display); font-weight: 400; color: var(--pop2); }
-:root[data-skin="swarm"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent, #fff); border-radius: 50%; box-shadow: 0 0 12px var(--accent); }
-:root[data-skin="swarm"] .cal-day.today { box-shadow: inset 0 0 0 1.5px var(--accent), inset 0 0 22px color-mix(in srgb, var(--pop3) 25%, transparent); }
-:root[data-skin="swarm"] .cal-bar h2 { font-family: var(--font-display); font-weight: 400; }
-:root[data-skin="swarm"] .jside-head { font-family: var(--font-display); font-weight: 400; color: var(--pop2); }
-:root[data-skin="swarm"] .toast { background: #1d1119; color: #f0e4ea; border: 1.5px solid var(--pop2); border-radius: 22px; box-shadow: 0 0 18px color-mix(in srgb, var(--pop3) 40%, transparent); }
-:root[data-skin="swarm"] .toast button { color: #b8e04a; }
-
-/* ---------- Radiant: a golden psionic empire. Deep navy, fine gold trim, cut corners, a slow blue energy glow ---------- */
-:root[data-skin="radiant"] {
-  --font-display: "Michroma", "Segoe UI", system-ui, sans-serif; --font-body: "Exo 2", "Segoe UI", system-ui, sans-serif; --font-mono: "Exo 2", "Segoe UI", system-ui, sans-serif;
-  --rad: 6px; --bw: 1px; --edge: color-mix(in srgb, var(--pop1) 60%, var(--line));
-  --hard: 0 0 0 1px color-mix(in srgb, var(--pop2) 18%, transparent), 0 0 22px color-mix(in srgb, var(--pop2) 12%, transparent), 0 8px 24px rgba(0,0,0,.35);
-  --cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
-}
-:root[data-skin="radiant"][data-skin-mode="light"] { --hard: 0 0 0 1px color-mix(in srgb, var(--pop1) 20%, transparent), 0 6px 18px rgba(18,26,51,.1); }
-:root[data-skin="radiant"] body {
-  background: radial-gradient(ellipse 70% 45% at 50% -10%, color-mix(in srgb, var(--pop2) 12%, transparent), transparent 70%) fixed, var(--bg);
-}
-:root[data-skin="radiant"] .head h1 { font-weight: 400; font-size: 32px; letter-spacing: .06em; text-transform: uppercase; color: var(--pop1); text-shadow: 0 0 16px color-mix(in srgb, var(--pop2) 45%, transparent); }
-:root[data-skin="radiant"][data-skin-mode="light"] .head h1 { text-shadow: none; }
-:root[data-skin="radiant"] .brand { font-weight: 400; font-size: 17px; letter-spacing: .08em; text-transform: uppercase; color: var(--pop1); }
-:root[data-skin="radiant"] .brand-mark { background: linear-gradient(135deg, var(--pop1), color-mix(in srgb, var(--pop1) 55%, #000)) !important; border-radius: 0; clip-path: var(--cut); }
-:root[data-skin="radiant"] .brand-mark path { stroke: var(--pop2); }
-:root[data-skin="radiant"][data-skin-mode="light"] .brand-mark path { stroke: #fff; }
-:root[data-skin="radiant"] .nav-item { border-radius: 4px; font-weight: 500; letter-spacing: .02em; }
-:root[data-skin="radiant"] .nav-item[aria-current="true"] { background: linear-gradient(90deg, color-mix(in srgb, var(--pop2) 20%, transparent), transparent); color: var(--ink); border-color: transparent; box-shadow: inset 2px 0 0 var(--pop1); }
-:root[data-skin="radiant"] .nav-item[aria-current="true"] svg { color: var(--pop2); filter: drop-shadow(0 0 4px var(--pop2)); }
-/* gold section labels with a fine rule, like an inscription */
-:root[data-skin="radiant"] .section-head { font: 400 11px var(--font-display); letter-spacing: .16em; text-transform: uppercase; color: var(--pop1); }
-:root[data-skin="radiant"] .section-head::after { content: ''; flex: 1; height: 1px; margin-left: 12px; max-width: 280px; background: linear-gradient(90deg, var(--pop1), color-mix(in srgb, var(--pop2) 60%, transparent), transparent); }
-:root[data-skin="radiant"] .section-head.overdue { color: var(--danger); }
-:root[data-skin="radiant"] .chipbtn, :root[data-skin="radiant"] .qamode, :root[data-skin="radiant"] .qa .help { border-radius: 4px; border-color: var(--edge); font-weight: 600; letter-spacing: .03em; }
-:root[data-skin="radiant"] .chipbtn.solid, :root[data-skin="radiant"] .chipbtn.on, :root[data-skin="radiant"] .qa .help { background: var(--pop2); color: var(--on-accent, #fff); border-color: var(--pop1); box-shadow: 0 0 12px color-mix(in srgb, var(--pop2) 45%, transparent); }
-:root[data-skin="radiant"] .check { border-color: var(--pop1); border-radius: 3px; transform: rotate(45deg) scale(.82); }
-:root[data-skin="radiant"] .task.done .check { background: var(--pop2); border-color: var(--pop1); color: var(--on-accent, #fff); box-shadow: 0 0 8px var(--pop2); }
-:root[data-skin="radiant"] .task.done .check svg { transform: rotate(-45deg); }
-:root[data-skin="radiant"] .cal-dow { font: 400 10.5px var(--font-display); letter-spacing: .12em; color: var(--pop1); }
-:root[data-skin="radiant"] .cal-day.today .dnum { background: var(--pop2); color: var(--on-accent, #fff); border-radius: 0; clip-path: polygon(5px 0, 100% 0, 100% calc(100% - 5px), calc(100% - 5px) 100%, 0 100%, 0 5px); }
-:root[data-skin="radiant"] .cal-day.today { box-shadow: inset 0 0 0 1px var(--pop1), inset 0 0 20px color-mix(in srgb, var(--pop2) 18%, transparent); }
-:root[data-skin="radiant"] .cal-bar h2 { font-family: var(--font-display); font-weight: 400; letter-spacing: .05em; color: var(--pop1); }
-:root[data-skin="radiant"] .jside-head { font-family: var(--font-display); font-weight: 400; letter-spacing: .08em; color: var(--pop1); }
-:root[data-skin="radiant"] .toast { background: #0e1528; color: #eef3ff; border: 1px solid var(--pop1); border-radius: 4px; box-shadow: 0 0 18px color-mix(in srgb, var(--pop2) 35%, transparent); }
-:root[data-skin="radiant"] .toast button { color: #3fc8ff; }
-
-@media (max-width: 600px) {
-  :root[data-skin="outpost"] .head h1 { font-size: 32px !important; }
-  :root[data-skin="swarm"] .head h1 { font-size: 34px !important; }
-  :root[data-skin="radiant"] .head h1 { font-size: 22px !important; }
-}
-/* motion (off with the setting or reduced motion): Outpost's warning light blinks, the hive breathes, Radiant's glow swells */
-@media (prefers-reduced-motion: no-preference) {
-  :root[data-skin="outpost"]:not([data-calm]) .brand-mark { animation: tl-warn 2.4s steps(1) infinite; }
-  :root[data-skin="swarm"]:not([data-calm]) .brand-mark { animation: tl-pulse 3.2s ease-in-out infinite; }
-  :root[data-skin="radiant"]:not([data-calm]) .head h1 { animation: tl-psi 4.5s ease-in-out infinite; }
-}
-@keyframes tl-warn { 0%, 70% { box-shadow: 0 0 0 2px #14171b, 0 0 10px color-mix(in srgb, var(--pop1) 60%, transparent); } 71%, 85% { box-shadow: 0 0 0 2px #14171b, 0 0 2px transparent; filter: brightness(.7); } }
-@keyframes tl-pulse { 0%, 100% { transform: scale(1); border-radius: 48% 52% 44% 56% / 55% 45% 55% 45%; } 50% { transform: scale(1.08); border-radius: 55% 45% 52% 48% / 45% 55% 45% 55%; } }
-@keyframes tl-psi { 0%, 100% { text-shadow: 0 0 10px color-mix(in srgb, var(--pop2) 30%, transparent); } 50% { text-shadow: 0 0 22px color-mix(in srgb, var(--pop2) 75%, transparent); } }
-:root[data-skin="radiant"][data-skin-mode="light"]:not([data-calm]) .head h1 { animation: none; }
-
-
-/* ===== Time of Day (a calm theme with a skin): a strip of sky above the title. The sun (by day) or the moon (by night)
-   moves along the arc from left (rising) to right (setting); app.js sets --sky-n (across, 0 to 1), --sky-lift (0 at the horizon,
-   1 at the top) and --sky-label (sunrise and sunset times) once a minute. ===== */
-/* The strip is 60px tall: arc of the sky from its top (6px) down to the horizon line (44px), sunrise/sunset times under the horizon.
-   The sun's center runs from 12px inside the left end to 12px inside the right end, and rises 38px at noon. */
-:root[data-skin="daycycle"] { --arc-path: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40A50 40 0 0 1 100 40' fill='none' stroke='%23000' stroke-opacity='.3' stroke-width='1.5' stroke-dasharray='3 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E");
-  --arc: var(--arc-path) 12px 6px / calc(100% - 24px) 38px no-repeat,
-    linear-gradient(to bottom, transparent 44px, color-mix(in srgb, var(--ink) 22%, transparent) 44px 45px, transparent 45px); }
-:root[data-skin="daycycle"][data-skin-mode="dark"] { --arc-path: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 40' preserveAspectRatio='none'%3E%3Cpath d='M0 40A50 40 0 0 1 100 40' fill='none' stroke='%23fff' stroke-opacity='.4' stroke-width='1.5' stroke-dasharray='3 5' vector-effect='non-scaling-stroke'/%3E%3C/svg%3E"); }
-:root[data-skin="daycycle"] .head { position: relative; padding-top: 82px; }
-:root[data-skin="daycycle"] .head > * { position: relative; z-index: 1; }
-:root[data-skin="daycycle"] .head::before { content: var(--sky-label, ''); position: absolute; z-index: 0; left: 32px; right: 32px; top: 10px; height: 60px;
-  border-radius: 14px; padding: 0 14px 2px; box-sizing: border-box; display: flex; align-items: flex-end; justify-content: flex-end;
-  font: 500 11px/14px var(--font-body); letter-spacing: .03em; color: color-mix(in srgb, var(--ink) 75%, transparent); white-space: pre;
-  background: var(--arc), linear-gradient(to bottom, var(--sky1), var(--sky2) 44px, color-mix(in srgb, var(--sky2) 40%, var(--bg)) 45px); }
-/* stars at night */
-:root[data-skin="daycycle"][data-sky="moon"] .head::before { background:
-    radial-gradient(1px 1px at 12% 30%, #fff 50%, transparent), radial-gradient(1px 1px at 27% 52%, #fff 50%, transparent),
-    radial-gradient(1.5px 1.5px at 41% 22%, #fff 50%, transparent), radial-gradient(1px 1px at 58% 40%, #fff 50%, transparent),
-    radial-gradient(1px 1px at 69% 14%, #fff 50%, transparent), radial-gradient(1.5px 1.5px at 83% 34%, #fff 50%, transparent),
-    radial-gradient(1px 1px at 92% 58%, #fff 50%, transparent), radial-gradient(1px 1px at 6% 60%, #fff 50%, transparent),
-    var(--arc), linear-gradient(to bottom, var(--sky1), var(--sky2) 44px, color-mix(in srgb, var(--sky2) 40%, var(--bg)) 45px); }
-/* the sun: a glowing disc on the arc (--sky-n is 0 at sunrise, 1 at sunset; --sky-lift is how high) */
-:root[data-skin="daycycle"] .head::after { content: ''; position: absolute; z-index: 0; width: 20px; height: 20px; border-radius: 50%;
-  left: calc(44px + (100% - 88px) * var(--sky-n, 0) - 10px); top: calc(44px - 38px * var(--sky-lift, 0));
-  background: radial-gradient(circle at 40% 40%, #fff7d6, var(--orb) 60%);
-  box-shadow: 0 0 14px 4px color-mix(in srgb, var(--orb) 65%, transparent), 0 0 40px 10px color-mix(in srgb, var(--orb) 25%, transparent);
-  transition: left 1s linear, top 1s linear; }
-/* the moon: a crescent cut out by its own shadow */
-:root[data-skin="daycycle"][data-sky="moon"] .head::after { background: transparent; box-shadow: inset -6px 3px 0 0 var(--orb), 0 0 12px 1px color-mix(in srgb, var(--orb) 25%, transparent); }
-@media (max-width: 600px) {
-  :root[data-skin="daycycle"] { --arc: var(--arc-path) 12px 6px / calc(100% - 24px) 32px no-repeat,
-    linear-gradient(to bottom, transparent 38px, color-mix(in srgb, var(--ink) 22%, transparent) 38px 39px, transparent 39px); }
-  :root[data-skin="daycycle"] .head { padding-top: 74px; }
-  :root[data-skin="daycycle"] .head::before { left: 12px; right: 12px; height: 54px; font-size: 10px; }
-  :root[data-skin="daycycle"] .head::after { left: calc(24px + (100% - 48px) * var(--sky-n, 0) - 10px); top: calc(38px - 32px * var(--sky-lift, 0)); }
-}
-
 
 /* ===== Twelve more bold themes: home, design styles and screen looks. Original looks only (colors, type, frames, motion). ===== */
 
@@ -1745,7 +1480,7 @@
 }
 /* motion (off with the setting or reduced motion) */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-skin="daycycle"]:not([data-calm])[data-sky="sun"] .head::after { animation: tl-sunglow 4s ease-in-out infinite; }
+  
     :root[data-skin="seoul"][data-skin-mode="dark"]:not([data-calm]) .head h1 { animation: tl-flicker 7s infinite; }
   :root[data-skin="seoul"]:not([data-calm]) .brand::after { animation: tl-flicker 5s infinite 1.3s; }
   :root[data-skin="synthwave"]:not([data-calm]) body::after { animation: tl-grid 1.6s linear infinite; }
@@ -1753,11 +1488,9 @@
   :root[data-skin="mecha"]:not([data-calm]) body::after { animation: tl-scan 6s linear infinite; }
   :root[data-skin="desert"]:not([data-calm]) .brand-mark { animation: tl-breathe 5s ease-in-out infinite; }
 }
-@keyframes tl-sunglow { 50% { box-shadow: 0 0 18px 6px color-mix(in srgb, var(--orb) 75%, transparent), 0 0 50px 14px color-mix(in srgb, var(--orb) 30%, transparent); } }
 @keyframes tl-grid { from { background-position: 0 0, 0 0; } to { background-position: 0 40px, 0 0; } }
 @keyframes tl-grain { 0% { transform: translate(0, 0); } 33% { transform: translate(-12px, 8px); } 66% { transform: translate(9px, -10px); } }
 @keyframes tl-scan { 0% { transform: translateY(-90px); opacity: 1; } 100% { transform: translateY(100vh); opacity: 1; } }
-
 
 /* ===== Animated themes. app.js puts a layer (#fxBg) of moving things behind the page and a short burst where a task is
    ticked. Only transforms and opacity move, so it stays light. With "Theme animation: off" or reduce motion, the scene
@@ -1835,7 +1568,6 @@
 @keyframes ss-turn { to { transform: rotate(360deg); } }
 @keyframes ss-twinkle { from { opacity: 1; } to { opacity: .7; } }
 :root[data-skin-mode="light"] .ss-layer { filter: invert(1) sepia(1) saturate(3) hue-rotate(185deg) brightness(.75); opacity: .45; }
-
 
 /* ===== Headings and subtitles in every theme's own type: the date under My Day, and folding section headers
    (a button inside the header, which browsers otherwise give plain caps) ===== */
@@ -1972,28 +1704,6 @@
 @keyframes sl-ring { 0% { transform: scale(.2) rotate(-200deg); opacity: 1; } 60% { transform: scale(1.1) rotate(20deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: scale(1.15) rotate(30deg); opacity: 0; } }
 @keyframes sl-word { 0% { transform: translate(-50%, -20%) scale(.2); opacity: 1; } 55% { transform: translate(-50%, -140%) scale(1.1) rotate(-6deg); opacity: 1; } 85% { opacity: 1; } 100% { transform: translate(-50%, -170%) scale(1.1) rotate(-6deg); opacity: 0; } }
 
-/* ---------- Country flags: no flag pictures. The sidebar takes the flag's main color (some with a faint pattern: stars,
-   crosses), accents come from its other colors, and an element of the flag sits by the title and large and faint at the
-   top right (stars, taegeuk, sun, wheel, leaf, diamond, crescent, sword, cross). Striped flags get a band of their stripes ---------- */
-:root[data-skin="flag"] .side { --ink: var(--side-ink); --muted: var(--side-muted); --hover: var(--side-hover); --line: var(--side-line); color: var(--ink);
-  border-right: 0; box-shadow: inset 5px 0 0 var(--side-edge); background-image: var(--side-pat, none); background-size: 36px 36px; }
-:root[data-skin="flag"] .side .nav-item[aria-current="true"] { background: var(--side-cur); color: var(--side-ink); }
-:root[data-skin="flag"] .side .nav-item[aria-current="true"] .count { color: var(--side-ink); }
-:root[data-skin="flag"] .side .chipbtn { background: transparent; border-color: var(--side-line); color: var(--side-ink); }
-:root[data-skin="flag"] .brand-mark { background: var(--side-ink) !important; }
-:root[data-skin="flag"] .brand-mark path { stroke: var(--side); }
-:root[data-skin="flag"] .section-head:not(.heading) { color: var(--pop); }
-:root[data-skin="flag"] .head h1 { color: var(--accent); }
-:root[data-skin="flag"] .main { position: relative; }
-:root[data-skin="flag"] .main::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: var(--flag-band, none); pointer-events: none; z-index: 3; }
-:root[data-skin="flag"] .head h1::after { content: ''; display: inline-block; width: 28px; height: 24px; margin-left: 12px; vertical-align: -.02em; background: var(--motif, none) center / contain no-repeat; }
-@media (min-width: 900px) {
-  :root[data-skin="flag"] .main::after { content: ''; position: absolute; left: 36px; bottom: 28px; width: 260px; height: 190px; background: var(--motif, none) center / contain no-repeat; opacity: .1; pointer-events: none; z-index: 0; }
-  :root[data-skin="flag"][data-skin-mode="dark"] .main::after { opacity: .12; }
-  :root[data-skin="flag"] .head, :root[data-skin="flag"] .qa-wrap, :root[data-skin="flag"] .content { position: relative; z-index: 1; }
-}
-
-
 /* ---------- Konglish: English set in Korean fonts, whose Latin letters were drawn by Korean type designers:
    Gugi (signboard-style) for titles and labels, Yeon Sung for everything else ---------- */
 :root[data-skin="konglish"] { --font-display: "Gugi", "Jua", sans-serif; --font-body: "Yeon Sung", "Gowun Dodum", "Segoe UI", sans-serif; }
@@ -2001,49 +1711,6 @@
 :root[data-skin="konglish"] .head h1 { font-weight: 400; font-size: 32px; letter-spacing: 0; }
 :root[data-skin="konglish"] .brand, :root[data-skin="konglish"] .section-head, :root[data-skin="konglish"] .nav-item[aria-current="true"] { font-weight: 400; }
 :root[data-skin="konglish"] .section-head:not(.heading) { font-family: var(--font-display); color: var(--accent); }
-
-/* ---------- Checkpoint: a border inspection booth. A dim booth for the sidebar, lists as paper documents on a grimy desk,
-   olive document headers, typewriter text, APPROVED stamped on finished tasks and DENIED on overdue ---------- */
-:root[data-skin="checkpoint"] { --font-display: "Silkscreen", ui-monospace, monospace; --font-body: "Courier Prime", "Courier New", monospace; --cp-ok: #3d6b35; --cp-no: #9e2a22; --cp-olive: #66704f; }
-:root[data-skin="checkpoint"] body { background: #8f8775 repeating-linear-gradient(90deg, rgba(0,0,0,.03) 0 2px, transparent 2px 7px); }
-:root[data-skin="checkpoint"] .side { --ink: #e6dcc1; --muted: #a69c86; --line: #4d463c; --hover: #443d34; color: var(--ink); border-right: 4px solid #221e19; }
-:root[data-skin="checkpoint"] .brand { font: 700 18px/1 var(--font-display); text-transform: uppercase; letter-spacing: .06em; }
-:root[data-skin="checkpoint"] .brand-mark { background: var(--cp-no) !important; border-radius: 2px; }
-:root[data-skin="checkpoint"] .nav-item { border-radius: 0; font-family: var(--font-display); font-size: 12px; text-transform: uppercase; }
-/* the page you're on is a paper slip pulled from the booth's slot */
-:root[data-skin="checkpoint"] .nav-item[aria-current="true"] { background: #e9e0c7; color: #27231d; box-shadow: 2px 2px 0 rgba(0,0,0,.35); font-weight: 400; }
-:root[data-skin="checkpoint"] .nav-item[aria-current="true"] .count { color: #27231d; }
-:root[data-skin="checkpoint"] .side .chipbtn { background: #5a5348; border-color: #6c6457; color: #e6dcc1; }
-:root[data-skin="checkpoint"] .head h1 { font: 700 30px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: .02em; color: #f1e9d2; text-shadow: 2px 2px 0 rgba(0,0,0,.35); }
-:root[data-skin="checkpoint"] .head h1::before { content: 'Inspection desk'; display: block; font: 400 11px var(--font-display); letter-spacing: .14em; text-transform: uppercase; color: #3a342c; margin-bottom: 4px; text-shadow: none; }
-:root[data-skin="checkpoint"] .head .sub { color: #3a342c; font-family: var(--font-display); font-size: 11px; text-transform: uppercase; }
-/* documents: cream paper, faint ruled lines, an olive header strip, lying a little crooked on the desk */
-:root[data-skin="checkpoint"] .tasks { border: 1px solid #7d735f; border-radius: 1px; border-top: 8px solid var(--cp-olive); box-shadow: 3px 4px 0 rgba(0,0,0,.28);
-  background: #e9e0c7 repeating-linear-gradient(180deg, transparent 0 23px, rgba(102,112,79,.14) 23px 24px); transform: rotate(-.25deg); }
-:root[data-skin="checkpoint"] .section:nth-child(even) .tasks { transform: rotate(.3deg); }
-:root[data-skin="checkpoint"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: var(--cp-olive); color: #efe7cf; padding: 3px 10px; margin-bottom: 0; font: 400 11px var(--font-display); text-transform: uppercase; letter-spacing: .06em; }
-:root[data-skin="checkpoint"] .section-head:not(.heading) button, :root[data-skin="checkpoint"] .section-head:not(.heading) .n { color: #efe7cf; }
-:root[data-skin="checkpoint"] .section-head.heading { font: 400 13px var(--font-display); text-transform: uppercase; color: #27231d; }
-/* overdue: the header turns red and gets a DENIED stamp */
-:root[data-skin="checkpoint"] .section-head.overdue { background: var(--cp-no); }
-:root[data-skin="checkpoint"] .section-head.overdue::after { content: 'Denied'; margin-left: 12px; padding: 0 6px; border: 2px solid #f2d6cf; color: #f2d6cf; font-size: 10px; transform: rotate(-4deg); }
-/* finished: a green APPROVED stamp across the row */
-:root[data-skin="checkpoint"] .task { position: relative; }
-:root[data-skin="checkpoint"] .task.done::after { content: 'Approved'; position: absolute; right: 70px; top: 50%; transform: translateY(-50%) rotate(-7deg); pointer-events: none;
-  border: 2.5px solid var(--cp-ok); color: var(--cp-ok); padding: 1px 8px; font: 700 13px var(--font-display); text-transform: uppercase; letter-spacing: .08em; opacity: .78; border-radius: 3px; }
-:root[data-skin="checkpoint"] .check { border-radius: 0; border: 2px solid #4c4538; }
-:root[data-skin="checkpoint"] .task.done .check { background: var(--cp-ok); border-color: var(--cp-ok); color: #efe7cf; }
-:root[data-skin="checkpoint"] .check.p1 { border-color: var(--cp-no); }
-:root[data-skin="checkpoint"] .qa, :root[data-skin="checkpoint"] .search { border-radius: 0; border: 1px solid #7d735f; box-shadow: 2px 3px 0 rgba(0,0,0,.25); background: #e9e0c7; }
-/* buttons: chunky booth switches; the main one is the red stamp */
-:root[data-skin="checkpoint"] .chipbtn, :root[data-skin="checkpoint"] .qamode { border-radius: 2px; background: #b4ab95; border: 1px solid #6c6457; color: #27231d; font: 400 11px var(--font-display); text-transform: uppercase; box-shadow: inset 0 -2px 0 rgba(0,0,0,.2); }
-:root[data-skin="checkpoint"] .chipbtn.solid, :root[data-skin="checkpoint"] .chipbtn.on { background: var(--cp-no); border-color: #6d1c16; color: #f3ecd8; }
-:root[data-skin="checkpoint"] .cal, :root[data-skin="checkpoint"] .calwrap, :root[data-skin="checkpoint"] .jcal, :root[data-skin="checkpoint"] .pcal { border-radius: 1px; box-shadow: 3px 4px 0 rgba(0,0,0,.28); }
-:root[data-skin="checkpoint"] .cal-dow { background: var(--cp-olive); color: #efe7cf; font: 400 10px var(--font-display); }
-:root[data-skin="checkpoint"] .cal-bar h2, :root[data-skin="checkpoint"] .cal-title { font-family: var(--font-display); text-transform: uppercase; color: #f1e9d2; }
-:root[data-skin="checkpoint"] .cal-day.today .dnum { background: var(--cp-no); color: #f3ecd8; border-radius: 0; }
-:root[data-skin="checkpoint"] .jside-head { color: #27231d; font-family: var(--font-display); }
-:root[data-skin="checkpoint"] .toast { background: #e9e0c7; color: #27231d; border: 1px solid #7d735f; border-radius: 0; font-family: var(--font-display); text-transform: uppercase; box-shadow: 3px 4px 0 rgba(0,0,0,.3); }
 
 /* ===== Rubber Hose: a 1930s cartoon. Old film edges, boiling ink, a sunburst behind the title, ribbon section labels,
    and everything bounces (only cheap moves: transforms, opacity, small shadows; off with the theme animations setting) ===== */
@@ -2131,77 +1798,9 @@
 @keyframes tl-toon-pop { 0% { transform: scale(.3) rotate(-30deg); } 60% { transform: scale(1.35) rotate(12deg); } 100% { transform: scale(1) rotate(0); } }
 @keyframes tl-toon-toast { 0% { transform: translateX(-50%) translateY(60px) scale(.5, 1.4); } 60% { transform: translateX(-50%) translateY(-8px) scale(1.12, .9); } 80% { transform: translateX(-50%) translateY(2px) scale(.97, 1.03); } 100% { transform: translateX(-50%) translateY(0) scale(1); } }
 
+/* ===== More animated themes (scene in #fxBg, bursts in .fx-burst; frozen with Theme animation: off or reduced motion) ===== */
 
-/* ===== Seven more animated themes (scene in #fxBg, bursts in .fx-burst; frozen with Theme animation: off or reduced motion) ===== */
 
-/* ---------- VHS Camcorder: viewfinder corners, a blinking REC, a date stamp, tracking lines rolling down now and then,
-   on-screen-display letters. PLAY flashes where you finish a task, REW when you undo ---------- */
-:root[data-skin="vhs"] { --font-display: "VT323", ui-monospace, monospace; --font-body: "IBM Plex Mono", ui-monospace, monospace; --font-mono: "VT323", ui-monospace, monospace; --vh-l: 264px; }
-.fxbg-vhs b { position: absolute; display: block; font: 400 26px/1 "VT323", ui-monospace, monospace; color: #f4f6fa; text-shadow: 2px 0 0 rgba(255,40,80,.55), -2px 0 0 rgba(40,200,255,.5); letter-spacing: .04em; }
-.fxbg-vhs .vh-scan { inset: 0; background: repeating-linear-gradient(180deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); }
-.fxbg-vhs .vh-track { left: 0; right: 0; top: -12%; height: 9%; background: linear-gradient(180deg, transparent, rgba(255,255,255,.07) 40%, rgba(255,255,255,.13) 50%, rgba(255,255,255,.05) 60%, transparent); animation: vh-roll 9s linear infinite; }
-.fxbg-vhs .vh-corner { width: 34px; height: 34px; border: 3px solid rgba(244,246,250,.7); }
-.fxbg-vhs .c1 { left: calc(var(--vh-l) + 14px); top: 14px; border-right: 0; border-bottom: 0; } .fxbg-vhs .c2 { right: 14px; top: 14px; border-left: 0; border-bottom: 0; }
-.fxbg-vhs .c3 { left: calc(var(--vh-l) + 14px); bottom: 14px; border-right: 0; border-top: 0; } .fxbg-vhs .c4 { right: 14px; bottom: 14px; border-left: 0; border-top: 0; }
-.fxbg-vhs .vh-rec { right: 60px; bottom: 56px; display: flex; align-items: center; gap: 8px; }
-#fxBg.fxbg-vhs .vh-rec i { position: static; width: 13px; height: 13px; border-radius: 50%; background: #ff2b3a; box-shadow: 0 0 8px #ff2b3a; animation: vh-blink 1.2s steps(1) infinite; }
-.fxbg-vhs .vh-mode { left: calc(var(--vh-l) + 60px); bottom: 56px; }
-.fxbg-vhs .vh-stamp { right: 60px; bottom: 26px; color: #ffb347; font-size: 24px; text-shadow: 1px 1px 0 rgba(0,0,0,.6); }
-@media (max-width: 760px) { :root[data-skin="vhs"] { --vh-l: 0px; } }
-:root[data-skin="vhs"] .side { border-right: 1px solid var(--line); }
-:root[data-skin="vhs"] .brand { font: 400 30px/1 var(--font-display); letter-spacing: .06em; text-transform: uppercase; }
-:root[data-skin="vhs"] .nav-item { border-radius: 0; font: 400 20px/1.05 var(--font-display); text-transform: uppercase; letter-spacing: .04em; }
-:root[data-skin="vhs"] .nav-item[aria-current="true"] { background: #2b5fd9; color: #fff; font-weight: 400; }
-:root[data-skin="vhs"] .nav-item[aria-current="true"] .count { color: #fff; }
-:root[data-skin="vhs"] .head h1 { font: 400 48px/1 var(--font-display); text-transform: uppercase; letter-spacing: .04em; text-shadow: 3px 0 0 rgba(255,40,80,.55), -3px 0 0 rgba(40,200,255,.5); }
-:root[data-skin="vhs"] .head .sub { font: 400 20px var(--font-display); text-transform: uppercase; }
-:root[data-skin="vhs"] .section-head:not(.heading) { display: inline-flex; width: fit-content; background: #2b5fd9; color: #fff; padding: 0 10px; font: 400 20px/1.25 var(--font-display); text-transform: uppercase; letter-spacing: .05em; }
-:root[data-skin="vhs"] .section-head:not(.heading) :is(button, .n) { color: #fff; font-weight: 400; }
-:root[data-skin="vhs"] .section-head.heading { font: 400 22px var(--font-display); text-transform: uppercase; }
-:root[data-skin="vhs"] :is(.tasks, .cal, .calwrap, .jcal, .pcal, .qa, .search) { border-radius: 0; box-shadow: none; }
-:root[data-skin="vhs"] .check { border-radius: 0; }
-:root[data-skin="vhs"] .task.done .check { background: var(--accent); border-color: var(--accent); color: #05070b; }
-:root[data-skin="vhs"] :is(.chipbtn, .qamode) { border-radius: 0; font: 400 17px/1 var(--font-display); text-transform: uppercase; }
-:root[data-skin="vhs"] :is(.chipbtn.solid, .chipbtn.on) { background: #2b5fd9; border-color: #2b5fd9; color: #fff; }
-:root[data-skin="vhs"] .cal-dow { font: 400 17px var(--font-display); }
-:root[data-skin="vhs"] .cal-day.today .dnum { background: #2b5fd9; color: #fff; border-radius: 0; }
-:root[data-skin="vhs"] .toast { border-radius: 0; background: #2b5fd9; color: #fff; font: 400 20px var(--font-display); text-transform: uppercase; }
-.fb-vhs .fb-osd { font: 400 34px "VT323", monospace; color: #f4f6fa; text-shadow: 2px 0 0 rgba(255,40,80,.6), -2px 0 0 rgba(40,200,255,.55); white-space: nowrap; transform: translate(-50%, -120%); animation: vh-osd 1.1s steps(1) both; }
-@keyframes vh-roll { 0%, 70% { transform: translateY(0); opacity: 0; } 72% { opacity: 1; } 100% { transform: translateY(1300%); opacity: 1; } }
-@keyframes vh-blink { 50% { opacity: 0; } }
-@keyframes vh-osd { 0%, 30%, 60% { opacity: 1; } 15%, 45% { opacity: .2; } 90% { opacity: 1; } 100% { opacity: 0; } }
-
-/* ---------- Marquee: a theater sign. Bulbs chase around every list and around the title; two spotlights sweep the back
-   wall. Finish a task and every bulb flashes at once ---------- */
-:root[data-skin="marquee"] { --font-display: "Limelight", Georgia, serif; --font-body: "Figtree", "Segoe UI", system-ui, sans-serif; --mq-on: #ffd36b; --mq-off: rgba(255,211,107,.22); }
-.fxbg-marquee .mq-spot { top: -20%; width: 46vw; height: 140%; background: linear-gradient(180deg, rgba(255,230,170,.16), rgba(255,230,170,0) 75%); clip-path: polygon(45% 0, 55% 0, 100% 100%, 0 100%); transform-origin: 50% 0; }
-.fxbg-marquee .s1 { left: 18%; animation: mq-sweep 11s ease-in-out infinite alternate; }
-.fxbg-marquee .s2 { left: 48%; animation: mq-sweep 13s ease-in-out infinite alternate-reverse; }
-.fxbg-marquee .mq-floor { left: 0; right: 0; bottom: 0; height: 30%; background: radial-gradient(ellipse at 50% 100%, rgba(160,20,30,.35), transparent 70%); }
-/* the bulbs: two sets of dots on a ring, lit in turn so they seem to chase */
-:root[data-skin="marquee"] .tasks, :root[data-skin="marquee"] .head h1 { position: relative; overflow: visible; }
-:root[data-skin="marquee"] .tasks { border: 0; border-radius: 6px; box-shadow: 0 0 0 9px #2a1513; margin: 9px; }
-:root[data-skin="marquee"] .tasks::before, :root[data-skin="marquee"] .tasks::after, :root[data-skin="marquee"] .head h1::before, :root[data-skin="marquee"] .head h1::after {
-  content: ''; position: absolute; inset: -9px; border-radius: 8px; pointer-events: none; padding: 9px;
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
-:root[data-skin="marquee"] :is(.tasks, .head h1)::before { background: radial-gradient(circle, var(--mq-on) 0 2.6px, transparent 3.2px) 0 0 / 16px 16px; filter: drop-shadow(0 0 3px var(--mq-on)); }
-:root[data-skin="marquee"] :is(.tasks, .head h1)::after { background: radial-gradient(circle, var(--mq-on) 0 2.6px, transparent 3.2px) 8px 8px / 16px 16px; filter: drop-shadow(0 0 3px var(--mq-on)); opacity: .25; }
-:root[data-skin="marquee"] .head h1 { font: 400 34px/1.15 var(--font-display); color: #ffe7b0; padding: 6px 18px; background: #2a1513; border-radius: 6px; margin: 9px 9px 9px 9px; text-shadow: 0 0 12px rgba(255,200,100,.45); letter-spacing: .02em; }
-:root[data-skin="marquee"] .brand { font: 400 24px/1 var(--font-display); color: #ffe7b0; }
-:root[data-skin="marquee"] .nav-item[aria-current="true"] { background: #8e1622; color: #fff3dc; }
-:root[data-skin="marquee"] .nav-item[aria-current="true"] .count { color: #fff3dc; }
-:root[data-skin="marquee"] .section-head:not(.heading) { font: 400 17px var(--font-display); color: var(--accent); letter-spacing: .03em; margin-top: 6px; }
-:root[data-skin="marquee"] .section-head.heading { font-family: var(--font-display); font-weight: 400; color: #ffe7b0; }
-:root[data-skin="marquee"] .task.done .check { background: var(--accent); border-color: var(--accent); color: #1b0c0c; }
-:root[data-skin="marquee"] :is(.chipbtn.solid, .chipbtn.on) { background: #8e1622; border-color: #8e1622; color: #fff3dc; }
-:root[data-skin="marquee"] .cal-day.today .dnum { background: var(--accent); color: #1b0c0c; }
-:root[data-skin="marquee"] :is(.cal-bar h2, .cal-title) { font-family: var(--font-display); font-weight: 400; color: #ffe7b0; }
-:root[data-skin="marquee"] .toast { background: #8e1622; color: #fff3dc; }
-.fb-marquee .fb-spark { width: 7px; height: 7px; margin: -3.5px 0 0 -3.5px; border-radius: 50%; background: #ffd36b; box-shadow: 0 0 8px #ffd36b; animation: fb-out .8s ease-out both; }
-@keyframes mq-sweep { from { transform: rotate(-16deg); } to { transform: rotate(16deg); } }
-@keyframes mq-chase { 50% { opacity: .25; } }
-@keyframes mq-chase2 { 50% { opacity: 1; } }
-@keyframes mq-jackpot { 50% { opacity: .1; } }
 
 /* ---------- Chalkboard: slate in a wood frame, lists and boxes drawn in chalk that boil a little, dust drifting down.
    A finished task gets a wavy chalk strike and a puff of dust ---------- */
@@ -2238,18 +1837,10 @@
 @keyframes ch-fall { from { transform: translate(0, 0); opacity: 0; } 10% { opacity: 1; } to { transform: translate(30px, 105vh); opacity: .2; } }
 @keyframes hd-boil { 0% { transform: translate(0, 0) rotate(0); } 33% { transform: translate(.6px, -.5px) rotate(-.25deg); } 66% { transform: translate(-.5px, .6px) rotate(.2deg); } }
 
-/* ---------- Sketchbook: pencil on paper. Hand-drawn boxes that wobble, doodles in the margins that wiggle,
-   a red pencil for what matters. A check gets scribbled where you finish a task ---------- */
+/* ---------- Sketchbook: pencil on paper. Hand-drawn boxes, a red pencil for what matters (no animation) ---------- */
 :root[data-skin="sketch"] { --font-display: "Caveat", "Comic Sans MS", cursive; --font-body: "Kalam", "Comic Sans MS", cursive; --pencil: #3a3a40; }
 :root[data-skin="sketch"] body { background: #f7f3e8 repeating-linear-gradient(0deg, rgba(0,0,0,.018) 0 1px, transparent 1px 3px); font-size: 14.5px; }
-.fxbg-sketch .sk-doodle { width: 64px; height: 52px; background: center / contain no-repeat; opacity: .55; transform: rotate(var(--r)); animation: sk-wiggle .9s steps(1) infinite; }
-:root[data-skin="sketch"] .sk-doodle.d1 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 48'%3E%3Cpath d='M5 40 Q25 2 56 18 M47 10 L57 18 L46 25' fill='none' stroke='%2355555c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-:root[data-skin="sketch"] .sk-doodle.d2 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cpath d='M30 5 L36 22 L55 23 L40 34 L45 53 L30 42 L15 53 L20 34 L5 23 L24 22 Z' fill='none' stroke='%2355555c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-:root[data-skin="sketch"] .sk-doodle.d3 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 60'%3E%3Cpath d='M30 30 a3 3 0 1 1 5 2 a7 7 0 1 1 -11 -5 a11 11 0 1 1 17 8 a15 15 0 1 1 -23 -11 a19 19 0 1 1 28 14' fill='none' stroke='%2355555c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-:root[data-skin="sketch"] .sk-doodle.d4 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 30'%3E%3Cpath d='M4 18 q8 -16 16 0 t16 0 t16 0 t16 0' fill='none' stroke='%2355555c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-:root[data-skin="sketch"] .sk-doodle.d5 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 50'%3E%3Cpath d='M14 42 q-10 0 -8 -11 q2 -10 13 -7 q4 -13 18 -7 q13 -4 14 9 q10 2 6 14 z' fill='none' stroke='%2355555c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-:root[data-skin="sketch"] .sk-doodle.d6 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 56'%3E%3Cpath d='M30 50 C8 34 6 18 18 14 C26 12 30 20 30 24 C30 20 34 12 42 14 C54 18 52 34 30 50Z' fill='none' stroke='%2355555c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-:root[data-skin="sketch"] .sk-doodle.d7 { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 30'%3E%3Cpath d='M4 22 l7 -14 l7 14 l7 -14 l7 14 l7 -14 l7 14 l7 -14' fill='none' stroke='%2355555c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+
 :root[data-skin="sketch"] .side { border-right: 0; box-shadow: inset -2px 0 0 rgba(60,60,64,.25); background: #f1ecdf; }
 :root[data-skin="sketch"] .brand { font: 700 30px/1 var(--font-display); }
 :root[data-skin="sketch"] .nav-item { border-radius: 0; font-size: 15px; }
@@ -2270,163 +1861,18 @@
 :root[data-skin="sketch"] .cal-day.today .dnum { background: transparent; color: var(--accent); box-shadow: 0 0 0 2px var(--accent); border-radius: 45% 55% 50% 50%; }
 :root[data-skin="sketch"] :is(.cal-bar h2, .cal-title) { font-family: var(--font-display); font-size: 24px; }
 :root[data-skin="sketch"] .toast { background: #fdfbf5; color: var(--ink); border: 2px solid var(--pencil); border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; }
-.fb-sketch .fb-check { width: 60px; height: 50px; margin: -40px 0 0 -10px; fill: none; stroke: #d2453c; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 80; animation: sk-draw 1.1s ease-out both; }
-@keyframes sk-wiggle { 0% { transform: rotate(var(--r)) translate(0, 0); } 33% { transform: rotate(calc(var(--r) + 1.5deg)) translate(.6px, -.4px); } 66% { transform: rotate(calc(var(--r) - 1deg)) translate(-.4px, .5px); } }
-@keyframes sk-draw { 0% { stroke-dashoffset: 80; opacity: 1; } 45% { stroke-dashoffset: 0; } 80% { opacity: 1; } 100% { stroke-dashoffset: 0; opacity: 0; } }
 
-/* ---------- Jazz Club: a 50s album cover. Navy and mustard blocks, a record spinning in the corner, equalizer bars
-   bouncing; notes fly up where you finish a task and the bars jump ---------- */
-:root[data-skin="jazz"] { --font-display: "Bebas Neue", "Oswald", sans-serif; --font-body: "Karla", "Segoe UI", system-ui, sans-serif; --jz-mus: #e3a72f; --jz-navy: #132548; }
-.fxbg-jazz .jz-shape.a { left: calc(var(--fx-l) + 18%); top: 46%; width: 420px; height: 420px; border-radius: 50%; background: var(--jz-mus); opacity: .14; }
-.fxbg-jazz .jz-shape.b { left: 40%; bottom: -60px; width: 260px; height: 180px; background: #c8421f; opacity: .10; transform: rotate(-8deg); }
-.fxbg-jazz .jz-rec { left: calc(var(--fx-l) + 34px); bottom: 34px; width: 150px; height: 150px; border-radius: 50%;
-  background: radial-gradient(circle, #f4f0e6 0 3px, var(--jz-mus) 3.5px 30px, #c8421f 30.5px 34px, transparent 34.5px), repeating-radial-gradient(circle, #151515 0 1.6px, #262626 1.8px 3px); box-shadow: 0 6px 18px rgba(0,0,0,.35); animation: jz-spin 4s linear infinite; }
-.fxbg-jazz .jz-rec::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 20deg, transparent 0 20%, rgba(255,255,255,.12) 24%, transparent 30% 70%, rgba(255,255,255,.08) 75%, transparent 80%); }
-.fxbg-jazz .jz-eq { position: absolute; left: calc(var(--fx-l) + 206px); bottom: 40px; display: flex; align-items: flex-end; gap: 5px; height: 70px; }
-#fxBg.fxbg-jazz .jz-eq i { position: static; width: 9px; height: 100%; background: var(--jz-mus); transform-origin: 50% 100%; animation: jz-bar 1.1s ease-in-out infinite alternate; opacity: .85; }
-#fxBg.fxbg-jazz .jz-eq i:nth-child(2n) { animation-duration: .8s; background: #c8421f; } #fxBg.fxbg-jazz .jz-eq i:nth-child(3n) { animation-duration: 1.4s; } #fxBg.fxbg-jazz .jz-eq i:nth-child(4n+1) { animation-delay: -.5s; } #fxBg.fxbg-jazz .jz-eq i:nth-child(5n) { animation-delay: -.9s; }
-:root[data-skin="jazz"][data-fxhit] #fxBg.fxbg-jazz .jz-eq i { animation-duration: .18s; }
-:root[data-skin="jazz"] .side { --ink: #f2e6c9; --muted: #a8a28c; --line: #26365a; --hover: #1d3058; color: var(--ink); border-right: 6px solid var(--jz-mus); }
-:root[data-skin="jazz"] .brand { font: 400 34px/1 var(--font-display); letter-spacing: .06em; color: var(--jz-mus); }
-:root[data-skin="jazz"] .brand-mark { background: var(--jz-mus) !important; border-radius: 50%; }
-:root[data-skin="jazz"] .brand-mark path { stroke: var(--jz-navy); }
-:root[data-skin="jazz"] .nav-item { font: 400 19px/1.1 var(--font-display); letter-spacing: .06em; border-radius: 0; }
-:root[data-skin="jazz"] .nav-item[aria-current="true"] { background: var(--jz-mus); color: var(--jz-navy); }
-:root[data-skin="jazz"] .nav-item[aria-current="true"] .count { color: var(--jz-navy); }
-:root[data-skin="jazz"] .side .chipbtn { background: transparent; color: #f2e6c9; border-color: #3a4c74; }
-:root[data-skin="jazz"] .head h1 { font: 400 58px/.95 var(--font-display); letter-spacing: .02em; }
-:root[data-skin="jazz"] .head .sub { font: 400 20px var(--font-display); letter-spacing: .08em; color: var(--accent); }
-:root[data-skin="jazz"] .section-head:not(.heading) { font: 400 19px var(--font-display); letter-spacing: .1em; color: var(--accent); }
-:root[data-skin="jazz"] .section-head.heading { font: 400 22px var(--font-display); letter-spacing: .05em; }
-:root[data-skin="jazz"] .tasks { border-radius: 0; border: 0; border-left: 6px solid var(--accent); }
-:root[data-skin="jazz"] :is(.cal, .calwrap, .qa, .search, .jcal, .pcal) { border-radius: 0; }
-:root[data-skin="jazz"] .check { border-radius: 50%; }
-:root[data-skin="jazz"] .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-:root[data-skin="jazz"] :is(.chipbtn, .qamode) { border-radius: 0; font: 400 15px/1 var(--font-display); letter-spacing: .08em; padding: 5px 10px; }
-:root[data-skin="jazz"] :is(.chipbtn.solid, .chipbtn.on) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-:root[data-skin="jazz"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent); }
-:root[data-skin="jazz"] :is(.cal-bar h2, .cal-title) { font: 400 26px var(--font-display); letter-spacing: .05em; }
-:root[data-skin="jazz"] .cal-dow { font: 400 15px var(--font-display); letter-spacing: .1em; }
-:root[data-skin="jazz"] .toast { border-radius: 0; background: var(--jz-navy); color: #f2e6c9; border-left: 6px solid var(--jz-mus); }
-.fb-jazz .fb-note { font: 700 26px Georgia, serif; color: var(--accent); margin-left: var(--x); animation: jz-note 1.2s ease-out both; text-shadow: 0 1px 2px rgba(0,0,0,.25); }
-@keyframes jz-spin { to { transform: rotate(360deg); } }
-@keyframes jz-bar { from { transform: scaleY(.15); } to { transform: scaleY(1); } }
-@keyframes jz-note { from { transform: translate(0, 0) rotate(-10deg); opacity: 0; } 15% { opacity: 1; } to { transform: translate(8px, -90px) rotate(12deg); opacity: 0; } }
 
-/* ---------- Pop-up Book: paper craft. Lists fold up out of the page when you go to another page, section names on
-   colored paper tabs, cardstock hills and clouds that pop up too. A paper flap folds down where you finish a task ---------- */
-:root[data-skin="popup"] { --font-display: "Baloo 2", "Segoe UI", sans-serif; --font-body: "Nunito", "Segoe UI", system-ui, sans-serif; --pu-shadow: 0 1px 0 rgba(0,0,0,.06), 0 3px 0 -1px #e6d7b6, 0 4px 0 -1px rgba(0,0,0,.08), 0 8px 14px rgba(80,60,30,.16); }
-:root[data-skin="popup"][data-skin-mode="dark"] { --pu-shadow: 0 1px 0 rgba(0,0,0,.2), 0 3px 0 -1px #3a322a, 0 4px 0 -1px rgba(0,0,0,.3), 0 8px 14px rgba(0,0,0,.35); }
-.fxbg-popup .pu-gutter { left: calc(264px + (100% - 264px) / 2); top: 0; bottom: 0; width: 60px; margin-left: -30px; background: linear-gradient(90deg, transparent, rgba(90,60,20,.08) 45%, rgba(90,60,20,.14) 50%, rgba(90,60,20,.08) 55%, transparent); }
-.fxbg-popup .pu-hill { bottom: -2px; border-radius: 50% 50% 0 0; transform-origin: 50% 100%; }
-.fxbg-popup .h1 { left: 30%; width: 46%; height: 120px; background: #9cc59a; box-shadow: inset 0 -10px 0 rgba(0,0,0,.06); }
-.fxbg-popup .h2 { left: 58%; width: 40%; height: 170px; background: #7fb2c9; }
-.fxbg-popup .h3 { left: 18%; width: 34%; height: 140px; background: #e7b46a; }
-.fxbg-popup .pu-cloud { width: 120px; height: 42px; border-radius: 30px; background: #fffaf0; box-shadow: 30px -16px 0 -4px #fffaf0, 62px -6px 0 -8px #fffaf0, 0 6px 10px rgba(80,60,30,.12); animation: pu-drift 30s ease-in-out infinite alternate; }
-.fxbg-popup .c1 { left: 52%; top: 18%; } .fxbg-popup .c2 { left: 78%; top: 34%; animation-duration: 38s; }
-:root[data-skin="popup"][data-skin-mode="dark"] .fxbg-popup :is(.pu-hill, .pu-cloud) { opacity: .35; }
-@media (max-width: 760px) { .fxbg-popup .pu-gutter { display: none; } }
-:root[data-skin="popup"] .brand { font: 800 24px/1 var(--font-display); }
-:root[data-skin="popup"] .nav-item[aria-current="true"] { background: var(--surface); color: var(--accent); box-shadow: var(--pu-shadow); }
-:root[data-skin="popup"] .head h1 { font: 800 36px/1.05 var(--font-display); }
-:root[data-skin="popup"] :is(.tasks, .cal, .calwrap, .qa, .search, .jcal, .pcal) { border: 0; border-radius: 6px; box-shadow: var(--pu-shadow); }
-/* section names on paper tabs, in turn coral, sky, mint, mustard */
-:root[data-skin="popup"] .section-head:not(.heading) { display: inline-flex; width: fit-content; margin: 0 0 0 14px; padding: 4px 14px 2px; border-radius: 8px 8px 0 0; background: #e0603c; color: #fff; font: 700 13px var(--font-display); letter-spacing: .02em; }
-:root[data-skin="popup"] .section:nth-child(4n+2) .section-head:not(.heading) { background: #4f97c2; } :root[data-skin="popup"] .section:nth-child(4n+3) .section-head:not(.heading) { background: #5aa86e; } :root[data-skin="popup"] .section:nth-child(4n) .section-head:not(.heading) { background: #d39a2c; }
-:root[data-skin="popup"] .section-head:not(.heading) :is(button, .n) { color: #fff; }
-:root[data-skin="popup"] .section-head.heading { font-family: var(--font-display); font-weight: 700; }
-:root[data-skin="popup"] .check { border-radius: 6px; }
-:root[data-skin="popup"] .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-:root[data-skin="popup"] :is(.chipbtn, .qamode) { border-radius: 8px; box-shadow: 0 2px 0 rgba(0,0,0,.1); font-weight: 700; }
-:root[data-skin="popup"] :is(.chipbtn.solid, .chipbtn.on) { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-:root[data-skin="popup"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent); border-radius: 6px; }
-:root[data-skin="popup"] :is(.cal-bar h2, .cal-title) { font-family: var(--font-display); font-weight: 800; }
-:root[data-skin="popup"] .toast { border-radius: 8px; box-shadow: var(--pu-shadow); }
-/* folding up when you go to another page */
-:root[data-skin="popup"][data-turn] .content { perspective: 900px; }
-:root[data-skin="popup"][data-turn] :is(.tasks, .section-head, .cal, .calwrap, .empty) { transform-origin: 50% 100%; animation: pu-fold .6s cubic-bezier(.2,1.4,.4,1) both; }
-:root[data-skin="popup"][data-turn] .section:nth-child(2) :is(.tasks, .section-head) { animation-delay: .06s; } :root[data-skin="popup"][data-turn] .section:nth-child(3) :is(.tasks, .section-head) { animation-delay: .12s; } :root[data-skin="popup"][data-turn] .section:nth-child(n+4) :is(.tasks, .section-head) { animation-delay: .18s; }
-:root[data-skin="popup"][data-turn] .fxbg-popup :is(.pu-hill, .pu-cloud) { animation: pu-fold .7s cubic-bezier(.2,1.4,.4,1) both; }
-.fb-popup .fb-flap { width: 44px; height: 44px; margin: -22px 0 0 -22px; background: linear-gradient(135deg, #e0603c 0 50%, #f6c3b2 50%); border-radius: 4px; box-shadow: 0 3px 8px rgba(0,0,0,.2); transform-origin: 50% 100%; animation: pu-flap .9s ease-in both; }
-@keyframes pu-fold { from { transform: rotateX(-88deg); opacity: 0; } 40% { opacity: 1; } to { transform: rotateX(0); opacity: 1; } }
-@keyframes pu-flap { 0% { transform: rotateX(0) scale(.6); opacity: 0; } 25% { transform: rotateX(0) scale(1); opacity: 1; } 75% { transform: rotateX(80deg) scale(1); opacity: 1; } 100% { transform: rotateX(90deg); opacity: 0; } }
-@keyframes pu-drift { to { transform: translateX(-60px); } }
 
-/* ---------- Rainy Window: rain streaks falling, bigger drops sliding slowly down the glass, blurred city lights behind ---------- */
-:root[data-skin="rain"] { --font-display: "Josefin Sans", "Segoe UI", sans-serif; --font-body: "Nunito Sans", "Segoe UI", system-ui, sans-serif; }
-.fxbg-rain { background: linear-gradient(180deg, #27384d, #1a2636 55%, #121a26); }
-:root[data-skin="rain"][data-skin-mode="light"] .fxbg-rain { background: linear-gradient(180deg, #b9c4cf, #9aa6b3 60%, #8994a2); }
-.fxbg-rain .rn-city { inset: 0; filter: blur(2px);
-  background: radial-gradient(circle at 12% 78%, rgba(255,190,90,.55) 0 14px, transparent 34px), radial-gradient(circle at 22% 70%, rgba(255,230,160,.35) 0 10px, transparent 26px), radial-gradient(circle at 34% 82%, rgba(255,120,90,.45) 0 16px, transparent 38px),
-    radial-gradient(circle at 48% 74%, rgba(150,200,255,.4) 0 12px, transparent 30px), radial-gradient(circle at 60% 84%, rgba(255,200,110,.5) 0 18px, transparent 42px), radial-gradient(circle at 71% 72%, rgba(255,240,200,.35) 0 9px, transparent 24px),
-    radial-gradient(circle at 80% 80%, rgba(255,140,110,.45) 0 14px, transparent 36px), radial-gradient(circle at 90% 70%, rgba(170,210,255,.4) 0 11px, transparent 28px), radial-gradient(circle at 96% 86%, rgba(255,210,120,.45) 0 16px, transparent 40px); }
-:root[data-skin="rain"][data-skin-mode="light"] .fxbg-rain .rn-city { opacity: .35; }
-.fxbg-rain .rn-drop { top: -40px; width: 1.4px; height: var(--h); background: linear-gradient(180deg, transparent, rgba(220,235,255,.55)); animation: rn-fall var(--d) linear infinite; }
-.fxbg-rain .rn-big { width: var(--s); height: calc(var(--s) * 1.25); border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
-  background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.55), rgba(200,220,240,.12) 55%, rgba(255,255,255,.25)); box-shadow: 0 1px 1px rgba(0,0,0,.25); animation: rn-slide var(--d) ease-in infinite; }
-:root[data-skin="rain"] .brand { font: 700 22px/1 var(--font-display); letter-spacing: .04em; }
-:root[data-skin="rain"] .head h1 { font: 600 34px/1.1 var(--font-display); letter-spacing: .01em; color: #f3f7fc; text-shadow: 0 2px 10px rgba(0,0,0,.35); }
-:root[data-skin="rain"][data-skin-mode="light"] .head h1 { color: #18202b; text-shadow: 0 1px 8px rgba(255,255,255,.5); }
-:root[data-skin="rain"] .head .sub { color: rgba(240,245,252,.8); }
-:root[data-skin="rain"][data-skin-mode="light"] .head .sub { color: #2a3442; }
-:root[data-skin="rain"] :is(.section-head, .jside-head, .rail-day) { width: fit-content; padding: 2px 10px; border-radius: 999px; background: color-mix(in srgb, var(--surface) 88%, transparent); }
-:root[data-skin="rain"] .section-head:not(.heading) { font: 700 12.5px var(--font-display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
-:root[data-skin="rain"] :is(.tasks, .cal, .calwrap, .qa, .search, .jcal, .pcal) { border-radius: 14px; background: color-mix(in srgb, var(--surface) 93%, transparent); box-shadow: 0 8px 24px rgba(0,0,0,.25); }
-:root[data-skin="rain"] .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-:root[data-skin="rain"] :is(.chipbtn.solid, .chipbtn.on) { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
-:root[data-skin="rain"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent, #fff); }
-.fb-rain .fb-ripple { width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 2px solid var(--accent); animation: rn-ripple 1s ease-out both; }
-.fb-rain .fb-ripple.r2 { animation-delay: .15s; } .fb-rain .fb-ripple.r3 { animation-delay: .3s; }
-@keyframes rn-fall { from { transform: translate(0, 0); } to { transform: translate(-30px, 110vh); } }
-@keyframes rn-slide { 0% { transform: translate(0, 0); opacity: 0; } 8% { opacity: 1; } 40% { transform: translate(1px, 12vh); } 55% { transform: translate(-2px, 20vh); } 100% { transform: translate(2px, 110vh); opacity: .9; } }
-@keyframes rn-ripple { from { transform: scale(.3); opacity: 1; } to { transform: scale(4); opacity: 0; } }
+
 
 /* their motion (the scene itself pauses with the global rule above; these are the moving parts outside #fxBg) */
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-skin="marquee"]:not([data-calm]) :is(.tasks, .head h1)::before { animation: mq-chase .9s steps(1) infinite; }
-  :root[data-skin="marquee"]:not([data-calm]) :is(.tasks, .head h1)::after { animation: mq-chase2 .9s steps(1) infinite; }
-  :root[data-skin="marquee"][data-fxhit]:not([data-calm]) :is(.tasks, .head h1)::before, :root[data-skin="marquee"][data-fxhit]:not([data-calm]) :is(.tasks, .head h1)::after { animation: mq-jackpot .16s steps(1) infinite; opacity: 1; }
+
   :root[data-skin="chalk"]:not([data-calm]) :is(.tasks, .qa, .search)::before { animation: hd-boil .45s steps(1) infinite; }
-  :root[data-skin="sketch"]:not([data-calm]) :is(.tasks, .qa, .search, .cal, .calwrap)::before { animation: hd-boil .5s steps(1) infinite; }
+  
 }
 
-/* ---------- Backrooms: endless yellow rooms. Old mono-yellow wallpaper with stains, a ceiling of tiles with humming
-   fluorescent panels that stutter now and then (only the lamps, never the whole screen), damp carpet, a haze at the edges.
-   LEVEL 0 over the title; an EXIT sign lights up where you finish a task, and the lamps stutter ---------- */
-:root[data-skin="backrooms"] { --font-display: "Roboto Condensed", "Arial Narrow", sans-serif; --font-mono: "Roboto Mono", ui-monospace, monospace; }
-.fxbg-backrooms .br-wall { inset: 0; background:
-  radial-gradient(ellipse 180px 260px at 18% 70%, rgba(120,95,30,.16), transparent 70%), radial-gradient(ellipse 220px 140px at 72% 38%, rgba(120,95,30,.12), transparent 70%), radial-gradient(ellipse 140px 220px at 90% 80%, rgba(110,90,25,.14), transparent 70%),
-  radial-gradient(circle, rgba(130,110,40,.16) 0 1.2px, transparent 1.6px) 0 0 / 26px 26px, repeating-linear-gradient(90deg, rgba(130,110,40,.11) 0 2px, transparent 2px 26px), #cdbf72; }
-.fxbg-backrooms .br-ceil { left: 0; right: 0; top: 0; height: 62px; background: repeating-linear-gradient(90deg, rgba(120,110,70,.35) 0 2px, transparent 2px 130px), repeating-linear-gradient(0deg, rgba(120,110,70,.35) 0 2px, transparent 2px 31px), #e6dfbd; box-shadow: 0 6px 16px rgba(80,70,20,.25); }
-.fxbg-backrooms .br-light { top: 9px; width: 14%; height: 44px; background: #fffcea; border: 2px solid #d9d2ad; box-shadow: 0 0 30px 14px rgba(255,251,220,.6), 0 60px 90px 20px rgba(255,250,215,.22); animation: br-flick 8s steps(1) infinite; }
-.fxbg-backrooms .br-carpet { left: 0; right: 0; bottom: 0; height: 64px; background: repeating-linear-gradient(45deg, rgba(0,0,0,.05) 0 2px, transparent 2px 5px), repeating-linear-gradient(-45deg, rgba(255,255,255,.04) 0 2px, transparent 2px 6px), #a3904f; border-top: 8px solid #8c7b3d; }
-.fxbg-backrooms .br-fog { inset: 0; background: radial-gradient(ellipse at 50% 45%, transparent 45%, rgba(70,58,12,.30)); }
-:root[data-skin="backrooms"][data-fxhit] #fxBg.fxbg-backrooms .br-light { animation: br-stutter .12s steps(1) infinite; }
-:root[data-skin="backrooms"] .head { padding-top: 78px; }
-:root[data-skin="backrooms"] .side { background: #c3b465 repeating-linear-gradient(90deg, rgba(130,110,40,.12) 0 2px, transparent 2px 26px); border-right: 6px solid #8c7b3d; }
-:root[data-skin="backrooms"] .brand { font: 700 22px/1 var(--font-display); text-transform: uppercase; letter-spacing: .08em; }
-:root[data-skin="backrooms"] .brand-mark { background: var(--accent) !important; border-radius: 2px; }
-:root[data-skin="backrooms"] .nav-item { border-radius: 2px; font-family: var(--font-display); font-size: 15px; letter-spacing: .03em; }
-:root[data-skin="backrooms"] .nav-item[aria-current="true"] { background: #efe6bc; color: var(--ink); box-shadow: 0 2px 0 rgba(0,0,0,.15); }
-:root[data-skin="backrooms"] .head h1 { font: 700 36px/1 var(--font-display); text-transform: uppercase; letter-spacing: .04em; color: #2c2816; }
-:root[data-skin="backrooms"] .head h1::before { content: 'Level 0'; display: block; font: 500 12px var(--font-mono); letter-spacing: .3em; text-transform: uppercase; color: #5d5530; margin-bottom: 6px; }
-:root[data-skin="backrooms"] .head .sub { font-family: var(--font-mono); color: #4f4828; }
-:root[data-skin="backrooms"] :is(.section-head, .jside-head, .rail-day) { width: fit-content; padding: 2px 10px; background: rgba(239,230,188,.85); border-radius: 2px; }
-:root[data-skin="backrooms"] .section-head:not(.heading) { font: 700 13px var(--font-display); text-transform: uppercase; letter-spacing: .12em; color: #4f4828; }
-:root[data-skin="backrooms"] :is(.tasks, .cal, .calwrap, .qa, .search, .jcal, .pcal) { border-radius: 2px; border: 1px solid #a99b55; box-shadow: 0 6px 14px rgba(70,58,12,.22); }
-:root[data-skin="backrooms"] .task.done .check { background: var(--accent); border-color: var(--accent); color: #f4f1dc; }
-:root[data-skin="backrooms"] .check { border-radius: 3px; }
-:root[data-skin="backrooms"] :is(.chipbtn, .qamode) { border-radius: 2px; font-family: var(--font-display); text-transform: uppercase; letter-spacing: .05em; }
-:root[data-skin="backrooms"] :is(.chipbtn.solid, .chipbtn.on) { background: var(--accent); border-color: var(--accent); color: #f4f1dc; }
-:root[data-skin="backrooms"] .cal-day.today .dnum { background: var(--accent); color: #f4f1dc; border-radius: 2px; }
-:root[data-skin="backrooms"] :is(.cal-bar h2, .cal-title) { font-family: var(--font-display); text-transform: uppercase; letter-spacing: .04em; }
-/* the toast is an exit sign */
-:root[data-skin="backrooms"] .toast { background: #145c34; color: #eaffe9; border-radius: 3px; font: 700 13px var(--font-display); text-transform: uppercase; letter-spacing: .08em; box-shadow: 0 0 18px rgba(80,255,150,.35); }
-.fb-backrooms .fb-exit { padding: 3px 12px; background: #145c34; color: #eaffe9; border: 2px solid #0c3a20; border-radius: 3px; font: 700 16px "Roboto Condensed", sans-serif; letter-spacing: .14em; white-space: nowrap;
-  box-shadow: 0 0 22px rgba(80,255,150,.55); text-shadow: 0 0 6px rgba(200,255,220,.8); transform: translate(-50%, -140%); animation: br-exit 1.3s ease-out both; }
-@keyframes br-flick { 0%, 88% { opacity: 1; } 89% { opacity: .35; } 90% { opacity: 1; } 92% { opacity: .55; } 93%, 100% { opacity: 1; } }
-@keyframes br-stutter { 50% { opacity: .3; } }
-@keyframes br-exit { 0% { opacity: 0; } 10% { opacity: 1; } 18% { opacity: .4; } 26%, 75% { opacity: 1; } 100% { opacity: 0; } }
 
 /* ---------- BIOS: a blue setup screen. Gray text in double-lined boxes, the page you're on in red, yellow headings
    with a ► marker, a help bar along the bottom, a blinking cursor; [ OK ] where you finish a task ---------- */
@@ -2472,13 +1918,11 @@
   :root[data-skin="bios"]:not([data-calm]) .head h1::after { animation: vc-blink 1.06s steps(1) infinite; }
 }
 
-/* Animated themes (and the flag emblem, Rainbow 48K's corner): the right-hand column (calendar, Coming up, weather, clocks,
+/* Animated themes: the right-hand column (calendar, Coming up, weather, clocks,
    stocks) sits on the scene, so it gets a soft backing of its own and nothing from the scene shows through its boxes */
 :root { --fx-l: 264px; }
 @media (max-width: 760px) { :root { --fx-l: 0px; } }
-:root:is(:has(#fxBg), [data-skin="flag"], [data-skin="rainbow48"]) :is(.mside, .jside) { position: relative; z-index: 2; padding: 10px 12px; border-radius: 14px;
-  background: color-mix(in srgb, var(--bg) 95%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--line) 55%, transparent), 0 6px 18px rgba(0,0,0,.10); }
-:root:is([data-skin="vhs"], [data-skin="bios"], [data-skin="rainbow48"], [data-skin="marquee"], [data-skin="backrooms"]) :is(.mside, .jside) { border-radius: 2px; }
+
 :root[data-skin="bios"] :is(.mside, .jside) { box-shadow: none; border: 3px double var(--line); background: var(--bg); }
 :root[data-skin="sketch"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--pencil); border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; }
 :root[data-skin="chalk"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--chalk); border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; background: var(--bg); }
