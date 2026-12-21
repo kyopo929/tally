@@ -10384,12 +10384,16 @@
     for (const n of names) { const m = xs.filter(t => sameName(t.title, n)); if (m.length === 1) return m[0]; }
     return null;
   }
-  const sdByName = name => pickName(sdLive(), name) || pickName(sdItems(), name);
+  // Two people can share a name in different companies (WET's Dewan Mia and DULSCO's): a [[name]] page shows the WET one
+  const sdWet = xs => xs.filter(t => t.org !== 'DULSCO');
+  const sdByName = name => pickName(sdWet(sdLive()), name) || pickName(sdLive(), name) || pickName(sdItems(), name);
+  const sdSame = (a, b) => normName(a.title) === normName(b.name || b.title) && (!b.org || (a.org || 'WET') === b.org);
   // Their entries elsewhere: Insurance, Vacation, the payroll roster (by its name or the old name it was paid under)
-  const sdIns = t => INS_ON ? pickName(S.tasks.filter(isIns), t.title) : null;
-  const sdVac = t => VAC_ON ? pickName(S.tasks.filter(isVac), t.title) : null;
+  // Insurance, Vacation and payroll are WET's, so a DULSCO person never takes them (even with the same name as someone at WET)
+  const sdIns = t => INS_ON && t.org !== 'DULSCO' ? pickName(S.tasks.filter(isIns), t.title) : null;
+  const sdVac = t => VAC_ON && t.org !== 'DULSCO' ? pickName(S.tasks.filter(isVac), t.title) : null;
   function sdRoster(t) {
-    if (!PAY_ON || !vault.key) return null;
+    if (!PAY_ON || !vault.key || t.org === 'DULSCO') return null;
     try { const rs = payCfg().roster.map(r => ({ title: r.name, r })), alias = payCfg().roster.filter(r => r.alias).map(r => ({ title: r.alias, r })); const m = pickName(rs, t.title) || pickName(alias, t.title); return m ? m.r : null; } catch (e) { return null; }
   }
   const sdProcs = t => S.tasks.filter(x => x.sdFor === t.id && !x.type);
@@ -10447,7 +10451,7 @@
   }
   function sdAdd() {
     const name = $('#sdName').value.trim(); if (!name) { $('#sdName').focus(); toast('Enter a name'); return; }
-    if (sdItems().some(t => normName(t.title) === normName(name))) { toast(name + ' is already here'); return; }
+    if (sdItems().some(t => sdSame(t, { name, org: $('#sdOrg').value }))) { toast(name + ' is already here'); return; }
     snapshot(); newTask({ type: 'sdoc', title: name, org: $('#sdOrg').value, visa: $('#sdVisa').value || '', pass: $('#sdPass').value || '', docs: '', note: '' });
     save(); render(); toast('Added ' + name, true); setTimeout(() => { const a = $('#sdName'); if (a) a.focus(); }, 30);
   }
@@ -10568,13 +10572,13 @@
       '<textarea class="ctl" id="spText" rows="10" placeholder="Max Itani&#9;WET&#9;2027-01-28&#9;2028-03-02&#9;https://…"></textarea><div id="spPrev" class="hint"></div>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spGo" disabled>Add</button></div></div></div>';
     el.hidden = false; setTimeout(() => $('#spText').focus(), 30);
-    const prev = () => { const r = sdParse($('#spText').value), upd = r.filter(x => sdItems().some(t => normName(t.title) === normName(x.name))).length; $('#spGo').disabled = !r.length; $('#spPrev').textContent = r.length ? r.length + ' ' + (r.length === 1 ? 'person' : 'people') + (upd ? ', ' + upd + ' already here (updated)' : '') : ''; };
+    const prev = () => { const r = sdParse($('#spText').value), upd = r.filter(x => sdItems().some(t => sdSame(t, x))).length; $('#spGo').disabled = !r.length; $('#spPrev').textContent = r.length ? r.length + ' ' + (r.length === 1 ? 'person' : 'people') + (upd ? ', ' + upd + ' already here (updated)' : '') : ''; };
     $('#spText').oninput = prev;
     $('#spGo').onclick = () => {
       const r = sdParse($('#spText').value); if (!r.length) return;
       snapshot();
       r.forEach(x => {
-        const t = sdItems().find(o => normName(o.title) === normName(x.name));
+        const t = sdItems().find(o => sdSame(o, x)); // the same name at the other company is someone else
         if (t) { if (x.org) t.org = x.org; if (x.visa) t.visa = x.visa; if (x.pass) t.pass = x.pass; if (x.docs) t.docs = x.docs; if (x.note) t.note = x.note; }
         else newTask({ type: 'sdoc', title: x.name, org: x.org || 'WET', visa: x.visa, pass: x.pass, docs: x.docs, note: x.note });
       });
@@ -10588,7 +10592,7 @@
       if (e.target.closest('[data-sdunlock]')) { needVault().then(ok => { if (ok) render(); }); return; }
       const sv = e.target.closest('.sd-card [data-view]'); if (sv) { setView(sv.dataset.view); return; } // a person's card: Visa → Staff, Insurance, Vacation, Payments
       if (e.target.closest('[data-view="staffdocs"]')) { setView('staffdocs'); return; }
-      const op = e.target.closest('[data-sdopen]'); if (op) { const t = taskById(op.dataset.sdopen); if (t) openLink(t.title); return; }
+      const op = e.target.closest('[data-sdopen]'); if (op) { const t = taskById(op.dataset.sdopen); if (t) { ui.sdPick = t.id; openLink(t.title); } return; }
       const ed = e.target.closest('[data-sdedit]'); if (ed) { openSdEdit(ed.dataset.sdedit); return; }
       const lv = e.target.closest('[data-sdleave]'); if (lv) { openSdLeave(lv.dataset.sdleave); return; }
       const pr = e.target.closest('[data-sdproc]'); if (pr) { const t = taskById(pr.dataset.sdfor); if (!t) return; snapshot(); const k = pr.dataset.sdproc, x = sdProcTask(t, k); save(); render(); toast(SD_KIND[k] + ' started: ' + x.steps.length + ' steps, in My Day', true); return; }
@@ -10608,7 +10612,7 @@
   // A person's page starts with this card: who they are, their documents, insurance, vacation, pay, and what's in progress
   function sdCard(name) {
     if (!SD_ON) return '';
-    const t = sdByName(name); if (!t) return '';
+    const pk = ui.sdPick && taskById(ui.sdPick), t = pk && normName(pk.title) === normName(name) ? pk : sdByName(name); if (!t) return ''; // opened from the Staff list: that exact person
     const ins = sdIns(t), vac = sdVac(t), ro = sdRoster(t);
     let vacTxt = ''; if (vac && window.TallyVacation) { try { const b = window.TallyVacation.balanceOn(vac, t.left || todayISO()); vacTxt = (Math.round(b * 10) / 10) + ' days'; } catch (e) { } }
     const cell = (lab, val, cls, view) => '<div class="sd-cell' + (cls ? ' ' + cls : '') + '"' + (view ? ' data-view="' + view + '" role="button" tabindex="0"' : '') + '><small>' + lab + '</small><b>' + val + '</b></div>';
