@@ -4477,7 +4477,7 @@
   }
   function lockVault(quiet) {
     if (!vault.key) return;
-    vault.key = null; vault.plain = {}; vault.json = {}; vault.sealedAs = {}; keyForget();
+    vault.key = null; vault.plain = {}; vault.json = {}; vault.sealedAs = {}; keyForget(); sdIdPlain = {};
     Object.keys(urlCache).forEach(k => { if (encUrls.has(k)) { URL.revokeObjectURL(urlCache[k]); delete urlCache[k]; } }); encUrls.clear();
     if (!$('#lightbox').hidden) { const n = taskById($('#lightbox').dataset.note); if (n && n.locked) $('#lightbox').hidden = true; }
     render(); if (appLockOn()) showAppLock(); else if (!quiet) toast('Locked. Payments and locked notes ask for the passphrase again.');
@@ -8544,7 +8544,10 @@
     names = names.filter(x => x.includes(' ') || names.filter(y => y.startsWith(x + ' ')).length < 2);
     names.sort((a, b) => b.length - a.length);
     const re = names.length ? new RegExp('(^|[^A-Za-z0-9_])(' + names.map(x => { const q = x.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); return /^[a-z]/.test(x) ? q.replace(/[a-z]/gi, c => '[' + c.toLowerCase() + c.toUpperCase() + ']') : q; }).join('|') + ')(?![A-Za-z0-9_])', 'g') : null;
-    autoCache = { ver: dataVer, re, names, canon: new Map(names.map(x => [x.toLowerCase(), x])) };
+    // One word that starts exactly one full name ([[Byron]] and [[Byron Vournazos]], or a person in Staff) is the same person: one page for both
+    const full = new Map(); [...seen.values()].concat(S.tasks.filter(t => t.type === 'sdoc').map(t => t.title)).forEach(x => { x = (x || '').trim(); if (!/\s/.test(x)) return; const w = x.split(/\s+/)[0].toLowerCase(), m = full.get(w) || new Map(); m.set(x.toLowerCase(), x); full.set(w, m); });
+    const same = new Map(); full.forEach((m, w) => { if (m.size === 1) same.set(w, [...m.values()][0]); });
+    autoCache = { ver: dataVer, re, names, canon: new Map(names.map(x => [x.toLowerCase(), x])), same };
     return re;
   }
   function autoLinkText(t) { // t: plain (not escaped) text without [[ ]]
@@ -8553,6 +8556,8 @@
     while ((m = re.exec(t))) { const at = m.index + m[1].length; out += esc(t.slice(last, at)) + jlinkBtn(autoCache.canon.get(m[2].toLowerCase()) || m[2], m[2]); last = at + m[2].length; }
     return out + esc(t.slice(last));
   }
+  const linkCanon = name => { name = (name || '').trim(); if (/\s/.test(name)) return name; autoLinkRe(); return (autoCache.same && autoCache.same.get(name.toLowerCase())) || name; };
+  const linkAliases = name => { const w = (name || '').trim().split(/\s+/); return w.length > 1 && linkCanon(w[0]).toLowerCase() === name.trim().toLowerCase() ? [w[0]] : []; };
   const autoHit = t => { const re = autoLinkRe(); if (!re || !t) return false; re.lastIndex = 0; const r = re.test(t); re.lastIndex = 0; return r; };
   const linkish = t => /\[\[|https?:\/\//.test(t || '') || autoHit(t); // something in it shows as a link
   // urls: true makes web addresses real links (used in notes); elsewhere they stay plain text inside clickable rows
@@ -8679,19 +8684,23 @@
   }
   // A page for a person or thing: standing facts on top, then every mention (Obsidian-style backlinks)
   function renderLinkPage(name) {
-    const pg = pageFor(name), low = name.toLowerCase(), word = new RegExp('(^|[^a-z0-9])' + name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').toLowerCase() + '($|[^a-z0-9])');
-    const hits = s => (s || '').toLowerCase().includes('[[' + low + ']]') || word.test((s || '').toLowerCase());
+    name = linkCanon(name);
+    const pg = pageFor(name), low = name.toLowerCase(), alias = linkAliases(name), lows = [low].concat(alias.map(a => a.toLowerCase()));
+    const words = lows.map(l => new RegExp('(^|[^a-z0-9])' + l.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '($|[^a-z0-9])'));
+    const hits = s => { s = (s || '').toLowerCase(); return lows.some(l => s.includes('[[' + l + ']]')) || words.some(w => w.test(s)); };
+    const apgs = alias.map(pageFor).filter(Boolean); // a page written as just [[Byron]] shows here too, under its own heading
     const pid = pg ? pg.id : 'newp:' + name;
-    const meets = S.tasks.filter(t => isMeet(t) && mName(t).toLowerCase() === low).sort((a, b) => (b.due || '').localeCompare(a.due || '') || (b.createdAt || 0) - (a.createdAt || 0));
+    const meets = S.tasks.filter(t => isMeet(t) && lows.includes(mName(t).toLowerCase())).sort((a, b) => (b.due || '').localeCompare(a.due || '') || (b.createdAt || 0) - (a.createdAt || 0));
     let html = sdCard(name) + '<div class="jentry editing jpage" data-jiso=""><div class="jhead"><span class="jdate">About ' + esc(name) + '</span></div><div class="jitem" data-jid="' + esc(pid) + '"><button type="button" class="jcam" data-jphoto="' + esc(pid) + '" title="Add a photo" aria-label="Add a photo">' + I.image + '</button>' +
       olEditor(pid, '', pg && pg.notes ? parseOutline(pg.notes) : [{ lvl: 0, text: '' }], (meets.length ? 'Standing notes about this meeting: who comes, what it\u2019s for…' : 'Facts to keep about ' + esc(name) + ': school, doctor, sizes, plate number…'), name) + (pg ? attGrid(pg) : '') + '</div>' + tools('', { page: true }) + '</div>';
+    apgs.forEach(ap => { html += '<div class="jentry editing jpage" data-jiso=""><div class="jhead"><span class="jdate">Written as ' + esc(ap.title) + '</span></div><div class="jitem" data-jid="' + esc(ap.id) + '">' + olEditor(ap.id, '', ap.notes ? parseOutline(ap.notes) : [{ lvl: 0, text: '' }], '', ap.title) + (attGrid(ap)) + '</div></div>'; });
     let count = 0, body = '';
     if (meets.length) {
       body += '<div class="section-head jmeets-head">' + I.meet + 'Meetings <span class="n">' + meets.length + '</span></div>' + meets.map(t => { const d = D.fromISO(t.due);
         return '<div class="jentry jmeetrow"><div class="jhead"><button type="button" class="jdate" data-jopen="' + t.due + '">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</button>' + (t.time ? '<span class="jmeet-time">' + D.fmtTime(t.time) + '</span>' : '') + '</div><div class="jitem" data-jid="' + t.id + '">' + (t.notes ? olView(t) : '<p class="hint">No notes</p>') + attGrid(t) + '</div></div>'; }).join('');
       count += meets.length;
     }
-    const owe = S.tasks.filter(t => isWaiting(t) && t.waiting.who.toLowerCase() === low);
+    const owe = S.tasks.filter(t => isWaiting(t) && lows.includes(t.waiting.who.toLowerCase()));
     if (owe.length) { body += section('Waiting on ' + name, owe, { showList: true }); count += owe.length; }
     const byDay = {};
     S.tasks.filter(t => isNote(t) && !meets.includes(t) && (hits(t.notes) || (isMeet(t) && hits(t.meet)))).forEach(t => (byDay[t.due] = byDay[t.due] || []).push(t));
@@ -8702,7 +8711,7 @@
       body += '<div class="jentry"><div class="jhead"><button type="button" class="jdate" data-jopen="' + iso + '">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</button></div><div class="ol ro">' +
         out.map(l => l.meetHdr ? '<div class="jmeet sm">' + I.meet + '<button type="button" class="jlink" data-jlink="' + esc(l.meetHdr) + '">' + esc(l.meetHdr) + '</button></div>' : '<div class="ol-line' + (l.task ? ' istask' + (l.done ? ' isdone' : '') : '') + '" style="--lvl:' + l.lvl + '"><span class="ol-dot"></span>' + (l.task ? '<span class="check small jt' + (l.done ? ' on' : '') + '">' + I.check + '</span>' : '') + '<span class="ol-txt">' + linkify(l.text) + '</span></div>').join('') + '</div></div>';
     });
-    const pages = S.tasks.filter(t => isPage(t) && t !== pg && hits(t.notes));
+    const pages = S.tasks.filter(t => isPage(t) && t !== pg && !apgs.includes(t) && hits(t.notes));
     const papers = S.tasks.filter(t => isPaper(t) && !shut(t) && (noteTitle(t).toLowerCase() === low || hits(paperText(t))));
     const tasks = S.tasks.filter(t => !t.type && !t.jFrom && !owe.includes(t) && (hits(t.title) || hits(t.notes)));
     const evs = S.tasks.filter(t => isEvent(t) && !t.holiday && (hits(t.title) || hits(t.notes))).sort((a, b) => (a.due || '').localeCompare(b.due || ''));
@@ -9035,7 +9044,7 @@
     const paper = !pageFor(name) && S.tasks.find(t => isPaper(t) && noteTitle(t).toLowerCase() === name.toLowerCase());
     ui.selected = null; ui.dayPanel = null;
     if (paper) { openNote(paper.id); return; }
-    ui.jlink = name; setView('jlink');
+    ui.jlink = linkCanon(name); setView('jlink');
   }
 
   // ---- Ctrl+O: jump to anything
@@ -10344,10 +10353,26 @@
   const sdDays = iso => iso ? Math.round((D.fromISO(iso) - D.fromISO(todayISO())) / 864e5) : null;
   const sdDate = iso => iso ? D.fromISO(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '';
   const sdIn = n => n === null ? '' : n < 0 ? 'expired ' + (-n) + ' day' + (n === -1 ? '' : 's') + ' ago' : n === 0 ? 'today' : 'in ' + n + ' day' + (n === 1 ? '' : 's');
-  const sdVisaDue = t => !t.visa || sdDays(t.visa) <= SD_VISA_DAYS;
+  // Visa and Emirates ID usually expire together; when the Emirates ID has its own date (t.eid), whichever comes first counts
+  const sdVE = t => t.eid && t.visa ? (t.eid < t.visa ? t.eid : t.visa) : (t.visa || t.eid || '');
+  const sdVisaDue = t => !sdVE(t) || sdDays(sdVE(t)) <= SD_VISA_DAYS;
+  /* ID numbers (passport, visa file/UID, Emirates ID) are locked with the Payments passphrase: t.ids holds them scrambled,
+     so the synced copy can't be read without it. sdIds(t): the numbers, {} if none, null while locked (or still opening). */
+  var sdIdPlain = {};
+  function sdIds(t) {
+    if (!t.ids) return {};
+    const c = sdIdPlain[t.id]; if (c && c.s === t.ids) return c.v;
+    if (vault.key && !(c && c.busy === t.ids)) { sdIdPlain[t.id] = { busy: t.ids }; decStr(t.ids).then(j => { sdIdPlain[t.id] = { s: t.ids, v: JSON.parse(j) }; render(); }).catch(() => { sdIdPlain[t.id] = { s: t.ids, v: null }; }); }
+    return null;
+  }
+  async function sdIdsSet(t, v) {
+    const keep = {}; Object.keys(v).forEach(k => { const x = (v[k] || '').trim(); if (x) keep[k] = x; });
+    if (!Object.keys(keep).length) { delete t.ids; delete sdIdPlain[t.id]; return; }
+    t.ids = await encStr(JSON.stringify(keep)); sdIdPlain[t.id] = { s: t.ids, v: keep };
+  }
   const sdPassDue = t => !!t.pass && sdDays(t.pass) <= SD_PASS_DAYS;
   const sdDue = t => !t.left && (sdVisaDue(t) || sdPassDue(t));
-  const sdSoonest = t => Math.min(t.visa ? sdDays(t.visa) : -1e4, t.pass ? sdDays(t.pass) - SD_PASS_DAYS + SD_VISA_DAYS : 1e9);
+  const sdSoonest = t => Math.min(sdVE(t) ? sdDays(sdVE(t)) : -1e4, t.pass ? sdDays(t.pass) - SD_PASS_DAYS + SD_VISA_DAYS : 1e9);
   const sdDueList = () => sdLive().filter(sdDue).sort((a, b) => sdSoonest(a) - sdSoonest(b) || a.title.localeCompare(b.title));
   // Names are written differently across pages ("Max" in Vacation, "Max Itani" here, [[Juber]] for Mo Juber): the same name,
   // or a one-word name that is one of the other's words, when only one person fits
@@ -10377,9 +10402,9 @@
     return '<span class="sd-d' + (n < 0 ? ' bad' : due ? ' soon' : '') + '">' + label + ' ' + esc(sdDate(iso)) + (due || n < 0 ? ' · ' + esc(sdIn(n)) : '') + '</span>';
   }
   function sdRow(t) {
-    const bad = (t.visa && sdDays(t.visa) < 0) || (t.pass && sdDays(t.pass) < 0), p = !t.left && sdOpenProc(t);
+    const bad = (sdVE(t) && sdDays(sdVE(t)) < 0) || (t.pass && sdDays(t.pass) < 0), p = !t.left && sdOpenProc(t);
     const sub = t.left ? 'Left ' + esc(sdDate(t.left)) + (t.leftWhy ? ' · ' + esc(t.leftWhy) : '')
-      : (t.job || t.site ? esc([t.job, t.site].filter(Boolean).join(' · ')) + ' · ' : '') + sdLine('Visa/EID', t.visa, sdVisaDue(t)) + ' · ' + sdLine('Passport', t.pass, sdPassDue(t));
+      : (t.job || t.site ? esc([t.job, t.site].filter(Boolean).join(' · ')) + ' · ' : '') + sdLine('Visa/EID', sdVE(t), sdVisaDue(t)) + ' · ' + sdLine('Passport', t.pass, sdPassDue(t));
     return '<div class="sp-row ins-row sd-row' + (t.left ? ' sd-left' : bad ? ' ins-bad' : sdDue(t) ? ' ins-soon' : '') + '">' +
       '<button type="button" class="sd-main" data-sdopen="' + esc(t.id) + '" title="Open their page"><span class="sp-what"><b>' + esc(t.title) + ' <em class="sd-org">' + esc(t.org || '') + '</em></b><small>' + sub +
       (p ? ' · <span class="sd-proc">' + esc(sdProcTxt(p)) + '</span>' : '') + (t.note ? ' · ' + esc(t.note) : '') + '</small></span></button>' +
@@ -10426,6 +10451,17 @@
     snapshot(); newTask({ type: 'sdoc', title: name, org: $('#sdOrg').value, visa: $('#sdVisa').value || '', pass: $('#sdPass').value || '', docs: '', note: '' });
     save(); render(); toast('Added ' + name, true); setTimeout(() => { const a = $('#sdName'); if (a) a.focus(); }, 30);
   }
+  // The edit form's ID part: number and expiry for passport, visa and Emirates ID. Numbers need the passphrase.
+  function sdIdFields(t) {
+    const ids = sdIds(t), open = !!vault.key && ids;
+    const num = (id, val, ph) => open ? '<input class="ctl" id="' + id + '" value="' + esc(val || '') + '" placeholder="' + ph + '" autocomplete="off" spellcheck="false">' : '';
+    const row = (lab, nid, nval, ph, did, dval, dlab) => '<div class="row2">' + (open ? '<div class="field"><label for="' + nid + '">' + lab + ' number</label>' + num(nid, nval, ph) + '</div>' : '') + '<div class="field"><label for="' + did + '">' + dlab + '</label><input class="ctl" id="' + did + '" type="date" value="' + esc(dval || '') + '"></div>' + (open ? '' : '<div class="field"></div>') + '</div>';
+    const v = ids || {};
+    return row('Passport', 'seIdPass', v.pass, 'N1234567', 'sePass', t.pass, 'Passport expiry') +
+      row('Visa (file / UID)', 'seIdVisa', v.visa, '201/2024/1234567', 'seVisa', t.visa, 'Visa expiry') +
+      row('Emirates ID', 'seIdEid', v.eid, '784-1990-1234567-1', 'seEid', t.eid, 'Emirates ID expiry (if not the visa’s)') +
+      (open ? '' : '<p class="hint"><button type="button" class="linkbtn" id="seUnlock">' + I.lock + 'Unlock to ' + (t.ids ? 'see or change' : 'add') + ' the ID numbers</button> They’re kept locked with your Payments passphrase.</p>');
+  }
   function openSdEdit(id) {
     const t = taskById(id); if (!t) return;
     const el = $('#sheet');
@@ -10435,19 +10471,21 @@
       '<div class="field"><label for="seStart">Start date</label><input class="ctl" id="seStart" type="date" value="' + esc(t.start || '') + '"></div></div>' +
       '<div class="row2"><div class="field"><label for="seJob">Job</label><input class="ctl" id="seJob" value="' + esc(t.job || '') + '" placeholder="Technician"></div>' +
       '<div class="field"><label for="seSite">Project</label><input class="ctl" id="seSite" value="' + esc(t.site || '') + '" placeholder="Saadiyat, Atlantis…"></div></div>' +
-      '<div class="row2"><div class="field"><label for="seVisa">Visa / Emirates ID expiry</label><input class="ctl" id="seVisa" type="date" value="' + esc(t.visa || '') + '"></div>' +
-      '<div class="field"><label for="sePass">Passport expiry</label><input class="ctl" id="sePass" type="date" value="' + esc(t.pass || '') + '"></div></div>' +
+      sdIdFields(t) +
       '<div class="field"><label for="seDocs">Link to their documents</label><input class="ctl" id="seDocs" type="url" value="' + esc(t.docs || '') + '" placeholder="https://… (their SharePoint folder)"></div>' +
       '<div class="field"><label for="seNote">Note</label><input class="ctl" id="seNote" value="' + esc(t.note || '') + '" placeholder="Renewal in progress, waiting on DULSCO…"></div>' +
       (t.left ? '<div class="field"><label for="seLeft">Last working day</label><input class="ctl" id="seLeft" type="date" value="' + esc(t.left) + '"></div>' : '') +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="seSave">Save</button>' + sdDocsLink(t, 'Open documents') +
       '<span class="spacer"></span><button type="button" class="chipbtn" id="seLeave">' + (t.left ? 'Back at the company' : 'Leaving…') + '</button></div></div></div>';
     el.hidden = false;
-    $('#seSave').onclick = () => {
+    const ul = $('#seUnlock'); if (ul) ul.onclick = async () => { if (await needVault()) { sdIds(t); setTimeout(() => openSdEdit(id), 150); } };
+    $('#seSave').onclick = async () => {
       const name = $('#seName').value.trim(); if (!name) { $('#seName').focus(); return; }
+      const ids0 = sdIds(t);
+      if ($('#seIdPass') && ids0) { snapshot(); await sdIdsSet(t, Object.assign({}, ids0, { pass: $('#seIdPass').value, visa: $('#seIdVisa').value, eid: $('#seIdEid').value })); }
       const docs = $('#seDocs').value.trim();
       if (docs && !/^https?:\/\//i.test(docs)) { toast('The link should start with https://'); $('#seDocs').focus(); return; }
-      snapshot(); Object.assign(t, { title: name, org: $('#seOrg').value, start: $('#seStart').value || '', job: $('#seJob').value.trim(), site: $('#seSite').value.trim(), visa: $('#seVisa').value || '', pass: $('#sePass').value || '', docs, note: $('#seNote').value.trim() });
+      snapshot(); Object.assign(t, { title: name, org: $('#seOrg').value, start: $('#seStart').value || '', job: $('#seJob').value.trim(), site: $('#seSite').value.trim(), visa: $('#seVisa').value || '', eid: $('#seEid').value || '', pass: $('#sePass').value || '', docs, note: $('#seNote').value.trim() });
       if (t.left && $('#seLeft') && $('#seLeft').value) t.left = $('#seLeft').value;
       closeSheet(); save(); render(); toast('Saved', true);
     };
@@ -10546,6 +10584,8 @@
   function bindStaffDocs() {
     $('#content').addEventListener('click', e => {
       if (e.target.closest('a.sd-docs')) return; // the link opens their scans
+      const cp = e.target.closest('[data-sdcopy]'); if (cp) { try { navigator.clipboard.writeText(cp.dataset.sdcopy).then(() => toast('Copied ' + cp.dataset.sdcopy), () => toast('Couldn’t copy')); } catch (er) { } return; }
+      if (e.target.closest('[data-sdunlock]')) { needVault().then(ok => { if (ok) render(); }); return; }
       const sv = e.target.closest('.sd-card [data-view]'); if (sv) { setView(sv.dataset.view); return; } // a person's card: Visa → Staff, Insurance, Vacation, Payments
       if (e.target.closest('[data-view="staffdocs"]')) { setView('staffdocs'); return; }
       const op = e.target.closest('[data-sdopen]'); if (op) { const t = taskById(op.dataset.sdopen); if (t) openLink(t.title); return; }
@@ -10573,7 +10613,10 @@
     let vacTxt = ''; if (vac && window.TallyVacation) { try { const b = window.TallyVacation.balanceOn(vac, t.left || todayISO()); vacTxt = (Math.round(b * 10) / 10) + ' days'; } catch (e) { } }
     const cell = (lab, val, cls, view) => '<div class="sd-cell' + (cls ? ' ' + cls : '') + '"' + (view ? ' data-view="' + view + '" role="button" tabindex="0"' : '') + '><small>' + lab + '</small><b>' + val + '</b></div>';
     const dc = (iso, due) => { if (!iso) return ['No date', 'bad']; const n = sdDays(iso); return [esc(sdDate(iso)) + (!t.left && (due || n < 0) ? '<em>' + esc(sdIn(n)) + '</em>' : ''), t.left ? '' : n < 0 ? 'bad' : due ? 'soon' : '']; };
-    const v = dc(t.visa, sdVisaDue(t)), p = dc(t.pass, sdPassDue(t));
+    const v = dc(t.visa, sdVisaDue(t)), p = dc(t.pass, sdPassDue(t)), ev = t.eid && t.eid !== t.visa ? dc(t.eid, sdDays(t.eid) <= SD_VISA_DAYS) : v;
+    const ids = sdIds(t), locked = t.ids && !ids;
+    // an ID cell: the number (click copies it) over the expiry
+    const idCell = (lab, no, d) => '<div class="sd-cell sd-idcell' + (d[1] ? ' ' + d[1] : '') + '"><small>' + lab + '</small>' + (no ? '<button type="button" class="sd-no" data-sdcopy="' + esc(no) + '" title="Copy">' + esc(no) + '</button>' : locked ? '<button type="button" class="sd-no sd-locked" data-sdunlock="1">' + I.lock + 'Locked</button>' : '') + '<b>' + (no || locked ? '<span class="sd-exp">Expires </span>' : '') + d[0] + '</b></div>';
     const i = ins ? (ins.left ? ['Removed', ''] : ins.exp ? dc(ins.exp, insDue(ins)) : ['No date', '']) : null;
     let pay = ''; if (ro) { try { pay = 'AED ' + money(perPay(ro, payCfg().rate)) + (ro.freq === 'mo' ? ' a month' : ' every 2 weeks'); } catch (e) { } }
     const start = t.start || (vac && vac.hired) || (ro && sheetDate && sheetDate(ro.start)) || '';
@@ -10582,7 +10625,7 @@
     return '<div class="sd-card' + (t.left ? ' sd-cardleft' : '') + '">' +
       '<div class="sd-cardhead"><b>' + esc(t.org || '') + '</b>' + (who ? '<span>' + esc(who) + '</span>' : '') + (t.left ? '<span class="sd-leftbadge">Left ' + esc(sdDate(t.left)) + (t.leftWhy ? ' · ' + esc(t.leftWhy) : '') + '</span>' : '') + '</div>' +
       '<div class="sd-cells">' +
-      cell('Visa / EID', v[0], v[1], 'staffdocs') + cell('Passport', p[0], p[1], 'staffdocs') +
+      idCell('Passport', ids && ids.pass, p) + idCell('Visa', ids && ids.visa, v) + idCell('Emirates ID', ids && ids.eid, ev) +
       (i ? cell('Insurance', i[0], i[1], 'insure') : '') + (vacTxt ? cell(t.left ? 'Vacation left on last day' : 'Vacation left', esc(vacTxt), '', 'vacation') : '') +
       (pay ? cell('Pay', esc(pay), '', 'payments') : '') + '</div>' +
       (procs.length ? '<div class="sd-procs">' + procs.map(x => '<button type="button" class="chipbtn" data-sdtask="' + esc(x.id) + '">' + I.steps + esc(sdProcTxt(x)) + '</button>').join('') + '</div>' : '') +
