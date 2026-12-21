@@ -7736,6 +7736,9 @@
   }
 
   // ---- Keep-style staggered columns: each card goes into the shortest column, in order
+  // Typing in an open note: the cards behind it catch up once you pause, not on every key (that redraw was the typing lag)
+  let gridT = null;
+  function gridLater() { clearTimeout(gridT); gridT = setTimeout(() => { gridT = null; renderMain(); }, 600); }
   function masonry() {
     document.querySelectorAll('#content .ngrid').forEach(g => {
       const cards = [...g.querySelectorAll('.ncard')]; if (!cards.length) return;
@@ -7743,7 +7746,12 @@
       if (g.classList.contains('masonry') && g.children.length === n) return;
       g.innerHTML = ''; g.classList.add('masonry');
       const cols = Array.from({ length: n }, () => { const c = document.createElement('div'); c.className = 'ncol'; g.appendChild(c); return c; });
-      cards.forEach(c => { cols.reduce((a, b) => b.offsetHeight < a.offsetHeight ? b : a).appendChild(c); });
+      // measure every card once (all in the first column, at column width), then deal them out by running totals:
+      // asking each column's height card by card made the browser lay the page out again for every card (lag with many notes)
+      cards.forEach(c => cols[0].appendChild(c));
+      const gap = parseFloat(getComputedStyle(cols[0]).rowGap) || 0, hs = cards.map(c => c.offsetHeight), tot = cols.map(() => 0);
+      cards.forEach((c, i) => { let k = 0; for (let j = 1; j < n; j++) if (tot[j] < tot[k]) k = j; tot[k] += hs[i] + gap; if (k) cols[k].appendChild(c); });
+      // cards dealt to column 0 are already there, in order
     });
   }
   let mTimer; window.addEventListener('resize', () => { clearTimeout(mTimer); mTimer = setTimeout(() => { if (paperView(ui.view) && !ui.search) renderMain(); }, 150); });
@@ -8149,11 +8157,11 @@
     });
     det.addEventListener('input', e => {
       const raw = selRaw(); if (!raw || !isPaper(raw)) return; const n = E(raw);
-      if (e.target.id === 'nTitle') { raw.title = e.target.value; raw.titleAuto = false; retitleTasks(raw); touchNote(raw); save(); renderMain(); }
-      if (e.target.id === 'nBody') { n.body = e.target.value; touchNote(raw); save(); renderMain(); autosize(e.target); const l = $('#dLinks'); if (l) l.innerHTML = linksHtml({ notes: n.body, title: raw.title }); }
+      if (e.target.id === 'nTitle') { raw.title = e.target.value; raw.titleAuto = false; retitleTasks(raw); touchNote(raw); save(); gridLater(); }
+      if (e.target.id === 'nBody') { n.body = e.target.value; touchNote(raw); save(); gridLater(); autosize(e.target); const l = $('#dLinks'); if (l) l.innerHTML = linksHtml({ notes: n.body, title: raw.title }); }
       if (e.target.id === 'dHolder') { if (raw.holderAuto && raw.holder) ui.autoHolder = { id: raw.id, name: raw.holder.trim() }; if (!e.target.value.trim() && ui.autoHolder && ui.autoHolder.id === raw.id) { const m = S.settings.meNames || (S.settings.meNames = []); if (!isMe(ui.autoHolder.name)) m.push(ui.autoHolder.name); ui.autoHolder = null; } raw.holder = e.target.value; raw.holderAuto = false; retitleTasks(raw); touchNote(raw); save(); }
       if (e.target.id === 'dNumber') { n.number = e.target.value; touchNote(raw); save(); }
-      if (e.target.dataset.nitem) { const x = n.items.find(i => i.id === e.target.dataset.nitem); if (x) { x.text = e.target.value; touchNote(raw); save(); renderMain(); const l = $('#dLinks'); if (l) l.innerHTML = linksHtml({ title: raw.title, notes: n.items.map(i => i.text).join(' ') }); } }
+      if (e.target.dataset.nitem) { const x = n.items.find(i => i.id === e.target.dataset.nitem); if (x) { x.text = e.target.value; touchNote(raw); save(); gridLater(); const l = $('#dLinks'); if (l) l.innerHTML = linksHtml({ title: raw.title, notes: n.items.map(i => i.text).join(' ') }); } }
     });
     det.addEventListener('focusout', e => { // done editing an item with links: show the links again
       const inp = e.target.dataset && e.target.dataset.nitem && e.target, v = inp && inp.parentElement.querySelector('[data-nitemedit]'); if (!inp) return;
