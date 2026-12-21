@@ -2175,7 +2175,8 @@
       di.singles = di.singles.filter(ev => !evOff(ev, T)); di.spans = di.spans.filter(sp => !evOff(sp.t, sp.s));
       const hidEv = di.singles.filter(hidToday).concat(di.spans.filter(sp => hidToday(sp.t)).map(sp => sp.t));
       di.singles = di.singles.filter(ev => !hidToday(ev)); di.spans = di.spans.filter(sp => !hidToday(sp.t));
-      html = msgSections('people') + section('Follow up', sortTasks(o.filter(t => nudgeDue(t) && !hidToday(t))), { showList: true }) + section('Today\u2019s events', di.singles, { day: T, spans: di.spans }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true });
+      html = msgSections('people') + section('Today\u2019s events', di.singles, { day: T, spans: di.spans }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true })
+        + section('Follow up', sortTasks(o.filter(t => nudgeDue(t) && !hidToday(t))), { showList: true }); // after what's on for today: these are nudges to chase someone (Dec 2026)
       const in3 = D.toISO(D.addDays(new Date(), 3));
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
