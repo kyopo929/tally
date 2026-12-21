@@ -2702,7 +2702,10 @@
   function paperModal(on) {
     const el = $('#detail'); el.classList.toggle('paper-modal', on);
     let bg = $('#paperBg');
-    if (!bg) { bg = document.createElement('div'); bg.id = 'paperBg'; bg.className = 'paper-bg'; bg.hidden = true; document.body.appendChild(bg); bg.addEventListener('click', () => { ui.selected = null; render(); }); }
+    // the gray backdrop sits right before the open note, in the same layer: animated themes lift the whole app into its own layer,
+    // and a backdrop out on the page then covered the note too (gray screen, nothing clickable)
+    if (!bg) { bg = document.createElement('div'); bg.id = 'paperBg'; bg.className = 'paper-bg'; bg.hidden = true; bg.addEventListener('click', () => { ui.selected = null; render(); }); }
+    if (bg.nextElementSibling !== el) el.parentNode.insertBefore(bg, el);
     bg.hidden = !on;
   }
   function renderDetail() {
@@ -3366,7 +3369,8 @@
 
   function bind() {
     $('#qa').addEventListener('input', updatePreview);
-    $('#qa').addEventListener('keydown', e => { if (sug && sug.inp === e.target) return; // the [[ list takes the keys
+    $('#qa').addEventListener('keydown', e => { if (sug && sug.inp === e.target && !(e.key === 'Enter' && sug.sel < 0)) return; // the [[ list takes the keys (Enter with nothing picked still adds)
+      if (sug && sug.inp === e.target) hideSuggest();
       if (e.key === 'Enter') { e.preventDefault(); addFromQuick(); } if (e.key === 'Escape') { e.target.value = ''; updatePreview(); e.target.blur(); } });
     $('#qaMode').addEventListener('click', () => setQaEvent(!ui.qaEvent));
     $('#qaPreview').addEventListener('click', e => { if (e.target.id === 'qaTaskMode') { setQaEvent(false); return; } });
@@ -8541,6 +8545,11 @@
         const c = Math.max(a, pos + add.length - cut); ta.setSelectionRange(c, c); fire(ta);
       }
     }, true);
+    // Tab finishes a name you're typing partway (nameSuggest), before anything else uses Tab (indenting a line or list item)
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || !sug || !sug.plain || sug.inp !== e.target) return;
+      e.preventDefault(); e.stopPropagation(); pickSuggest(sug.sel >= 0 ? sug.sel : 0);
+    }, true);
     // Tab / Shift+Tab: indent or outdent the line (or every selected line) by one level (4 spaces)
     document.addEventListener('keydown', e => {
       if (e.target.id !== 'nBody' || e.key !== 'Tab' || e.ctrlKey || e.altKey || e.metaKey || (sug && sug.inp === e.target)) return;
@@ -8921,7 +8930,7 @@
   function hideSuggest() { sug = null; const b = $('#jsug'); if (b) b.hidden = true; }
   // [[links]] in journal lines, meeting names, task and note titles and notes show in the link color while you write, and clicking one opens its page.
   // The box's own text turns see-through and a copy behind it, with the links colored, shows through (same font, so they line up).
-  const HL_FIELDS = '.ol-in, .jmeet-in, #dTitle, #nTitle, #dNotes, #nBody, input.nitext, .stepin, #dStep';
+  const HL_FIELDS = '.ol-in, .jmeet-in, #qa, #dTitle, #nTitle, #dNotes, #nBody, input.nitext, .stepin, #dStep';
   const growMeet = el => { if (!el.matches('.jmeet-in') || !el.isConnected) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }; // the meeting name wraps onto more lines instead of running off the edge
   function hlSync(el) {
     growMeet(el);
@@ -9002,7 +9011,7 @@
   function updateSuggest(inp) {
     const pos = inp.selectionStart, m = inp.value.slice(0, pos).match(/\[\[([^\[\]\n]{0,40})$/);
     if (!m && inp.matches('.jmeet-in')) { meetSuggest(inp); return; }
-    if (!m) { hideSuggest(); return; }
+    if (!m) { if (!nameSuggest(inp)) hideSuggest(); return; }
     if (!m[1].trim()) { hideSuggest(); return; } // wait for a letter after [[
     const own = inp.matches('.jmeet-in') && taskById(inp.dataset.jmeetname), q = m[1].trim().toLowerCase(), names = linkNames().filter(x => !own || x !== mName(own)); // a meeting's own name is never offered inside itself
     const items = names.filter(x => x.toLowerCase().includes(q)).sort((a, b) => (b.toLowerCase().startsWith(q) ? 1 : 0) - (a.toLowerCase().startsWith(q) ? 1 : 0)).slice(0, 5);
@@ -9021,6 +9030,33 @@
     drawSuggest();
     b.hidden = false; placeSuggest(b, inp);
   }
+  // Typing the start of a name you've linked before (no [[ needed): after 2 letters the names it could be pop up.
+  // Nothing is picked unless you press Tab (the first one), use the arrow keys or click, so Enter still does what it always did.
+  // A capitalized name needs a capital first letter ("By" → Byron, "by" never does); a name linked in lowercase needs 3 letters.
+  function nameSuggest(inp) {
+    if (inp.selectionStart !== inp.selectionEnd) return false;
+    const pos = inp.selectionStart, before = inp.value.slice(0, pos);
+    if (/\[\[[^\]\n]*$/.test(before) || /^[A-Za-z0-9_]/.test(inp.value.slice(pos))) return false; // inside [[ ]], or in the middle of a word
+    autoLinkRe(); const names = autoCache.names || []; if (!names.length) return false;
+    const hits = [];
+    for (const nm of names) {
+      // the name's start, typed up to the cursor, starting at a word boundary (a two-word name can be typed partway into its second word)
+      for (let k = Math.min(nm.length - 1, before.length); k >= 2; k--) {
+        const typed = before.slice(before.length - k), at = before.length - k;
+        if (at > 0 && /[A-Za-z0-9_\[]/.test(before[at - 1])) continue;
+        if (typed.toLowerCase() !== nm.slice(0, k).toLowerCase()) continue;
+        if (/^[a-z]/.test(nm) ? k < 3 : typed[0] !== nm[0]) continue;
+        hits.push({ nm, at, k }); break;
+      }
+    }
+    if (!hits.length) return false;
+    hits.sort((a, b) => b.k - a.k || a.nm.length - b.nm.length || a.nm.localeCompare(b.nm));
+    const start = hits[0].at, items = hits.filter(h => h.at === start).map(h => h.nm).slice(0, 5);
+    let b = $('#jsug'); if (!b) { b = document.createElement('div'); b.id = 'jsug'; b.className = 'jsug'; b.setAttribute('role', 'listbox'); document.body.appendChild(b); }
+    sug = { inp, plain: true, start, end: pos, items, sel: -1 };
+    drawSuggest(); b.hidden = false; placeSuggest(b, inp);
+    return true;
+  }
   // The meeting name box offers earlier meeting names (so meetings of the same name group together). Nothing is picked unless you click one or use the arrow keys.
   function meetSuggest(inp) {
     const q = inp.value.trim().toLowerCase();
@@ -9038,6 +9074,11 @@
   function pickSuggest(k) {
     if (!sug) return;
     const it = sug.items[k], name = typeof it === 'string' ? it : it.create, inp = sug.inp;
+    if (sug.plain) { // a name typed partway: finish it (it links by itself, no brackets needed)
+      const rest = inp.value.slice(sug.end), add = rest ? '' : ' ';
+      inp.value = inp.value.slice(0, sug.start) + name + add + rest; const c = sug.start + name.length + add.length;
+      inp.focus(); inp.setSelectionRange(c, c); hideSuggest(); inp.dispatchEvent(new Event('input', { bubbles: true })); hideSuggest(); return;
+    }
     if (sug.whole) { inp.value = name; inp.focus(); inp.setSelectionRange(name.length, name.length); hideSuggest(); inp.dispatchEvent(new Event('input', { bubbles: true })); hideSuggest(); return; }
     const rest = inp.value.slice(sug.end).replace(/^[^\[\]\n]*\]\]/, '');
     inp.value = inp.value.slice(0, sug.start) + '[[' + name + ']] ' + rest.replace(/^ /, '');
