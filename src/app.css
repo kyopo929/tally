@@ -1166,6 +1166,11 @@ button.ol-dot.folded { box-shadow: none; }
 .icsgone { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; margin: 4px 0 8px; }
 
 /* ---------- Payments (original site only) ---------- */
+/* BK Orders runs in its own frame, in place of the page */
+body.onbk #content { display: none; }
+#bkFrame { flex: 1; width: 100%; min-height: 0; border: 0; background: transparent; }
+#bkFrame[hidden] { display: none; }
+.ico-bk { color: #b45309; color: light-dark(#b45309, #f0a04b); }
 .ico-pay { color: #2a9d8f; }
 body.onpay .qa-wrap { display: none; }
 .paybar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; max-width: var(--payw); margin: 0 auto 12px; }
@@ -2544,10 +2549,5 @@ a.sd-docs { text-decoration: none; }
 .iv-key span { display: inline-flex; align-items: center; gap: 6px; } .iv-key b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .iv-key i { width: 14px; height: 3px; border-radius: 2px; background: var(--iv-c1); } .iv-key i.sp { background: var(--iv-c2); }
 @media (max-width: 760px) { .ins-row:has([data-insrenew]) { flex-wrap: wrap; } .ins-row:has([data-insrenew]) .sp-what { flex-basis: 100%; } .ins-row:has([data-insrenew]) .sp-amt { margin-left: auto; } }
-/* BK Orders runs in its own frame, in place of the page */
-body.onbk #content { display: none; }
-#bkFrame { flex: 1; width: 100%; min-height: 0; border: 0; background: transparent; }
-#bkFrame[hidden] { display: none; }
-.ico-bk { color: #b45309; color: light-dark(#b45309, #f0a04b); }
 .sd-wait[hidden] { display: none; }
 .sd-how { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; } .sd-how div { margin-top: 6px; }
