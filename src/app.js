@@ -5537,6 +5537,46 @@
   const isPaid = p => p.status === 'paid';
   const isSched = p => p.status === 'sched';
   // Scheduled payments go out by themselves: on their date they become Paid
+  // One spelling everywhere in Payments (src/spelling.js), whether typed, pasted or imported
+  const SPL = window.TallySpelling;
+  function payTidy() {
+    const cfg = payOf(taskById('paycfg') || {}) || {}, ps = pays().map(x => x.p), ros = cfg.roster || []; let n = 0;
+    const put = (o, k, v) => { if (o[k] && v !== o[k]) { o[k] = v; n++; } };
+    ps.concat(ros, cfg.recurring || []).forEach(p => { put(p, 'check', SPL.check(p.check)); put(p, 'site', SPL.site(p.site)); });
+    ros.forEach(r => put(r, 'name', SPL.tidy(r.name)));
+    const who = SPL.pick(ps.map(p => p.payee), ros.map(r => r.name)), site = SPL.pick(ps.map(p => p.site).concat(ros.map(r => r.site))), chk = SPL.pick(ps.map(p => p.check)), what = SPL.pick(ps.map(p => p.what));
+    ps.forEach(p => { put(p, 'payee', who(p.payee)); put(p, 'site', site(p.site)); put(p, 'check', chk(p.check)); put(p, 'what', what(p.what)); });
+    ros.forEach(r => put(r, 'site', site(r.site)));
+    if (cfg.projects) { const v = [...new Set(cfg.projects.map(x => site(SPL.site(x))))]; if (v.join('|') !== cfg.projects.join('|')) { cfg.projects = v; n++; } }
+    if (n) save();
+  }
+  // Change a name everywhere it's used: payments, the roster (which remembers the old one), repeating payments, project suggestions
+  function payRename(k, from, to) {
+    const is = v => SPL.key(v) === SPL.key(from), cfg = payOf(taskById('paycfg') || {}) || {}; let n = 0;
+    pays().forEach(x => { if (is(x.p[k])) { x.p[k] = to; n++; } });
+    if (k === 'payee') (cfg.roster || []).forEach(r => { if (!is(r.name) || cfg.roster.some(o => o !== r && SPL.key(o.name) === SPL.key(to))) return; if (normName(r.name) !== normName(to)) r.alias = [...new Set(akas(r).concat(r.name))].join('|'); r.name = to; });
+    if (k === 'payee') (cfg.recurring || []).forEach(r => { if (is(r.name)) r.name = to; });
+    if (k === 'site') { (cfg.roster || []).forEach(r => { if (is(r.site)) r.site = to; }); if (cfg.projects) cfg.projects = [...new Set(cfg.projects.map(v => is(v) ? to : v))]; }
+    return n;
+  }
+  // You changed only the capitals of a name: that's how you want it everywhere
+  const payRecase = (k, was, now) => { if (was && now && was !== now && SPL.key(was) === SPL.key(now)) payRename(k, was, now); };
+  // Names that may be one name spelled two ways. Two people on the roster are two people
+  let nearMemo = { k: '', v: [] };
+  function payNear() {
+    const cfg = payCfg(), ps = pays().map(x => x.p), skip = cfg.spellSkip || [], act = cfg.roster.filter(r => r.active !== false), vals = { payee: ps.map(p => p.payee), site: ps.map(p => p.site), check: ps.map(p => p.check).filter(c => !/\d/.test(c || '')) };
+    const k = JSON.stringify([vals, skip, act.map(r => r.name)]); if (nearMemo.k === k) return nearMemo.v;
+    const on = v => act.find(r => SPL.key(r.name) === SPL.key(v));
+    nearMemo = { k, v: Object.entries(vals).flatMap(([f, v]) => SPL.near(v, skip).filter(([a, b]) => !(f === 'payee' && on(a[0]) && on(b[0]))).map(pair => ({ f, pair }))) };
+    return nearMemo.v;
+  }
+  function openSpelling() {
+    const list = payNear(), F = { payee: 'Vendor', site: 'Project', check: 'Check' }; if (!list.length) { closeSheet(); renderMain(); return; }
+    const use = (x, i) => { const to = x.pair[i][0], from = x.pair[1 - i][0]; return '<button type="button" class="chipbtn" data-spuse="' + esc(JSON.stringify([x.f, from, to])) + '">' + esc(to) + ' <span class="cnt">' + x.pair[i][1] + '</span></button>'; };
+    $('#sheet').innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">Same name? Click the right spelling</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+      list.map(x => '<div class="spline"><span class="psub">' + F[x.f] + '</span><span class="spbtns">' + use(x, 0) + use(x, 1) + '</span><button type="button" class="linkbtn" data-spskip="' + esc(SPL.pairKey(x.pair[0][0], x.pair[1][0])) + '">Different</button></div>').join('') + '</div></div>';
+    $('#sheet').hidden = false;
+  }
   function payAutoPaid() {
     const T = todayISO(), due = pays().filter(x => isSched(x.p) && x.p.date && x.p.date <= T); if (!due.length) return;
     due.forEach(x => { x.p.status = 'paid'; }); save();
@@ -5713,7 +5753,7 @@
   }
   function renderPayments() {
     const title = 'Payments';
-    if (vault.key) payAutoPaid();
+    if (vault.key) { payAutoPaid(); payTidy(); }
     if (!vault.key) return { title, sub: 'Locked', actions: '', html: '<div class="empty"><strong>Payments are locked</strong>They’re scrambled with your passphrase, so only you can read them.<div style="margin-top:14px"><button type="button" class="chipbtn solid" data-payunlock="1">' + I.lock + (vaultItem() ? 'Unlock' : 'Choose a passphrase') + '</button></div></div>' };
     if (SP_ON) payBankCapture();
     const all = pays().sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || (b.t.createdAt - a.t.createdAt));
@@ -5721,7 +5761,7 @@
     const tab = modQ('payments') ? 'all' : ui.payTab || 'all'; if (!ui.paySel) ui.paySel = new Set();
     const n = { topay: payFilter('topay', all).length, chase: payFilter('chase', all).length };
     let html = '<div class="ntabs ptabs" role="tablist">' + payTabs.map(([k, l]) => '<button type="button" role="tab" class="ntab" data-paytab="' + k + '" aria-selected="' + (tab === k) + '">' + l + (n[k] ? ' <span class="cnt">' + n[k] + '</span>' : '') + '</button>').join('') + '</div>';
-    const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (SP_ON ? '<button type="button" class="chipbtn" data-banktexts="1" title="Texts from the company account, matched to your payments">Company account texts' + (bankTodo ? ' <span class="cnt">' + bankTodo + '</span>' : '') + '</button>' : '') + (extra || '') + '<span class="spacer"></span>' +
+    const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (payNear().length ? '<button type="button" class="chipbtn" data-payspell="1">Similar names <span class="cnt">' + payNear().length + '</span></button>' : '') + (SP_ON ? '<button type="button" class="chipbtn" data-banktexts="1" title="Texts from the company account, matched to your payments">Company account texts' + (bankTodo ? ' <span class="cnt">' + bankTodo + '</span>' : '') + '</button>' : '') + (extra || '') + '<span class="spacer"></span>' +
       (ui.paySel.size ? '<span class="psel">' + selTotal() + '</span><button type="button" class="chipbtn" data-paystatus="req">Mark pending</button><button type="button" class="danger-btn" data-paydelsel="1">Delete</button><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button>' : '') +
       '<button type="button" class="chipbtn" data-paycopy="' + (ui.paySel.size ? 'sel' : tab) + '" title="Copies rows in your sheet’s columns: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes">Copy for Excel' + (ui.paySel.size ? ' (' + ui.paySel.size + ')' : '') + '</button>' +
       (tab === 'all' || tab === 'sheet' ? '<button type="button" class="chipbtn" data-paybottom="1" title="Jump to the bottom, where new entries go">↓ Bottom</button>' : '') +
@@ -5827,7 +5867,7 @@
       else if (d && c) { p.amount = r2(Math.abs(c - d)); p.dir = c > d ? 'out' : 'in'; p.twice = false; p.failed = false; }
       else { p.amount = d || c; p.dir = d ? 'in' : 'out'; p.twice = false; p.failed = false; }
     } else if (k === 'status') { if (v === 'paid' && !isPaid(p)) { p.was = p.date || ''; p.date = todayISO(); } else if (v !== 'paid' && isPaid(p) && p.was !== undefined) { p.date = p.was; delete p.was; } if (v === 'sched' && !p.date) p.date = D.toISO(D.addDays(new Date(), 1)); p.status = v; } // paid today
-    else p[{ date: 'date', payee: 'payee', check: 'check', site: 'site', what: 'what', note: 'note' }[k]] = v;
+    else { const was = p[k]; p[k] = v; if (/^(payee|check|site|what)$/.test(k)) payRecase(k, was, v); }
     save();
     if (/^(payee|dep|chk|date)$/.test(k)) { const d = payDup(p, t.id); if (d) toast('Possible duplicate: ' + unbr(d.payee) + ', AED ' + money(+d.amount) + (d.date ? ', ' + payDate(d.date) : '') + ' is already there.'); }
   }
@@ -6711,7 +6751,7 @@
     await unhideName('hidePayees', fields.payee); await unhideName('hideSites', fields.site);
     snapshot();
     const raw = form.dataset.payid && taskById(form.dataset.payid);
-    const t = raw || await addPayment(fields); if (raw) Object.assign(payOf(raw), fields);
+    const t = raw || await addPayment(fields); if (raw) { const o = Object.assign({}, payOf(raw)); Object.assign(payOf(raw), fields); ['payee', 'site', 'check', 'what'].forEach(k => payRecase(k, o[k], fields[k])); }
     if (wantRcpt && t && !payRcptTask(t.id)) newTask({ title: 'Get the receipt: ' + (fields.payee || fields.what) + ', AED ' + money(fields.amount) + (fields.date ? ' (' + payDate(fields.date) + ')' : ''), listId: 'inbox', payFor: t.id, myDay: todayISO(), notes: fields.what && fields.payee ? fields.what : '' });
     // Repeats: no longer in the form (Dec 2026); set up repeating payments in the Forecast tab
     const every = '', cfg = payCfg(), had = null;
@@ -6842,7 +6882,7 @@
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-banktexts],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-payspell],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-banktexts],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
@@ -6870,6 +6910,7 @@
         else if (ui.paySel.has(d.ssel)) ui.paySel.delete(d.ssel); else ui.paySel.add(d.ssel);
         ui.payLast = d.ssel; keepScroll(renderMain); return;
       }
+      if (d.payspell) return openSpelling();
       if (d.bankcheck) return openBankCheck();
       if (d.banktexts) return openBankTexts();
       if (d.spendopen !== undefined) { ui.spendOpen = ui.spendOpen === d.spendopen ? null : d.spendopen; const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return; }
@@ -6996,6 +7037,8 @@
       if (t.closest('[data-payimportgo]')) return saveImport();
       if (t.closest('[data-bsave]')) return basketSave(t.closest('[data-bsave]').dataset.bsave);
       if (t.closest('[data-badd]')) { const tb = $('#bkRows'); tb.insertAdjacentHTML('beforeend', basketRowHtml({ on: true, payee: '', site: '', amount: '', what: '', info: '' }, tb.children.length)); $('.b-payee', tb.lastElementChild).focus(); basketSum(); return; }
+      if (t.closest('[data-spuse]')) { const [f, from, to] = JSON.parse(t.closest('[data-spuse]').dataset.spuse); snapshot(); const n = payRename(f, from, to); save(); renderMain(); openSpelling(); toast(n + ' payment' + (n === 1 ? '' : 's') + ' changed to ' + to, true); return; }
+      if (t.closest('[data-spskip]')) { const k = t.closest('[data-spskip]').dataset.spskip; setPayCfg({ spellSkip: [...new Set((payCfg().spellSkip || []).concat(k))] }).then(() => { renderMain(); openSpelling(); }); return; }
       if (t.closest('[data-bsame]')) {
         const tr = t.closest('tr'), was = t.closest('[data-bsame]').dataset.bsame, name = $('.b-payee', tr).value.trim(), xs = pays().filter(x => normName(x.p.payee) === normName(was)); if (!name) return;
         snapshot(); xs.forEach(x => { x.p.payee = name; }); save();

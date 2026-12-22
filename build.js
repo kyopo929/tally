@@ -4,7 +4,7 @@ const fs = require('fs');
 const read = f => fs.readFileSync(f, 'utf8');
 let s = read('src/shell.html');
 [['/*CSS*/', 'src/app.css'], ['/*SKINS*/', 'src/skins.css'], ['/*PARSER*/', 'src/parser.js'], ['/*KOREAN*/', 'src/korean.js'], ['/*KOPACKS*/', 'src/korean-packs.js'],
- ['/*SPEND*/', 'src/spend.js'], ['/*SALARY*/', 'src/salary.js'], ['/*INVEST*/', 'src/invest.js'], ['/*WISH*/', 'src/wish.js'],
+ ['/*SPEND*/', 'src/spend.js'], ['/*SALARY*/', 'src/salary.js'], ['/*SPELLING*/', 'src/spelling.js'], ['/*INVEST*/', 'src/invest.js'], ['/*WISH*/', 'src/wish.js'],
  ['/*SHIFTS*/', 'src/shifts.js'], ['/*VACATION*/', 'src/vacation.js'], ['/*STAFF*/', 'src/staff.js'], ['/*APP*/', 'src/app.js']]
   .forEach(([mark, file]) => { s = s.split(mark).join(read(file)); }); // split/join: every copy of the mark, and no $ surprises
 s = s.split('/*BUILT*/').join(new Date().toISOString().slice(0, 19) + 'Z');
