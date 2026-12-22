@@ -75,6 +75,7 @@
         ['pass', 'visa'].forEach(k => { if (x[k] && !/\d/.test(x[k])) delete x[k]; }); // "Yes", "Received"
         if (x.pass && date(x.pass)) delete x.pass; if (x.visa && date(x.visa)) { x.visaExp = x.visaExp || date(x.visa); delete x.visa; }
         if (x.docs && !/^https?:\/\//i.test(x.docs)) delete x.docs;
+        if (x.nat) x.nat = nat(x.nat);
         x.org = /dulsco/i.test(x.org) ? 'DULSCO' : /\bwet\b/i.test(x.org) ? 'WET' : '';
         out.push(x);
       });
@@ -115,12 +116,19 @@
   // Visa and Emirates ID expire on the same day. Different dates mean one was typed wrong (or an old card's date).
   const mismatch = t => !!(t.eid && t.visa && t.eid !== t.visa);
   // Excel drops the first 0 of a mobile number: 501234567 → 050 123 4567. Anything else stays as written
-  function phone(c) { const s = String(c || '').trim(), m = /^(?:00971|\+971|971|0)?(5\d)(\d{3})(\d{4})$/.exec(s.replace(/[\s()-]/g, '')); return m ? '0' + m[1] + ' ' + m[2] + ' ' + m[3] : s; }
+  // and shows a long one as 9.71553E+11: with its digits cut off it's no number at all, so it counts as blank
+  function phone(c) { let s = String(c || '').trim(); const e = /^\d(?:\.(\d+))?E\+?\d+$/i.exec(s); if (e) { if ((e[1] || '').length < 9) return ''; s = Number(s).toFixed(0); }
+    const m = /^(?:00971|\+971|971|0)?(5\d)(\d{3})(\d{4})$/.exec(s.replace(/[\s()-]/g, '')); return m ? '0' + m[1] + ' ' + m[2] + ' ' + m[3] : s; }
+  // Nationality: the usual ones for the list; "Indian", "INDIA" and "IND" all become India. Anything else stays as written
+  const NATS = ['Bangladesh', 'Egypt', 'India', 'Nepal', 'Pakistan', 'Philippines', 'South Korea', 'Sri Lanka', 'United States'];
+  const NAT_AS = { bangladeshi: 0, bgd: 0, egyptian: 1, egy: 1, indian: 2, ind: 2, nepali: 3, nepalese: 3, npl: 3, pakistani: 4, pak: 4, filipino: 5, filipina: 5, philippine: 5, phl: 5, korean: 6, 'south korean': 6, korea: 6, kor: 6, 'republic of korea': 6, 'sri lankan': 7, srilanka: 7, srilankan: 7, lka: 7, american: 8, usa: 8, us: 8, 'united states of america': 8 };
+  function nat(c) { const s = String(c || '').trim().replace(/\s+/g, ' '), k = s.toLowerCase().replace(/\./g, ''), i = NATS.findIndex(n => n.toLowerCase() === k); return i >= 0 ? NATS[i] : k in NAT_AS ? NATS[NAT_AS[k]] : s; }
+  const natList = used => [...new Set(NATS.concat((used || []).map(nat).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
   /* What's missing for a person. x: { org, start, job, site, visaNo, pass, passNo, eidNo, nat, dob, phone, docs }, each true, false or null (can't tell while locked).
      For DULSCO's people only their documents matter. */
   const NEED = { passNo: 'passport number', pass: 'passport expiry', eidNo: 'Emirates ID number', docs: 'documents link', visaNo: 'visa / UID', start: 'start date', job: 'job', site: 'project', phone: 'mobile', nat: 'nationality', dob: 'date of birth' };
   const NEED_DOCS = ['passNo', 'pass', 'eidNo', 'docs'];
   const missing = x => (x.org === 'DULSCO' ? NEED_DOCS : Object.keys(NEED)).filter(k => x[k] === false);
-  const api = { phone, NEED, missing, parse, match, date, eid, column, mismatch, NUMS };
+  const api = { phone, nat, natList, NEED, missing, parse, match, date, eid, column, mismatch, NUMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyStaff = api;
 })(typeof window !== 'undefined' ? window : globalThis);
