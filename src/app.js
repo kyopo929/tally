@@ -5892,6 +5892,9 @@
     if (!cfg.roster.length) (last ? last.xs : []).forEach(x => rows.push({ on: true, payee: x.p.payee, site: x.p.site, amount: x.p.amount, what: '', info: '' }));
     else Object.values(lastPaid).forEach(p => { if (!seen.some(r => isRosterMe(r, p.payee))) rows.push({ on: false, payee: p.payee, site: p.site, amount: p.amount, what: '', info: 'Not on the roster', warn: true }); });
     carry.forEach(c => { const i = rows.findIndex(r => normName(r.payee) === normName(c.payee)); if (i >= 0) rows.splice(i + 1, 0, c); else rows.push(c); }); // right under the person
+    // notes you dismissed stay gone for this pay period; a different note still shows
+    const gone = new Set(cfg.basketSeen || []), per = nx ? nx.name : '';
+    rows.forEach(r => { if (!r.warn || r.carry) return; const k = [per, normName(r.payee), r.info].join('|'); if (gone.has(k)) { r.info = ''; r.warn = false; } else r.seen = k; });
     return { name: nx ? nx.name : '', date: nx ? nx.date : todayISO(), rows };
   }
   function basketRowHtml(r, i) {
@@ -5901,7 +5904,7 @@
       '<td><input class="ctl b-site" value="' + esc(r.site) + '" list="pfSites" aria-label="Project"></td>' +
       '<td><input class="ctl b-amt r" value="' + (r.amount === '' ? '' : money(r.amount)) + '" inputmode="decimal" aria-label="Amount"></td>' +
       '<td><input class="ctl b-what" value="' + esc(r.what) + '" placeholder="regular pay" aria-label="Note"></td>' +
-      '<td class="b-info' + (r.warn ? ' warn' : '') + '">' + esc(r.info || '') + '</td>' +
+      '<td class="b-info' + (r.warn ? ' warn' : '') + '">' + esc(r.info || '') + (r.seen ? '<button type="button" class="b-ok" data-bseen="' + esc(r.seen) + '" aria-label="Dismiss this note" title="Dismiss">' + I.x + '</button>' : '') + '</td>' +
       '<td class="bbtns"><button type="button" class="iconbtn" data-badj="1" aria-label="Add an adjustment for this person" title="Add an adjustment for this person (expense, missed pay…)">' + I.plus + '</button><button type="button" class="iconbtn" data-brm="1" aria-label="Remove line" title="Remove line">' + I.x + '</button></td></tr>';
   }
   function openBasket(kind) {
@@ -6958,6 +6961,7 @@
       if (t.closest('[data-payimportgo]')) return saveImport();
       if (t.closest('[data-bsave]')) return basketSave(t.closest('[data-bsave]').dataset.bsave);
       if (t.closest('[data-badd]')) { const tb = $('#bkRows'); tb.insertAdjacentHTML('beforeend', basketRowHtml({ on: true, payee: '', site: '', amount: '', what: '', info: '' }, tb.children.length)); $('.b-payee', tb.lastElementChild).focus(); basketSum(); return; }
+      if (t.closest('[data-bseen]')) { const b = t.closest('[data-bseen]'), k = b.dataset.bseen, per = k.split('|')[0] + '|', td = b.closest('td'); td.textContent = ''; td.classList.remove('warn'); setPayCfg({ basketSeen: (payCfg().basketSeen || []).filter(x => x.startsWith(per) && x !== k).concat(k) }); return; }
       if (t.closest('[data-brm]')) { t.closest('tr').remove(); basketSum(); return; }
       if (t.closest('[data-badj]')) { const tr = t.closest('tr'); tr.insertAdjacentHTML('afterend', basketRowHtml({ on: true, payee: $('.b-payee', tr).value, site: $('.b-site', tr).value, amount: '', what: '', info: 'Adjustment' }, 0)); const nr = tr.nextElementSibling; nr.classList.add('badj'); $('.b-what', nr).placeholder = 'what it’s for, e.g. expense report'; $('.b-amt', nr).focus(); basketSum(); return; }
       if (t.closest('[data-bpaste]')) { $('#bkPaste').hidden = !$('#bkPaste').hidden; if (!$('#bkPaste').hidden) $('#bk_paste').focus(); return; }
