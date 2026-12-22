@@ -21,6 +21,11 @@ ok('no header: the old order still works, numbers by shape', () => {
 });
 ok('dates', () => { assert.strictEqual(S.date('28/01/2027'), '2027-01-28'); assert.strictEqual(S.date('28 Jan 2027'), '2027-01-28'); assert.strictEqual(S.date('Jan 28, 2027'), '2027-01-28'); assert.strictEqual(S.date('2/30/2027'), ''); });
 ok('a day-first list is read day first all the way', () => { const r = S.parse('Name\tVisa Expiry\nAmy\t05/01/2027\nBo\t28/01/2027'); assert.strictEqual(r.rows[0].visaExp, '2027-01-05'); });
+ok('a CSV file, headings under a title line, commas and line breaks in cells', () => {
+  const r = S.parse('\ufeffStaff list\n"Title","Passport No","Emirates ID","Notes"\r\n"Tester, Amy","N1234567","784199012345671","one\ntwo"\r\n"Bo","N7654321","",""'); assert.strictEqual(r.rows.length, 2);
+  assert.deepStrictEqual(r.rows[0], { name: 'Tester, Amy', org: '', pass: 'N1234567', eid: '784-1990-1234567-1', note: 'one two' });
+});
+ok('Excel day numbers and long numbers', () => { const r = S.parse('Name\tVisa Expiry\tEID\nAmy\t46415\t7.84199012345671E+14'); assert.strictEqual(r.rows[0].visaExp, '2027-01-28'); assert.strictEqual(r.rows[0].eid, '784-1990-1234567-1'); });
 ok('names', () => {
   const P = [{ title: 'Youngchul Test', org: 'WET' }, { title: 'Mo Juber', org: 'WET' }, { title: 'Mo Javed', org: 'WET' }, { title: 'Dewan Mia', org: 'WET' }, { title: 'Dewan Mia', org: 'DULSCO' }, { title: 'Shahjahan', org: 'WET' }];
   const m = (name, org) => { const x = S.match({ name, org: org || '' }, P); return x && P.indexOf(x); };
