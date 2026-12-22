@@ -31,6 +31,11 @@ ok('missing info: all of it for WET, documents only for DULSCO, unknown is not m
   const x = { passNo: false, pass: true, eidNo: null, docs: true, visaNo: true, start: false, job: true, site: true, phone: true, nat: true, dob: true };
   assert.deepStrictEqual(S.missing(Object.assign({ org: 'WET' }, x)), ['passNo', 'start']); assert.deepStrictEqual(S.missing(Object.assign({ org: 'DULSCO' }, x)), ['passNo']);
 });
+ok('a number Excel cut short is blank, a full one is read', () => { assert.strictEqual(S.phone('9.71553E+11'), ''); assert.strictEqual(S.phone('9.71501234567E+11'), '050 123 4567'); });
+ok('nationality', () => {
+  assert.strictEqual(S.nat('INDIAN'), 'India'); assert.strictEqual(S.nat(' philippines '), 'Philippines'); assert.strictEqual(S.nat('U.S.A.'), 'United States'); assert.strictEqual(S.nat('Atlantis'), 'Atlantis');
+  const l = S.natList(['Indian', 'Atlantis']); assert.ok(l.includes('Atlantis') && l.filter(x => x === 'India').length === 1);
+});
 ok('names', () => {
   const P = [{ title: 'Youngchul Test', org: 'WET' }, { title: 'Mo Juber', org: 'WET' }, { title: 'Mo Javed', org: 'WET' }, { title: 'Dewan Mia', org: 'WET' }, { title: 'Dewan Mia', org: 'DULSCO' }, { title: 'Shahjahan', org: 'WET' }];
   const m = (name, org) => { const x = S.match({ name, org: org || '' }, P); return x && P.indexOf(x); };

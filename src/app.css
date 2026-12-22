@@ -2553,3 +2553,5 @@ a.sd-docs { text-decoration: none; }
 .sd-how { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; } .sd-how div { margin-top: 6px; }
 .sdn-miss { grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) 116px 110px; } .sdn-miss .ctl { width: 100%; padding: 4px 6px; font-size: 13px; } .sdn-blind { padding-top: 10px; }
 @media (max-width: 760px) { .sdn-miss { grid-template-columns: minmax(0, 1fr) auto; } .sdn-miss .sdn-who, .sdn-miss .sdn-what { grid-column: 1 / -1; } .sdn-miss .sdn-who { order: 0; } .sdn-miss .sdn-what { order: 1; } .sdn-miss .ctl, .sdn-miss .sdn-when { order: 2; width: auto; justify-self: start; } .sdn-miss .chipbtn { order: 3; } }
+#seIdNatO { margin-top: 6px; } #seIdNatO[hidden] { display: none; }
+.row2:has(> .field > #seIdNat) { align-items: start; }

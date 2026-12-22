@@ -10605,7 +10605,7 @@
   function sdGaps(t) {
     const no = t.ids ? t.idHas || (sdIds(t) ? SF.NUMS.filter(k => sdIds(t)[k]) : null) : [], n = k => no && no.includes(k), known = !PAY_ON || !!vault.key, ro = sdRoster(t);
     const opt = (v, more) => v || more ? true : known ? false : null; // payroll may know it, but it's locked
-    const x = { org: t.org, start: opt(sdStart(t)), job: !!t.job, site: opt(t.site, ro && ro.site), pass: !!t.pass, docs: !!t.docs, phone: !!t.phone,
+    const x = { org: t.org, start: opt(sdStart(t)), job: !!t.job, site: opt(t.site, ro && ro.site), pass: !!t.pass, docs: !!t.docs, phone: !!SF.phone(t.phone),
       passNo: no ? n('pass') : null, eidNo: no ? n('eid') : null, visaNo: no ? n('visa') : null, nat: no ? n('nat') : null, dob: no ? n('dob') : null };
     return SF.missing(x).filter(k => !(t.missOff || []).includes(k));
   }
@@ -10623,6 +10623,7 @@
       orgs.map((o, i) => fold('sdmiss-' + o, esc(o), on.filter(([t]) => (t.org || 'Other') === o), false, i === 0)).join('') + fold('sdmiss-snz', 'Snoozed', off, true, false) + '</div></div>';
   }
   function renderStaffDocs() {
+    if (vault.key) sdItems().forEach(sdIds); // opened ahead, so the form knows every nationality in use
     const q = modQ('staffdocs'), m = t => !q || [t.title, t.org, t.note, t.job, t.site].join(' ').toLowerCase().includes(q);
     const live = sdLive().filter(m), gone = sdItems().filter(t => t.left && m(t)).sort((a, b) => b.left.localeCompare(a.left));
     const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
@@ -10663,10 +10664,13 @@
     const ids = sdIds(t), open = !!vault.key && ids, v = ids || {};
     const f = (id, lab, val, type) => '<div class="field"><label for="' + id + '">' + lab + '</label><input class="ctl" id="' + id + '"' + (type ? ' type="' + type + '"' : '') + ' value="' + esc(val || '') + '" autocomplete="off" spellcheck="false"></div>';
     const two = (...x) => '<div class="row2">' + x.join('') + '</div>', mis = SF.mismatch(t);
+    // The usual countries plus any already used for someone; Other… lets you type one, and it's in the list from then on
+    const natSel = cur => { const c = SF.nat(cur), xs = SF.natList(sdItems().map(o => ((sdIdPlain[o.id] || {}).v || {}).nat).concat(c));
+      return '<div class="field"><label for="seIdNat">Nationality</label><select class="ctl" id="seIdNat"><option value=""></option>' + xs.map(n => '<option' + (n === c ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '<option value="*">Other…</option></select><input class="ctl" id="seIdNatO" aria-label="Country" placeholder="Country" autocomplete="off" hidden></div>'; };
     return (mis ? '<p class="sd-mis">The visa and Emirates ID dates should be the same. Fix the wrong one.</p>' + two(f('seVisa', 'Visa expiry', t.visa, 'date'), f('seEid', 'Emirates ID expiry', t.eid, 'date')) + f('sePass', 'Passport expiry', t.pass, 'date')
         : two(f('seVisa', 'Visa and Emirates ID expiry', t.visa || t.eid, 'date'), f('sePass', 'Passport expiry', t.pass, 'date'))) +
       (open ? two(f('seIdPass', 'Passport number', v.pass), f('seIdEid', 'Emirates ID number', v.eid)) + two(f('seIdVisa', 'Visa file / UID', v.visa), f('sePhone', 'Mobile', SF.phone(t.phone), 'tel')) +
-          two(f('seIdNat', 'Nationality', v.nat), f('seIdDob', 'Date of birth', v.dob, 'date'))
+          two(natSel(v.nat), f('seIdDob', 'Date of birth', v.dob, 'date'))
         : f('sePhone', 'Mobile', SF.phone(t.phone), 'tel') + '<p class="hint"><button type="button" class="linkbtn" id="seUnlock">' + I.lock + 'Unlock ID numbers and private details</button></p>');
   }
   function openSdEdit(id) {
@@ -10686,12 +10690,13 @@
       '<span class="spacer"></span><button type="button" class="linkbtn" id="seDel" title="For a mistake or a duplicate. Someone who left goes under Leaving… instead.">Delete</button><button type="button" class="chipbtn" id="seLeave">' + (t.left ? 'Back at the company' : 'Leaving…') + '</button></div></div></div>';
     el.hidden = false;
     const ul = $('#seUnlock'); if (ul) ul.onclick = async () => { if (await needVault()) { sdIds(t); setTimeout(() => openSdEdit(id), 150); } };
+    const ns = $('#seIdNat'); if (ns) ns.onchange = () => { const o = $('#seIdNatO'); o.hidden = ns.value !== '*'; if (!o.hidden) o.focus(); };
     $('#seSave').onclick = async () => {
       const name = $('#seName').value.trim(); if (!name) { $('#seName').focus(); return; }
       const ids0 = sdIds(t), typed = $('#seIdEid') ? $('#seIdEid').value.trim() : '', idNo = SF.eid(typed) || typed;
       if (typed && !SF.eid(typed) && typed !== (ids0 || {}).eid) { toast('An Emirates ID number has 15 digits and starts with 784'); $('#seIdEid').focus(); return; }
       const visa = $('#seVisa').value || '', eidExp = $('#seEid') ? $('#seEid').value : '';
-      if ($('#seIdPass') && ids0) { snapshot(); await sdIdsSet(t, Object.assign({}, ids0, { pass: $('#seIdPass').value, visa: $('#seIdVisa').value, eid: idNo, nat: $('#seIdNat').value, dob: $('#seIdDob').value })); }
+      if ($('#seIdPass') && ids0) { snapshot(); await sdIdsSet(t, Object.assign({}, ids0, { pass: $('#seIdPass').value, visa: $('#seIdVisa').value, eid: idNo, nat: $('#seIdNat').value === '*' ? SF.nat($('#seIdNatO').value) : $('#seIdNat').value, dob: $('#seIdDob').value })); }
       const docs = $('#seDocs').value.trim();
       if (docs && !/^https?:\/\//i.test(docs)) { toast('The link should start with https://'); $('#seDocs').focus(); return; }
       snapshot(); Object.assign(t, { title: name, org: $('#seOrg').value, start: $('#seStart').value || '', job: $('#seJob').value.trim(), site: $('#seSite').value.trim(), visa: visa || eidExp, eid: visa && eidExp && eidExp !== visa ? eidExp : '', pass: $('#sePass').value || '', phone: SF.phone($('#sePhone').value), docs, note: $('#seNote').value.trim() });
@@ -10759,8 +10764,8 @@
   function openSdPaste(text) {
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">Paste a list</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-      '<ol class="sd-how"><li>In SharePoint, open the list and click <b>Export</b>, then <b>Export to CSV</b> or <b>Excel</b>.</li><li>Choose that file here:<div><button type="button" class="chipbtn" id="spFile">Choose file…</button><input type="file" id="spPick" accept=".csv,.xlsx,.txt,.tsv" hidden></div></li><li>Check who was found, then click <b>Add</b>.</li></ol>' +
-      '<label class="field-label" for="spText">Or paste rows here, with their headings on top</label>' +
+      '<ol class="sd-how"><li>In SharePoint, open the list and click <b>Export</b>, then <b>Export to CSV</b> or <b>Excel</b>.</li><li>Choose that file here, straight from Downloads:<div><button type="button" class="chipbtn" id="spFile">Choose file…</button><input type="file" id="spPick" accept=".csv,.xlsx,.txt,.tsv" hidden></div></li><li>Check who was found, then click <b>Add</b>.</li></ol>' +
+      '<label class="field-label" for="spText">Or paste rows here, with their headings on top (Excel can shorten long numbers)</label>' +
       '<textarea class="ctl" id="spText" rows="7"></textarea><div id="spPrev" class="sd-prev"></div>' +
       '<label class="chk sd-wait"><input type="checkbox" id="spOver"> Replace what Tally already has</label><label class="chk sd-wait" id="spNewL" hidden><input type="checkbox" id="spNew"> <span id="spNewT"></span></label>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spGo" disabled>Add</button></div></div></div>';
@@ -10805,7 +10810,7 @@
         const t = t0 || newTask({ type: 'sdoc', title: x.name, org: x.org || 'WET', visa: '', pass: '', docs: '', note: '' }); let ch = !t0;
         const set = (k, val) => { if (val && val !== t[k] && (over || !t[k])) { t[k] = val; ch = true; return true; } return false; };
         const visaWas = t.visa; set('visa', x.visaExp || x.eidExp); if (t.visa !== visaWas) { if (x.visaExp && x.eidExp && x.visaExp !== x.eidExp) t.eid = x.eidExp; else delete t.eid; }
-        set('pass', x.passExp); ['docs', 'note', 'start', 'job', 'site'].forEach(k => set(k, x[k])); set('phone', SF.phone(x.phone));
+        set('pass', x.passExp); ['docs', 'note', 'start', 'job', 'site'].forEach(k => set(k, x[k])); if (!SF.phone(t.phone)) t.phone = ''; set('phone', SF.phone(x.phone)); // one Excel cut short gives way to the real one
         const l = locked.get(x); if (l) { t.ids = l.s; t.idHas = SF.NUMS.filter(k => l.v[k]); sdIdPlain[t.id] = { s: l.s, v: l.v }; ch = true; }
         if (ch) filled++;
       });
@@ -10888,8 +10893,8 @@
       '<button type="button" class="chipbtn" data-sdform="' + esc(t.id) + '" title="Name, numbers and dates as text, for a form or an email">' + I.copy + 'Copy details</button><button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '">' + I.edit + 'Edit</button></div>' +
       sdLeftBadge(t) + sdAlerts(t) +
       sect('Documents', idCell('Passport', v.pass, dc(t.pass, sdPassDue(t))) + idCell('Visa', v.visa, vd) + idCell('Emirates ID', v.eid, ed)) +
-      sect('Personal', cell('Mobile', t.phone ? '<a class="sd-a" href="tel:' + esc(SF.phone(t.phone).replace(/[^\d+]/g, '')) + '">' + esc(SF.phone(t.phone)) + '</a>' + (wa.length > 8 ? ' <a class="sd-a" href="https://wa.me/' + wa + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') : '') +
-        cell('Nationality', esc(v.nat || '')) + cell('Date of birth', v.dob ? esc(sdDate(v.dob)) + '<em>' + age + ' years old</em>' : '')) +
+      sect('Personal', cell('Mobile', SF.phone(t.phone) ? '<a class="sd-a" href="tel:' + esc(SF.phone(t.phone).replace(/[^\d+]/g, '')) + '">' + esc(SF.phone(t.phone)) + '</a>' + (wa.length > 8 ? ' <a class="sd-a" href="https://wa.me/' + wa + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') : '') +
+        cell('Nationality', esc(SF.nat(v.nat))) + cell('Date of birth', v.dob ? esc(sdDate(v.dob)) + '<em>' + age + ' years old</em>' : '')) +
       sect('Work', cell('Job', esc(t.job || '')) + cell('Project', esc(t.site || (ro && ro.site) || '')) + cell('Sponsor', esc((ro && ro.sponsor) || '')) + cell('Started', start ? esc(sdDate(start)) + '<em>' + served + '</em>' : '') +
         (i ? cell('Insurance', i[0], i[1], 'insure') : '') + cell(t.left ? 'Vacation left on last day' : 'Vacation left', esc(vacTxt), '', 'vacation') + cell('Pay', esc(pay), '', 'payments') + cell('Note', esc(t.note || ''))) +
       (past.length ? '<div class="section"><div class="section-head">History</div><div class="sdn">' + past.map(x => '<div class="sdn-row"><span class="sdn-what">' + esc(SD_KIND[x.sdKind] || x.title) + '</span><span class="sdn-when">' + (x.doneAt ? 'finished ' + esc(sdDate(D.toISO(new Date(x.doneAt)))) : 'finished') + '</span><button type="button" class="chipbtn" data-sdtask="' + esc(x.id) + '">Open task</button></div>').join('') + '</div></div>' : '');
@@ -10898,7 +10903,7 @@
   async function sdCopyForm(t) {
     if (t.ids && !(await needVault())) return;
     let v = {}; try { v = t.ids ? JSON.parse(await decStr(t.ids)) : {}; } catch (e) { toast('Couldn’t open the ID numbers'); return; }
-    const L = [['Name', t.title], ['Nationality', v.nat], ['Date of birth', sdDate(v.dob)], ['Passport', v.pass], ['Passport expiry', sdDate(t.pass)], ['Emirates ID', v.eid], ['Visa file / UID', v.visa], ['Visa and Emirates ID expiry', sdMis(t) ? '' : sdDate(t.visa)], ['Mobile', SF.phone(t.phone)], ['Job', t.job]].filter(x => x[1]);
+    const L = [['Name', t.title], ['Nationality', SF.nat(v.nat)], ['Date of birth', sdDate(v.dob)], ['Passport', v.pass], ['Passport expiry', sdDate(t.pass)], ['Emirates ID', v.eid], ['Visa file / UID', v.visa], ['Visa and Emirates ID expiry', sdMis(t) ? '' : sdDate(t.visa)], ['Mobile', SF.phone(t.phone)], ['Job', t.job]].filter(x => x[1]);
     try { await navigator.clipboard.writeText(L.map(x => x[0] + ': ' + x[1]).join('\n')); toast('Copied ' + t.title + '’s details'); } catch (e) { toast('Couldn’t copy'); }
   }
   /* ---------- Investments (personal; original site only, api/_cfg.js features 'invest') ----------
