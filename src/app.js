@@ -3097,6 +3097,7 @@
   }
   function updatePreview() {
     const v = $('#qa').value.trim(), el = $('#qaPreview');
+    hlSync($('#qa')); // the colored [[link]] copy behind the box: emptying the box from code fires no input event, so the old text stayed on show
     el.classList.toggle('idle', !v && !ui.qaEvent);
     if (!v && ui.qaEvent) { el.innerHTML = 'Adding an <b>event</b>' + (ui.qaDate ? ' on ' + esc(D.dueLabel(ui.qaDate)) : '') + '. <button type="button" class="example" id="qaTaskMode">Add a task instead</button>'; return; }
     if (!v) { el.innerHTML = ''; return; } // no example hints under the box
