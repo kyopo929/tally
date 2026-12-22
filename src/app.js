@@ -6540,8 +6540,9 @@
   const xlOrder = xs => payOrder(xs.filter(x => xlDated(x.p))).concat(xlPend(xs));
   // Copied twice over: plain text, plus a table that tells Excel to wrap text and center everything vertically
   function xlHtml(rows) {
-    const cell = 'white-space:normal;vertical-align:middle;mso-vertical-align:middle';
-    const td = v => /^=/.test(v) ? '<td style="' + cell + '" x:fmla="' + esc(v) + '">' + esc(v) + '</td>' : '<td style="' + cell + '">' + esc(v) + '</td>';
+    // the sheet's own look: 1,234.50, and (1,234.50) in red below zero, written the way Excel writes it
+    const cell = 'white-space:normal;vertical-align:middle;mso-vertical-align:middle', num = ';text-align:right;mso-number-format:&quot;' + String.raw`\#\,\#\#0\.00_\)\;\[Red\]\\\(\#\,\#\#0\.00\\\)` + '&quot;';
+    const td = (v, i) => { const n = i >= 5 && i <= 7, st = '<td style="' + cell + (n ? num : '') + '"'; return /^=/.test(v) ? st + ' x:fmla="' + esc(v) + '">' + esc(v) + '</td>' : st + '>' + esc(n && v !== '' && isFinite(v) ? (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v) + '</td>'; };
     return '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table>' + rows.map(r => '<tr>' + r.split('\t').map(td).join('') + '</tr>').join('') + '</table></body></html>';
   }
   function xlClip(rows, msg, then) {
@@ -6560,13 +6561,16 @@
   const xlDoneSet = () => new Set(payCfg().xlDone || []);
   const xlNew = () => { const d = xlDoneSet(); return pays().filter(x => xlDated(x.p) && !d.has(x.t.id)); };
   function xlUpTo() { const d = xlDoneSet(); let m = ''; pays().forEach(x => { if (d.has(x.t.id) && (x.p.date || '') > m) m = x.p.date; }); return m; }
+  // Pending rows are pasted over the last ones: if there are fewer now, blank rows (keeping the balance) clear what's left
+  const xlBlank = () => ['', '', '', '', '', '', '', XL_BAL, ''].join('\t');
   function payCopyNew() {
     if (!payCfg().xlDone) { openXlUpTo(); return; }
     const fresh = xlNew(), pend = pays().filter(x => !xlDated(x.p));
     if (!fresh.length && !pend.length) { toast('Nothing new since your last copy'); return; }
-    const rows = payOrder(fresh).concat(xlPend(pend)).map(x => payXlRow(x.p));
-    xlClip(rows, (fresh.length ? fresh.length + ' new row' + (fresh.length === 1 ? '' : 's') : 'No new paid rows') + (pend.length ? ' + ' + pend.length + ' Pending' : '') + ' copied. In Excel, delete the old Pending rows at the bottom, click the first empty Date cell and press Ctrl+V.',
-      async () => { await setPayCfg({ xlDone: [...xlDoneSet()].concat(fresh.map(x => x.t.id)) }); renderMain(); });
+    const rows = payOrder(fresh).concat(xlPend(pend)).map(x => payXlRow(x.p)), was = payCfg().xlPendN;
+    while (rows.length < (was || 0)) rows.push(xlBlank());
+    xlClip(rows, (fresh.length ? fresh.length + ' new row' + (fresh.length === 1 ? '' : 's') : 'No new paid rows') + (pend.length ? ' + ' + pend.length + ' Pending' : '') + (was ? ' copied. In Excel, click the first Pending cell in the Date column and press Ctrl+V. It replaces the old Pending rows.' : was === 0 ? ' copied. In Excel, click the first empty Date cell and press Ctrl+V.' : ' copied. In Excel, delete the old Pending rows this one time, click the first empty Date cell and press Ctrl+V.'),
+      async () => { await setPayCfg({ xlPendN: pend.length, xlDone: [...xlDoneSet()].concat(fresh.map(x => x.t.id)) }); renderMain(); });
   }
   // First time (or to fix it): everything paid up to this date is already in the Excel
   function openXlUpTo() {
