@@ -3,8 +3,11 @@
 // Wishlist price checks (a store page opened in a hidden window, read by scan.js), and updates itself:
 // it checks GitHub for a newer signed version, downloads it, and installs it while it's in the tray
 // (or when you click Restart in Tally), then starts again on its own.
+// PDFs open in PdfCraft when it's installed, and what you save there goes back into Tally (pdf.rs).
 // The window has no Windows title bar: Tally draws its own thin bar (move, minimize, maximize, full screen with F11, close).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod pdf;
 
 use std::{
     fs,
@@ -132,6 +135,53 @@ fn save_download(app: AppHandle, name: String, data: String) -> Result<String, S
         let _ = std::process::Command::new("explorer").arg(format!("/select,{}", p.to_string_lossy())).spawn();
     }
     Ok(p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default())
+}
+
+/* ---------- PDFs in PdfCraft (pdf.rs): Tally's page may only open and read the copies made here ---------- */
+
+fn pdf_base(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("pdf-edit"))
+}
+
+/// Whether PdfCraft is installed on this computer
+#[tauri::command(async)]
+fn pdf_app() -> bool {
+    pdf::app_exe().is_some()
+}
+
+/// Opens a PDF in PdfCraft. With `data`: a new copy of it. Without: the copy made earlier under this key.
+#[tauri::command(async)]
+fn pdf_open(app: AppHandle, key: String, name: String, data: Option<String>, meta: String) -> Result<(), String> {
+    let exe = pdf::app_exe().ok_or("PdfCraft isn't installed on this computer")?;
+    let base = pdf_base(&app)?;
+    let p = match data {
+        Some(d) => pdf::add(&base, &key, &name, &unb64(&d).ok_or("The file came through broken")?, &meta)?,
+        None => {
+            pdf::touch(&base, &key);
+            pdf::file(&base, &key)?
+        }
+    };
+    // Started directly with the file as its one argument (no shell); a PdfCraft already open shows it as a new tab
+    std::process::Command::new(exe).arg(p).spawn().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/// The copies: [[key, meta, version, changed since Tally last took it in], ...]
+#[tauri::command(async)]
+fn pdf_list(app: AppHandle) -> Result<Vec<(String, String, String, bool)>, String> {
+    Ok(pdf::list(&pdf_base(&app)?).into_iter().map(|c| (c.key, c.meta, c.stamp, c.changed)).collect())
+}
+
+/// One copy's contents, as it is
+#[tauri::command(async)]
+fn pdf_read(app: AppHandle, key: String) -> Result<tauri::ipc::Response, String> {
+    let p = pdf::file(&pdf_base(&app)?, &key)?;
+    fs::read(p).map(tauri::ipc::Response::new).map_err(|e| e.to_string())
+}
+
+/// Tally has taken in this version of the copy
+#[tauri::command(async)]
+fn pdf_seen(app: AppHandle, key: String, stamp: String, meta: String) -> Result<(), String> {
+    pdf::seen(&pdf_base(&app)?, &key, &stamp, &meta)
 }
 
 /// Standard base64 (what the page's FileReader gives), without an extra crate
@@ -483,9 +533,12 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, save_download, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom])
+        .invoke_handler(tauri::generate_handler![save_backup, save_download, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom, pdf_app, pdf_open, pdf_list, pdf_read, pdf_seen])
         .setup(|app| {
             let handle = app.handle().clone();
+            if let Ok(b) = pdf_base(&handle) {
+                pdf::clean(&b, std::time::SystemTime::now());
+            }
 
             // Start with Windows: switched on the first time the program runs (the tray menu turns it off)
             let auto = app.autolaunch();

@@ -2948,6 +2948,7 @@
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>') +
         (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this computer)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
+        (pc.on ? '<button type="button" data-mact="pdfin">' + I.note + 'PDFs open in: ' + (S.settings.pdfIn === 'tally' ? 'Tally' : 'PdfCraft') + '</button>' : '') +
         '<button type="button" data-mact="donesound">' + I.check + (S.settings.doneSound === false ? 'Sound when a task is done: off' : 'Sound when a task is done: on') + '</button>' +
         '<div class="mlabel">Your data</div>' + (syncAvailable() ? (sync.user ? '<button type="button" data-mact="signout">' + I.x + 'Sign out of sync (' + esc(sync.user.email || '') + ')</button>' : '<button type="button" data-mact="signin">' + I.repeat + 'Turn on sync\u2026</button>') : '') +
         (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts in My Day\u2026</button>' : '') +
@@ -3377,6 +3378,7 @@
       if (ma && ma.dataset.mact === 'emailtasks') { ui.menu = null; renderMenu(); openEmailTasks(); return; }
       if (ma && ma.dataset.mact === 'applock') { const on = !appLockWanted(); if (!on && !vault.key) { ui.menu = null; renderMenu(); toast('Unlock first, then turn the lock off.'); return; } try { localStorage.setItem(APPLOCK_KEY, on ? '1' : '0'); } catch (x) { } renderMenu(); toast(on ? 'Tally will ask for your passphrase when it opens' : 'Tally opens without a passphrase on this device'); return; }
       if (ma && ma.dataset.mact === 'themeanim') { S.settings.themeAnim = S.settings.themeAnim === false; save(); applyTheme(); renderMenu(); return; }
+      if (ma && ma.dataset.mact === 'pdfin') { S.settings.pdfIn = S.settings.pdfIn === 'tally' ? 'pdfcraft' : 'tally'; save(); renderMenu(); return; }
       if (ma && ma.dataset.mact === 'donesound') { S.settings.doneSound = S.settings.doneSound === false; save(); renderMenu(); if (S.settings.doneSound) playDone(); return; }
       if (ma && ma.dataset.mact === 'autorem') { S.settings.autoRemind = !S.settings.autoRemind; save(); renderMenu(); pushRefresh(false); return; }
       if (ma && ma.dataset.mact === 'notif') { askNotif(); return; }
@@ -7634,9 +7636,81 @@
   }
   async function copyText(s, msg) { try { await navigator.clipboard.writeText(s); toast(msg || 'Copied'); } catch (e) { toast('Couldn’t copy here'); } }
 
-  // ---- lightbox for photos and PDFs
-  async function openLightbox(n, a) {
+  /* ---- PDFs in PdfCraft (Dec 2026): in the Windows program, with PdfCraft installed, a PDF opens there instead of in Tally's viewer
+     (Settings: PDFs open in), and each save there replaces the file here. The program keeps the copy PdfCraft works on
+     (desktop-app/src-tauri/src/pdf.rs); its meta says whose it is: { note, att: the file here now, orig: the file it started as }.
+     Locked PDFs stay in Tally: a copy for PdfCraft would sit unscrambled on the disk. */
+  const pc = { on: false, open: false, busy: false, bad: {} };
+  async function pcCheck() { if (!DESK || pc.on) return; try { pc.on = !!(await DESK.invoke('pdf_app')); } catch (e) { } if (pc.on) { pc.open = true; pcPoll(); } }
+  const pcCan = a => pc.on && !!a && a.mime === 'application/pdf' && !a.enc;
+  const pcWants = a => pcCan(a) && !a.arch && S.settings.pdfIn !== 'tally';
+  const pcCopies = async () => (await DESK.invoke('pdf_list')).map(([key, meta, stamp, changed]) => { let m = {}; try { m = JSON.parse(meta); } catch (e) { } return { key, m, stamp, changed }; });
+  async function pcOpen(n, a) {
+    toast('Opening ' + a.name + ' in PdfCraft…');
+    try {
+      const had = (await pcCopies()).find(c => c.m.note === n.id && c.m.att === a.id);
+      if (had) await DESK.invoke('pdf_open', { key: had.key, name: a.name, data: null, meta: '' });
+      else {
+        const b = await blobFor(a, false); if (!b) { toast('That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
+        await DESK.invoke('pdf_open', { key: uid(), name: a.name, data: await blob64(b), meta: JSON.stringify({ note: n.id, att: a.id, orig: a.id }) });
+      }
+      pc.open = true;
+    } catch (e) { toast('Couldn’t open it in PdfCraft: ' + String((e && e.message) || e).slice(0, 100)); openLightbox(n, a, true); }
+  }
+  async function pcPoll() {
+    if (!pc.on || !pc.open || pc.busy) return;
+    pc.busy = true;
+    try {
+      const all = await pcCopies(); pc.open = all.length > 0;
+      for (const c of all) if (c.changed && pc.bad[c.key] !== c.stamp) await pcTake(c);
+    } catch (e) { console.warn('PdfCraft', e); } finally { pc.busy = false; }
+  }
+  // One save from PdfCraft: a new file in the old one's place. The first one keeps the PDF as it was under Archived files
+  // (one earlier version per PDF); later saves of the same sitting replace each other.
+  async function pcTake(c) {
+    const got = await DESK.invoke('pdf_read', { key: c.key }), b = new Blob([got instanceof ArrayBuffer ? got : new Uint8Array(got)], { type: 'application/pdf' });
+    const live = () => S.tasks.find(t => t.id === c.m.note), was = n => n && (n.attachments || []).find(x => x.id === c.m.att);
+    const name = (was(live()) || {}).name || c.m.name || 'Document.pdf', skip = msg => { pc.bad[c.key] = c.stamp; toast(msg); };
+    let pages = null;
+    try { const doc = await (await loadPdf()).getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise; pages = doc.numPages; doc.destroy && doc.destroy(); }
+    catch (e) { if (!e || e.name !== 'PasswordException') return skip('What PdfCraft saved for ' + name + ' can’t be read, so Tally kept the version it had.'); } // a password you put on it is fine: no preview
+    const th = await pdfThumb(b), id = uid();
+    let n = live();
+    if (!n || b.size > 40 * 1048576) { // deleted meanwhile, or too big to keep
+      await DESK.invoke('pdf_seen', { key: c.key, stamp: c.stamp, meta: JSON.stringify(c.m) }); downloadBlob(b, name);
+      toast(name + (n ? ' is over 40 MB now, too big for Tally' : ' isn’t in Tally anymore') + ', so your edited version went to Downloads.'); return;
+    }
+    if (n.locked && !vault.key) return; // locked meanwhile: taken in once it's unlocked
+    const enc = async x => n.locked ? new Blob([await encBytes(new Uint8Array(await x.arrayBuffer()))]) : x;
+    await fput(id, await enc(b)); if (th.thumb) await fput(id + '_t', await enc(th.thumb));
+    n = live(); if (!n) return; // the next look sends it to Downloads
+    const old = was(n), a = { id, name, mime: 'application/pdf', size: b.size, line: (old && (old.line || old.id)) || id };
+    if (pages) a.pages = pages; if (th.thumb) a.thumb = true; if (n.locked) { a.enc = true; a.ocr = true; }
+    if (!old) n.attachments = (n.attachments || []).concat([a]); // that file was removed or replaced: yours is added next to what's there
+    else {
+      const first = c.m.att === c.m.orig, out = [];
+      n.attachments.forEach(x => {
+        if (x === old) { out.push(a); if (first) out.push(Object.assign({}, old, { arch: true, prevOf: a.line, name: name.replace(/\.pdf$/i, '') + ' (before ' + shortDate(todayISO()) + ' edit).pdf' })); }
+        else if (!(first && x.prevOf === a.line)) out.push(x);
+      });
+      n.attachments = out;
+    }
+    touchNote(n); undoKeep('task:' + n.id); save(); // like a change from another device: Undo leaves it alone, the earlier version is in Archived files
+    await DESK.invoke('pdf_seen', { key: c.key, stamp: c.stamp, meta: JSON.stringify({ note: n.id, att: id, orig: old ? c.m.orig : id, name }) });
+    const lb = $('#lightbox'); if (!lb.hidden && old && lb.dataset.att === old.id) openLightbox(n, a, true);
+    const f = document.activeElement, typing = f && f.closest('#detail') && f.matches('input, textarea, select, [contenteditable]');
+    refreshAfterRemote(); if (!typing) renderDetail(); // the tile you clicked still has the focus, which would leave the old file showing
+    toast(name + ' updated from PdfCraft');
+    await uploadPending(); setTimeout(runOcr, 3000);
+    if (old && c.m.att !== c.m.orig && a.up && syncReady() && !allItems().some(t => (t.attachments || []).some(x => x.id === old.id))) { // the save in between: nothing points to it, so it doesn't stay in your storage
+      fdel(old.id); fdel(old.id + '_t'); try { await sync.client.storage.from('attachments').remove([old.id, old.id + '_t'].map(k => sync.user.id + '/' + k)); } catch (e) { }
+    }
+  }
+
+  // ---- lightbox for photos and PDFs. here = true: Tally's own viewer, even when PDFs open in PdfCraft
+  async function openLightbox(n, a, here) {
     if (!a) return;
+    if (!here && pcWants(a)) { pcOpen(n, a); return; }
     if (!isMedia(a)) {
       const b = await blobFor(a, false);
       if (!b) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
@@ -7645,7 +7719,7 @@
     const el = $('#lightbox'); const u = await urlFor(a, false);
     if (!u) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
     const atts = (n.attachments || []).filter(isMedia), i = atts.indexOf(a);
-    el.innerHTML = '<div class="lb-bar"><span class="lb-name" title="' + esc(a.name) + '">' + esc(isPaper(n) ? noteTitle(n) || a.name : a.name) + '</span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + (isPaper(n) ? '<button type="button" class="chipbtn" data-lbdetails="1" title="Name, number, expiry and notes">Details</button>' : '') + (a.mime !== 'application/pdf' || drawPdf ? '<span class="lb-zoom"><button type="button" class="iconbtn" data-lbz="out" aria-label="Zoom out" title="Zoom out (−)">' + I.zout + '</button><button type="button" class="lb-pct" data-lbz="fit" title="Fit to screen (0)">100%</button><button type="button" class="iconbtn" data-lbz="in" aria-label="Zoom in" title="Zoom in (+)">' + I.zin + '</button></span>' : '') + '<button type="button" class="iconbtn" data-lbshare="1" aria-label="Share" title="Share">' + I.share + '</button><button type="button" class="iconbtn" data-lbdown="1" aria-label="Download" title="Download">' + I.download + '</button><button type="button" class="iconbtn lb-x" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
+    el.innerHTML = '<div class="lb-bar"><span class="lb-name" title="' + esc(a.name) + '">' + esc(isPaper(n) ? noteTitle(n) || a.name : a.name) + '</span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + (isPaper(n) ? '<button type="button" class="chipbtn" data-lbdetails="1" title="Name, number, expiry and notes">Details</button>' : '') + (pcCan(a) ? '<button type="button" class="chipbtn" data-lbpc="1">Edit in PdfCraft</button>' : '') + (a.mime !== 'application/pdf' || drawPdf ? '<span class="lb-zoom"><button type="button" class="iconbtn" data-lbz="out" aria-label="Zoom out" title="Zoom out (−)">' + I.zout + '</button><button type="button" class="lb-pct" data-lbz="fit" title="Fit to screen (0)">100%</button><button type="button" class="iconbtn" data-lbz="in" aria-label="Zoom in" title="Zoom in (+)">' + I.zin + '</button></span>' : '') + '<button type="button" class="iconbtn" data-lbshare="1" aria-label="Share" title="Share">' + I.share + '</button><button type="button" class="iconbtn" data-lbdown="1" aria-label="Download" title="Download">' + I.download + '</button><button type="button" class="iconbtn lb-x" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
       (a.mime === 'application/pdf' && drawPdf ? '<div class="lb-body lb-pages"><div class="lb-load">Opening ' + esc(a.name) + '…</div></div>' :
       '<div class="lb-body' + (a.mime === 'application/pdf' ? '' : ' zoomable') + '" data-lbclose="1">' + (a.mime === 'application/pdf' ? '<iframe src="' + u + '" title="' + esc(a.name) + '"></iframe>' : '<img src="' + u + '" alt="' + esc(a.name) + '" draggable="false">') + '</div>');
     el.hidden = false; el.dataset.note = n.id; el.dataset.att = a.id;
@@ -7775,6 +7849,7 @@
     const raw = taskById(id);
     if (raw && isPaper(raw) && !shut(raw) && firstMedia(raw)) {
       const n = E(raw), wrote = (n.body || '').trim() || (n.items || []).length;
+      if ((isDoc(raw) || !wrote) && pcWants(firstMedia(raw))) openNote(id); // the PDF opens in PdfCraft; its details show here
       if (isDoc(raw) || !wrote) { openLightbox(raw, firstMedia(raw)); return; }
     }
     openNote(id);
@@ -8371,9 +8446,10 @@
       if (e.target.closest('[data-lbclose]') && !e.target.closest('img, iframe')) { closeLightbox(); return; }
       const lbn = () => taskById($('#lightbox').dataset.note), lba = () => { const n = lbn(); return n && (n.attachments || []).find(x => x.id === $('#lightbox').dataset.att); };
       if (e.target.closest('[data-lbdetails]')) { const n = lbn(); closeLightbox(); if (n) openNote(n.id); return; }
+      if (e.target.closest('[data-lbpc]')) { const n = lbn(), a = lba(); closeLightbox(); if (a) pcOpen(n, a); return; }
       if (e.target.closest('[data-lbdown]')) { const a = lba(); if (a) blobFor(a, false).then(b => b ? downloadBlob(new File([b], a.name, { type: a.mime }), a.name) : toast('That file isn’t on this device yet'), () => toast('Couldn’t download it')); return; }
       if (e.target.closest('[data-lbshare]')) { const a = lba(); if (a) blobFor(a, false).then(b => b && shareItemsFiles([new File([b], a.name, { type: a.mime })], a.name)); return; }
-      const nx = e.target.closest('[data-lb]'); if (nx) { const n = taskById($('#lightbox').dataset.note); openLightbox(n, n.attachments.filter(isMedia)[Number(nx.dataset.lb)]); }
+      const nx = e.target.closest('[data-lb]'); if (nx) { const n = taskById($('#lightbox').dataset.note); openLightbox(n, n.attachments.filter(isMedia)[Number(nx.dataset.lb)], true); }
     });
     document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lightbox').hidden) { e.stopPropagation(); closeLightbox(); } }, true);
     $('#filePick').addEventListener('change', e => {
@@ -12614,6 +12690,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
+  if (DESK) { setTimeout(pcCheck, 1500); setInterval(pcPoll, 4000); window.addEventListener('focus', () => { if (pc.on) pcPoll(); else pcCheck(); }); }
   bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
