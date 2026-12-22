@@ -21,7 +21,8 @@ function holidaysFor(req) {
 // 'shifts': Shifts under More → Work (crew roster by shift, filled in from each person's rules; signed in only).
 // 'vacation': Vacation under More → Work (staff start dates and unused vacation days, shown on the Calendar and in Shifts; signed in only).
 // 'staffdocs': Staff documents under More → Work (visa/Emirates ID and passport expiry, a link to each person's scans; WET and DULSCO).
-const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs'];
+// 'claude': Settings → Connect Claude, and the connector itself (api/mcp.js; tasks and calendar only; supabase/claude.sql).
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'claude'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();
