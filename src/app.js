@@ -1555,7 +1555,7 @@
     if (v === 'payments') return vault.key ? pays().filter(x => x.p.status === 'req' || x.p.status === 'ok').length : '';
     if (v === 'korean') return koCount();
     if (v === 'texts') return msgWaiting().length || '';
-    if (v === 'insure') return insDueList().length || '';
+    if (v === 'insure') return insLive().filter(t => insDue(t) && !insOpenTask(t)).length || ''; // the ones already in your tasks don't count
     if (v === 'staffdocs') return sdLive().filter(t => sdNoDate(t) || sdIssues(t).length).length || ''; // the ones already in your tasks don't count
     if (v === 'trash') return S.trash.tasks.length + S.trash.lists.length;
     return '';
@@ -2186,7 +2186,7 @@
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
       html += section('Hidden for today', hidEv.concat(hid), { key: 'mdhid', showList: true, day: T });
       html = smsWarnMyDay() + html;
-      html += insMyDay() + msgSections('biz'); // Staff documents stay on Staff (Add to tasks there puts one here when it's due); the Wishlist stays on its own page, not on My Day (Dec 2026)
+      html += msgSections('biz'); // Staff documents and insurance stay on their own pages (Add to tasks there puts one here when it's due); the Wishlist stays on its own page, not on My Day (Dec 2026)
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', '') + html;
     } else if (v === 'upcoming') {
@@ -10180,13 +10180,13 @@
   }
   /* ---------- Insurance (More → Insurance): staff health insurance, one item per person ----------
      type:'ins' { title: name, exp: 'YYYY-MM-DD' (expiry), cost: yearly cost in AED, note, hist: [{ exp, cost }] earlier years, left: 'YYYY-MM-DD' when removed }
-     Removed people stay (found by searching) so the cost of past years still adds up. Due ones (expired or within INS_DAYS) show in My Day: no pop-ups. */
+     Removed people stay (found by searching) so the cost of past years still adds up. Due ones (expired or within INS_DAYS) are counted in the sidebar; Add to tasks makes a task. */
   const INS_DAYS = 30;
   const insItems = () => S.tasks.filter(isIns);
   const insLive = () => insItems().filter(t => !t.left);
   const insDaysLeft = t => t.exp ? Math.round((D.fromISO(t.exp) - D.fromISO(todayISO())) / 864e5) : null;
   const insDue = t => !t.left && t.exp && insDaysLeft(t) <= INS_DAYS;
-  const insDueList = () => insLive().filter(insDue).sort((a, b) => a.exp.localeCompare(b.exp));
+  const insOpenTask = t => S.tasks.find(x => x.insFor === t.id && !x.done && !x.type) || null;
   const insYear = (iso, n) => { const d = D.fromISO(iso); d.setFullYear(d.getFullYear() + n); return D.toISO(d); };
   const insMoney = n => 'AED ' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const insDate = iso => iso ? D.fromISO(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : 'No expiry date';
@@ -10210,17 +10210,16 @@
     return Object.entries(y).sort((a, b) => b[0].localeCompare(a[0]));
   }
   function insRow(t) {
-    const n = insDaysLeft(t), cls = t.left ? '' : n !== null && n < 0 ? ' ins-bad' : insDue(t) ? ' ins-soon' : '';
+    const tk = !t.left && insOpenTask(t), n = insDaysLeft(t), cls = t.left ? '' : n !== null && n < 0 ? ' ins-bad' : insDue(t) ? ' ins-soon' : '';
     return '<button type="button" class="sp-row ins-row' + cls + '" data-insedit="' + esc(t.id) + '"><span class="sp-what"><b>' + esc(t.title) + '</b><small>' +
       (t.left ? 'Removed ' + esc(insDate(t.left)) + (t.exp ? ' · was covered to ' + esc(insDate(t.exp)) : '') : esc(insWhen(t))) + (t.note ? ' · ' + esc(t.note) : '') + '</small></span>' +
-      (!t.left && insDue(t) ? '<span class="chipbtn" data-insrenew="' + esc(t.id) + '">Renew</span>' : '') +
+      (!t.left && insDue(t) ? (tk ? '<span class="chipbtn" data-instask="' + esc(tk.id) + '">Open task</span>' : '<span class="chipbtn" data-insaddtask="' + esc(t.id) + '" title="Makes a task, due 14 days before it expires">Add to tasks</span>') + '<span class="chipbtn" data-insrenew="' + esc(t.id) + '">Renew</span>' : '') +
       '<span class="sp-amt">' + (t.cost ? esc(insMoney(t.cost)) + '<small>a year</small>' : '') + '</span></button>';
   }
-  // My Day: who needs renewing (expired, or expiring within 30 days). This is the reminder.
-  function insMyDay() {
-    if (!INS_ON) return '';
-    const xs = insDueList(); if (!xs.length) return '';
-    return '<div class="section"><div class="section-head">Insurance to renew <span class="n">' + xs.length + '</span><button type="button" class="sect-act" data-view="insure">Open Insurance</button></div><div class="ins-list">' + xs.map(insRow).join('') + '</div></div>';
+  // Add to tasks: a renewal task due 14 days before the policy expires (today if that has passed). insFor: the person.
+  function insTask(t) {
+    const lead = D.toISO(D.addDays(D.fromISO(t.exp), -14));
+    return newTask({ title: 'Renew health insurance: [[' + t.title + ']]', listId: 'inbox', insFor: t.id, due: lead > todayISO() ? lead : todayISO() });
   }
   function renderInsurance() {
     const iq = modQ('insure'), im = t => !iq || [t.title, t.note, t.notes].join(' ').toLowerCase().includes(iq);
@@ -10280,7 +10279,9 @@
     if (renew) { $('#inRenewSave').onclick = () => {
       const exp = $('#inExp').value; if (!exp) { $('#inExp').focus(); toast('Pick the new expiry date'); return; }
       snapshot(); if (t.exp) t.hist = (t.hist || []).concat({ exp: t.exp, cost: Number(t.cost) || 0 });
-      t.exp = exp; t.cost = Number($('#inCost').value) || 0; done('Renewed ' + t.title + ' to ' + insDate(exp));
+      t.exp = exp; t.cost = Number($('#inCost').value) || 0;
+      const tk = insOpenTask(t); if (tk) { tk.done = true; tk.doneAt = Date.now(); } // renewed: its task is done too
+      done('Renewed ' + t.title + ' to ' + insDate(exp));
     }; return; }
     if ($('#inAddYear')) {
       $('#inAddYear').onclick = () => { $('#inYearRow').hidden = false; $('#inYExp').value = per.length ? insYear(per[per.length - 1].exp, -1) : ''; $('#inYCost').focus(); };
@@ -10449,13 +10450,14 @@
     const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
     const orgs = [...new Set(live.map(t => t.org || 'Other'))].sort((a, b) => a === 'WET' ? -1 : b === 'WET' ? 1 : a.localeCompare(b));
     const procs = live.flatMap(t => sdProcs(t).filter(p => !p.done).map(p => [t, p])).sort((a, b) => (a[1].due || '9999').localeCompare(b[1].due || '9999'));
-    let h = '<div class="sp-addrow ins-addrow sd-addrow">' +
+    const adding = ui.sdAdding || !sdItems().length;
+    let h = (adding ? '<div class="sp-addrow ins-addrow sd-addrow">' +
       '<input class="ctl" id="sdName" placeholder="Name" autocomplete="off">' +
       '<select class="ctl" id="sdOrg" aria-label="Company">' + ['WET', 'DULSCO'].map(o => '<option>' + o + '</option>').join('') + '</select>' +
       '<label class="sd-lab">Visa/EID<input class="ctl" id="sdVisa" type="date" title="Visa / Emirates ID expiry"></label>' +
       '<label class="sd-lab">Passport<input class="ctl" id="sdPass" type="date" title="Passport expiry"></label>' +
-      '<button type="button" class="chipbtn solid" data-sdadd="1">' + I.plus + 'Add</button></div>' +
-      '<div class="sp-top"><span class="hint">One page per person: click a name. Tally keeps the dates; Documents opens their scans in SharePoint.</span><span><button type="button" class="chipbtn" data-sdsteps="1">Visa steps</button> <button type="button" class="chipbtn" data-sdpaste="1">Paste a list</button> <button type="button" class="chipbtn" data-sdcopy="1">' + I.copy + 'Copy for Excel</button></span></div>' +
+      '<button type="button" class="chipbtn solid" data-sdadd="1">' + I.plus + 'Add</button></div>' : '') +
+      '<div class="sp-top"><span class="hint">One page per person: click a name. Tally keeps the dates; Documents opens their scans in SharePoint.</span><span class="sp-topbtns"><button type="button" class="chipbtn' + (adding ? '' : ' solid') + '" data-sdaddtog="1" aria-expanded="' + adding + '">' + (adding ? 'Close' : I.plus + 'Add person') + '</button> <button type="button" class="chipbtn" data-sdsteps="1">Visa steps</button> <button type="button" class="chipbtn" data-sdpaste="1">Paste a list</button> <button type="button" class="chipbtn" data-sdcopy="1">' + I.copy + 'Copy for Excel</button></span></div>' +
       '<div class="pcards sp-pcards">' +
       '<div class="pcard"><small>People</small><b>' + live.length + '</b><em>' + orgs.map(o => live.filter(t => (t.org || 'Other') === o).length + ' ' + esc(o)).join(' · ') + '</em></div>' +
       '<div class="pcard"><small>Visa/EID to renew</small><b>' + live.filter(sdVisaDue).length + '</b><em>next ' + SD_VISA_DAYS + ' days or no date</em></div>' +
@@ -10474,6 +10476,7 @@
   function sdAdd() {
     const name = $('#sdName').value.trim(); if (!name) { $('#sdName').focus(); toast('Enter a name'); return; }
     if (sdItems().some(t => sdSame(t, { name, org: $('#sdOrg').value }))) { toast(name + ' is already here'); return; }
+    ui.sdAdding = true;
     snapshot(); newTask({ type: 'sdoc', title: name, org: $('#sdOrg').value, visa: $('#sdVisa').value || '', pass: $('#sdPass').value || '', docs: '', note: '' });
     save(); render(); toast('Added ' + name, true); setTimeout(() => { const a = $('#sdName'); if (a) a.focus(); }, 30);
   }
@@ -10624,6 +10627,7 @@
       const fo = e.target.closest('[data-sdfold]'); if (fo) { ui.showDone[fo.dataset.sdfold] = fo.getAttribute('aria-expanded') !== 'true'; renderMain(); return; }
       const tk = e.target.closest('[data-sdtask]'); if (tk) { ui.dayPanel = null; ui.selected = tk.dataset.sdtask; renderDetail(); markSel && markSel(); return; }
       if (ui.view !== 'staffdocs') return;
+      if (e.target.closest('[data-sdaddtog]')) { ui.sdAdding = !ui.sdAdding; renderMain(); if (ui.sdAdding) $('#sdName').focus(); return; }
       if (e.target.closest('[data-sdadd]')) { sdAdd(); return; }
       if (e.target.closest('[data-sdsteps]')) { openSdSteps(); return; }
       if (e.target.closest('[data-sdpaste]')) { openSdPaste(); return; }
@@ -10678,11 +10682,13 @@
   const ivQty = q => Number(q).toLocaleString('en-US', { maximumFractionDigits: 4 });
   const ivDay = d => { if (!d) return ''; const t = new Date(d + 'T12:00:00'); return t.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: t.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' }); };
   // Live prices for every holding in every account, 12 tickers per request (what /api/stocks takes). Kept for 2 minutes.
+  const IV_SP = '^GSPC'; // the S&P 500 index, the comparison line on the chart
   async function ivPrices(force) {
     const iv = ui.iv || (ui.iv = { quotes: {}, at: 0 });
     if (iv.loading || (!force && Date.now() - iv.at < 120000)) return;
     const syms = [...new Set(ivAccts().flatMap(a => (a.positions || []).map(p => p.sym)))].filter(s => /^[A-Z0-9.^=-]{1,12}$/.test(s));
     if (!syms.length) return;
+    if (!syms.includes(IV_SP)) syms.push(IV_SP);
     iv.loading = true; if (force && ui.view === 'invest') renderMain();
     let got = 0;
     for (let i = 0; i < syms.length; i += 12) {
@@ -10747,19 +10753,20 @@
     const a = ivCur(); if (!a) return;
     const syms = (a.positions || []).map(p => p.sym).filter(x => /^[A-Z0-9.^=-]{1,12}$/.test(x)), key = range + ':' + syms.slice().sort().join(',');
     if (!syms.length || iv.hist[key]) return;
+    if (!syms.includes(IV_SP)) syms.push(IV_SP);
     iv.hist[key] = { loading: true };
     const out = {};
     for (let i = 0; i < syms.length; i += 12) {
       try { const r = await fetch('/api/stocks?h=' + range + '&s=' + encodeURIComponent(syms.slice(i, i + 12).join(',')), { cache: 'no-store' }); const j = r.ok ? await r.json() : null; if (j && j.hist) Object.assign(out, j.hist); } catch (e) { }
     }
-    iv.hist[key] = { data: out, err: !Object.keys(out).length };
+    iv.hist[key] = { data: out, err: !Object.keys(out).some(k => k !== IV_SP) };
     if (ui.view === 'invest') ivDraw();
   }
   function ivChartsHtml(a, v, rows) {
     const range = ui.ivRange || '1y';
     let h = '<div class="iv-card"><div class="iv-chead"><b>Value over time</b><span class="iv-ranges" role="group" aria-label="Time range">' + IV_RANGES.map(([k, l]) => '<button type="button" class="iv-rng" data-ivrange="' + k + '" aria-pressed="' + (k === range) + '">' + l + '</button>').join('') + '</span></div>' +
       '<div id="ivChart" class="iv-chart" aria-label="Value over time"></div>' +
-      '<p class="iv-cap">What the shares you hold today were worth each day. Past buys and sells aren’t in it.</p></div>';
+      '<p class="iv-cap">What the shares you hold today were worth each day. Past buys and sells aren’t in it. The S&amp;P 500 line starts at the same value. Neither counts dividends.</p></div>';
     const held = rows.filter(r => (r.val || 0) > 0), total = v.total || 1;
     // Allocation: one 100% bar, holdings biggest first in the fixed color order; past 7, the rest fold into Other
     let parts = held.slice(0, held.length > 8 ? 7 : 8).map((r, i) => ({ name: r.sym, val: r.val, c: i + 1 }));
@@ -10790,9 +10797,11 @@
     const v = IV.value(a.positions.filter(p => !missing.includes(p.sym)), iv.quotes, a.cash || 0), T = todayISO();
     if (v.allLive) { if (points[points.length - 1].d === T) points[points.length - 1].v = v.total; else points.push({ d: T, v: v.total }); }
     const first = points[0].d;
+    // The S&P 500 over the same days, scaled to start at the same value. Left out if its prices didn't come.
+    const spRow = IV.compare(points, got.data[IV_SP], v.allLive && points[points.length - 1].d === T ? (iv.quotes[IV_SP] || {}).price : null);
     const cost = missing.length ? null : v.cost + (a.cash || 0);
     const W = Math.max(280, box.clientWidth), H = W < 500 ? 200 : 240, padL = 8, padR = W < 500 ? 8 : 12, padT = 14, padB = 26;
-    const vals = points.map(p => p.v).concat(cost != null ? [cost] : []);
+    const vals = points.map(p => p.v).concat(spRow || [], cost != null ? [cost] : []);
     const k = IV.ticks(Math.min(...vals), Math.max(...vals), 4), lo = k.lo, hi = k.hi;
     const fmtAx = x => '$' + (hi >= 1e6 ? (x / 1e6).toFixed(x % 1e6 ? 1 : 0) + 'M' : hi >= 1e4 ? Math.round(x / 1000) + 'k' : x.toLocaleString('en-US'));
     const axW = Math.max(...k.ticks.map(t => fmtAx(t).length)) * 7 + 6, x0 = padL + axW, x1 = W - padR, y0 = padT, y1 = H - padB;
@@ -10803,19 +10812,20 @@
     let svg = '<svg style="width:' + W + 'px;height:' + H + 'px" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Value from ' + esc(ivDay(first)) + ' to today">';
     k.ticks.forEach(t => { const y = Y(t).toFixed(1); svg += '<line class="iv-grid" x1="' + x0 + '" x2="' + x1 + '" y1="' + y + '" y2="' + y + '"/><text class="iv-ax" x="' + (x0 - 6) + '" y="' + y + '" text-anchor="end" dominant-baseline="middle">' + fmtAx(t) + '</text>'; });
     xl.forEach(p => { const x = X(p.d); svg += '<line class="iv-grid" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + y1 + '" y2="' + (y1 + 4) + '"/><text class="iv-ax" x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (x - x0 < 24 ? 'start' : x1 - x < 24 ? 'end' : 'middle') + '">' + esc(p.label) + '</text>'; });
+    if (spRow) svg += '<path class="iv-sp" d="' + points.map((p, i) => (i ? 'L' : 'M') + X(p.d).toFixed(1) + ' ' + Y(spRow[i]).toFixed(1)).join('') + '"/>';
     svg += '<path class="iv-line" d="' + path + '"/>';
     if (cost != null && cost >= lo && cost <= hi) svg += '<line class="iv-cost" x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(cost).toFixed(1) + '" y2="' + Y(cost).toFixed(1) + '"/><text class="iv-costlbl" x="' + (x0 + 4) + '" y="' + (Y(cost) - 5).toFixed(1) + '">What you paid ' + esc(ivMoney(cost)) + '</text>';
     svg += '<line class="iv-xh" id="ivXh" x1="0" x2="0" y1="' + y0 + '" y2="' + y1 + '" visibility="hidden"/><circle class="iv-xdot" id="ivXd" r="4" visibility="hidden"/>';
     svg += '<rect x="' + x0 + '" y="0" width="' + (x1 - x0) + '" height="' + H + '" fill="transparent" id="ivHit"/></svg>';
     const chg = points[points.length - 1].v - points[0].v, chgPct = points[0].v ? chg / points[0].v * 100 : null;
-    box.innerHTML = '<div class="iv-csum"><span class="' + ivCls(chg).trim() + '">' + esc(ivMoney(chg, true)) + ' (' + esc(ivPct(chgPct)) + ')</span> since ' + esc(ivDay(first)) + (missing.length ? ' · leaves out ' + esc(missing.join(', ')) + ' (no price history)' : '') + '</div>' + svg + '<div class="iv-tip" id="ivTip" hidden></div>';
+    box.innerHTML = '<div class="iv-csum"><span class="' + ivCls(chg).trim() + '">' + esc(ivMoney(chg, true)) + ' (' + esc(ivPct(chgPct)) + ')</span> since ' + esc(ivDay(first)) + (missing.length ? ' · leaves out ' + esc(missing.join(', ')) + ' (no price history)' : '') + '</div>' + (spRow ? '<div class="iv-key"><span><i></i>Your holdings <b>' + esc(ivPct(chgPct)) + '</b></span><span><i class="sp"></i>S&amp;P 500 <b>' + esc(ivPct((spRow[spRow.length - 1] / spRow[0] - 1) * 100)) + '</b></span></div>' : '') + svg + '<div class="iv-tip" id="ivTip" hidden></div>';
     const hit = $('#ivHit'), tip = $('#ivTip'), xh = $('#ivXh'), xd = $('#ivXd');
     const show = e => {
       const r = hit.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * (x1 - x0) + x0;
       let best = 0, bd = 1e9; points.forEach((p, i) => { const dd = Math.abs(X(p.d) - px); if (dd < bd) { bd = dd; best = i; } });
       const p = points[best], cx = X(p.d), cy = Y(p.v);
       xh.setAttribute('x1', cx); xh.setAttribute('x2', cx); xh.setAttribute('visibility', 'visible'); xd.setAttribute('cx', cx); xd.setAttribute('cy', cy); xd.setAttribute('visibility', 'visible');
-      tip.innerHTML = '<b>' + esc(new Date(p.d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</b><span>Value <b>' + esc(ivMoney(p.v)) + '</b></span>' + (cost != null ? '<span>Gain/loss <b>' + esc(ivMoney(p.v - cost, true)) + '</b></span>' : '');
+      tip.innerHTML = '<b>' + esc(new Date(p.d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</b><span>Value <b>' + esc(ivMoney(p.v)) + '</b></span>' + (cost != null ? '<span>Gain/loss <b>' + esc(ivMoney(p.v - cost, true)) + '</b></span>' : '') + (spRow ? '<span>If it had followed the S&amp;P 500 <b>' + esc(ivMoney(spRow[best])) + '</b></span>' : '');
       tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.min(Math.max(0, cx - tw / 2), W - tw) + 'px'; tip.style.top = Math.max(0, cy - tip.offsetHeight - 14 + 22) + 'px';
     };
     const hide = () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); xd.setAttribute('visibility', 'hidden'); };
@@ -11556,6 +11566,8 @@
   function bindInsurance() {
     $('#content').addEventListener('click', e => {
       if (e.target.closest('[data-view="insure"]')) { setView('insure'); return; }
+      const at = e.target.closest('[data-insaddtask]'); if (at) { e.stopPropagation(); const t = taskById(at.dataset.insaddtask); if (!t) return; snapshot(); const x = insTask(t); save(); render(); toast('Added to your tasks, due ' + D.dueLabel(x.due), true); return; }
+      const ot = e.target.closest('[data-instask]'); if (ot) { e.stopPropagation(); ui.dayPanel = null; ui.selected = ot.dataset.instask; renderDetail(); return; }
       const rn = e.target.closest('[data-insrenew]'); if (rn) { e.stopPropagation(); openInsEdit(rn.dataset.insrenew, true); return; }
       const ed = e.target.closest('[data-insedit]'); if (ed) { openInsEdit(ed.dataset.insedit); return; }
       if (ui.view !== 'insure') return;

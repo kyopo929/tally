@@ -109,6 +109,21 @@
     });
     return { points, missing };
   }
+  /* compare(points, closes, live) → one value per point: an index (closes: [[unix seconds, close], …]) scaled to start at points[0].v.
+     A day it didn't trade keeps its last close; live, if given, is its price for the last point. null if it has no price by the first day. */
+  function compare(points, closes, live) {
+    if (!points || !points.length || !closes || !closes.length) return null;
+    const cs = closes.map(([t, c]) => [new Date(t * 1000).toISOString().slice(0, 10), c]);
+    let i = 0, last = null, base = null; const out = [];
+    for (const p of points) {
+      while (i < cs.length && cs[i][0] <= p.d) last = cs[i++][1];
+      if (last == null) return null;
+      if (base == null) base = last;
+      out.push(points[0].v * last / base);
+    }
+    if (typeof live === 'number' && out.length > 1) out[out.length - 1] = points[0].v * live / base;
+    return out;
+  }
   // Round numbers for a y axis: about n steps from lo to hi
   function ticks(lo, hi, n) {
     if (!(hi > lo)) { hi = lo + 1; }
@@ -137,6 +152,6 @@
     return out.map(x => ({ d: x.d, label: x.label }));
   }
 
-  const api = { parseSchwab, value, series, ticks, xTicks, num, cells, isoDay };
+  const api = { parseSchwab, value, series, compare, ticks, xTicks, num, cells, isoDay };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyInvest = api;
 })(typeof window !== 'undefined' ? window : globalThis);
