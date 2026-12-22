@@ -679,6 +679,7 @@
     // the signed-in connection; right after opening Tally it can take a moment
     ready: () => new Promise((res, rej) => { let n = 0; const go = () => { if (sync.user && sync.client) res({ client: sync.client, user: { id: sync.user.id, email: sync.user.email } }); else if (++n > 60) rej('Sign in to Tally’s sync first (Settings), or check your connection. Then open BK Orders again.'); else setTimeout(go, 250); }; go(); }),
     download: (blob, name) => downloadBlob(blob, name),
+    copy: text => { window.focus(); return navigator.clipboard.writeText(text); },
     open: u => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); },
     moved: () => syncBack(),
     side: dir => goPlace(dir), // the mouse's back and forward buttons, pressed inside the frame
