@@ -681,6 +681,7 @@
     download: (blob, name) => downloadBlob(blob, name),
     open: u => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); },
     moved: () => syncBack(),
+    side: dir => goPlace(dir), // the mouse's back and forward buttons, pressed inside the frame
     // a shortcut pressed inside the frame: / and Ctrl+F go to the search box, Ctrl+K and Ctrl+O do what they do everywhere
     key: e => { window.focus(); document.body.focus(); if (e.key === '/' || e.key.toLowerCase() === 'f') { $('#search').focus(); $('#search').select(); return; } document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, bubbles: true, cancelable: true })); }
   };
@@ -2388,6 +2389,45 @@
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
+    placeSeen();
+  }
+
+  /* ---------- Back and forward (the mouse's side buttons, Alt+Left / Alt+Right) ----------
+     Every page you land on is remembered (this window only), with the part of it you were on: whose page, whose staff details,
+     the Payments or Korean tab, the journal day. An open photo or form closes first, then BK Orders goes back through its own pages. */
+  const places = { list: [], at: -1, going: false };
+  const PLACE_IN = { jlink: ['jlink', 'sdPick'], staffinfo: ['sdInfo'], payments: ['payTab'], journal: ['jEdit'] };
+  function placeNow() { const v = ui.view, p = { v }; (PLACE_IN[v] || []).forEach(k => { p[k] = ui[k]; }); if (v === 'korean' && ui.ko) p.koTab = ui.ko.tab || 'home'; if (v === 'payments') p.payTab = ui.payTab || ''; if (v === 'journal') p.jEdit = ui.jEdit || ''; return p; }
+  const placeKey = p => JSON.stringify([p.v, p.jlink, p.sdInfo, p.payTab, p.koTab, p.jEdit]);
+  function placeSeen() {
+    if (gSearch() || places.going) return; const p = placeNow(), cur = places.list[places.at];
+    if (cur && placeKey(cur) === placeKey(p)) { places.list[places.at] = p; return; }
+    places.list = places.list.slice(0, places.at + 1).concat(p).slice(-100); places.at = places.list.length - 1;
+  }
+  function goPlace(dir) {
+    if (ui.sheetLocked) return;
+    const popup = !$('#lightbox').hidden || !$('#sheet').hidden || !!ui.menu;
+    if (popup) { if (dir > 0) return; if (!$('#lightbox').hidden) closeLightbox(); else if (ui.menu) { ui.menu = null; renderMenu(); } else dismissSheet(true); return; }
+    if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); // saves what you were typing
+    if (ui.selected && paperView(ui.view)) { if (dir < 0) { ui.selected = null; render(); return; } } // an open note closes first
+    if (gSearch()) { if (dir < 0) { ui.search = ''; $('#search').value = ''; render(); } return; }
+    if (ui.view === 'bk') { const w = bkWin(); if (w && w.nav(dir)) return; }
+    const p = places.list[places.at + dir]; if (!p) return;
+    places.at += dir; places.going = true;
+    try {
+      (PLACE_IN[p.v] || []).forEach(k => { ui[k] = p[k]; }); if (p.v === 'payments') ui.paySel = new Set(); if (p.v === 'korean' && ui.ko) ui.ko.tab = p.koTab;
+      setView(p.v, true);
+    } finally { places.going = false; }
+    if (ui.view !== p.v) { places.list.splice(places.at, 1); places.at = Math.max(-1, places.at - 1); placeSeen(); } // that page is gone (a deleted person or list)
+  }
+  function bindPlaces() {
+    // 3 and 4 are the side buttons (back, forward). The browser's own back would leave Tally, so it's stopped.
+    const side = e => { if (e.button !== 3 && e.button !== 4) return; e.preventDefault(); e.stopPropagation(); if (e.type === 'mouseup') goPlace(e.button === 3 ? -1 : 1); };
+    ['mousedown', 'mouseup', 'auxclick'].forEach(t => window.addEventListener(t, side, true));
+    window.addEventListener('keydown', e => {
+      const alt = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey, dir = e.key === 'BrowserBack' || (alt && e.key === 'ArrowLeft') ? -1 : e.key === 'BrowserForward' || (alt && e.key === 'ArrowRight') ? 1 : 0;
+      if (dir) { e.preventDefault(); e.stopPropagation(); goPlace(dir); }
+    }, true);
   }
 
   function renderCalendar() {
@@ -12810,7 +12850,7 @@
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
   if (DESK) { setTimeout(pcCheck, 1500); setInterval(pcPoll, 4000); window.addEventListener('focus', () => { if (pc.on) pcPoll(); else pcCheck(); }); }
-  bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindPlaces(); bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }
