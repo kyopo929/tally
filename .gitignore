@@ -5,3 +5,4 @@ node_modules/
 # Built by build.js on every Vercel deploy (see README: How it's built)
 /index.html
 /scan.js
+/bk.html

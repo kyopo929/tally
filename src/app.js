@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'claude'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'bk', 'claude'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -32,6 +32,7 @@
   const CL_ON = feat('claude'); // Connect Claude in Settings: original site only (api/_cfg.js)
   const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
+  const BK_ON = feat('bk'); // BK Orders (spares orders and deliveries; src/bk, bk.html) under More → Work: original site only (api/_cfg.js)
   const VAC_ON = feat('vacation'); // Vacation (staff start dates and unused days) under More → Work: original site only (api/_cfg.js)
   const isVac = t => !!t && t.type === 'vacp';
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
@@ -74,6 +75,7 @@
     share: '<svg viewBox="0 0 24 24"><path d="M12 15V3.5M7.5 8L12 3.5 16.5 8"/><path d="M5 12.5v6a2 2 0 002 2h10a2 2 0 002-2v-6"/></svg>',
     copy: '<svg viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="12" rx="2"/><path d="M15.5 8.5V5.5a2 2 0 00-2-2h-7a2 2 0 00-2 2v9a2 2 0 002 2h2"/></svg>',
     download: '<svg viewBox="0 0 24 24"><path d="M12 3.5V15M7.5 10.5L12 15l4.5-4.5M5 19.5h14"/></svg>',
+    box: '<svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10"/></svg>',
     idcard: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="9" cy="11" r="2.2"/><path d="M5.8 16.2c.7-1.6 1.8-2.3 3.2-2.3s2.5.7 3.2 2.3M14.5 10h4M14.5 13.5h3"/></svg>',
     clip: '<svg viewBox="0 0 24 24"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4L15 6.9"/></svg>',
     journal: '<svg viewBox="0 0 24 24"><path d="M6 3.5h11a2 2 0 012 2v13a2 2 0 01-2 2H6z"/><path d="M6 3.5v17M9.5 8h6M9.5 11.5h6M9.5 15h4"/></svg>',
@@ -658,7 +660,30 @@
     if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
     if (th.bold) root.setAttribute('data-bold', ''); else root.removeAttribute('data-bold');
     if (S.settings.themeAnim === false) root.setAttribute('data-calm', ''); else root.removeAttribute('data-calm'); // bold themes' small animations (skins.css) // shared bold look (thick lines, pills) in skins.css
+    if (BK_ON) { const w = bkWin(); if (w) w.theme(); }
   }
+
+  /* ---------- BK Orders (More → Work; original site only, api/_cfg.js features 'bk') ----------
+     The BK Tracker, moved in (Dec 2026). It keeps its own code (src/bk → bk.html) and its own tables (supabase/bk.sql), in a frame
+     that's only made the first time you open the page and then kept, so coming back is instant. It uses Tally's sign-in,
+     theme, search box and downloads through window.TallyBK; opened on its own, bk.html sends you to Tally. */
+  function bkWin() { const f = $('#bkFrame'); try { return f && f.contentWindow.BK || null; } catch (e) { return null; } }
+  function bkCanBack() { if (!BK_ON || ui.view !== 'bk') return false; const w = bkWin(); return !!(w && w.canBack()); }
+  function bkShow(on) {
+    document.body.classList.toggle('onbk', on); let f = $('#bkFrame');
+    if (!on) { if (f) f.hidden = true; return; }
+    if (!f) { f = document.createElement('iframe'); f.id = 'bkFrame'; f.title = 'BK Orders'; f.src = 'bk.html'; $('#content').after(f); f.addEventListener('load', () => { const w = bkWin(); if (w && ui.search) w.search(ui.search); }); return; }
+    const w = bkWin(), was = f.hidden; f.hidden = false; if (w) { w.search(ui.search || ''); if (was) w.shown(); }
+  }
+  if (BK_ON) window.TallyBK = {
+    // the signed-in connection; right after opening Tally it can take a moment
+    ready: () => new Promise((res, rej) => { let n = 0; const go = () => { if (sync.user && sync.client) res({ client: sync.client, user: { id: sync.user.id, email: sync.user.email } }); else if (++n > 60) rej('Sign in to Tally’s sync first (Settings), or check your connection. Then open BK Orders again.'); else setTimeout(go, 250); }; go(); }),
+    download: (blob, name) => downloadBlob(blob, name),
+    open: u => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); },
+    moved: () => syncBack(),
+    // a shortcut pressed inside the frame: / and Ctrl+F go to the search box, Ctrl+K and Ctrl+O do what they do everywhere
+    key: e => { window.focus(); document.body.focus(); if (e.key === '/' || e.key.toLowerCase() === 'f') { $('#search').focus(); $('#search').select(); return; } document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, bubbles: true, cancelable: true })); }
+  };
 
   /* ---------- state ---------- */
   let S, ui = { view: 'calendar', selected: null, calMonth: null, showDone: {}, collapsed: {}, menu: null, editing: null, confirmDelete: false, undoStack: [], redoStack: [], multi: new Set(), lastClick: null, hEdit: null, doneLimit: 200 };
@@ -1522,7 +1547,7 @@
 
   /* ---------- views ---------- */
   // Pages under More search only themselves; everywhere else the search box searches all of Tally
-  const MOD_VIEWS = ['payments', 'spend', 'texts', 'insure', 'staffdocs', 'shifts', 'vacation', 'invest', 'wish', 'steam', 'korean'];
+  const MOD_VIEWS = ['payments', 'bk', 'spend', 'texts', 'insure', 'staffdocs', 'shifts', 'vacation', 'invest', 'wish', 'steam', 'korean'];
   const gSearch = () => !!ui.search && !MOD_VIEWS.includes(ui.view);
   const modQ = v => ui.search && ui.view === v ? ui.search.toLowerCase() : '';
   const VIEWS = {
@@ -1534,6 +1559,7 @@
     docs: { title: 'Important Documents', icon: I.idcard, cls: 'ico-docs' },
     journal: { title: 'Journal', icon: I.journal, cls: 'ico-journal' },
     payments: { title: 'Payments', icon: I.pay, cls: 'ico-pay' },
+    bk: { title: 'BK Orders', icon: I.box, cls: 'ico-bk' },
     spend: { title: 'Spending', icon: I.wallet, cls: 'ico-spend' },
     texts: { title: 'Texts', icon: I.chat, cls: 'ico-texts' },
     insure: { title: 'Insurance', icon: I.shield, cls: 'ico-ins' },
@@ -1924,20 +1950,20 @@
   }
   const moreOpen = () => ui.moreOpen !== false; // starts open every time Tally opens; folding it lasts until then
   // More, in your groups (Settings → More groups…, or drag a page between groups). Kept in the synced 'appcfg' item.
-  const MORE_DEF = [['Work', ['payments', 'insure', 'staffdocs', 'shifts', 'vacation']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
+  const MORE_DEF = [['Work', ['payments', 'bk', 'insure', 'staffdocs', 'shifts', 'vacation']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
   function moreGroups() {
     const g = ((appCfgItem() || {}).cfg || {}).moreGroups;
     const gs = (Array.isArray(g) && g.length ? g : MORE_DEF).map(([n, vs]) => [String(n || 'Group'), (vs || []).filter(v => MOD_VIEWS.includes(v))]);
     const seen = new Set(); gs.forEach(x => { x[1] = x[1].filter(v => !seen.has(v) && seen.add(v)); });
     // Pages added later go next to their neighbor: Steam after the Wishlist, Shifts after Insurance, Vacation after Shifts
-    const NEAR = { steam: 'wish', shifts: 'insure', vacation: 'shifts', staffdocs: 'insure' };
+    const NEAR = { bk: 'payments', steam: 'wish', shifts: 'insure', vacation: 'shifts', staffdocs: 'insure' };
     MOD_VIEWS.forEach(v => { if (seen.has(v)) return; const nb = NEAR[v], near = nb && gs.find(x => x[1].includes(nb)); if (near) near[1].splice(near[1].indexOf(nb) + 1, 0, v); else gs[gs.length - 1][1].push(v); });
     return gs;
   }
   // Settings → More groups: rename, add, remove and order groups, and move pages between them
   function openMoreGroups() {
     const el = $('#sheet'); let gs = moreGroups();
-    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
+    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
     const draw = () => {
       el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="sheet-head"><h2 id="mgTitle">More groups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body mg">' +
         '<p class="hint" style="margin-top:0">Name your groups and put pages where you want them. You can also drag pages between groups in the sidebar.</p>' +
@@ -1987,7 +2013,7 @@
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Pages under More, in groups; any of them can be pinned up here with the core pages
-    const avail = [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+    const avail = [].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
     const pinned = morePinned().filter(v => avail.includes(v));
     pinned.forEach(v => h += navBtn(v, 'on'));
     const more = avail.filter(v => !pinned.includes(v));
@@ -2273,6 +2299,9 @@
     } else if (v === 'shifts') {
       if (!SH_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderShifts());
+    } else if (v === 'bk') {
+      if (!BK_ON) { ui.view = 'myday'; return renderMain(); }
+      title = 'BK Orders'; sub = ''; html = ''; // the page itself is in its own frame, next to #content (bkShow)
     } else if (v === 'vacation') {
       if (!VAC_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderVacation());
@@ -2346,7 +2375,7 @@
     document.title = title + ' · Tally';
     const ae = document.activeElement, keepId = ae && ae.id && ae.matches && ae.matches('#content input, #content textarea, #content select') ? ae.id : null;
     let caret = null; try { caret = keepId && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { }
-    $('#content').innerHTML = html;
+    $('#content').innerHTML = html; if (BK_ON) bkShow(v === 'bk');
     if (keepId) { const n = document.getElementById(keepId); if (n) { n.focus({ preventScroll: true }); if (caret) try { n.setSelectionRange(caret[0], caret[1]); } catch (e) { } } }
     if (v === 'invest' && !gSearch() && IV_ON) requestAnimationFrame(ivDraw);
     $('#search').placeholder = MOD_VIEWS.includes(v) ? 'Search ' + VIEWS[v].title : 'Search';
@@ -2355,7 +2384,7 @@
     document.body.classList.toggle('onpay', v === 'payments' && !gSearch());
     document.body.classList.toggle('ononi', (v === 'wish' || v === 'steam') && !gSearch());
     const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || SD_ON && (v === 'staffdocs' || v === 'staffinfo') || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || BK_ON && v === 'bk' || SD_ON && (v === 'staffdocs' || v === 'staffinfo') || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task'); updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
@@ -3023,7 +3052,7 @@
   let backArmed = false;
   // Android Back goes to the previous screen: the pages you came through are remembered (phone only)
   const viewBack = [];
-  function panelOpen() { return !$('#lightbox').hidden || viewBack.length > 0 || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
+  function panelOpen() { return !$('#lightbox').hidden || viewBack.length > 0 || bkCanBack() || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
   function syncBack() {
     if (!isPhone()) return;
     const open = panelOpen();
@@ -3290,6 +3319,7 @@
       if (!$('#sheet').hidden && !ui.sheetLocked) { if (dismissSheet(true)) closed = true; else { backArmed = false; syncBack(); } }
       if (ui.menu) { ui.menu = null; renderMenu(); closed = true; }
       if (ui.selected || ui.dayPanel || ui.awayPanel) { ui.selected = null; ui.dayPanel = null; ui.awayPanel = false; ui.confirmDelete = false; renderMain(); renderDetail(); closed = true; }
+      if (!closed && bkCanBack()) closed = bkWin().back();
       if (!closed && viewBack.length) { const v = viewBack.pop(); setView(v, true); closed = true; }
       if (closed) syncBack();
     });
@@ -12472,7 +12502,7 @@
     return { order, off, list: order.filter(v => !off.has(v)) };
   }
   // The opening page can also be one of your More pages (Payments, Wishlist, …) that's switched on for you
-  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
   const startView = () => { const v = S.settings.startView; return PAGE_NAME[v] || (VIEWS[v] && moreAvail().includes(v)) ? v : 'calendar'; };
   const startName = v => PAGE_NAME[v] || (VIEWS[v] ? VIEWS[v].title : v);
   function pagesSheetHtml() {
