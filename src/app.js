@@ -197,12 +197,6 @@
       fonts: 'family=VT323',
       light: { bg: '#0055aa', surface: '#0a5fb4', side: '#0055aa', ink: '#ffffff', muted: '#c6d8ef', line: '#7fa9d6', accent: '#ff8800', 'accent-soft': '#2a4f7a', hover: '#1a66b8', 'on-accent': '#000022' },
       dark: { bg: '#0055aa', surface: '#0a5fb4', side: '#0055aa', ink: '#ffffff', muted: '#c6d8ef', line: '#7fa9d6', accent: '#ff8800', 'accent-soft': '#2a4f7a', hover: '#1a66b8', 'on-accent': '#000022' } },
-    // MP3 Player: late-90s music software. A silver or black faceplate, the title in a glowing display, and a deck along the
-    // bottom with a spectrum analyzer and a seek bar that is your day (see playerDeck and skins.css, "MP3 Player")
-    player: { name: 'MP3 Player', note: 'Late-90s music player: glowing display, spectrum analyzer, a seek bar that fills as you finish today\u2019s tasks', skin: 'player', fx: 'player',
-      fonts: 'family=Handjet:wght@400;500;600;700&family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@500;600;700',
-      light: { bg: '#c9ccd1', surface: '#eff1f3', side: '#bdc1c7', ink: '#15171b', muted: '#474c56', line: '#a4a9b1', accent: '#0a6570', 'accent-soft': '#c9e2e4', hover: '#e2e5e9' },
-      dark: { bg: '#1a1b1f', surface: '#24262b', side: '#15161a', ink: '#e9ebee', muted: '#9ca2ad', line: '#393c44', accent: '#6fe6d6', 'accent-soft': '#17403d', hover: '#2d3036', 'on-accent': '#06211e' } },
     // More animated ones (Chalkboard has a layer behind the page + a burst where you tick a task; see FX and FX_BURST)
     chalk: { name: 'Chalkboard', note: 'Slate in a wood frame: wobbly chalk lines, drifting dust; a puff of chalk when you finish (always dark)', skin: 'chalk', fx: 'chalk', mode: 'dark',
       fonts: 'family=Cabin+Sketch:wght@400;700&family=Patrick+Hand',
@@ -248,8 +242,6 @@
     chalk: () => fxMany(5, 'ch-smudge', i => 'left:' + fxPct(i + 40, 0, 80) + ';top:' + fxPct(i + 41, 0, 80) + ';--r:' + fxRand(i + 42, -30, 30).toFixed(0) + 'deg') +
       fxMany(22, 'ch-dust', i => 'left:' + fxPct(i + 50, 2, 98) + ';--d:' + fxRand(i + 51, 9, 18).toFixed(1) + 's;--s:' + fxRand(i + 52, 1.5, 3.5).toFixed(1) + 'px;animation-delay:-' + fxRand(i + 53, 0, 18).toFixed(1) + 's'),
     bios: () => '',
-    player: () => '<div class="pl-deck"><b class="pl-icon"></b><b class="pl-count"></b><span class="pl-seek"><i></i></span><span class="pl-eq">' +
-      fxMany(28, 'pl-bar', i => '--p:' + (.25 + .6 * Math.abs(Math.sin(i * .42 + .9))).toFixed(2) + ';--d:' + fxRand(i + 60, 1.1, 2.3).toFixed(2) + 's;animation-delay:-' + fxRand(i + 61, 0, 2).toFixed(2) + 's') + '</span></div>',
     starship: () => ssLayer(1, 1600, .5, 1.1, .55, 'far') + ssLayer(2, 520, .9, 1.7, .8, 'mid') + ssLayer(3, 130, 1.4, 2.4, 1, 'near') + fxMany(120, 'fx-warp', i => '--a:' + fxRand(i, 0, 360).toFixed(0) + 'deg;--d:' + fxRand(i + 1, 4, 9).toFixed(1) + 's;animation-delay:-' + fxRand(i + 2, 0, 9).toFixed(1) + 's'),
   };
   // The burst where a task was ticked (x, y on screen)
@@ -259,7 +251,6 @@
     shoreleave: () => '<i class="fb-ring"></i><b class="fb-word">' + ['AHOY!', 'TOOT TOOT!', 'SHIPSHAPE!', 'ALL ABOARD!', 'DONE!'][Math.floor(Math.random() * 5)] + '</b>',
     starship: () => '<i class="fb-ring"></i><i class="fb-ring r2"></i>',
     chalk: () => fxMany(9, 'fb-dust', i => '--a:' + (i * 40 + 10) + 'deg;--s:' + (6 + (i % 3) * 4) + 'px'),
-    player: () => fxMany(7, 'fb-bar', i => '--x:' + (i - 3) * 8 + 'px;--h:' + [14, 26, 38, 46, 34, 24, 12][i] + 'px;animation-delay:' + (Math.abs(i - 3) * 35) + 'ms'),
     bios: () => '<b class="fb-ok">[ <span>OK</span> ]</b>',
   };
   const FX_UNDO = {}; // what undo shows on themes that have something to say about it (none now)
@@ -279,16 +270,6 @@
     if (!el) { el = document.createElement('div'); el.id = 'fxBg'; el.setAttribute('aria-hidden', 'true'); document.body.prepend(el); fxKey = ''; }
     if (key !== fxKey) { fxKey = key; el.className = 'fxbg-' + th.fx; el.innerHTML = FX[th.fx](); }
     if (th.fx === 'arcade') arcadeScore();
-    if (th.fx === 'player') playerDeck();
-  }
-  // MP3 Player: the deck's counter and seek bar are today's tasks (finished today, out of those plus what is still on My Day)
-  function playerDeck() {
-    const deck = document.querySelector('#fxBg .pl-deck'); if (!deck) return;
-    const today = todayISO(), mine = S.tasks.filter(t => !t.type);
-    const done = mine.filter(t => t.done && t.doneAt && D.toISO(new Date(t.doneAt)) === today).length, all = done + mine.filter(t => !t.done && isMyDay(t)).length;
-    deck.querySelector('.pl-count').textContent = String(done).padStart(2, '0') + '/' + String(all).padStart(2, '0');
-    deck.style.setProperty('--at', all ? done / all : 0);
-    deck.classList.toggle('pl-end', all > 0 && done === all);
   }
   function arcadeScore() { // 100 points for each task finished today
     const today = todayISO(), n = S.tasks.filter(t => t.done && t.doneAt && D.toISO(new Date(t.doneAt)) === today).length;
@@ -401,7 +382,6 @@
   function fxBurst() {
     const th = THEMES[S.settings.theme]; if (!th || !th.fx) return;
     if (th.fx === 'arcade') setTimeout(arcadeScore, 0);
-    if (th.fx === 'player' && fxMoving()) { const bg = document.getElementById('fxBg'); if (bg) { bg.classList.add('pl-hit'); setTimeout(() => bg.classList.remove('pl-hit'), 900); } }
     if (!fxMoving() || !FX_BURST[th.fx]) return;
     const near = Date.now() - fxPt.at < 1500, b = document.createElement('div');
     b.className = 'fx-burst fb-' + th.fx; b.setAttribute('aria-hidden', 'true');
@@ -583,7 +563,7 @@
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
     ['calm', 'Calm', ['harbor', 'sage', 'lavender', 'sand', 'rosewood', 'graphite', 'chartbook', 'newspaper', 'trueblack', 'ledger']],
-    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'starship', 'arcade', 'player', 'chalk', 'sketch']],
+    ['animated', 'Animated', ['toon', 'shoreleave', 'sunday', 'starship', 'arcade', 'chalk', 'sketch']],
 
     ['schemes', 'Popular color schemes', ['github', 'solarized', 'gruvbox', 'catppuccin', 'dracula', 'tokyo', 'everforest', 'kanagawa', 'onedark', 'monokai', 'ayu']],
     ['design', 'Design styles', ['brutal', 'riso', 'blueprint', 'retro', 'deco', 'bauhaus', 'noir', 'map', 'desert', 'mashrabiya']],
@@ -660,7 +640,7 @@
     draw(); inp.focus();
   }
   // Themes that were removed because another one looked nearly the same: anyone still on one gets its twin
-  const THEME_MOVED = { wasteland: 'homecomp', emerald: 'homecomp', sagepaper: 'sage', paper: 'graphite', nordic: 'harbor', comic: 'sunday', starfighter: 'arcade', neon: 'synthwave', nightowl: 'tokyo', rosepine: 'catppuccin', sheetmusic: 'chartbook' };
+  const THEME_MOVED = { wasteland: 'homecomp', emerald: 'homecomp', sagepaper: 'sage', paper: 'graphite', nordic: 'harbor', comic: 'sunday', starfighter: 'arcade', neon: 'synthwave', nightowl: 'tokyo', rosepine: 'catppuccin', sheetmusic: 'chartbook', player: 'sage' };
   function applyTheme() {
     if (THEME_MOVED[S.settings.theme]) S.settings.theme = THEME_MOVED[S.settings.theme];
     const th = THEMES[S.settings.theme] || THEMES.harbor, mode = resolvedMode();
@@ -3032,7 +3012,7 @@
     } catch (e) { }
   }
   let holdRender = false; // set while a typed date/time is committed, so a click that's on its way still lands (Dec 6, 2026)
-  function render() { if (holdRender) return; if (fxKey === 'player') playerDeck(); renderSide(); renderMain(); renderDetail(); renderMenu(); }
+  function render() { if (holdRender) return; renderSide(); renderMain(); renderDetail(); renderMenu(); }
   // On a phone, an open panel, drawer or sheet gets a history entry so the Back button closes it
   let backArmed = false;
   // Android Back goes to the previous screen: the pages you came through are remembered (phone only)
