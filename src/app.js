@@ -682,6 +682,12 @@
     copy: text => { window.focus(); return navigator.clipboard.writeText(text); },
     open: u => { const a = document.createElement('a'); a.href = u; a.target = '_blank'; a.rel = 'noopener noreferrer'; document.body.appendChild(a); a.click(); a.remove(); },
     moved: () => syncBack(),
+    // the text of a PDF with its place on the page, for reading packing lists
+    pdf: async file => { const doc = await (await loadPdf()).getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise, out = [];
+      for (let n = 1; n <= Math.min(doc.numPages, 20); n++) { const pg = await doc.getPage(n), h = pg.getViewport({ scale: 1 }).height; for (const i of (await pg.getTextContent()).items) if (i.str && i.str.trim()) out.push({ p: n, x: i.transform[4], y: h - i.transform[5], w: i.width, s: i.str }); }
+      if (doc.destroy) doc.destroy(); return out; },
+    // a follow-up you asked to be reminded of: one task waiting on that person, moved on when you ask again
+    remind: ({ key, title, who, days }) => { snapshot(); const old = S.tasks.find(t => t.bkChase === key && !t.done && !t.type), t = old || newTask({ title, bkChase: key }); t.title = title; const same = isWaiting(t) && t.waiting.who === who; setWaiting(t, who, days); if (old && same) followedUp(t); save(); },
     side: dir => goPlace(dir), // the mouse's back and forward buttons, pressed inside the frame
     // a shortcut pressed inside the frame: / and Ctrl+F go to the search box, Ctrl+K and Ctrl+O do what they do everywhere
     key: e => { window.focus(); document.body.focus(); if (e.key === '/' || e.key.toLowerCase() === 'f') { $('#search').focus(); $('#search').select(); return; } document.dispatchEvent(new KeyboardEvent('keydown', { key: e.key, code: e.code, ctrlKey: e.ctrlKey, metaKey: e.metaKey, bubbles: true, cancelable: true })); }
