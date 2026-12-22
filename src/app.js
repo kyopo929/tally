@@ -5611,7 +5611,8 @@
   const perPay = (r, rate) => r2(annUSD(r) * (rate || rateOf()) / (r.freq === 'mo' ? 12 : 26)); // AED each payday, at today's salary
   const payName = r => r.name;
   // Is this payment's name this person? (an old alias still counts, so earlier payrolls stay matched)
-  const isRosterMe = (r, payee) => { const n = normName(payee); return !!n && (n === normName(r.name) || (!!r.alias && n === normName(r.alias))); };
+  const akas = r => String(r.alias || '').split('|').map(a => a.trim()).filter(Boolean); // every earlier spelling
+  const isRosterMe = (r, payee) => { const n = normName(payee); return !!n && [r.name].concat(akas(r)).some(a => normName(a) === n); };
   const lastFor = (map, r) => { const k = Object.keys(map).find(k => isRosterMe(r, k)); return k === undefined ? undefined : map[k]; };
   // One pay period for a person: { amount, split (salary changed inside it), off (not paid in it) }
   const periodPay = (r, start, end, rate) => SAL.payFor(r, start ? D.toISO(start) : '', end ? D.toISO(end) : '', rate || rateOf(), r.freq === 'mo' ? 'mo' : '2w');
@@ -5648,7 +5649,7 @@
     if (cfg.rosterSort !== 'custom') rs.sort((a, b) => payName(a).localeCompare(payName(b), undefined, { sensitivity: 'base' }));
     return rs.filter(r => r.freq !== 'mo').concat(rs.filter(r => r.freq === 'mo'));
   }
-  function rosterRank() { const m = new Map(); rosterList().forEach((r, i) => { m.set(normName(r.name), i); if (r.alias) m.set(normName(r.alias), i); }); return m; }
+  function rosterRank() { const m = new Map(); rosterList().forEach((r, i) => { m.set(normName(r.name), i); akas(r).forEach(a => m.set(normName(a), i)); }); return m; }
   // Put people in a new order (names as written in payroll); others keep their places
   async function rosterReorder(names) {
     const L = rosterList(), idx = L.map((r, i) => names.some(n => isRosterMe(r, n)) ? i : -1).filter(i => i >= 0);
@@ -5887,7 +5888,9 @@
       const nm = payName(r), lp = lastFor(lastPaid, r), st = sheetDate(r.start), hist = SAL.has(r); seen.push(r);
       const P = nx ? periodPay(r, nx.start, nx.end, rate) : { amount: perPay(r, rate), split: false, off: false, changes: [] }, pp = P.amount;
       const info = hist && P.off ? 'Not working this period' : hist && P.split ? changeNote(P) : /tbd/i.test(r.start || '') ? 'Start date TBD' : !hist && st && nx && st > D.toISO(nx.start) ? 'Starts ' + payDate(st) + ': full pay assumed' : !lp ? 'New: not in the last payroll' : Math.abs(lp.amount - pp) > 1 ? 'Last paid ' + money(lp.amount) : '';
-      rows.push({ on: !/tbd/i.test(r.start || '') && !(hist && P.off), payee: nm, site: r.site || (lp && lp.site) || '', amount: pp, what: '', info, warn: !!info });
+      // new, but someone in the last payroll who isn't on the roster has almost the same name?
+      const near = !lp && last ? [...new Set(last.xs.map(x => x.p.payee))].filter(n => !cfg.roster.some(o => o.active !== false && isRosterMe(o, n)) && lev(normName(n), normName(nm)) <= 2) : [];
+      rows.push({ same: near.length === 1 ? near[0] : '', on: !/tbd/i.test(r.start || '') && !(hist && P.off), payee: nm, site: r.site || (lp && lp.site) || '', amount: pp, what: '', info, warn: !!info });
     });
     if (!cfg.roster.length) (last ? last.xs : []).forEach(x => rows.push({ on: true, payee: x.p.payee, site: x.p.site, amount: x.p.amount, what: '', info: '' }));
     else Object.values(lastPaid).forEach(p => { if (!seen.some(r => isRosterMe(r, p.payee))) rows.push({ on: false, payee: p.payee, site: p.site, amount: p.amount, what: '', info: 'Not on the roster', warn: true }); });
@@ -5904,7 +5907,7 @@
       '<td><input class="ctl b-site" value="' + esc(r.site) + '" list="pfSites" aria-label="Project"></td>' +
       '<td><input class="ctl b-amt r" value="' + (r.amount === '' ? '' : money(r.amount)) + '" inputmode="decimal" aria-label="Amount"></td>' +
       '<td><input class="ctl b-what" value="' + esc(r.what) + '" placeholder="regular pay" aria-label="Note"></td>' +
-      '<td class="b-info' + (r.warn ? ' warn' : '') + '">' + esc(r.info || '') + (r.seen ? '<button type="button" class="b-ok" data-bseen="' + esc(r.seen) + '" aria-label="Dismiss this note" title="Dismiss">' + I.x + '</button>' : '') + '</td>' +
+      '<td class="b-info' + (r.warn ? ' warn' : '') + '">' + esc(r.info || '') + (r.same ? '<button type="button" class="linkbtn b-same" data-bsame="' + esc(r.same) + '" title="Corrects the name on past payments">Same person as ' + esc(r.same) + '</button>' : '') + (r.seen ? '<button type="button" class="b-ok" data-bseen="' + esc(r.seen) + '" aria-label="Dismiss this note" title="Dismiss">' + I.x + '</button>' : '') + '</td>' +
       '<td class="bbtns"><button type="button" class="iconbtn" data-badj="1" aria-label="Add an adjustment for this person" title="Add an adjustment for this person (expense, missed pay…)">' + I.plus + '</button><button type="button" class="iconbtn" data-brm="1" aria-label="Remove line" title="Remove line">' + I.x + '</button></td></tr>';
   }
   function openBasket(kind) {
@@ -6128,7 +6131,7 @@
     const old = new Map(payCfg().roster.map(r => [r.id, r]));
     const out = rs.map(r => {
       const o = old.get(r.id), keep = Object.assign({}, o || {}, r); // anything not in the editor (history, old payroll name) stays
-      if (o && o.name && normName(o.name) !== normName(r.name) && !o.alias) keep.alias = o.name; // renamed: earlier payrolls were paid under the old name, which stays as their alias so they stay matched
+      if (o && o.name && normName(o.name) !== normName(r.name)) keep.alias = [...new Set(akas(o).concat(o.name))].filter(a => normName(a) !== normName(r.name)).join('|'); // renamed: earlier payrolls were paid under the old name, which stays as an alias so they stay matched
       const x = ch.find(c => c.r.id === r.id);
       if (x) {
         const w = when.get(r.id) || { date: todayISO(), kind: 'change', note: '' }, h = SAL.has(o) ? o.hist.slice() : [];
@@ -6211,7 +6214,7 @@
   function payCatGuess(payee, what) {
     const who = (payee || '').trim().toLowerCase(); if (!who && !(what || '').trim()) return '';
     if (who) { const last = pays().filter(x => (x.p.payee || '').trim().toLowerCase() === who && x.p.cat && payCats().includes(x.p.cat)).sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || b.t.createdAt - a.t.createdAt)[0]; if (last) return last.p.cat; }
-    const cfg = payCfg(), rs = new Set(cfg.roster.flatMap(r => [normName(payName(r)), normName(r.name), normName(r.alias || '')]).filter(Boolean)), g = catOf({ payee, what }, rs);
+    const cfg = payCfg(), rs = new Set(cfg.roster.flatMap(r => [normName(payName(r)), normName(r.name), ...akas(r).map(normName)]).filter(Boolean)), g = catOf({ payee, what }, rs);
     return g && g !== 'Other' && payCats().includes(g) ? g : '';
   }
   // The task to get a payment's receipt (made from the payment form), if there is one still open
@@ -6961,6 +6964,13 @@
       if (t.closest('[data-payimportgo]')) return saveImport();
       if (t.closest('[data-bsave]')) return basketSave(t.closest('[data-bsave]').dataset.bsave);
       if (t.closest('[data-badd]')) { const tb = $('#bkRows'); tb.insertAdjacentHTML('beforeend', basketRowHtml({ on: true, payee: '', site: '', amount: '', what: '', info: '' }, tb.children.length)); $('.b-payee', tb.lastElementChild).focus(); basketSum(); return; }
+      if (t.closest('[data-bsame]')) {
+        const tr = t.closest('tr'), was = t.closest('[data-bsame]').dataset.bsame, name = $('.b-payee', tr).value.trim(), xs = pays().filter(x => normName(x.p.payee) === normName(was)); if (!name) return;
+        snapshot(); xs.forEach(x => { x.p.payee = name; }); save();
+        const td = $('.b-info', tr); td.textContent = ''; td.classList.remove('warn');
+        document.querySelectorAll('#bkRows tr').forEach(o => { if (normName($('.b-payee', o).value) !== normName(was)) return; if (/Not on the roster/.test($('.b-info', o).textContent)) o.remove(); else $('.b-payee', o).value = name; });
+        basketSum(); toast(xs.length + ' past payment' + (xs.length === 1 ? '' : 's') + ' changed from ' + was + ' to ' + name, true); return;
+      }
       if (t.closest('[data-bseen]')) { const b = t.closest('[data-bseen]'), k = b.dataset.bseen, per = k.split('|')[0] + '|', td = b.closest('td'); td.textContent = ''; td.classList.remove('warn'); setPayCfg({ basketSeen: (payCfg().basketSeen || []).filter(x => x.startsWith(per) && x !== k).concat(k) }); return; }
       if (t.closest('[data-brm]')) { t.closest('tr').remove(); basketSum(); return; }
       if (t.closest('[data-badj]')) { const tr = t.closest('tr'); tr.insertAdjacentHTML('afterend', basketRowHtml({ on: true, payee: $('.b-payee', tr).value, site: $('.b-site', tr).value, amount: '', what: '', info: 'Adjustment' }, 0)); const nr = tr.nextElementSibling; nr.classList.add('badj'); $('.b-what', nr).placeholder = 'what it’s for, e.g. expense report'; $('.b-amt', nr).focus(); basketSum(); return; }
@@ -10606,7 +10616,7 @@
   const sdVac = t => VAC_ON && t.org !== 'DULSCO' ? pickName(S.tasks.filter(isVac), t.title) : null;
   function sdRoster(t) {
     if (!PAY_ON || !vault.key || t.org === 'DULSCO') return null;
-    try { const rs = payCfg().roster.map(r => ({ title: r.name, r })), alias = payCfg().roster.filter(r => r.alias).map(r => ({ title: r.alias, r })); const m = pickName(rs, t.title) || pickName(alias, t.title); return m ? m.r : null; } catch (e) { return null; }
+    try { const rs = payCfg().roster.map(r => ({ title: r.name, r })), alias = payCfg().roster.flatMap(r => akas(r).map(a => ({ title: a, r }))); const m = pickName(rs, t.title) || pickName(alias, t.title); return m ? m.r : null; } catch (e) { return null; }
   }
   const sdProcs = t => S.tasks.filter(x => x.sdFor === t.id && !x.type);
   const sdOpenProc = t => sdProcs(t).filter(x => !x.done).sort((a, b) => b.createdAt - a.createdAt)[0] || null;
