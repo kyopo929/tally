@@ -2551,3 +2551,5 @@ a.sd-docs { text-decoration: none; }
 @media (max-width: 760px) { .ins-row:has([data-insrenew]) { flex-wrap: wrap; } .ins-row:has([data-insrenew]) .sp-what { flex-basis: 100%; } .ins-row:has([data-insrenew]) .sp-amt { margin-left: auto; } }
 .sd-wait[hidden] { display: none; }
 .sd-how { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; } .sd-how div { margin-top: 6px; }
+.sdn-miss { grid-template-columns: minmax(0, 1.1fr) minmax(0, 2fr) 116px 110px; } .sdn-miss .ctl { width: 100%; padding: 4px 6px; font-size: 13px; } .sdn-blind { padding-top: 10px; }
+@media (max-width: 760px) { .sdn-miss { grid-template-columns: minmax(0, 1fr) auto; } .sdn-miss .sdn-who, .sdn-miss .sdn-what { grid-column: 1 / -1; } .sdn-miss .sdn-who { order: 0; } .sdn-miss .sdn-what { order: 1; } .sdn-miss .ctl, .sdn-miss .sdn-when { order: 2; width: auto; justify-self: start; } .sdn-miss .chipbtn { order: 3; } }

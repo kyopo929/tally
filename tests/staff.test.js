@@ -6,7 +6,7 @@ let n = 0;
 const ok = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAIL: ' + name); throw e; } };
 ok('columns in any order, by heading', () => {
   const r = S.parse('Passport No\tTitle\tEmirates ID Number\tPassport Expiry Date\tVisa Expiry\tUID\tCompany\tEmergency Contact\nN1234567\tAmy Test\t784199012345671\t1/28/2030\t2027-05-01\t998877\tWET Design\tBo 050 1');
-  assert.ok(r.header); assert.deepStrictEqual(r.rows[0], { name: 'Amy Test', org: 'WET', pass: 'N1234567', eid: '784-1990-1234567-1', passExp: '2030-01-28', visaExp: '2027-05-01', visa: '998877', emerg: 'Bo 050 1' });
+  assert.ok(r.header); assert.deepStrictEqual(r.rows[0], { name: 'Amy Test', org: 'WET', pass: 'N1234567', eid: '784-1990-1234567-1', passExp: '2030-01-28', visaExp: '2027-05-01', visa: '998877' });
 });
 ok('first and last name columns; a wrong Emirates ID is reported and left out', () => {
   const r = S.parse('First Name\tLast Name\tEID\nAmy\tTest\t784-1990-12'); assert.strictEqual(r.rows[0].name, 'Amy Test'); assert.ok(!r.rows[0].eid); assert.strictEqual(r.bad.length, 1);
@@ -26,6 +26,11 @@ ok('a CSV file, headings under a title line, commas and line breaks in cells', (
   assert.deepStrictEqual(r.rows[0], { name: 'Tester, Amy', org: '', pass: 'N1234567', eid: '784-1990-1234567-1', note: 'one two' });
 });
 ok('Excel day numbers and long numbers', () => { const r = S.parse('Name\tVisa Expiry\tEID\nAmy\t46415\t7.84199012345671E+14'); assert.strictEqual(r.rows[0].visaExp, '2027-01-28'); assert.strictEqual(r.rows[0].eid, '784-1990-1234567-1'); });
+ok('mobile numbers get their 0 back', () => { assert.strictEqual(S.phone('501234567'), '050 123 4567'); assert.strictEqual(S.phone('+971 50 123 4567'), '050 123 4567'); assert.strictEqual(S.phone('+1 213 555 0100'), '+1 213 555 0100'); });
+ok('missing info: all of it for WET, documents only for DULSCO, unknown is not missing', () => {
+  const x = { passNo: false, pass: true, eidNo: null, docs: true, visaNo: true, start: false, job: true, site: true, phone: true, nat: true, dob: true };
+  assert.deepStrictEqual(S.missing(Object.assign({ org: 'WET' }, x)), ['passNo', 'start']); assert.deepStrictEqual(S.missing(Object.assign({ org: 'DULSCO' }, x)), ['passNo']);
+});
 ok('names', () => {
   const P = [{ title: 'Youngchul Test', org: 'WET' }, { title: 'Mo Juber', org: 'WET' }, { title: 'Mo Javed', org: 'WET' }, { title: 'Dewan Mia', org: 'WET' }, { title: 'Dewan Mia', org: 'DULSCO' }, { title: 'Shahjahan', org: 'WET' }];
   const m = (name, org) => { const x = S.match({ name, org: org || '' }, P); return x && P.indexOf(x); };

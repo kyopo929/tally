@@ -3,23 +3,22 @@
    Without one: name, WET or DULSCO, visa/EID expiry, passport expiry, link; Emirates ID, visa file and passport numbers are known by their shape. */
 (function (root) {
   const DATES = ['visaExp', 'eidExp', 'passExp', 'start', 'dob'];
-  const NUMS = ['pass', 'visa', 'eid', 'labor', 'nat', 'dob', 'emerg']; // kept locked with the passphrase
+  const NUMS = ['pass', 'visa', 'eid', 'nat', 'dob']; // kept locked with the passphrase
   // What a column is, from its heading. Expiry first: "Passport Expiry" is a date, "Passport" a number.
   function column(h) {
     const s = String(h || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); if (!s) return '';
     const has = re => re.test(s);
     if (has(/\b(issue|issued|issuing)\b/)) return '';
     if (has(/\b(exp|expiry|expires|expiration|valid|validity)\b/)) return has(/pass/) ? 'passExp' : has(/visa|residen/) ? 'visaExp' : has(/emirates|\beid\b/) ? 'eidExp' : '';
-    if (has(/emergency/)) return 'emerg';
+    if (has(/emergency/)) return ''; // not kept in Tally, and its phone number isn't the person's own
     if (has(/passport|^pp( no| number)?$/)) return has(/copy|link|scan|status/) ? '' : 'pass';
     if (has(/emirates id|\beid\b/)) return has(/copy|link|scan|status/) ? '' : 'eid';
-    if (has(/labou?r|work permit/)) return 'labor';
+    if (has(/labou?r|work permit/)) return '';
     if (has(/\buid\b|unified|visa (no|number|file)|file (no|number)|^visa$|residen\w+ (no|number)/)) return 'visa';
     if (has(/nationality|citizenship/)) return 'nat';
     if (has(/birth|\bdob\b/)) return 'dob';
     if (has(/mobile|phone|cell|whatsapp/)) return 'phone';
-    if (has(/e ?mail/)) return 'email';
-    if (has(/first name|given name/)) return 'first';
+        if (has(/first name|given name/)) return 'first';
     if (has(/last name|surname|family name/)) return 'last';
     if (has(/^(name|full name|title|employee|employee name|staff|staff name|worker|worker name)$/)) return 'name';
     if (has(/start date|hire|hired|joined|joining/)) return 'start';
@@ -73,7 +72,7 @@
         DATES.forEach(k => { if (x[k]) { const d = /^[2-6]\d{4}(\.\d+)?$/.test(x[k]) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(x[k]) * 864e5).toISOString().slice(0, 10) : date(x[k], dayFirst); // Excel keeps dates as day numbers
           if (!d) bad.push(x.name + ': date ' + x[k]); if (d) x[k] = d; else delete x[k]; } });
         if (x.eid) { const e = eid(x.eid); if (!e) bad.push(x.name + ': the Emirates ID number isn’t 15 digits starting with 784'); if (e) x.eid = e; else delete x.eid; }
-        ['pass', 'visa', 'labor'].forEach(k => { if (x[k] && !/\d/.test(x[k])) delete x[k]; }); // "Yes", "Received"
+        ['pass', 'visa'].forEach(k => { if (x[k] && !/\d/.test(x[k])) delete x[k]; }); // "Yes", "Received"
         if (x.pass && date(x.pass)) delete x.pass; if (x.visa && date(x.visa)) { x.visaExp = x.visaExp || date(x.visa); delete x.visa; }
         if (x.docs && !/^https?:\/\//i.test(x.docs)) delete x.docs;
         x.org = /dulsco/i.test(x.org) ? 'DULSCO' : /\bwet\b/i.test(x.org) ? 'WET' : '';
@@ -115,6 +114,13 @@
   }
   // Visa and Emirates ID expire on the same day. Different dates mean one was typed wrong (or an old card's date).
   const mismatch = t => !!(t.eid && t.visa && t.eid !== t.visa);
-  const api = { parse, match, date, eid, column, mismatch, NUMS };
+  // Excel drops the first 0 of a mobile number: 501234567 → 050 123 4567. Anything else stays as written
+  function phone(c) { const s = String(c || '').trim(), m = /^(?:00971|\+971|971|0)?(5\d)(\d{3})(\d{4})$/.exec(s.replace(/[\s()-]/g, '')); return m ? '0' + m[1] + ' ' + m[2] + ' ' + m[3] : s; }
+  /* What's missing for a person. x: { org, start, job, site, visaNo, pass, passNo, eidNo, nat, dob, phone, docs }, each true, false or null (can't tell while locked).
+     For DULSCO's people only their documents matter. */
+  const NEED = { passNo: 'passport number', pass: 'passport expiry', eidNo: 'Emirates ID number', docs: 'documents link', visaNo: 'visa / UID', start: 'start date', job: 'job', site: 'project', phone: 'mobile', nat: 'nationality', dob: 'date of birth' };
+  const NEED_DOCS = ['passNo', 'pass', 'eidNo', 'docs'];
+  const missing = x => (x.org === 'DULSCO' ? NEED_DOCS : Object.keys(NEED)).filter(k => x[k] === false);
+  const api = { phone, NEED, missing, parse, match, date, eid, column, mismatch, NUMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyStaff = api;
 })(typeof window !== 'undefined' ? window : globalThis);
