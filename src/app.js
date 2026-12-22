@@ -5537,6 +5537,14 @@
   const isPaid = p => p.status === 'paid';
   const isSched = p => p.status === 'sched';
   // Scheduled payments go out by themselves: on their date they become Paid
+  // One spelling for the entries that get typed in different ways, whether typed, pasted or imported
+  const payCheck = v => /^\s*on-?\s?line\s*$/i.test(v || '') ? 'Online' : v, paySite = v => /^\s*(ovh|over-?\s?head)\s*$/i.test(v || '') ? 'OVH' : v;
+  function payTidy() {
+    const cfg = payOf(taskById('paycfg') || {}), list = pays().map(x => x.p).concat(cfg ? (cfg.roster || []).concat(cfg.recurring || []) : []); let n = 0;
+    list.forEach(p => { const c = payCheck(p.check), t = paySite(p.site); if (c !== p.check) { p.check = c; n++; } if (t !== p.site) { p.site = t; n++; } });
+    if (cfg && (cfg.projects || []).some(v => paySite(v) !== v)) { cfg.projects = [...new Set(cfg.projects.map(paySite))]; n++; }
+    if (n) save();
+  }
   function payAutoPaid() {
     const T = todayISO(), due = pays().filter(x => isSched(x.p) && x.p.date && x.p.date <= T); if (!due.length) return;
     due.forEach(x => { x.p.status = 'paid'; }); save();
@@ -5713,7 +5721,7 @@
   }
   function renderPayments() {
     const title = 'Payments';
-    if (vault.key) payAutoPaid();
+    if (vault.key) { payAutoPaid(); payTidy(); }
     if (!vault.key) return { title, sub: 'Locked', actions: '', html: '<div class="empty"><strong>Payments are locked</strong>They’re scrambled with your passphrase, so only you can read them.<div style="margin-top:14px"><button type="button" class="chipbtn solid" data-payunlock="1">' + I.lock + (vaultItem() ? 'Unlock' : 'Choose a passphrase') + '</button></div></div>' };
     if (SP_ON) payBankCapture();
     const all = pays().sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || (b.t.createdAt - a.t.createdAt));
