@@ -5634,7 +5634,7 @@
   function payRow(x, opts) {
     const p = x.p, why = chaseWhy(p), sel = ui.paySel && ui.paySel.has(x.t.id);
     const sub = [p.site, p.payee ? p.what : '', p.check ? 'Check ' + p.check : ''].filter(Boolean).map(esc).join(' · ') + (payRepeats(x.t.id) ? ' <span class="ptag">↻ ' + esc(payRepeats(x.t.id)) + '</span>' : '');
-    return '<div class="prow' + (sel ? ' on' : '') + (p.failed && !p.redone ? ' bad' : '') + (opts && opts.drag ? ' pdrag" draggable="true" data-pdrag="' + x.t.id + '" title="Drag to change the order' : opts && opts.rdrag ? ' pdrag" draggable="true" data-rdrag="' + esc(p.payee) + '" title="Drag to change the payroll order (saved in the roster)' : '') + '">' + (opts && (opts.drag || opts.rdrag) ? '<span class="pgrip" aria-hidden="true">⋮⋮</span>' : '') +
+    return '<div class="prow' + (sel ? ' on' : '') + (p.failed && !p.redone ? ' bad' : '') + (opts && opts.drag ? ' pdrag" draggable="true" data-pdrag="' + x.t.id + '" title="Drag to change the order' : opts && opts.rdrag ? ' pdrag" draggable="true" data-odrag="' + x.t.id + '" title="Drag to change the order' : '') + '">' + (opts && (opts.drag || opts.rdrag) ? '<span class="pgrip" aria-hidden="true">⋮⋮</span>' : '') +
       '<input type="checkbox" class="pchk" data-paysel="' + x.t.id + '"' + (sel ? ' checked' : '') + ' aria-label="Select">' +
       '<span class="pdate' + (isPaid(p) ? '' : isSched(p) ? ' sched' : ' pend') + '">' + (isPaid(p) || isSched(p) ? esc(payDate(p.date)) : 'Pending') + '</span>' +
       '<button type="button" class="pmain" data-payedit="' + x.t.id + '"><span class="pwho">' + esc(p.payee || (p.dir === 'in' ? 'Head office' : p.what) || '(no name)') + '</span>' + (sub ? '<span class="psub">' + sub + '</span>' : '') +
@@ -5649,22 +5649,29 @@
     if (cfg.rosterSort !== 'custom') rs.sort((a, b) => payName(a).localeCompare(payName(b), undefined, { sensitivity: 'base' }));
     return rs.filter(r => r.freq !== 'mo').concat(rs.filter(r => r.freq === 'mo'));
   }
-  function rosterRank() { const m = new Map(); rosterList().forEach((r, i) => { m.set(normName(r.name), i); akas(r).forEach(a => m.set(normName(a), i)); }); return m; }
   // Put people in a new order (names as written in payroll); others keep their places
   async function rosterReorder(names) {
     const L = rosterList(), idx = L.map((r, i) => names.some(n => isRosterMe(r, n)) ? i : -1).filter(i => i >= 0);
     const moved = names.map(n => L.find(r => isRosterMe(r, n))).filter(Boolean);
     if (moved.length !== idx.length) return;
     idx.forEach((i, k) => { L[i] = moved[k]; });
-    snapshot(); await setPayCfg({ roster: L, rosterSort: 'custom' }); renderMain(); toast('Payroll order saved', true);
+    snapshot(); await setPayCfg({ roster: L, rosterSort: 'custom' }); renderMain(); toast('Roster order saved', true);
+  }
+  const nameCmp = (a, b) => String(a || '').trim().localeCompare(String(b || '').trim(), undefined, { sensitivity: 'base' });
+  // A payroll in the order you dragged it: kept with its payments, so the sheet and Excel follow
+  function payReorder(ids) {
+    const ps = ids.map(id => { const t = taskById(id); return t && payOf(t); }).filter(Boolean), os = ps.map(p => p.order).filter(o => o != null).sort((a, b) => a - b);
+    snapshot(); ps.forEach((p, i) => { p.pos = i; if (os.length === ps.length) p.order = os[i]; }); save(); keepScroll(renderMain);
   }
   function payOrder(xs) {
     const pos = new Map(S.tasks.map((t, i) => [t.id, i])), at = x => pos.get(x.t.id) ?? 0, key = x => (x.p.date || '') + '|' + normName(x.p.payee); // the order they were added
     const first = {}; xs.forEach(x => { const k = key(x), c = at(x) + (x.p.extra ? 1e9 : 0); if (!(k in first) || c < first[k]) first[k] = c; });
-    const rank = rosterRank(), R = x => x.p.run ? (rank.has(normName(x.p.payee)) ? rank.get(normName(x.p.payee)) : 1e5) : 2e5;
     const runDay = {}; xs.forEach(x => { if (x.p.run && !x.p.extra) { const c = runDay[x.p.run] = runDay[x.p.run] || {}; c[x.p.date || ''] = (c[x.p.date || ''] || 0) + 1; } });
     const D0 = x => { const c = x.p.run && runDay[x.p.run]; return c ? Object.entries(c).sort((a, b) => b[1] - a[1])[0][0] : (x.p.date || ''); }; // a payroll's main pay date
-    return xs.slice().sort((a, b) => D0(a).localeCompare(D0(b)) || R(a) - R(b) || (R(a) === 1e5 ? (a.p.payee || '').localeCompare(b.p.payee || '') : 0) || (R(a) === 2e5 ? first[key(a)] - first[key(b)] : 0) || (a.p.extra ? 1 : 0) - (b.p.extra ? 1 : 0) || at(a) - at(b));
+    // payroll comes first on its day, A–Z; one you dragged into your own order (p.pos) keeps it
+    const own = new Set(), ownDay = new Set(); xs.forEach(x => { if (x.p.run && x.p.pos != null) { own.add(x.p.run); ownDay.add(D0(x)); } });
+    const inRun = (a, b) => (ownDay.has(D0(a)) ? a.p.run.localeCompare(b.p.run) || (own.has(a.p.run) ? (a.p.pos ?? 1e9) - (b.p.pos ?? 1e9) : 0) : 0) || nameCmp(a.p.payee, b.p.payee);
+    return xs.slice().sort((a, b) => D0(a).localeCompare(D0(b)) || (b.p.run ? 1 : 0) - (a.p.run ? 1 : 0) || (a.p.run ? inRun(a, b) : first[key(a)] - first[key(b)]) || (a.p.extra ? 1 : 0) - (b.p.extra ? 1 : 0) || at(a) - at(b));
   }
   // The filter box: a date (2026, 2026-11, 2026-11-01) filters by date; anything else searches the text
   function payFind(xs) {
@@ -5731,7 +5738,8 @@
       const lim = tab === 'all' ? (ui.payLimit || 200) : Infinity;
       if (tab === 'topay') { // group a payroll's lines into one row
         const runs = new Map(), loose = []; xs.forEach(x => { if (x.p.run) { if (!runs.has(x.p.run)) runs.set(x.p.run, []); runs.get(x.p.run).push(x); } else loose.push(x); });
-        [...runs].sort((a, b) => (b[1].every(x => isSched(x.p)) - a[1].every(x => isSched(x.p)))).forEach(([name, rs]) => { // scheduled payrolls first html += '<div class="pnext"><div><b>Payroll ' + esc(name) + '</b><span class="psub">' + rs.length + ' people · AED ' + money(payTotal(rs)) + ' · ' + (rs.every(x => isSched(x.p)) ? '<b class="schedtxt">scheduled for ' + esc(payDate(rs[0].p.date)) + '</b>' : 'pay date ' + esc(payDate(rs[0].p.date))) + '</span></div><button type="button" class="chipbtn" data-paybasket="' + esc(name) + '">Edit basket</button>' + (rs.every(x => isSched(x.p)) ? '<button type="button" class="chipbtn" data-payrunall="' + esc(name) + '" data-to="req" title="Not set up at the bank after all: back to Pending to keep working on it">Unschedule</button>' : '<button type="button" class="chipbtn" data-payrunall="' + esc(name) + '" data-to="sched">Schedule for ' + esc(payDate(rs[0].p.date)) + '</button>') + '<button type="button" class="chipbtn solid" data-payrunall="' + esc(name) + '" data-to="paid">Mark all paid</button></div>' +
+        [...runs].sort((a, b) => (b[1].every(x => isSched(x.p)) - a[1].every(x => isSched(x.p)))).forEach(([name, rs]) => { // scheduled payrolls first
+          html += '<div class="pnext"><div><b>Payroll ' + esc(name) + '</b><span class="psub">' + rs.length + ' people · AED ' + money(payTotal(rs)) + ' · ' + (rs.every(x => isSched(x.p)) ? '<b class="schedtxt">scheduled for ' + esc(payDate(rs[0].p.date)) + '</b>' : 'pay date ' + esc(payDate(rs[0].p.date))) + '</span></div><button type="button" class="chipbtn" data-paybasket="' + esc(name) + '">Edit basket</button>' + (rs.every(x => isSched(x.p)) ? '<button type="button" class="chipbtn" data-payrunall="' + esc(name) + '" data-to="req" title="Not set up at the bank after all: back to Pending to keep working on it">Unschedule</button>' : '<button type="button" class="chipbtn" data-payrunall="' + esc(name) + '" data-to="sched">Schedule for ' + esc(payDate(rs[0].p.date)) + '</button>') + '<button type="button" class="chipbtn solid" data-payrunall="' + esc(name) + '" data-to="paid">Mark all paid</button></div>' +
           '<div class="plist prunlines">' + payOrder(rs).map(x => payRow(x, { why: true, rdrag: true })).join('') + '</div>'; });
         xs = loose.slice().sort((a, b) => (isSched(b.p) - isSched(a.p)) || (isSched(a.p) ? (a.p.date || '').localeCompare(b.p.date || '') : 0) || (a.p.order ?? 1e9) - (b.p.order ?? 1e9) || (b.p.date || '').localeCompare(a.p.date || '')); // your dragged order; new ones after, newest first
       }
@@ -5747,6 +5755,8 @@
   // All payments folded by month (newest first); last year and before fold into one line per year. Pending stays on top.
   function payByMonth(xs) {
     const yNow = String(new Date().getFullYear()), pend = xs.filter(x => !isPaid(x.p) && !isSched(x.p) && !x.p.date), dated = xs.filter(x => !pend.includes(x));
+    const at = new Map(dated.map((x, i) => [x.t.id, i])), po = new Map(payOrder(dated.filter(x => x.p.run)).map((x, i) => [x.t.id, i])); // newest day first; on a day, payroll comes first, in its own order
+    dated.sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || (b.p.run ? 1 : 0) - (a.p.run ? 1 : 0) || (a.p.run ? po.get(a.t.id) - po.get(b.t.id) : at.get(a.t.id) - at.get(b.t.id)));
     const months = new Map(); dated.forEach(x => { const k = (x.p.date || '').slice(0, 7) || 'none'; if (!months.has(k)) months.set(k, []); months.get(k).push(x); });
     const keys = [...months.keys()].sort().reverse();
     if (!ui.payOpenM) ui.payOpenM = new Set(keys.length ? ['m:' + keys[0]] : []); // the latest month starts open
@@ -5780,7 +5790,7 @@
       '<td><button type="button" class="iconbtn" data-sdel="' + x.t.id + '" aria-label="Delete row" title="Delete row">' + I.x + '</button></td></tr>';
   }
   function renderSheet(all) {
-    const cfg = payCfg(), paid = payOrder(all.filter(x => isPaid(x.p))).sort((a, b) => (a.p.date || '').localeCompare(b.p.date || '')); // paid: by date (payroll in roster order within a day)
+    const cfg = payCfg(), paid = payOrder(all.filter(x => isPaid(x.p))).sort((a, b) => (a.p.date || '').localeCompare(b.p.date || '')); // paid: by date (payroll A–Z within a day, or in your own order)
     const po = payOrder(all.filter(x => !isPaid(x.p))), pi = new Map(po.map((x, i) => [x.t.id, i]));
     const open = po.filter(x => isSched(x.p)).sort((a, b) => (a.p.date || '').localeCompare(b.p.date || '') || pi.get(a.t.id) - pi.get(b.t.id))
       .concat(po.filter(x => !isSched(x.p)).sort((a, b) => (a.p.order ?? 1e9) - (b.p.order ?? 1e9) || pi.get(a.t.id) - pi.get(b.t.id))); // scheduled (by date), then pending in your order
@@ -5861,7 +5871,7 @@
     runs.slice(0, ui.runLimit || 12).forEach(r => {
       const open = ui.payOpen === r.name, paid = r.all.filter(x => x.p.status === 'paid' && !x.p.failed).length, bad = r.all.filter(x => x.p.failed && !x.p.redone).length, added = r.all.length - r.xs.length;
       h += '<div class="prun' + (open ? ' open' : '') + '"><button type="button" class="prun-head" data-payopen="' + esc(r.name) + '">' + I.chev + '<span class="pwho">' + esc(r.name) + '</span><span class="psub">Paid ' + esc(payDate(r.date)) + ' · ' + r.xs.length + ' people' + (added ? ' + ' + added + ' added' : '') + ' · ' + (paid === r.all.length ? 'all paid' : paid + ' paid') + (bad ? ' · <b class="badtxt">' + bad + ' didn’t go through</b>' : '') + '</span><span class="pamt">' + money(payTotal(r.all)) + '</span></button>' +
-        (open ? '<div class="prun-acts"><button type="button" class="chipbtn" data-paybasket="' + esc(r.name) + '">Edit basket</button><button type="button" class="chipbtn" data-payrunall="' + esc(r.name) + '" data-to="paid">Mark all paid</button><button type="button" class="chipbtn" data-paycopy="run" data-name="' + esc(r.name) + '">Copy for Excel</button></div><div class="plist">' + payOrder(r.all).map(x => payRow(x, { why: true })).join('') + '</div>' : '') + '</div>';
+        (open ? '<div class="prun-acts"><button type="button" class="chipbtn" data-paybasket="' + esc(r.name) + '">Edit basket</button><button type="button" class="chipbtn" data-payrunall="' + esc(r.name) + '" data-to="paid">Mark all paid</button><button type="button" class="chipbtn" data-paycopy="run" data-name="' + esc(r.name) + '">Copy for Excel</button></div><div class="plist">' + payOrder(r.all).map(x => payRow(x, { why: true, rdrag: true })).join('') + '</div>' : '') + '</div>';
     });
     if (runs.length > (ui.runLimit || 12)) h += '<div class="more-wrap"><button type="button" class="chipbtn" data-runmore="1">Show older</button></div>';
     return h;
@@ -5879,12 +5889,12 @@
     const carry = all.filter(x => x.p.run && x.p.failed && !x.p.redone).map(x => ({ carry: x.t.id, on: true, payee: x.p.payee, site: x.p.site, amount: x.p.amount, what: (x.p.what || x.p.run) + ', ' + payDate(x.p.date) + ' payment did not go through', info: 'Didn’t go through' }));
     if (kind === 'month') {
       const d = lastOfMonth(new Date()), d1 = new Date(d.getFullYear(), d.getMonth(), 1);
-      return { name: monthEndName(d), date: D.toISO(d), rows: cfg.roster.filter(r => r.active !== false && r.freq === 'mo').map(r => { const pp = periodPay(r, d1, d, rate); return { on: !pp.off, payee: payName(r), site: r.site || '', amount: pp.amount, what: '', info: pp.off ? 'Not working this month' : pp.split ? changeNote(pp) : 'Roster', warn: pp.off || pp.split }; }) };
+      return { name: monthEndName(d), date: D.toISO(d), rows: cfg.roster.filter(r => r.active !== false && r.freq === 'mo').sort((a, b) => nameCmp(payName(a), payName(b))).map(r => { const pp = periodPay(r, d1, d, rate); return { on: !pp.off, payee: payName(r), site: r.site || '', amount: pp.amount, what: '', info: pp.off ? 'Not working this month' : pp.split ? changeNote(pp) : 'Roster', warn: pp.off || pp.split }; }) };
     }
     const nx = nextPayroll(all), last = runs.find(r => r.two), lastPaid = {};
     (last ? last.xs : []).forEach(x => { lastPaid[x.p.payee] = x.p; });
     const rows = [], seen = [];
-    rosterList(cfg).filter(r => r.active !== false && r.freq !== 'mo').forEach(r => {
+    rosterList(cfg).filter(r => r.active !== false && r.freq !== 'mo').sort((a, b) => nameCmp(payName(a), payName(b))).forEach(r => {
       const nm = payName(r), lp = lastFor(lastPaid, r), st = sheetDate(r.start), hist = SAL.has(r); seen.push(r);
       const P = nx ? periodPay(r, nx.start, nx.end, rate) : { amount: perPay(r, rate), split: false, off: false, changes: [] }, pp = P.amount;
       const info = hist && P.off ? 'Not working this period' : hist && P.split ? changeNote(P) : /tbd/i.test(r.start || '') ? 'Start date TBD' : !hist && st && nx && st > D.toISO(nx.start) ? 'Starts ' + payDate(st) + ': full pay assumed' : !lp ? 'New: not in the last payroll' : Math.abs(lp.amount - pp) > 1 ? 'Last paid ' + money(lp.amount) : '';
@@ -5902,7 +5912,7 @@
   }
   function basketRowHtml(r, i) {
     return '<tr data-bi="' + i + '" class="' + (r.on ? '' : 'off') + (r.what ? ' badj' : '') + '"' + (r.id ? ' data-id="' + r.id + '"' : '') + (r.carry ? ' data-carry="' + r.carry + '"' : '') + '>' +
-      '<td><input type="checkbox" class="b-on"' + (r.on ? ' checked' : '') + ' aria-label="Include"></td>' +
+      '<td class="bgrip" title="Drag to change the order"><span class="pgrip" aria-hidden="true">⋮⋮</span></td><td><input type="checkbox" class="b-on"' + (r.on ? ' checked' : '') + ' aria-label="Include"></td>' +
       '<td><input class="ctl b-payee" value="' + esc(r.payee) + '" aria-label="Name"></td>' +
       '<td><input class="ctl b-site" value="' + esc(r.site) + '" list="pfSites" aria-label="Project"></td>' +
       '<td><input class="ctl b-amt r" value="' + (r.amount === '' ? '' : money(r.amount)) + '" inputmode="decimal" aria-label="Amount"></td>' +
@@ -5917,7 +5927,7 @@
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
       '<div class="pgrid"><div class="field"><label for="bk_name">' + (kind === 'month' ? 'Name' : 'Pay period') + '</label><input class="ctl" id="bk_name" value="' + esc(b.name) + '" placeholder="Nov 8 to Nov 21" autocomplete="off"' + (b.edit ? ' readonly' : '') + '></div><div class="field"><label for="bk_date">Pay date</label><input class="ctl" type="date" id="bk_date" value="' + esc(b.date) + '"></div></div>' +
       (kind === 'next' ? '<p class="hint">Amounts come from the roster. Yellow notes need a look. Untick anyone not being paid. Add a line for an expense or a missed payment, and say what it’s for in Note.</p>' : '') +
-      '<div class="pscroll"><table class="btable"><thead><tr><th></th><th>Name</th><th>Project</th><th class="r">Amount AED</th><th>Note (leave empty for regular pay)</th><th></th><th></th></tr></thead><tbody id="bkRows">' + b.rows.map(basketRowHtml).join('') + '</tbody></table></div>' +
+      '<div class="pscroll"><table class="btable"><thead><tr><th></th><th></th><th>Name</th><th>Project</th><th class="r">Amount AED</th><th>Note (leave empty for regular pay)</th><th></th><th></th></tr></thead><tbody id="bkRows">' + b.rows.map(basketRowHtml).join('') + '</tbody></table></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn" data-badd="1">' + I.plus + 'Add line</button><button type="button" class="chipbtn" data-bpaste="1">Paste from Excel</button><span class="spacer"></span><b id="bkSum"></b></div>' +
       '<div id="bkPaste" hidden><textarea class="ctl" id="bk_paste" rows="5" placeholder="Copy rows from your sheet (Date to notes) or Name, Project, Amount lines, and paste here"></textarea><div class="pform-acts"><button type="button" class="chipbtn" data-bpasteadd="1">Add these lines</button></div></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-bsave="sched" title="Set up at the bank to go out on the pay date: marked Paid on that day">Schedule for pay date</button><button type="button" class="chipbtn" data-bsave="req">' + (b.edit ? 'Save as pending' : 'Add to Pending') + '</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="bkMsg"></span></div></div></div>';
@@ -5948,6 +5958,8 @@
       else keep.add((await addPayment(Object.assign({ date, status: mode === 'sched' ? 'sched' : 'req' }, fields))).id); // new lines stay when an existing payroll is edited
       if (r.carry) { const ct = taskById(r.carry), cp = ct && payOf(ct); if (cp) cp.redone = true; }
     }
+    // A–Z unless you dragged: then every line keeps its place
+    const mine = [...keep].map(id => payOf(taskById(id))).filter(Boolean); if ((ui.basket && ui.basket.moved) || mine.some(p => p.pos != null)) mine.forEach((p, i) => { p.pos = i; });
     if (edit) pays().filter(x => x.p.run === edit && !keep.has(x.t.id)).forEach(x => trashTask(x.t));
     save(); closeSheet(); ui.basket = null; ui.payTab = 'topay'; render(); toast(mode === 'sched' ? 'Payroll scheduled for ' + payDate(date) + ': it will be marked Paid that day' : edit ? 'Payroll saved' : use.length + ' payments added to Pending', true);
   }
@@ -6861,7 +6873,7 @@
       if (d.bankcheck) return openBankCheck();
       if (d.banktexts) return openBankTexts();
       if (d.spendopen !== undefined) { ui.spendOpen = ui.spendOpen === d.spendopen ? null : d.spendopen; const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return; }
-      if (d.rosteraz) { (async () => { snapshot(); await setPayCfg({ rosterSort: 'alpha' }); renderMain(); toast('Payroll order: A–Z', true); })(); return; }
+      if (d.rosteraz) { (async () => { snapshot(); await setPayCfg({ rosterSort: 'alpha' }); renderMain(); toast('Roster order: A–Z', true); })(); return; }
       if (d.sheetyear) { ui.sheetYear = d.sheetyear; ui.sheetLimit = 150; ui.payFind = ''; renderMain(); return; }
       if (d.sheetmore) { ui.sheetLimit = (ui.sheetLimit || 150) + 300; renderMain(); return; }
       if (d.sadd) { (async () => { snapshot(); const t = await addPayment({ status: d.sadd, date: d.sadd === 'paid' ? todayISO() : '' }); save(); ui.payFind = ''; renderMain(); const f = document.querySelector('tr[data-sid="' + t.id + '"] .s-payee'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } })(); return; }
@@ -6889,26 +6901,46 @@
     });
     // Pending: drag a row to change the order (saved with the payment)
     const content = $('#content');
-    const DRAG = '.prow[data-pdrag], .prow[data-rdrag], tr[data-rdrag], tr[data-pdrag]';
-    const dragKey = el => el.dataset.pdrag ? 'p:' + el.dataset.pdrag : 'r:' + el.dataset.rdrag;
-    content.addEventListener('dragstart', e => { const r = ui.view === 'payments' && e.target.closest && e.target.closest(DRAG); if (!r) return; ui.payDrag = { key: dragKey(r), kind: r.dataset.pdrag ? 'p' : 'r', box: r.parentElement }; r.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', ui.payDrag.key); e.dataTransfer.effectAllowed = 'move'; } catch (err) { } });
+    const DRAG = '.prow[data-pdrag], .prow[data-odrag], tr[data-rdrag], tr[data-pdrag]';
+    const dragKey = el => el.dataset.pdrag ? 'p:' + el.dataset.pdrag : el.dataset.odrag ? 'o:' + el.dataset.odrag : 'r:' + el.dataset.rdrag;
+    content.addEventListener('dragstart', e => { const r = ui.view === 'payments' && e.target.closest && e.target.closest(DRAG); if (!r) return; ui.payDrag = { key: dragKey(r), kind: r.dataset.pdrag ? 'p' : r.dataset.odrag ? 'o' : 'r', box: r.parentElement }; r.classList.add('dragging'); try { e.dataTransfer.setData('text/plain', ui.payDrag.key); e.dataTransfer.effectAllowed = 'move'; } catch (err) { } });
     const clearMarks = () => document.querySelectorAll('.drop-before,.drop-after').forEach(x => x.classList.remove('drop-before', 'drop-after'));
     content.addEventListener('dragover', e => {
       const d = ui.payDrag; if (!d) return; const r = e.target.closest(DRAG); if (!r || r.parentElement !== d.box) return;
       e.preventDefault(); clearMarks(); if (dragKey(r) !== d.key) r.classList.add(e.clientY > r.getBoundingClientRect().top + r.offsetHeight / 2 ? 'drop-after' : 'drop-before');
     });
+    // a person's extra lines (an expense, a missed payment) move along with their pay
+    const withExtras = (key, order) => { const P = k => payOf(taskById(k.slice(2)) || {}) || {}, p = P(key); return p.extra ? [key] : [key].concat(order.filter(k => k !== key && P(k).extra && normName(P(k).payee) === normName(p.payee))); };
     content.addEventListener('drop', e => {
       const d = ui.payDrag; if (!d) return; const r = e.target.closest(DRAG); if (!r || r.parentElement !== d.box) return; e.preventDefault();
       const after = r.classList.contains('drop-after'), order = [...new Set([...d.box.children].filter(x => x.matches(DRAG)).map(dragKey))];
       // dragging one of the rows you picked moves all the picked ones in this list, in their order
-      const moving = d.kind === 'p' && ui.paySel && ui.paySel.has(d.key.slice(2)) ? order.filter(k => ui.paySel.has(k.slice(2))) : [d.key];
+      const moving = d.kind !== 'r' && ui.paySel && ui.paySel.has(d.key.slice(2)) ? order.filter(k => ui.paySel.has(k.slice(2))) : d.kind === 'o' ? withExtras(d.key, order) : [d.key];
       if (moving.includes(dragKey(r))) { ui.payDrag = null; clearMarks(); return; }
       const keys = order.filter(k => !moving.includes(k));
       keys.splice(keys.indexOf(dragKey(r)) + (after ? 1 : 0), 0, ...moving);
       ui.payDrag = null; clearMarks();
-      if (d.kind === 'p') { snapshot(); keys.forEach((k, i) => { const t = taskById(k.slice(2)), p = t && payOf(t); if (p) p.order = i; }); save(); keepScroll(renderMain); if (moving.length > 1) toast(moving.length + ' rows moved', true); }
+      if (d.kind === 'p') { snapshot(); keys.forEach((k, i) => { const t = taskById(k.slice(2)), p = t && payOf(t); if (p) { p.order = i; if (p.run) p.pos = i; } }); save(); keepScroll(renderMain); if (moving.length > 1) toast(moving.length + ' rows moved', true); }
+      else if (d.kind === 'o') payReorder(keys.map(k => k.slice(2)));
       else rosterReorder(keys.map(k => k.slice(2)));
     });
+    // Basket: drag a line by its handle, mouse or finger; a person's adjustments move along
+    let bd = null;
+    $('#sheet').addEventListener('pointerdown', e => {
+      const g = e.button === 0 && e.target.closest('#bkRows .bgrip'); if (!g) return; e.preventDefault();
+      const tr = g.closest('tr'), rows = [tr], who = normName($('.b-payee', tr).value);
+      if (!tr.classList.contains('badj')) for (let n = tr.nextElementSibling; n && n.classList.contains('badj') && normName($('.b-payee', n).value) === who; n = n.nextElementSibling) rows.push(n);
+      bd = { rows, id: e.pointerId }; rows.forEach(x => x.classList.add('dragging')); try { g.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+    $('#sheet').addEventListener('pointermove', e => {
+      if (!bd || e.pointerId !== bd.id) return; const tb = $('#bkRows'); if (!tb) { bd = null; return; }
+      const sc = tb.closest('.sheet-body'), box = sc.getBoundingClientRect(); if (e.clientY < box.top + 40) sc.scrollTop -= 12; else if (e.clientY > box.bottom - 40) sc.scrollTop += 12;
+      const next = [...tb.children].filter(x => !bd.rows.includes(x)).find(x => { const b = x.getBoundingClientRect(); return e.clientY < b.top + b.height / 2; }) || null;
+      if (next === (bd.rows[bd.rows.length - 1].nextElementSibling)) return;
+      bd.rows.forEach(x => tb.insertBefore(x, next)); if (ui.basket) ui.basket.moved = true;
+    });
+    const bdEnd = e => { if (!bd || e.pointerId !== bd.id) return; bd.rows.forEach(x => x.classList.remove('dragging')); bd = null; };
+    $('#sheet').addEventListener('pointerup', bdEnd); $('#sheet').addEventListener('pointercancel', bdEnd);
     // Roster: hold the mouse button on a person (about a quarter second), then drag up or down; let go to drop
     let rh = null;
     const rhStop = () => { if (!rh) return; clearTimeout(rh.t); if (rh.on) { rh.tr.classList.remove('dragging'); document.body.classList.remove('rdragging'); ui.rhDone = Date.now(); } clearMarks(); rh = null; };
