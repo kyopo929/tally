@@ -1918,6 +1918,80 @@
   :root[data-skin="bios"]:not([data-calm]) .head h1::after { animation: vc-blink 1.06s steps(1) infinite; }
 }
 
+/* ---------- MP3 Player: late-90s music software. A silver or black faceplate, the page title in a glowing display, raised
+   buttons, and a deck along the bottom: today's count, a seek bar that is your day, and a spectrum analyzer ---------- */
+:root[data-skin="player"] { --font-display: "Handjet", ui-monospace, monospace; --font-body: "Barlow", "Segoe UI", system-ui, sans-serif; --pl-label: "Barlow Semi Condensed", "Barlow", sans-serif;
+  --vfd: #83f2e4; --vfd-dim: #4fa79d; --vfd-bg: #071114; --peak: #ff7a55; --deck: 52px;
+  --pl-face: linear-gradient(#fbfcfd, #d3d6db); --pl-hi: rgba(255,255,255,.9); --pl-lo: rgba(0,0,0,.28);
+  --pl-up: inset 0 1px 0 var(--pl-hi), 0 1px 2px var(--pl-lo); --pl-well: inset 0 2px 5px rgba(0,0,0,.75), 0 1px 0 var(--pl-hi); }
+:root[data-skin="player"][data-skin-mode="dark"] { --pl-face: linear-gradient(#3d4048, #292b31); --pl-hi: rgba(255,255,255,.13); --pl-lo: rgba(0,0,0,.6); }
+:root[data-skin="player"] body { font-size: 14.5px; }
+:root[data-skin="player"] .app { height: calc(100% - var(--deck)); }
+html.deskframe[data-skin="player"] .app { height: auto; margin-bottom: var(--deck); }
+:root[data-skin="player"] .side { box-shadow: inset -1px 0 0 var(--pl-hi); }
+:root[data-skin="player"] .brand { font: 700 27px/1 var(--font-display); letter-spacing: .02em; }
+:root[data-skin="player"] .brand-mark { background: var(--vfd-bg) !important; border-radius: 6px; box-shadow: var(--pl-well); }
+:root[data-skin="player"] .brand-mark path { stroke: var(--vfd); }
+:root[data-skin="player"] .nav-item { border-radius: 5px; font-weight: 500; }
+:root[data-skin="player"] .nav-item[aria-current="true"] { background: var(--vfd-bg); color: var(--vfd); box-shadow: var(--pl-well); }
+:root[data-skin="player"] .nav-item[aria-current="true"] :is(svg, .count) { color: inherit; }
+/* the display */
+:root[data-skin="player"] .head { --ink: #d9fbf6; --muted: #7cc4bb; --line: #1f4642; --surface: #0c1c20; --hover: #12292c; --accent: var(--vfd); color: var(--ink);
+  margin: 18px 32px 4px; padding: 12px 16px; align-items: center; background: var(--vfd-bg); border-radius: 8px; box-shadow: var(--pl-well); }
+:root[data-skin="player"] .head h1 { font: 600 38px/1 var(--font-display); letter-spacing: .02em; color: var(--vfd); text-shadow: 0 0 14px rgba(131,242,228,.4); }
+:root[data-skin="player"] .head h1::before { content: ''; display: inline-block; width: .42em; height: .5em; margin-right: .32em; background: var(--peak); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+:root[data-skin="player"] .head .sub { font: 500 20px/1 var(--font-display); letter-spacing: .03em; color: var(--muted); padding-bottom: 0; }
+:root[data-skin="player"] .head .search { box-shadow: none; }
+:root[data-skin="player"] .head :is(.chipbtn, .iconbtn) { text-shadow: none; }
+:root[data-skin="player"] .head .chipbtn:not(.solid, .on) { background: var(--surface); color: var(--ink); box-shadow: none; }
+/* faceplate */
+:root[data-skin="player"] .section-head { font: 600 13px var(--pl-label); text-transform: uppercase; letter-spacing: .09em; }
+:root[data-skin="player"] .section-head:not(.heading) { color: var(--ink); }
+:root[data-skin="player"] .section-head:not(.heading)::after { content: ''; flex: 1; height: 5px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+:root[data-skin="player"] .section-head.overdue { color: var(--danger); }
+:root[data-skin="player"] :is(.tasks, .cal, .calwrap, .jcal, .pcal, .qa, .search) { border-radius: 6px; }
+:root[data-skin="player"] .tasks { box-shadow: var(--pl-up); }
+:root[data-skin="player"] .qa { box-shadow: inset 0 2px 4px rgba(0,0,0,.16); }
+:root[data-skin="player"] :is(.chipbtn, .qamode) { border-radius: 5px; background: var(--pl-face); border-color: var(--line); color: var(--ink); font-weight: 600; box-shadow: var(--pl-up); }
+:root[data-skin="player"] .chipbtn:hover { filter: brightness(1.06); }
+:root[data-skin="player"] .chipbtn:active { box-shadow: inset 0 2px 4px rgba(0,0,0,.35); }
+:root[data-skin="player"] :is(.chipbtn.solid, .chipbtn.on, .qamode[aria-pressed="true"]) { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+:root[data-skin="player"] .check { border-radius: 5px; }
+:root[data-skin="player"] .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+:root[data-skin="player"] .cal-dow { font: 600 12.5px var(--pl-label); letter-spacing: .09em; }
+:root[data-skin="player"] :is(.cal-bar h2, .cal-title) { font: 600 27px/1 var(--font-display); letter-spacing: .02em; }
+:root[data-skin="player"] .cal-day .dnum { font-variant-numeric: tabular-nums; }
+:root[data-skin="player"] .cal-day.today .dnum { border-radius: 5px; }
+:root[data-skin="player"] .jside-head { font-family: var(--pl-label); }
+:root[data-skin="player"] .toast { background: var(--vfd-bg); color: var(--vfd); border-radius: 6px; font: 500 20px/1.1 var(--font-display); letter-spacing: .02em; bottom: calc(var(--deck) + 16px); }
+:root[data-skin="player"] .toast button { color: var(--peak); }
+:root[data-skin="player"] .multibar { bottom: calc(var(--deck) + 14px); }
+/* the deck */
+:root[data-skin="player"] .pl-deck { position: absolute; left: 0; right: 0; bottom: 0; height: var(--deck); box-sizing: border-box; display: flex; align-items: center; gap: 16px; padding: 8px 18px; background: var(--pl-face); border-top: 1px solid var(--line); box-shadow: inset 0 1px 0 var(--pl-hi); }
+:root[data-skin="player"] .pl-icon { width: 13px; height: 15px; flex: none; background: var(--ink); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+:root[data-skin="player"] .pl-end .pl-icon { clip-path: none; width: 13px; height: 13px; background: var(--accent); }
+:root[data-skin="player"] .pl-count { flex: none; min-width: 74px; text-align: center; padding: 4px 9px 5px; border-radius: 5px; background: var(--vfd-bg); color: var(--vfd); font: 600 25px/1 var(--font-display); letter-spacing: .04em; box-shadow: var(--pl-well); }
+:root[data-skin="player"] .pl-seek { flex: 1; min-width: 60px; position: relative; height: 8px; border-radius: 4px; background: linear-gradient(var(--vfd-dim), var(--vfd-dim)) 0 0 / calc(var(--at, 0) * 100%) 100% no-repeat var(--vfd-bg); box-shadow: var(--pl-well); transition: background-size .5s ease-out; }
+:root[data-skin="player"] .pl-seek i { left: calc(var(--at, 0) * (100% - 26px)); top: -6px; width: 26px; height: 20px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 4px; box-shadow: var(--pl-up); transition: left .5s ease-out;
+  background: linear-gradient(90deg, transparent 11px, var(--muted) 11px 13px, transparent 13px), var(--pl-face); }
+:root[data-skin="player"] .pl-eq { flex: none; display: flex; gap: 2px; height: 36px; box-sizing: border-box; padding: 4px 7px; border-radius: 5px; background: var(--vfd-bg); box-shadow: var(--pl-well); }
+/* each bar is drawn full height; a cover the color of the display slides up and down over it */
+:root[data-skin="player"] #fxBg .pl-bar { position: relative; flex: none; width: 6px; height: 100%; overflow: hidden; background: linear-gradient(0deg, var(--vfd-dim), var(--vfd) 62%, var(--peak) 82%); animation: none; }
+:root[data-skin="player"] .pl-eq .pl-bar::after { content: ''; position: absolute; inset: 0; background: var(--vfd-bg); transform: translateY(calc(var(--p) * -100%)); animation: pl-dance var(--d) ease-in-out infinite; animation-delay: inherit; }
+:root[data-skin="player"] .pl-hit .pl-bar::after { animation: pl-peak .9s ease-out; animation-delay: 0s; }
+@keyframes pl-dance { 0%, 100% { transform: translateY(calc(var(--p) * -100%)); } 22% { transform: translateY(calc(var(--p) * -45%)); } 41% { transform: translateY(calc(var(--p) * -85%)); } 63% { transform: translateY(calc(var(--p) * -30%)); } 80% { transform: translateY(calc(var(--p) * -70%)); } }
+@keyframes pl-peak { 0% { transform: translateY(calc(var(--p) * -60%)); } 18%, 40% { transform: translateY(-100%); } 100% { transform: translateY(calc(var(--p) * -100%)); } }
+.fb-player .fb-bar { left: var(--x); bottom: 10px; top: auto; width: 6px; height: var(--h); background: linear-gradient(0deg, #2f9c90, #6fe6d6 60%, #ff7a55 88%); transform-origin: bottom; animation: fb-eq .75s ease-out both; }
+@keyframes fb-eq { 0% { transform: scaleY(0); opacity: 1; } 35% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(0); opacity: .6; } }
+/* phones: no deck, a smaller display */
+@media (max-width: 760px) {
+  :root[data-skin="player"] { --deck: 0px; }
+  :root[data-skin="player"] .pl-deck { display: none; }
+  :root[data-skin="player"] .head { margin: 8px 10px 2px; padding: 9px 11px; }
+  :root[data-skin="player"] .head h1 { font-size: 30px; }
+  :root[data-skin="player"] .head .sub { font-size: 17px; }
+}
+
 /* Animated themes: the right-hand column (calendar, Coming up, weather, clocks,
    stocks) sits on the scene, so it gets a soft backing of its own and nothing from the scene shows through its boxes */
 :root { --fx-l: 264px; }
