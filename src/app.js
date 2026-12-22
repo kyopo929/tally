@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'claude'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -29,6 +29,7 @@
   const SD_ON = feat('staffdocs'); // Staff documents (visa/Emirates ID and passport expiry, a link to each person's scans) under More → Work: original site only (api/_cfg.js)
   const isSdoc = t => !!t && t.type === 'sdoc';
   const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
+  const CL_ON = feat('claude'); // Connect Claude in Settings: original site only (api/_cfg.js)
   const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const VAC_ON = feat('vacation'); // Vacation (staff start dates and unused days) under More → Work: original site only (api/_cfg.js)
@@ -2952,6 +2953,7 @@
         (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts in My Day\u2026</button>' : '') +
         '<button type="button" data-mact="emailtasks">' + I.inbox + 'Turn emails into tasks\u2026</button>' +
         '<button type="button" data-mact="feed">' + I.cal + 'Show tasks in Outlook or Google\u2026</button>' +
+        (CL_ON && syncAvailable() ? '<button type="button" data-mact="claude">' + I.chat + 'Connect Claude\u2026</button>' : '') +
         '<button type="button" data-mact="outlook">' + I.cal + (olOn() ? 'Outlook meetings: shown\u2026' : 'Show my Outlook meetings\u2026') + '</button>' +
         '<button type="button" data-mact="icsimport">' + I.cal + 'Import a calendar file (.ics)\u2026</button>' +
         (newsHost() && !isPhone() ? '<button type="button" data-mact="sidebar">' + I.menu + 'Sidebar boxes (weather, stocks, clocks, news)\u2026</button>' : '') + '<button type="button" data-mact="pages">' + I.menu + 'Opening page & swiping\u2026</button><button type="button" data-mact="moregroups">' + I.menu + 'More groups\u2026</button><button type="button" data-mact="backups">' + I.restore + 'Backups\u2026</button><button type="button" data-mact="restore">' + I.inbox + 'Restore from a backup\u2026</button>';
@@ -3390,6 +3392,7 @@
         ui.view = 'myday'; ui.selected = null; ui.menu = null; save(); render();
         toast('All clear. Everything is in Recently deleted for ' + TRASH_DAYS + ' days.', true); return;
       }
+      if (ma && ma.dataset.mact === 'claude') { ui.menu = null; renderMenu(); openClaude(); return; }
       if (ma && ma.dataset.mact === 'feed') { ui.menu = null; renderMenu(); openFeed(); return; }
       if (ma && ma.dataset.mact === 'restore') { ui.menu = null; renderMenu(); openRestore(); return; }
       const ta = e.target.closest('[data-tact]');
@@ -4415,6 +4418,45 @@
       };
     };
     draw();
+  }
+
+  /* Settings → Connect Claude: a private key for the connector at /mcp (api/mcp.js, supabase/claude.sql), tasks and calendar only.
+     Only the key's SHA-256 is saved, so it's shown once, when it's made. */
+  async function openClaude(made) {
+    const el = $('#sheet'), tbl = () => sync.client.from('claude_keys');
+    const shell = inner => { el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="clTitle"><div class="sheet-head"><h2 id="clTitle">Connect Claude</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' + inner + '</div></div>'; el.hidden = false; };
+    if (!syncReady()) { shell('<p>Claude reads your synced tasks, so turn on sync first (bottom left). Then come back here.</p>'); return; }
+    let row = null;
+    if (!made) {
+      shell('<p>Checking…</p>');
+      try {
+        const { data, error } = await tbl().select('created_at,tz').maybeSingle(); if (error) throw error; row = data;
+        if (row && row.tz !== myTz()) await tbl().update({ tz: myTz() }).eq('user_id', sync.user.id);
+      } catch (err) {
+        const missing = /claude_keys|does not exist|schema cache|relation/i.test(err.message || '');
+        shell(missing
+          ? '<p>One-time setup in Supabase first (about a minute):</p><ol class="howto"><li><button type="button" class="chipbtn solid" id="clSql">Copy the setup SQL</button></li><li>Open <b>supabase.com</b> → your Tally project → <b>SQL Editor</b> → <b>New query</b>.</li><li>Paste, then click <b>Run</b>. It should say <b>Success</b>.</li><li>Come back here and <button type="button" class="linkbtn" id="clRetry">try again</button>.</li></ol>'
+          : '<p>Couldn’t check the connection: ' + esc(err.message || String(err)) + '</p><p><button type="button" class="linkbtn" id="clRetry">Try again</button></p>');
+        const sq = $('#clSql'); if (sq) sq.onclick = async () => { try { const r = await fetch('/supabase/claude.sql', { cache: 'no-store' }); if (!r.ok) throw 0; copyText(await r.text(), 'Setup SQL'); } catch (e) { toast('Couldn’t load the SQL. Reload Tally and try again.'); } };
+        $('#clRetry').onclick = () => openClaude();
+        return;
+      }
+    }
+    const url = location.origin + '/mcp', line = (id, label, v) => '<div class="field" style="margin-top:12px"><label for="' + id + '">' + label + '</label><div style="display:flex;gap:8px"><input class="ctl" id="' + id + '" readonly value="' + esc(v) + '"><button type="button" class="chipbtn solid" data-clcopy="' + id + '">Copy</button></div></div>';
+    const what = '<p>Claude can see and change your <b>tasks and calendar events</b>. It can’t reach Payments, Spending, texts, notes, documents, the journal, Shifts or staff records.</p>';
+    if (made) shell(what + line('clUrl', 'Address', url) + line('clKey', 'Your key (shown only now)', made) +
+      '<h3>Add it to Claude</h3><ol class="howto"><li>On the computer, open <b>claude.ai</b> → <b>Settings → Connectors</b>.</li><li>Click <b>Add</b> → <b>Add custom connector</b>, paste the address and continue.</li><li>Name it <b>Tally</b>. For the sign-in method choose <b>API key</b>, paste the key, and send it as <b>Authorization: Bearer</b>.</li><li>Click <b>Add</b>. It then works in Claude on your phone too.</li></ol>');
+    else if (row) shell(what + '<p>A key was made on ' + esc(D.dueLabel(D.toISO(new Date(row.created_at)))) + '.</p><p><button type="button" class="chipbtn" id="clNew">Make a new key</button> <button type="button" class="chipbtn" id="clOff">Disconnect Claude</button></p><span class="hint">Either one stops the current key right away.</span>');
+    else shell(what + '<p><button type="button" class="chipbtn solid" id="clNew">Make a key</button></p>');
+    el.querySelectorAll('[data-clcopy]').forEach(b => { const i = $('#' + b.dataset.clcopy); i.onclick = () => i.select(); b.onclick = () => copyText(i.value, b.dataset.clcopy === 'clKey' ? 'Key' : 'Address'); });
+    const nw = $('#clNew'), off = $('#clOff');
+    const sure = (b, label, fn) => { b.onclick = async () => { if (row && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = label; return; } b.disabled = true; try { await fn(); } catch (e) { b.disabled = false; toast('That didn’t work: ' + (e.message || e)); } }; };
+    if (nw) sure(nw, 'Click again: the current key stops working', async () => {
+      const key = newToken(), hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))), b => b.toString(16).padStart(2, '0')).join('');
+      const { error } = await tbl().upsert({ user_id: sync.user.id, hash, tz: myTz(), created_at: new Date().toISOString() }, { onConflict: 'user_id' }); if (error) throw error;
+      openClaude(key);
+    });
+    if (off) sure(off, 'Click again to disconnect', async () => { const { error } = await tbl().delete().eq('user_id', sync.user.id); if (error) throw error; openClaude(); toast('Claude is disconnected'); });
   }
 
   /* ====================== Notes, Documents and files (photos & PDFs on anything) ====================== */
