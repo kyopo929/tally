@@ -2499,6 +2499,17 @@ a.sd-docs { text-decoration: none; }
 .sd-no.sd-locked svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; }
 .sd-idcell .sd-exp { font-weight: 400; color: var(--muted); }
 .sd-idcell b { font-size: 13px; }
+.sd-none { font-size: 13px; color: var(--muted); }
+.sd-slim { padding: 8px 12px; } .sd-slim .sd-cardhead { margin: 0; align-items: center; } .sd-slim .spacer, .sd-infohead .spacer { flex: 1; }
+.sd-procs { align-items: center; } .sd-procs .sd-d { font-size: 13px; }
+.sd-infohead { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.sd-leftbadge { color: #b3261e; color: light-dark(#b3261e, #f19a92); font-weight: 600; }
+.sd-cell:not([data-view]) { cursor: default; } .sd-cell:not([data-view]):hover { background: none; }
+.sd-cell b { overflow-wrap: anywhere; }
+.sd-a { color: var(--accent); }
+.sd-wait { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; cursor: pointer; }
+.sd-mis { color: #b3261e; color: light-dark(#b3261e, #f19a92); font-weight: 600; margin: 0 0 8px; }
+.sd-prev { font-size: 13px; margin: 6px 0; display: grid; gap: 4px; }
 /* Spending: the smaller categories (s9 to s16) and "Everything else" (sx, gray) */
 .spt .s9, .sp-bar i.s9, .fclegend .s9 { background: #0e9db5; } .fcsvg .s9 { fill: #0e9db5; }
 .spt .s10, .sp-bar i.s10, .fclegend .s10 { background: #a8713a; } .fcsvg .s10 { fill: #a8713a; }

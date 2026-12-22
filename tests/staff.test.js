@@ -1,0 +1,31 @@
+// node tests/staff.test.js — checks reading pasted staff lists and matching names (made-up people and numbers).
+'use strict';
+const assert = require('assert');
+const S = require('../src/staff.js');
+let n = 0;
+const ok = (name, fn) => { try { fn(); n++; } catch (e) { console.error('FAIL: ' + name); throw e; } };
+ok('columns in any order, by heading', () => {
+  const r = S.parse('Passport No\tTitle\tEmirates ID Number\tPassport Expiry Date\tVisa Expiry\tUID\tCompany\tEmergency Contact\nN1234567\tAmy Test\t784199012345671\t1/28/2030\t2027-05-01\t998877\tWET Design\tBo 050 1');
+  assert.ok(r.header); assert.deepStrictEqual(r.rows[0], { name: 'Amy Test', org: 'WET', pass: 'N1234567', eid: '784-1990-1234567-1', passExp: '2030-01-28', visaExp: '2027-05-01', visa: '998877', emerg: 'Bo 050 1' });
+});
+ok('first and last name columns; a wrong Emirates ID is reported and left out', () => {
+  const r = S.parse('First Name\tLast Name\tEID\nAmy\tTest\t784-1990-12'); assert.strictEqual(r.rows[0].name, 'Amy Test'); assert.ok(!r.rows[0].eid); assert.strictEqual(r.bad.length, 1);
+});
+ok('status words and issue dates are not numbers', () => {
+  const r = S.parse('Name\tPassport\tPassport Issue Date\tEmirates ID Copy\nAmy\tReceived\t1/1/2020\tyes'); assert.deepStrictEqual(r.rows[0], { name: 'Amy', org: '' });
+});
+ok('no header: the old order still works, numbers by shape', () => {
+  const r = S.parse('Amy Test\tWET\t01/28/27\t2028-03-02\thttps://x.y/z\twaiting\nBo Test\tDULSCO\t\t2028-03-02\tP7654321\t784-1990-1234567-1\t201/2024/1234567');
+  assert.deepStrictEqual(r.rows[0], { name: 'Amy Test', org: 'WET', docs: 'https://x.y/z', note: 'waiting', visaExp: '2027-01-28', passExp: '2028-03-02' });
+  assert.deepStrictEqual(r.rows[1], { name: 'Bo Test', org: 'DULSCO', pass: 'P7654321', eid: '784-1990-1234567-1', visa: '201/2024/1234567', passExp: '2028-03-02' });
+});
+ok('dates', () => { assert.strictEqual(S.date('28/01/2027'), '2027-01-28'); assert.strictEqual(S.date('28 Jan 2027'), '2027-01-28'); assert.strictEqual(S.date('Jan 28, 2027'), '2027-01-28'); assert.strictEqual(S.date('2/30/2027'), ''); });
+ok('a day-first list is read day first all the way', () => { const r = S.parse('Name\tVisa Expiry\nAmy\t05/01/2027\nBo\t28/01/2027'); assert.strictEqual(r.rows[0].visaExp, '2027-01-05'); });
+ok('names', () => {
+  const P = [{ title: 'Youngchul Test', org: 'WET' }, { title: 'Mo Juber', org: 'WET' }, { title: 'Mo Javed', org: 'WET' }, { title: 'Dewan Mia', org: 'WET' }, { title: 'Dewan Mia', org: 'DULSCO' }, { title: 'Shahjahan', org: 'WET' }];
+  const m = (name, org) => { const x = S.match({ name, org: org || '' }, P); return x && P.indexOf(x); };
+  assert.strictEqual(m('Young Chul Test'), 0); assert.strictEqual(m('Juber'), 1); assert.strictEqual(m('Dewan Mia'), null); assert.strictEqual(m('Dewan Mia', 'DULSCO'), 4);
+  assert.strictEqual(m('Mohammed Shahjahan Khan'), 5); assert.strictEqual(m('Nobody Here'), null);
+});
+ok('mismatch', () => { assert.ok(S.mismatch({ visa: '2027-01-01', eid: '2027-02-01' })); assert.ok(!S.mismatch({ visa: '2027-01-01', eid: '2027-01-01' })); assert.ok(!S.mismatch({ visa: '2027-01-01' })); });
+console.log('staff: ' + n + ' passed');
