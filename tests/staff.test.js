@@ -36,6 +36,12 @@ ok('nationality', () => {
   assert.strictEqual(S.nat('INDIAN'), 'India'); assert.strictEqual(S.nat(' philippines '), 'Philippines'); assert.strictEqual(S.nat('U.S.A.'), 'United States'); assert.strictEqual(S.nat('Atlantis'), 'Atlantis');
   const l = S.natList(['Indian', 'Atlantis']); assert.ok(l.includes('Atlantis') && l.filter(x => x === 'India').length === 1);
 });
+ok('copied straight from the SharePoint list: no headings, whole numbers', () => {
+  const row = (n, eid, ph) => [n, '[object Object]', '11/10/2025;2025-11-10T08:00:00Z', 'WET', 'Technician', 'Site', 'P0000001', '2/22/2032;2032-02-22T08:00:00Z', '201/2025/1', eid, '12/24/2027;2027-12-24T08:00:00Z', '"/:b:/r/x?d=1", "Amy"', 'Philipines', '', '11/16/1978;1978-11-16T08:00:00Z', 'Active', ph].join('\t');
+  const r = S.parse([row('Amy_Tester', '784-1978-0000001-6', '+971501234567'), row('Bo_Sample', '487-1978-0000001-6', ''), ['Cy New', '', ';', 'Third Party', 'Technician', 'Site', '', ';', '', '', ';', '', '', '', ';', 'Inactive', ''].join('\t')].join('\n'));
+  assert.deepStrictEqual(r.rows[0], { name: 'Amy Tester', org: '', start: '2025-11-10', job: 'Technician', site: 'Site', pass: 'P0000001', passExp: '2032-02-22', visa: '201/2025/1', eid: '784-1978-0000001-6', visaExp: '2027-12-24', nat: 'Philippines', dob: '1978-11-16', phone: '+971501234567' });
+  assert.ok(!r.rows[1].eid && !r.rows[1].phone); assert.strictEqual(r.bad.length, 1); assert.deepStrictEqual(r.rows[2], { name: 'Cy New', org: '', job: 'Technician', site: 'Site' });
+});
 ok('names', () => {
   const P = [{ title: 'Youngchul Test', org: 'WET' }, { title: 'Mo Juber', org: 'WET' }, { title: 'Mo Javed', org: 'WET' }, { title: 'Dewan Mia', org: 'WET' }, { title: 'Dewan Mia', org: 'DULSCO' }, { title: 'Shahjahan', org: 'WET' }];
   const m = (name, org) => { const x = S.match({ name, org: org || '' }, P); return x && P.indexOf(x); };

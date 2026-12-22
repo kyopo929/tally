@@ -10764,11 +10764,11 @@
   function openSdPaste(text) {
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">Paste a list</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-      '<ol class="sd-how"><li>In SharePoint, open the list and click <b>Export</b>, then <b>Export to CSV</b> or <b>Excel</b>.</li><li>Choose that file here, straight from Downloads:<div><button type="button" class="chipbtn" id="spFile">Choose file…</button><input type="file" id="spPick" accept=".csv,.xlsx,.txt,.tsv" hidden></div></li><li>Check who was found, then click <b>Add</b>.</li></ol>' +
-      '<label class="field-label" for="spText">Or paste rows here, with their headings on top (Excel can shorten long numbers)</label>' +
+      '<ol class="sd-how"><li>In SharePoint, open the staff list and click <b>Edit in grid view</b>.</li><li>Click the first name, press <b>Ctrl+A</b>, then <b>Ctrl+C</b>.</li><li>Paste here with <b>Ctrl+V</b>, check who was found, then click <b>Add</b>.</li></ol>' +
+      '<label class="field-label" for="spText">Rows from SharePoint, or from Excel with their headings on top</label>' +
       '<textarea class="ctl" id="spText" rows="7"></textarea><div id="spPrev" class="sd-prev"></div>' +
       '<label class="chk sd-wait"><input type="checkbox" id="spOver"> Replace what Tally already has</label><label class="chk sd-wait" id="spNewL" hidden><input type="checkbox" id="spNew"> <span id="spNewT"></span></label>' +
-      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spGo" disabled>Add</button></div></div></div>';
+      '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spGo" disabled>Add</button><span class="spacer"></span><button type="button" class="linkbtn" id="spFile">Or choose a file</button><input type="file" id="spPick" accept=".csv,.xlsx,.txt,.tsv" hidden></div></div></div>';
     el.hidden = false; setTimeout(() => $('#spText') && $('#spText').focus(), 30);
     let P = null;
     const read = () => {
