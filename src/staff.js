@@ -55,6 +55,12 @@
     rows[rows.length - 1].push(cur.trim());
     return rows.filter(r => r.some(Boolean));
   }
+  /* Copied straight out of the WET Directory list in SharePoint (grid view): no headings, dates twice ("1/28/2027;2027-01-28T…"), always in
+     this order. The numbers come whole this way, unlike an export opened in Excel. Its employer column is the sponsor, not WET/DULSCO,
+     and its links are only half an address, so both are left out. */
+  const SP_COLS = ['name', '', 'start', '', 'job', 'site', 'pass', 'passExp', 'visa', 'eid', 'visaExp', '', 'nat', '', 'dob', '', 'phone'];
+  const isSp = r => r.length >= 15 && r.length <= 18 && [2, 7, 10, 14].every(i => /^(\d{1,2}\/\d{1,2}\/\d{4})?;/.test(r[i] || ''));
+  const spRow = r => SP_COLS.map((k, i) => { const c = r[i] || ''; return k === 'name' ? c.replace(/_/g, ' ').trim() : c.split(';')[0].trim(); });
   /* → { rows: [{ name, org, ...fields }], bad: ['Name: what couldn't be read'], header: true if a header row was found } */
   function parse(text) {
     // The headings may sit under a title line or two (SharePoint and Excel exports)
@@ -62,7 +68,8 @@
     const cut = t => { const i = t.slice(0, 6).findIndex(heads); return i > 0 ? t.slice(i) : t; };
     let t = cut(table(String(text || '').replace(/^\ufeff/, ''))); const out = [], bad = []; if (!t.length) return { rows: out, bad, header: false };
     if (!heads(t[0])) { const c = cut(table(String(text).replace(/^\ufeff/, ''), ',')); if (c.length && heads(c[0])) t = c; }
-    const cols = t[0].map(column), header = heads(t[0]);
+    if (t.some(isSp)) { const sp = t.filter(isSp); t.filter(r => !isSp(r) && !heads(r)).forEach(r => bad.push((r[0] || 'A row') + ': couldn’t read this row')); t = [SP_COLS].concat(sp.map(spRow)); }
+    const spl = t[0] === SP_COLS, cols = spl ? SP_COLS : t[0].map(column), header = spl || heads(t[0]);
     if (header) {
       const dayFirst = t.slice(1).some(r => r.some((c, i) => DATES.includes(cols[i]) && /^(1[3-9]|2\d|3[01])[\/.-]\d{1,2}[\/.-]\d{2,4}/.test(c))); // one 28/01/2027 means the whole list is day first
       t.slice(1).forEach(r => {
@@ -121,8 +128,8 @@
     const m = /^(?:00971|\+971|971|0)?(5\d)(\d{3})(\d{4})$/.exec(s.replace(/[\s()-]/g, '')); return m ? '0' + m[1] + ' ' + m[2] + ' ' + m[3] : s; }
   // Nationality: the usual ones for the list; "Indian", "INDIA" and "IND" all become India. Anything else stays as written
   const NATS = ['Bangladesh', 'Egypt', 'India', 'Nepal', 'Pakistan', 'Philippines', 'South Korea', 'Sri Lanka', 'United States'];
-  const NAT_AS = { bangladeshi: 0, bgd: 0, egyptian: 1, egy: 1, indian: 2, ind: 2, nepali: 3, nepalese: 3, npl: 3, pakistani: 4, pak: 4, filipino: 5, filipina: 5, philippine: 5, phl: 5, korean: 6, 'south korean': 6, korea: 6, kor: 6, 'republic of korea': 6, 'sri lankan': 7, srilanka: 7, srilankan: 7, lka: 7, american: 8, usa: 8, us: 8, 'united states of america': 8 };
-  function nat(c) { const s = String(c || '').trim().replace(/\s+/g, ' '), k = s.toLowerCase().replace(/\./g, ''), i = NATS.findIndex(n => n.toLowerCase() === k); return i >= 0 ? NATS[i] : k in NAT_AS ? NATS[NAT_AS[k]] : s; }
+  const NAT_AS = { bangladeshi: 0, bgd: 0, egyptian: 1, egy: 1, indian: 2, ind: 2, nepali: 3, nepalese: 3, npl: 3, pakistani: 4, pak: 4, filipino: 5, filipina: 5, philippine: 5, philipines: 5, phillipines: 5, philipine: 5, phl: 5, korean: 6, 'south korean': 6, korea: 6, kor: 6, 'republic of korea': 6, 'sri lankan': 7, srilanka: 7, srilankan: 7, lka: 7, american: 8, usa: 8, us: 8, 'united states of america': 8 };
+  function nat(c) { const s = String(c || '').trim().replace(/\s+/g, ' '), k = s.toLowerCase().replace(/\./g, ''), i = NATS.findIndex(n => n.toLowerCase() === k); return i >= 0 ? NATS[i] : k in NAT_AS ? NATS[NAT_AS[k]] : /^k(h)?aza(k|kh)h?stan$/.test(k) ? 'Kazakhstan' : s; }
   const natList = used => [...new Set(NATS.concat((used || []).map(nat).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
   /* What's missing for a person. x: { org, start, job, site, visaNo, pass, passNo, eidNo, nat, dob, phone, docs }, each true, false or null (can't tell while locked).
      For DULSCO's people only their documents matter. */
