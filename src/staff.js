@@ -42,15 +42,15 @@
     const t = new Date(Date.UTC(y, mo - 1, d)); return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? y + '-' + pad(mo) + '-' + pad(d) : '';
   }
   // 784199012345671 or 784 1990 1234567 1 → 784-1990-1234567-1; '' if it isn't one
-  function eid(c) { const d = String(c || '').replace(/[\s-]/g, ''); return /^784\d{12}$/.test(d) ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7, 14) + '-' + d.slice(14) : ''; }
-  // Excel's copy: cells split by tabs, a cell with a line break inside quotes
-  function table(text) {
+  function eid(c) { c = String(c || ''); if (/^7\.84\d{12}E\+?14$/i.test(c)) c = c.replace(/E.*$/i, '').replace('.', ''); const d = c.replace(/[\s-]/g, ''); return /^784\d{12}$/.test(d) ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7, 14) + '-' + d.slice(14) : ''; }
+  // Excel's copy (cells split by tabs) or a CSV file (by commas); a cell with a line break inside quotes
+  function table(text, sep) {
     const rows = [[]]; let cur = '', q = false; const s = String(text || '').replace(/\r\n?/g, '\n');
     for (let i = 0; i < s.length; i++) {
       const ch = s[i];
       if (q) { if (ch === '"' && s[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch === '\n' ? ' ' : ch; }
       else if (ch === '"' && !cur) q = true;
-      else if (ch === '\t' || ch === '\n') { rows[rows.length - 1].push(cur.trim()); cur = ''; if (ch === '\n') rows.push([]); }
+      else if (ch === (sep || '\t') || ch === '\n') { rows[rows.length - 1].push(cur.trim()); cur = ''; if (ch === '\n') rows.push([]); }
       else cur += ch;
     }
     rows[rows.length - 1].push(cur.trim());
@@ -58,15 +58,20 @@
   }
   /* → { rows: [{ name, org, ...fields }], bad: ['Name: what couldn't be read'], header: true if a header row was found } */
   function parse(text) {
-    const t = table(text), out = [], bad = []; if (!t.length) return { rows: out, bad, header: false };
-    const cols = t[0].map(column), header = cols.filter(Boolean).length >= 2 && (cols.includes('name') || cols.includes('first'));
+    // The headings may sit under a title line or two (SharePoint and Excel exports)
+    const heads = r => { const c = r.map(column); return c.filter(Boolean).length >= 2 && (c.includes('name') || c.includes('first')); };
+    const cut = t => { const i = t.slice(0, 6).findIndex(heads); return i > 0 ? t.slice(i) : t; };
+    let t = cut(table(String(text || '').replace(/^\ufeff/, ''))); const out = [], bad = []; if (!t.length) return { rows: out, bad, header: false };
+    if (!heads(t[0])) { const c = cut(table(String(text).replace(/^\ufeff/, ''), ',')); if (c.length && heads(c[0])) t = c; }
+    const cols = t[0].map(column), header = heads(t[0]);
     if (header) {
       const dayFirst = t.slice(1).some(r => r.some((c, i) => DATES.includes(cols[i]) && /^(1[3-9]|2\d|3[01])[\/.-]\d{1,2}[\/.-]\d{2,4}/.test(c))); // one 28/01/2027 means the whole list is day first
       t.slice(1).forEach(r => {
         const x = { name: '', org: '' };
         cols.forEach((k, i) => { if (k && r[i] && !x[k]) x[k] = r[i]; });
         x.name = x.name || [x.first, x.last].filter(Boolean).join(' '); delete x.first; delete x.last; if (!x.name) return;
-        DATES.forEach(k => { if (x[k]) { const d = date(x[k], dayFirst); if (!d) bad.push(x.name + ': date ' + x[k]); if (d) x[k] = d; else delete x[k]; } });
+        DATES.forEach(k => { if (x[k]) { const d = /^[2-6]\d{4}(\.\d+)?$/.test(x[k]) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(x[k]) * 864e5).toISOString().slice(0, 10) : date(x[k], dayFirst); // Excel keeps dates as day numbers
+          if (!d) bad.push(x.name + ': date ' + x[k]); if (d) x[k] = d; else delete x[k]; } });
         if (x.eid) { const e = eid(x.eid); if (!e) bad.push(x.name + ': the Emirates ID number isn’t 15 digits starting with 784'); if (e) x.eid = e; else delete x.eid; }
         ['pass', 'visa', 'labor'].forEach(k => { if (x[k] && !/\d/.test(x[k])) delete x[k]; }); // "Yes", "Received"
         if (x.pass && date(x.pass)) delete x.pass; if (x.visa && date(x.visa)) { x.visaExp = x.visaExp || date(x.visa); delete x.visa; }

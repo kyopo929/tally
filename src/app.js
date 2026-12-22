@@ -10739,8 +10739,9 @@
   function openSdPaste(text) {
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">Paste a list</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-      '<p class="hint">Copy the rows from Excel or SharePoint with their headings (Name, Passport No, Emirates ID…). Blanks are filled in.</p>' +
-      '<textarea class="ctl" id="spText" rows="10" aria-label="Rows to paste"></textarea><div id="spPrev" class="sd-prev"></div>' +
+      '<ol class="sd-how"><li>In SharePoint, open the list and click <b>Export</b>, then <b>Export to CSV</b> or <b>Excel</b>.</li><li>Choose that file here:<div><button type="button" class="chipbtn" id="spFile">Choose file…</button><input type="file" id="spPick" accept=".csv,.xlsx,.txt,.tsv" hidden></div></li><li>Check who was found, then click <b>Add</b>.</li></ol>' +
+      '<label class="field-label" for="spText">Or paste rows here, with their headings on top</label>' +
+      '<textarea class="ctl" id="spText" rows="7"></textarea><div id="spPrev" class="sd-prev"></div>' +
       '<label class="chk sd-wait"><input type="checkbox" id="spOver"> Replace what Tally already has</label><label class="chk sd-wait" id="spNewL" hidden><input type="checkbox" id="spNew"> <span id="spNewT"></span></label>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spGo" disabled>Add</button></div></div></div>';
     el.hidden = false; setTimeout(() => $('#spText') && $('#spText').focus(), 30);
@@ -10759,9 +10760,15 @@
       const kinds = [['pass', 'passport'], ['eid', 'Emirates ID'], ['visa', 'visa / UID'], ['labor', 'labor card']].map(([k, n]) => [n, r.rows.filter(x => x[k]).length]).filter(x => x[1]);
       $('#spPrev').innerHTML = !r.rows.length ? '' : '<div>' + hit.length + ' of ' + r.rows.length + ' found in Staff' + (kinds.length ? ' · numbers: ' + kinds.map(x => x[1] + ' ' + x[0]).join(', ') : '') + '</div>' +
         (hit.some(([x, t]) => normName(x.name) !== normName(t.title)) ? '<div>Matched: ' + esc(hit.filter(([x, t]) => normName(x.name) !== normName(t.title)).map(([x, t]) => x.name + ' → ' + t.title).join(', ')) + '</div>' : '') +
-        (miss.length ? '<div class="sd-d bad">Not found: ' + esc(miss.map(x => x.name).join(', ')) + '</div>' : '') + (r.bad.length ? '<div class="sd-d bad">Skipped: ' + esc(r.bad.join('; ')) + '</div>' : '');
+        (r.rows.length && !r.header ? '<div>No headings found, so columns are read as: name, company, visa/EID expiry, passport expiry, link.</div>' : '') + (miss.length ? '<div class="sd-d bad">Not found: ' + esc(miss.map(x => x.name).join(', ')) + '</div>' : '') + (r.bad.length ? '<div class="sd-d bad">Skipped: ' + esc(r.bad.join('; ')) + '</div>' : '');
     };
     $('#spText').oninput = () => prev(true); $('#spNew').onchange = () => prev(false);
+    $('#spFile').onclick = () => $('#spPick').click();
+    $('#spPick').onchange = async e => {
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      try { $('#spText').value = /\.xlsx$/i.test(f.name) ? (await readXlsx(f)).map(r => Array.from(r, c => String(c == null ? '' : c).replace(/[\t\r\n]+/g, ' ')).join('\t')).join('\n') : await f.text(); } catch (er) { toast('Couldn’t read that file. Save it as CSV or .xlsx, or paste the rows.'); return; }
+      prev(true); if (P && !P.r.rows.length) toast('No rows found in that file');
+    };
     if (text) { $('#spText').value = text; prev(true); }
     $('#spGo').onclick = async () => {
       if (!P) return; const { hit, miss, nums } = P, over = $('#spOver').checked, add = $('#spNew').checked, txt = $('#spText').value;

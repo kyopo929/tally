@@ -2549,3 +2549,5 @@ body.onbk #content { display: none; }
 #bkFrame { flex: 1; width: 100%; min-height: 0; border: 0; background: transparent; }
 #bkFrame[hidden] { display: none; }
 .ico-bk { color: #b45309; color: light-dark(#b45309, #f0a04b); }
+.sd-wait[hidden] { display: none; }
+.sd-how { margin: 0 0 12px; padding-left: 20px; display: grid; gap: 6px; } .sd-how div { margin-top: 6px; }
