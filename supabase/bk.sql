@@ -145,6 +145,17 @@ create table if not exists public.bk_history (
 );
 create unique index if not exists bk_part_numbers_number on public.bk_part_numbers (user_id, lower(number));
 create unique index if not exists bk_orders_po on public.bk_orders (user_id, lower(po_number)) where po_number is not null and po_number <> '';
+-- Dec 2026: following up. What came instead, how it was fixed, when you last asked; and delivery dates to chase
+alter table public.bk_issues
+  add column if not exists came_as text,         -- the wrong part that came
+  add column if not exists fixed_how text,       -- Replaced | Credited | Kept
+  add column if not exists wrong_back text,      -- the parts that came: To send back | Sent back | Keeping them
+  add column if not exists chased_date date,
+  add column if not exists chased_count integer;
+alter table public.bk_order_lines
+  add column if not exists first_expected date,  -- the first date given, once it has moved
+  add column if not exists asked_date date,      -- when you last asked for a date
+  add column if not exists asked_count integer;
 create unique index if not exists bk_deliveries_dn on public.bk_deliveries (user_id, lower(dn_number));
 create index if not exists bk_part_numbers_part_id on public.bk_part_numbers (part_id);
 create index if not exists bk_order_lines_order_id on public.bk_order_lines (order_id);

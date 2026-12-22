@@ -72,7 +72,7 @@ function friendlyError(e) {
 // ───────────────────────── Tally around it: theme & settings ─────────────────────────
 const host = (() => { try { return window.parent !== window && window.parent.TallyBK || null; } catch (e) { return null; } })();
 const SETTINGS_KEY = 'bk.settings.v1';
-const DEFAULTS = { numFirst: 'wet', density: 'comfortable', by: 'order' };
+const DEFAULTS = { numFirst: 'wet', density: 'comfortable', by: 'order', who: '', chaseDays: '' };
 let settings = (() => { try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')); } catch (e) { return { ...DEFAULTS }; } })();
 function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) {} }
 const EXTRA = {
@@ -128,6 +128,7 @@ async function ins(table, rows) {
   return many ? data : data[0];
 }
 async function upd(table, id, patch) {
+  if (table === 'order_lines' && 'expected_date' in patch) { const l = D.line.get(id); if (l && l.expected_date && l.expected_date !== patch.expected_date && !l.first_expected) patch = { ...patch, first_expected: l.expected_date }; } // the first date they gave, once it moves
   const { data, error } = await sb.from(table).update(patch).eq('id', id).select();
   if (error) throw error;
   if (!data.length) throw new Error('Not saved: the record was not found (deleted elsewhere?). Reload to refresh.');
@@ -231,7 +232,7 @@ const soOf = id => { const o = D.order.get(id); return o && o.wet_so ? 'SO ' + o
 const STATUS_PILL = { 'Quote sent': '', 'Nothing yet': 'blue', 'Part delivered': 'amber', 'All delivered': 'green', 'Closed': '' };
 const statusPill = s => `<span class="pill ${STATUS_PILL[s] || ''}">${esc(s)}</span>`;
 const ISSUE_STATUS = ['Open', 'Claim submitted', 'Replacement requested', 'Replacement shipped', 'Resolved'];
-const ISSUE_KINDS = ['Short', 'Wrong item', 'Damaged', 'Warranty claim', 'Other'];
+const ISSUE_KINDS = ['Short', 'Wrong item', 'Damaged', 'Rejected', 'Warranty claim', 'Other'];
 const issuePill = s => `<span class="pill ${s === 'Resolved' ? 'green' : s === 'Open' ? 'red' : 'amber'}">${esc(s)}</span>`;
 const issuePart = x => { const l = D.line.get(x.order_line_id); return l ? l.part_id : x.part_id || null; };
 function partCell(pid, used) {
@@ -273,8 +274,8 @@ function refreshThreads() {
 }
 
 // ───────────────────────── routing ─────────────────────────
-const NAV = [['outstanding', 'Outstanding'], ['orders', 'Orders'], ['deliveries', 'Deliveries']];
-const MORE = [['issues', 'Problems & claims', 'alert'], ['invoices', 'Invoices', 'bill'], ['documents', 'Documents', 'file'], ['parts', 'Parts', 'tag'], ['compare', 'Shipping’s list', 'check'], ['history', 'History', 'clock']];
+const NAV = [['outstanding', 'Outstanding'], ['orders', 'Orders'], ['deliveries', 'Deliveries'], ['follow', 'Follow up']];
+const MORE = [['issues', 'All problems & claims', 'alert'], ['invoices', 'Invoices', 'bill'], ['documents', 'Documents', 'file'], ['parts', 'Parts', 'tag'], ['compare', 'Shipping’s list', 'check'], ['history', 'History', 'clock']];
 const ui = { compare: null, q: '', outBy: settings.by === 'part' ? 'part' : 'order', filter: 'all', open: new Set(), more: false, orderFilter: 'open', showArchived: false, issueFilter: 'open', sort: {} };
 let exportable = null;   // {name, cols, rows} of the table on screen
 let at = '#/outstanding'; const trail = [], ahead = [];   // where we are, the way back, and forward again
@@ -283,11 +284,11 @@ const go = (h, back) => { if (h === at) return; if (!back) { ahead.length = 0; t
 
 function renderNav() {
   const r = route();
-  const openIssues = db.issues.filter(i => i.status !== 'Resolved').length, more = MORE.find(m => m[0] === r.view);
-  $('#nav').innerHTML = NAV.map(([v, name]) => `<a href="#/${v}" ${r.view === v ? 'aria-current="page"' : ''}>${name}</a>`).join('') +
+  const due = followCount(), more = MORE.find(m => m[0] === r.view);
+  $('#nav').innerHTML = NAV.map(([v, name]) => `<a href="#/${v}" ${r.view === v ? 'aria-current="page"' : ''}>${name}${v === 'follow' && due ? ` <span class="count hot">${due}</span>` : ''}</a>`).join('') +
     `<button class="navmore" data-act="more" aria-expanded="${ui.more}" ${more ? 'aria-current="page"' : ''}>${more ? esc(more[1]) : 'More'} ${ICON.chev}</button>`;
   $('#more').hidden = !ui.more;
-  $('#more').innerHTML = MORE.map(([v, name, icon]) => `<a href="#/${v}">${ICON[icon]}<span>${esc(name)}</span>${v === 'issues' && openIssues ? `<span class="count hot">${openIssues}</span>` : ''}</a>`).join('') + `<button data-act="settings">${ICON.gear}<span>Settings</span></button>`;
+  $('#more').innerHTML = MORE.map(([v, name, icon]) => `<a href="#/${v}">${ICON[icon]}<span>${esc(name)}</span></a>`).join('') + `<button data-act="settings">${ICON.gear}<span>Settings</span></button>`;
 }
 
 function render() {
@@ -361,6 +362,7 @@ const OLD_DAYS = 183;
 const FILTERS = [
   ['all', 'Everything', () => true], ['urgent', 'Urgent', (l) => l.urgent], ['ready', 'Ready to ship', (l, c) => c.staged > 0],
   ['old', 'Over 6 months', (l, c) => c.age > OLD_DAYS], ['problem', 'With a problem', (l, c) => c.openIssues > 0],
+  ['late', 'Past its date', (l, c) => c.late], ['nodate', 'No date', (l, c) => !c.expected],
 ];
 const openLines = () => db.order_lines.filter(l => D.L.get(l.id).outstanding > 0);
 const shipListDate = () => db.order_lines.reduce((m, l) => l.staged_date && l.staged_date > m ? l.staged_date : m, '');
@@ -375,6 +377,7 @@ function outLines(filter = ui.filter) {
 const lineSort = (a, b) => (b.urgent - a.urgent) || (D.L.get(b.id).outstanding - D.L.get(a.id).outstanding);
 const byOrder = lines => [...group(lines, 'order_id')].map(([id, ls]) => ({ o: D.order.get(id) || {}, st: D.O.get(id) || {}, ls: ls.sort(lineSort), age: daysSince((D.order.get(id) || {}).po_date) })).sort((a, b) => (b.age ?? -1) - (a.age ?? -1));
 const lineFlags = l => { const c = D.L.get(l.id); return `${l.urgent && c.outstanding ? '<span class="pill red">Urgent</span> ' : ''}${c.staged ? `<span class="pill green" title="On shipping’s list of ${fmtD(l.staged_date)}">${fmtN(c.staged)} ready to ship</span> ` : ''}${c.openIssues ? '<span class="pill amber">Problem</span> ' : ''}${c.late ? '<span class="pill red">Past expected date</span>' : ''}`; };
+const expText = l => { const c = D.L.get(l.id); return c.expected ? fmtD(c.expected) + (l.first_expected && l.first_expected !== c.expected ? `<div class="small">first said ${fmtD(l.first_expected)}</div>` : '') : '–'; };
 const urgentBtn = l => `<button class="iconbtn urg ${l.urgent ? 'on' : ''}" data-act="urgent" data-id="${l.id}" aria-pressed="${!!l.urgent}" title="${l.urgent ? 'Urgent. Click to take it off' : 'Mark as urgent'}">${ICON.flag}</button>`;
 
 VIEWS.outstanding = () => {
@@ -410,13 +413,13 @@ VIEWS.outstanding = () => {
           <span class="po-age"><b>${fmtAge(g.age) || '–'}</b><span class="small">${g.o.po_date ? 'since ' + fmtD(g.o.po_date) : 'no PO date'}</span></span>
           <span class="po-flags">${urgent ? `<span class="pill red">${urgent} urgent</span>` : ''}${ready ? `<span class="pill green">${fmtN(ready)} ready</span>` : ''}</span></button>
           <a class="btn small" href="#/orders/${g.o.id}">Open</a></div>
-        ${shown ? `<div class="po-lines"><table class="tbl"><thead><tr><th></th><th>Part</th><th>Description</th><th class="num">Ordered</th><th class="num">Delivered</th><th class="num">Outstanding</th><th></th></tr></thead><tbody>${g.ls.map(l => { const c = D.L.get(l.id);
-          return `<tr class="click" data-act="editLine" data-id="${l.id}"><td class="tight">${urgentBtn(l)}</td><td>${partCell(l.part_id, l.ordered_as)}<div class="small ph">${esc(partDesc(l.part_id))}</div></td><td>${bubble(lineNotes(l.id).length)}${esc(partDesc(l.part_id))}${l.notes ? `<div class="small">${esc(l.notes)}</div>` : ''}</td><td class="num">${fmtN(l.qty)}</td><td class="num">${fmtN(c.shipped)}</td><td class="num"><b>${fmtN(c.outstanding)}</b></td><td>${lineFlags(l)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}</section>`;
+        ${shown ? `<div class="po-lines"><table class="tbl"><thead><tr><th></th><th>Part</th><th>Description</th><th class="num">Ordered</th><th class="num">Delivered</th><th class="num">Outstanding</th><th>Expected</th><th></th></tr></thead><tbody>${g.ls.map(l => { const c = D.L.get(l.id);
+          return `<tr class="click" data-act="editLine" data-id="${l.id}"><td class="tight">${urgentBtn(l)}</td><td>${partCell(l.part_id, l.ordered_as)}<div class="small ph">${esc(partDesc(l.part_id))}</div></td><td>${bubble(lineNotes(l.id).length)}${esc(partDesc(l.part_id))}${l.notes ? `<div class="small">${esc(l.notes)}</div>` : ''}</td><td class="num">${fmtN(l.qty)}</td><td class="num">${fmtN(c.shipped)}</td><td class="num"><b>${fmtN(c.outstanding)}</b></td><td class="nowrap ${c.late ? 'late' : ''}">${expText(l)}</td><td>${lineFlags(l)}</td></tr>`; }).join('')}</tbody></table></div>` : ''}</section>`;
     }).join('')}</div>`;
     exportable = { name: 'Outstanding by order', rows: gs.flatMap(g => g.ls), cols: [
       { label: 'PO', text: l => orderName(l.order_id) }, { label: 'PO date', text: l => (D.order.get(l.order_id) || {}).po_date || '' }, { label: 'Part', text: l => mainNo(l.part_id) }, { label: 'Other numbers', text: l => otherNos(l.part_id).join(' / ') }, { label: 'Description', text: l => partDesc(l.part_id) },
       { label: 'Ordered', text: l => l.qty }, { label: 'Delivered', text: l => D.L.get(l.id).shipped }, { label: 'Outstanding', text: l => D.L.get(l.id).outstanding }, { label: 'Waiting (days)', text: l => D.L.get(l.id).age ?? '' },
-      { label: 'Urgent', text: l => l.urgent ? 'Urgent' : '' }, { label: 'Ready to ship', text: l => D.L.get(l.id).staged || '' }, { label: 'Remark', text: l => l.notes || '' }] };
+      { label: 'Urgent', text: l => l.urgent ? 'Urgent' : '' }, { label: 'Ready to ship', text: l => D.L.get(l.id).staged || '' }, { label: 'Expected', text: l => D.L.get(l.id).expected || '' }, { label: 'Remark', text: l => l.notes || '' }] };
   }
   return { title: '', tools, html: chips + html };
 };
@@ -424,7 +427,7 @@ VIEWS.outstanding = () => {
 function listText() {
   const f = FILTERS.find(x => x[0] === ui.filter), gs = byOrder(outLines());
   return [`BK parts outstanding${ui.filter === 'all' ? '' : ' (' + f[1].toLowerCase() + ')'}, ${fmtD(todayISO())}`].concat(gs.map(g => `\n${[g.o.po_number, g.o.title].filter(Boolean).join(' - ')}${g.o.po_date ? ` (${fmtD(g.o.po_date)}, ${fmtAge(g.age)})` : ''}\n` +
-    g.ls.map(l => { const c = D.L.get(l.id); return `- ${[mainNo(l.part_id), ...otherNos(l.part_id)].join(' / ')} ${partDesc(l.part_id)}: ${fmtN(c.outstanding)} of ${fmtN(l.qty)} outstanding${l.urgent ? ', URGENT' : ''}${c.staged ? `, ${fmtN(c.staged)} ready to ship` : ''}`; }).join('\n'))).join('\n');
+    g.ls.map(l => { const c = D.L.get(l.id); return `- ${[mainNo(l.part_id), ...otherNos(l.part_id)].join(' / ')} ${partDesc(l.part_id)}: ${fmtN(c.outstanding)} of ${fmtN(l.qty)} outstanding${l.urgent ? ', URGENT' : ''}${c.staged ? `, ${fmtN(c.staged)} ready to ship` : ''}${c.expected ? `, expected ${fmtD(c.expected)}` : ''}`; }).join('\n'))).join('\n');
 }
 
 VIEWS.orders = r => {
@@ -480,7 +483,7 @@ function orderDetail(id) {
       <td class="num">${fmtN(c.shipped)}${+l.shipped_before ? `<div class="alias" title="Delivered before this list began">${fmtN(l.shipped_before)} earlier</div>` : ''}</td>
       <td class="num"><b>${fmtN(c.outstanding)}</b></td>
       <td>${lineFlags(l)}${l.cancelled ? '<span class="pill">Cancelled</span>' : ''}</td>
-      ${has('expected_date') ? `<td class="nowrap ${c.late ? 'late' : ''}">${fmtD(l.expected_date)}</td>` : ''}${has('unit_price') ? `<td class="num">${l.unit_price != null ? money(l.unit_price) : ''}</td>` : ''}${has('notes') ? `<td class="small">${esc(l.notes || '')}</td>` : ''}</tr>`;
+      ${has('expected_date') ? `<td class="nowrap ${c.late ? 'late' : ''}">${c.outstanding ? expText(l) : ''}</td>` : ''}${has('unit_price') ? `<td class="num">${l.unit_price != null ? money(l.unit_price) : ''}</td>` : ''}${has('notes') ? `<td class="small">${esc(l.notes || '')}</td>` : ''}</tr>`;
   }).join('');
   exportable = {
     name: (o.po_number || o.title) + ' lines', cols: [
@@ -490,7 +493,7 @@ function orderDetail(id) {
     rows: lines,
   };
   const linesHtml = `<div class="section-title"><h2>Items</h2><span class="small">${lines.length} · click one to edit it</span><span class="spacer"></span>
-      <button class="btn small" data-act="pasteLines" data-id="${id}">Paste lines</button><button class="btn small primary" data-act="addLine" data-id="${id}">${ICON.plus}Add line</button></div>
+      ${st.outstanding ? `<button class="btn small" data-act="enterDates" data-id="${id}">Enter dates</button>` : ''}<button class="btn small" data-act="pasteLines" data-id="${id}">Paste lines</button><button class="btn small primary" data-act="addLine" data-id="${id}">${ICON.plus}Add line</button></div>
     ${lines.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th style="min-width:220px">Part</th><th class="num">Ordered</th><th class="num">Delivered</th><th class="num">Outstanding</th><th></th>${has('expected_date') ? '<th>Expected</th>' : ''}${has('unit_price') ? '<th class="num">Unit price</th>' : ''}${has('notes') ? '<th>Remark</th>' : ''}</tr></thead><tbody>${lineRows}</tbody>
       <tfoot><tr><td></td><td>Total</td><td class="num">${fmtN(st.ordered)}</td><td class="num">${fmtN(st.shipped)}</td><td class="num">${fmtN(st.outstanding)}</td><td colspan="4"></td></tr></tfoot></table></div>` : '<div class="tbl-wrap"><div class="empty">No lines yet. Add them one by one, or paste a list.</div></div>'}`;
   const delHtml = `<div class="section-title"><h2>Deliveries</h2><span class="spacer"></span><button class="btn small primary" data-act="newDelivery" data-order="${id}">${ICON.truck}Something arrived</button></div>` +
@@ -537,17 +540,21 @@ function deliveryDetail(id) {
       <button class="iconbtn danger" title="Delete delivery" data-act="deleteDelivery" data-id="${id}">${ICON.trash}</button></h2>
     <div class="fields">${f('Order', o ? `<a href="#/orders/${o.id}">${esc(o.po_number || '')} ${esc(o.title)}</a>` : '<span class="flag">Not linked to an order</span>')}${f('Shipped', fmtD(d.ship_date))}${f('Received', fmtD(d.received_date))}${f('Tracking', esc(d.tracking))}${f('Units received', fmtN(sum(dls, x => x.qty)))}</div>
     ${d.notes ? `<div class="notes">${esc(d.notes)}</div>` : ''}</div>`;
+  // what the packing list said: the good ones plus the ones that weren't right (kept ones are already among the good)
+  const bad = (lineId, part) => sum(issues.filter(i => i.kind !== 'Warranty claim' && i.fixed_how !== 'Kept' && (lineId ? i.order_line_id === lineId : !i.order_line_id && i.part_id === part)), i => i.qty);
+  const seen = new Set(), said = x => { const k = x.order_line_id || x.part_id; if (seen.has(k)) return ''; seen.add(k); return fmtN(sum(dls.filter(y => (y.order_line_id || y.part_id) === k), y => y.qty) + bad(x.order_line_id, x.part_id)); };
+  const none = [...new Set(issues.filter(i => i.kind !== 'Warranty claim' && i.order_line_id && !dls.some(x => x.order_line_id === i.order_line_id)).map(i => i.order_line_id))].map(k => D.line.get(k)).filter(Boolean);
   const itemRows = dls.map(x => {
     const l = D.line.get(x.order_line_id);
     return `<tr class="click" data-act="editDLine" data-id="${x.id}" title="Click to edit">
       <td>${partCell(x.part_id, x.shipped_as)} ${l ? bubble(lineNotes(l.id).length) : ''}<div class="small">${esc(partDesc(x.part_id))}</div></td>
-      <td class="num"><b>${fmtN(x.qty)}</b></td>
+      <td class="num">${said(x)}</td><td class="num"><b>${fmtN(x.qty)}</b></td>
       <td>${l ? `${esc(orderName(l.order_id))} <span class="small">ordered ${fmtN(l.qty)} as ${esc(l.ordered_as || mainNo(l.part_id))}</span>` : '<span class="small">Not matched to an order line</span>'}</td>
       <td class="small">${esc(x.notes || '')}</td></tr>`;
-  }).join('');
+  }).join('') + none.map(l => `<tr><td>${partCell(l.part_id, l.ordered_as)}<div class="small">${esc(partDesc(l.part_id))}</div></td><td class="num">${fmtN(bad(l.id))}</td><td class="num"><b class="late">0</b></td><td>${esc(orderName(l.order_id))} <span class="small">ordered ${fmtN(l.qty)}</span></td><td class="small">See the problem below</td></tr>`).join('');
   exportable = { name: d.dn_number, cols: [{ label: 'Part', text: x => mainNo(x.part_id) }, { label: 'Description', text: x => partDesc(x.part_id) }, { label: 'Shipped as', text: x => x.shipped_as }, { label: 'Qty received', text: x => x.qty }, { label: 'PO', text: x => orderName((D.line.get(x.order_line_id) || {}).order_id) }, { label: 'Notes', text: x => x.notes || '' }], rows: dls };
   const items = `<div class="section-title"><h2>Items received</h2><span class="small">Good quantity only. Record short, wrong or damaged items as problems below.</span></div>` +
-    (dls.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="min-width:260px">Part</th><th class="num">Received</th><th>Against</th><th>Notes</th></tr></thead><tbody>${itemRows}</tbody></table></div>` : '<div class="tbl-wrap"><div class="empty">No items yet. Tick them off from the order below.</div></div>');
+    (itemRows ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th style="min-width:260px">Part</th><th class="num">Packing list</th><th class="num">Good</th><th>Against</th><th>Notes</th></tr></thead><tbody>${itemRows}</tbody></table></div>` : '<div class="tbl-wrap"><div class="empty">No items yet. Tick them off from the order below.</div></div>');
   let add = '';
   if (o) {
     const open = (D.linesByOrder.get(o.id) || []).filter(l => D.L.get(l.id).outstanding > 0);
@@ -571,7 +578,7 @@ function issuesTable(rows, withExport = true) {
     { key: 'kind', label: 'Type', html: x => x.kind === 'Warranty claim' ? `<span class="pill blue">${ICON.shield} Warranty</span>` : esc(x.kind), text: x => x.kind },
     { key: 'part', label: 'Part', sort: x => issuePart(x) ? mainNo(issuePart(x)) : '', html: x => issuePart(x) ? `<a href="#/parts/${issuePart(x)}" data-stop>${partCell(issuePart(x))}</a><div class="small">${esc(partDesc(issuePart(x)))}</div>` : '–', text: x => issuePart(x) ? mainNo(issuePart(x)) : '' },
     { key: 'qty', label: 'Qty', num: true, text: x => fmtN(x.qty) },
-    { key: 'description', label: 'What happened', cls: 'desc', text: x => x.description || '' },
+    { key: 'description', label: 'What happened', cls: 'desc', html: x => esc([x.came_as ? x.came_as + ' came instead.' : '', x.description].filter(Boolean).join(' ')) + (x.fixed_how ? `<div class="small">${{ Replaced: 'Replaced', Credited: 'Taken off the invoice', Kept: 'Kept' }[x.fixed_how] || esc(x.fixed_how)} ${fmtD(x.resolved_date)}</div>` : '') + (x.status !== 'Resolved' && x.chased_date ? `<div class="small">${chasedText(x.chased_date, x.chased_count)}</div>` : ''), text: x => [x.came_as, x.description, x.fixed_how].filter(Boolean).join('. ') },
     { key: 'ref', label: 'Delivery / claim', sort: x => (D.delivery.get(x.delivery_id) || {}).dn_number || x.claim_ref, html: x => [x.delivery_id ? `<a href="#/deliveries/${x.delivery_id}">${esc((D.delivery.get(x.delivery_id) || {}).dn_number)}</a>` : '', x.claim_ref ? `<span class="small">Claim ${esc(x.claim_ref)}</span>` : '', x.failed_date ? `<span class="small">Failed ${fmtD(x.failed_date)}</span>` : ''].filter(Boolean).join('<br>'), text: x => [(D.delivery.get(x.delivery_id) || {}).dn_number, x.claim_ref].filter(Boolean).join(' / ') },
     { key: 'po', label: 'PO', sort: x => orderName((D.line.get(x.order_line_id) || D.delivery.get(x.delivery_id) || {}).order_id), text: x => orderName((D.line.get(x.order_line_id) || D.delivery.get(x.delivery_id) || {}).order_id) },
     { key: 'age', label: 'Open (days)', num: true, sort: x => x.status === 'Resolved' ? -1 : daysSince(x.created_at), text: x => x.status === 'Resolved' ? '' : daysSince(x.created_at) },
@@ -585,7 +592,7 @@ VIEWS.issues = () => {
   if (q) rows = rows.filter(i => [i.description, i.kind, (D.delivery.get(i.delivery_id) || {}).dn_number].some(v => lc(v).includes(q)) || (issuePart(i) && matchesPart(issuePart(i), q)) || lc(i.claim_ref).includes(q));
   rows.sort((a, b) => (a.status === 'Resolved') - (b.status === 'Resolved') || b.created_at.localeCompare(a.created_at));
   const tools = `<button class="btn primary" data-act="newIssue">${ICON.plus}Report delivery problem</button><button class="btn" data-act="newClaim">${ICON.shield}New warranty claim</button><div class="seg"><button data-act="issueFilter" data-v="open" aria-pressed="${ui.issueFilter === 'open'}">Not resolved</button><button data-act="issueFilter" data-v="all" aria-pressed="${ui.issueFilter === 'all'}">All</button></div>`;
-  return { title: 'Problems & claims', sub: 'Wrong, short or damaged deliveries, and parts that failed under warranty', tools, html: issuesTable(rows) };
+  return { title: 'All problems & claims', sub: 'Wrong, short or damaged deliveries, and parts that failed under warranty', tools, html: issuesTable(rows) };
 };
 
 function invoiceChecks(inv) {
@@ -876,7 +883,7 @@ function issueFields(deliveryId, warranty) {
     { k: 'order_line_id', label: warranty ? 'Which order line it came on (if known)' : 'Which order line', type: 'select', full: true, options: [['', '— not specific —'], ...lines.map(l => [l.id, `${orderName(l.order_id)} · ${mainNo(l.part_id)} ${partDesc(l.part_id)} (ordered ${fmtN(l.qty)})`])] },
     ...(warranty ? [{ k: 'part_no', label: 'Part number (if no order line)', list: db.part_numbers.map(n => n.number) }] : []),
     { k: 'kind', label: 'Type', type: 'select', options: ISSUE_KINDS }, { k: 'qty', label: 'Quantity affected', type: 'number' },
-    { k: 'failed_date', label: 'Failed on (warranty)', type: 'date' }, { k: 'claim_ref', label: 'Claim / RMA number' },
+    { k: 'came_as', label: 'What came instead (wrong part)' }, { k: 'claim_ref', label: 'Claim / RMA number' }, ...(warranty ? [{ k: 'failed_date', label: 'Failed on', type: 'date' }] : []),
     { k: 'description', label: 'What happened', type: 'textarea', full: true },
     { k: 'status', label: 'Status', type: 'select', options: ISSUE_STATUS }, { k: 'resolved_date', label: 'Resolved on', type: 'date' },
   ];
@@ -890,49 +897,6 @@ function issueSave(v, base = {}) {
 }
 
 // Something arrived: which PO, what came, done. The delivery note number can wait.
-function arrivedSheet(orderId) {
-  const opts = byOrder(openLines()), keep = {};
-  const rows = id => (D.linesByOrder.get(id) || []).filter(l => D.L.get(l.id).outstanding > 0).sort(lineSort);
-  openSheet({
-    title: 'Something arrived', wide: true,
-    body: `<div class="form"><label class="full">Which order<select id="arOrder"><option value="">Choose…</option>${opts.map(g => `<option value="${g.o.id}" ${g.o.id === orderId ? 'selected' : ''}>${esc(g.o.po_number || '(no PO)')} · ${esc(g.o.title)} · ${fmtN(g.st.outstanding)} outstanding</option>`).join('')}</select></label>
-      <label>Arrived on<input type="date" id="arDate" value="${todayISO()}"></label><label>Delivery note number (if you have it)<input id="arDn" autocomplete="off"></label></div>
-      <div id="arLines"></div><div class="err" id="sheetErr"></div>`,
-    foot: '<span class="small" id="arSum"></span><span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="arSave" disabled>Save</button>',
-    onMount: el => {
-      const oid = () => $('#arOrder', el).value, picked = () => rows(oid()).map(l => ({ l, qty: +keep[l.id] || 0 })).filter(x => x.qty > 0);
-      const total = () => {
-        const p = picked(), over = p.filter(x => x.qty > D.L.get(x.l.id).outstanding);
-        $('#arSave', el).disabled = !p.length; $('#arSum', el).innerHTML = p.length ? `${p.length} item${p.length > 1 ? 's' : ''}, ${fmtN(sum(p, x => x.qty))} pieces${over.length ? ` · <span class="late">${over.map(x => esc(mainNo(x.l.part_id))).join(', ')}: more than outstanding</span>` : ''}` : '';
-      };
-      const draw = () => {
-        const q = lc(($('#arFind', el) || {}).value || ''), all = rows(oid());
-        const box = $('#arLines', el), ls = all.filter(l => matchesPart(l.part_id, q));
-        const tbl = `<table class="tbl"><thead><tr><th>Part</th><th class="num">Outstanding</th><th class="num">Arrived</th><th></th></tr></thead><tbody>${ls.map(l => { const c = D.L.get(l.id); return `<tr><td>${partCell(l.part_id, l.ordered_as)}<div class="small">${esc(partDesc(l.part_id))} ${l.urgent ? '<span class="pill red">Urgent</span>' : ''}</div></td><td class="num">${fmtN(c.outstanding)}</td><td class="num"><input type="number" min="0" step="any" inputmode="decimal" class="arq" data-l="${l.id}" value="${esc(keep[l.id] || '')}" aria-label="How many ${esc(mainNo(l.part_id))} arrived"></td><td class="tight"><button class="btn small" data-all="${l.id}">All</button></td></tr>`; }).join('') || '<tr><td colspan="4" class="empty">No match.</td></tr>'}</tbody></table>`;
-        if (!oid()) { box.innerHTML = ''; return total(); }
-        if (!$('#arTbl', el)) box.innerHTML = `${all.length > 8 ? '<input id="arFind" class="arfind" placeholder="Find a part" autocomplete="off">' : ''}<div class="tbl-wrap" id="arTbl"></div>`;
-        $('#arTbl', el).innerHTML = tbl; total();
-      };
-      $('#arOrder', el).onchange = () => { Object.keys(keep).forEach(k => delete keep[k]); $('#arLines', el).innerHTML = ''; draw(); };
-      el.addEventListener('input', e => { if (e.target.id === 'arFind') return draw(); if (e.target.dataset.l) { keep[e.target.dataset.l] = e.target.value; total(); } });
-      el.addEventListener('click', e => { const b = e.target.closest('[data-all]'); if (!b) return; const id = b.dataset.all; keep[id] = String(D.L.get(id).outstanding); $(`[data-l="${id}"]`, el).value = keep[id]; total(); });
-      $('#arSave', el).onclick = async () => {
-        const p = picked(), date = $('#arDate', el).value || todayISO(), o = D.order.get(oid()), btn = $('#arSave', el); if (!p.length) return; btn.disabled = true;
-        let dn = $('#arDn', el).value.trim();
-        if (!dn) { const base = `${o.po_number || o.title}, ${fmtD(date)}`; dn = base; for (let n = 2; db.deliveries.some(d => lc(d.dn_number) === lc(dn)); n++) dn = `${base} (${n})`; } // a stand-in name until the note turns up
-        let d;
-        try {
-          d = await ins('deliveries', { dn_number: dn, order_id: o.id, received_date: date });
-          await ins('delivery_lines', p.map(x => ({ delivery_id: d.id, order_line_id: x.l.id, part_id: x.l.part_id, shipped_as: x.l.ordered_as, qty: x.qty })));
-        } catch (err) { if (d) await del('deliveries', d.id).catch(() => {}); $('#sheetErr', el).textContent = friendlyError(err); btn.disabled = false; return; }
-        // what arrived was among what shipping had ready
-        for (const x of p) if (+x.l.staged_qty && (x.l.staged_date || '') <= date) await upd('order_lines', x.l.id, { staged_qty: Math.max(0, x.l.staged_qty - x.qty) || null }).catch(() => {});
-        closeSheet(); render(); toast(`Saved: ${p.length} item${p.length > 1 ? 's' : ''} delivered on ${o.po_number || o.title}`);
-      };
-      draw();
-    },
-  });
-}
 
 // ───────────────────────── actions ─────────────────────────
 const ACTIONS = {
@@ -1018,8 +982,17 @@ const ACTIONS = {
   },
   deleteDLine: b => { closeSheet(); act(() => del('delivery_lines', b.dataset.id), 'Removed'); },
 
-  newIssue: b => formSheet({ title: 'Report a problem', fields: issueFields(b.dataset.delivery), values: { status: 'Open', kind: 'Short' },
-    onSave: v => ins('issues', issueSave(v, { delivery_id: b.dataset.delivery || v.delivery_id || null })) }),
+  newIssue: b => formSheet({ title: 'Report a problem', fields: [...issueFields(b.dataset.delivery), { k: 'uncount', label: 'They were already counted as received. Take them off, so they show as outstanding again', type: 'check', full: true }], values: { status: 'Open', kind: 'Short' },
+    onSave: async ({ uncount, ...v }) => {
+      const row = issueSave(v, { delivery_id: b.dataset.delivery || v.delivery_id || null }); let undo = null;
+      if (uncount) { // found out later, like the client rejecting them
+        const x = (D.dlByDelivery.get(row.delivery_id) || []).filter(x => x.order_line_id === row.order_line_id && row.order_line_id).sort((a, c) => c.qty - a.qty)[0];
+        if (!x) throw new Error('To take them off, choose the delivery and the order line they were counted on.');
+        if (!(row.qty > 0 && row.qty <= +x.qty)) throw new Error(`Enter how many, up to the ${fmtN(x.qty)} counted as received.`);
+        const was = x.qty; await upd('delivery_lines', x.id, { qty: +was - row.qty }); undo = () => upd('delivery_lines', x.id, { qty: was });
+      }
+      try { return await ins('issues', row); } catch (e) { if (undo) await undo().catch(() => {}); throw e; }
+    } }),
   newClaim: b => {
     formSheet({ title: 'New warranty claim', intro: 'A part that failed in service. Track it until the replacement arrives.', fields: issueFields(null, true), values: { status: 'Open', kind: 'Warranty claim', part_no: b.dataset.part ? mainNo(b.dataset.part) : '', failed_date: todayISO() },
       onSave: v => ins('issues', issueSave(v)) }); },

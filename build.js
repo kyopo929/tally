@@ -13,4 +13,4 @@ console.log(s.length);
 // The Windows app's Wishlist scanner, also served at /scan.js so it can use the newest one without a reinstall
 fs.writeFileSync('scan.js', read('src/scan.js')); // kept in src/: Vercel doesn't upload desktop-app/ (.vercelignore)
 // BK Orders: its own page (bk.html), opened in a frame inside Tally the first time you visit it
-fs.writeFileSync('bk.html', read('src/bk/shell.html').split('/*BKCSS*/').join(read('src/bk/app.css')).split('/*BKAPP*/').join(read('src/bk/app.js') + read('src/bk/compare.js')));
+fs.writeFileSync('bk.html', read('src/bk/shell.html').split('/*BKCSS*/').join(read('src/bk/app.css')).split('/*BKAPP*/').join(read('src/bk/packing.js') + read('src/bk/app.js') + read('src/bk/compare.js') + read('src/bk/follow.js')));

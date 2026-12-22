@@ -360,6 +360,15 @@ body { background: transparent; }
 .po-prog .bar { display: block; margin-bottom: 4px; } .po-out b { font-size: 17px; } .po-flags { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
 .po-lines { border-top: 1px solid var(--line); overflow-x: auto; } .po-lines .tbl th { position: static; }
 .tight { width: 1%; white-space: nowrap; }
+/* Follow up, and the packing list check */
+.nav .count { font-size: 11.5px; color: var(--danger); background: var(--danger-soft); border-radius: 99px; padding: 0 7px; font-weight: 600; margin-left: 3px; }
+.fix-head { display: flex; align-items: center; gap: 10px; padding: 11px 14px; } .fix { display: flex; align-items: center; gap: 8px; padding: 9px 14px; border-top: 1px solid var(--line); } section.po > .fix:first-child { border-top: 0; }
+.fix-what { flex: 1; min-width: 0; } .fix-n { font-weight: 600; font-variant-numeric: tabular-nums; } .fback { border: 1px solid var(--line); border-radius: 7px; padding: 4px 6px; background: var(--surface); font-size: 13px; }
+.pldrop { display: flex; align-items: center; gap: 12px; border: 1.5px dashed var(--line); border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; cursor: pointer; } .pldrop:hover, .pldrop.on { border-color: var(--accent); background: var(--accent-soft); } .pldrop svg { width: 22px; height: 22px; flex: none; color: var(--accent); } .pldrop .small { display: block; }
+.pldrop .link { color: var(--accent); text-decoration: underline; }
+.arbad, .arowed { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; font-size: 13px; } .arbad b { color: var(--danger); } .sheet .arbad :is(select, input) { border: 1px solid var(--line); border-radius: 7px; padding: 4px 8px; background: var(--surface); } .sheet .arbad select { width: auto; } .sheet .arbad input { flex: 1; width: auto; min-width: 170px; } .sheet .arowed input { width: auto; }
+.alldates { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; } .sheet :is(.alldates select, .alldates input, .dt) { border: 1px solid var(--line) !important; border-radius: 7px; padding: 5px 8px; background: var(--surface); }
+@media (max-width: 760px) { .nav { flex-wrap: wrap; gap: 0 2px; } .fix, .fix-head { flex-wrap: wrap; } .fix-what { flex-basis: 100%; } }
 .urg { color: var(--line); } .urg:hover { color: var(--danger); } .urg.on { color: var(--danger); } .urg.on svg { fill: currentColor; }
 .sheet .arq { width: 92px; border: 1px solid var(--line) !important; border-radius: 7px; padding: 5px 8px; text-align: right; background: var(--surface); }
 .arfind { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--surface); margin-top: 14px; } #arTbl { margin-top: 10px; }
