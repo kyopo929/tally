@@ -106,4 +106,11 @@ t('date labels sit on real boundaries and never repeat', () => {
   for (const [a, b] of [['2026-12-10', '2026-12-17'], ['2021-12-06', '2026-12-08'], ['2025-12-08', '2026-12-08'], ['2026-06-08', '2026-12-08'], ['2026-09-08', '2026-12-08'], ['2026-01-02', '2026-12-08'], ['2026-11-08', '2026-12-08']])
     for (const w of [300, 700, 1400]) { const ls = L(a, b, w); assert.strictEqual(new Set(ls).size, ls.length, a + ' ' + w + ': ' + ls); assert.ok(ls.length >= 1 && ls.length <= Math.max(2, Math.floor(w / 60)), a + ' ' + w + ': ' + ls); }
 });
+t('compare scales an index to start at the same value', () => {
+  const u = d => Date.parse(d + 'T14:30:00Z') / 1000, pts = [{ d: '2026-12-01', v: 1000 }, { d: '2026-12-02', v: 1100 }, { d: '2026-12-03', v: 1050 }];
+  assert.deepStrictEqual(IV.compare(pts, [[u('2026-11-30'), 50], [u('2026-12-02'), 55]]), [1000, 1100, 1100]);
+  assert.deepStrictEqual(IV.compare(pts, [[u('2026-12-01'), 50]], 60), [1000, 1000, 1200]);
+  assert.strictEqual(IV.compare(pts, [[u('2026-12-02'), 55]]), null);
+  assert.strictEqual(IV.compare(pts, undefined), null);
+});
 console.log('invest: ' + n + ' passed');
