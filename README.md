@@ -42,7 +42,7 @@ Saving on the device: IndexedDB `tally-data` (keys `tally.v1` = your data, `tall
 Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`tally-files`) on each computer and in Supabase Storage at `attachments/<user id>/<file id>` (`_t` = preview). Photos are resized to 2400px on the way in.
 
 ## Keyboard
-`Ctrl K` / `Q` add a task · `/` or `Ctrl F` search · `↑ ↓` (or `J K`) move between tasks · `Space` / `X` complete · `Delete` delete · `Ctrl Z` undo · `?` typing examples · `Esc` close
+`Ctrl K` / `Q` add a task · `/` or `Ctrl F` search · `↑ ↓` (or `J K`) move between tasks · `Space` / `X` complete · `Delete` delete · `Ctrl Z` undo · `?` typing examples · `Esc` close · mouse side buttons or `Alt ←` / `Alt →` back and forward through pages
 
 ## Tests
 `node tests/parser.test.js` checks the quick-add language (dates, repeats, tags, start dates, reminders).

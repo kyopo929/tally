@@ -271,9 +271,9 @@ const NAV = [
 ];
 const ui = { compare: null, q: '', outSort: 'oldest', outMode: settings.home === 'line' ? 'line' : 'part', urgentOnly: false, orderFilter: 'open', showArchived: false, issueFilter: 'open', sort: {} };
 let exportable = null;   // {name, cols, rows} of the table on screen
-let at = '#/home'; const trail = [];   // where we are, and the way back
+let at = '#/home'; const trail = [], ahead = [];   // where we are, the way back, and forward again
 function route() { const p = at.replace(/^#\/?/, '').split('/'); return { view: p[0] || 'home', id: p[1] || null, sub: p[2] || null }; }
-const go = (h, back) => { if (h === at) return; if (!back) { trail.push(at); if (trail.length > 50) trail.shift(); } at = h; if (!$('#sheet').hidden) closeSheet(); render(); if (host) host.moved(); };
+const go = (h, back) => { if (h === at) return; if (!back) { ahead.length = 0; trail.push(at); if (trail.length > 50) trail.shift(); } at = h; if (!$('#sheet').hidden) closeSheet(); render(); if (host) host.moved(); };
 
 function renderNav() {
   const r = route();
@@ -1181,6 +1181,12 @@ document.addEventListener('change', e => {
   if (table === 'issues' && field === 'status') patch.resolved_date = v === 'Resolved' ? todayISO() : null;
   act(() => upd(table, id, patch), 'Saved');
 });
+// The mouse's back and forward buttons (and Alt+Left / Alt+Right): Tally decides where that leads, starting with the pages in here
+['mousedown', 'mouseup', 'auxclick'].forEach(t => window.addEventListener(t, e => { if (e.button !== 3 && e.button !== 4) return; e.preventDefault(); if (t === 'mouseup') { if (document.activeElement) document.activeElement.blur(); host.side(e.button === 3 ? -1 : 1); } }, true));
+window.addEventListener('keydown', e => {
+  const alt = e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey, dir = e.key === 'BrowserBack' || (alt && e.key === 'ArrowLeft') ? -1 : e.key === 'BrowserForward' || (alt && e.key === 'ArrowRight') ? 1 : 0;
+  if (dir) { e.preventDefault(); if (document.activeElement) document.activeElement.blur(); host.side(dir); }
+}, true);
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#sheet').hidden) { closeSheet(); return; }
   // Tally's own shortcuts still work while you're in here
@@ -1217,7 +1223,8 @@ window.BK = {
   theme: applyTheme,
   search: q => { if (q === ui.q) return; ui.q = q; clearTimeout(render._s); render._s = setTimeout(render, 120); },
   canBack: () => !$('#sheet').hidden || trail.length > 0,
-  back: () => { if (!$('#sheet').hidden) { closeSheet(); return true; } if (!trail.length) return false; go(trail.pop(), true); return true; },
+  back: () => { if (!$('#sheet').hidden) { closeSheet(); return true; } if (!trail.length) return false; ahead.push(at); go(trail.pop(), true); return true; },
+  nav: dir => { if (dir < 0) return window.BK.back(); if (!$('#sheet').hidden) return true; if (!ahead.length) return false; trail.push(at); go(ahead.pop(), true); return true; },
   shown: () => { if (user && Date.now() - loadedAt > 60000 && $('#sheet').hidden) loadAll().then(render).catch(() => {}); },
 };
 async function start() {
