@@ -1556,7 +1556,7 @@
     if (v === 'korean') return koCount();
     if (v === 'texts') return msgWaiting().length || '';
     if (v === 'insure') return insDueList().length || '';
-    if (v === 'staffdocs') return sdDueList().length || '';
+    if (v === 'staffdocs') return sdLive().filter(t => sdNoDate(t) || sdIssues(t).length).length || ''; // the ones already in your tasks don't count
     if (v === 'trash') return S.trash.tasks.length + S.trash.lists.length;
     return '';
   }
@@ -1921,7 +1921,7 @@
     side.addEventListener('click', e => { if (e.target.closest('[data-moregroups]')) { e.stopPropagation(); e.preventDefault(); openMoreGroups(); return; } const p = e.target.closest('[data-pin]'); if (p) { e.stopPropagation(); e.preventDefault(); togglePin(p.dataset.pin); } }, true);
     side.addEventListener('pointerdown', e => { if (e.target.closest('[data-pin]')) e.stopPropagation(); }, true);
   }
-  const moreOpen = () => !!ui.moreOpen; // starts folded every time Tally opens
+  const moreOpen = () => ui.moreOpen !== false; // starts open every time Tally opens; folding it lasts until then
   // More, in your groups (Settings → More groups…, or drag a page between groups). Kept in the synced 'appcfg' item.
   const MORE_DEF = [['Work', ['payments', 'insure', 'staffdocs', 'shifts', 'vacation']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
   function moreGroups() {
@@ -2186,7 +2186,7 @@
       html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
       html += section('Hidden for today', hidEv.concat(hid), { key: 'mdhid', showList: true, day: T });
       html = smsWarnMyDay() + html;
-      html += insMyDay() + sdMyDay() + msgSections('biz'); // the Wishlist stays on its own page, not on My Day (Dec 2026)
+      html += insMyDay() + msgSections('biz'); // Staff documents stay on Staff (Add to tasks there puts one here when it's due); the Wishlist stays on its own page, not on My Day (Dec 2026)
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
       if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', '') + html;
     } else if (v === 'upcoming') {
@@ -9812,14 +9812,14 @@
     draw();
   }
   // pref: categories biggest first over all your spending, so each one keeps its color in the chart and in the list below it
-  // (the 7 biggest have colors of their own; a smaller one takes a free color, from the 7th down; Everything else is always the 8th)
+  // (the 7 biggest have colors of their own; a smaller one takes a free color, from the 7th down; an 8th gets red; Everything else is gray)
   function spSlots(xs, pref) {
     const tot = {}; xs.forEach(t => { tot[t.cat || 'Other'] = (tot[t.cat || 'Other'] || 0) + spAed(t); });
     const ks = Object.keys(tot).sort((a, b) => tot[b] - tot[a]), keys = ks.length > 8 ? ks.slice(0, 7).concat(['Everything else']) : ks;
     const grp = c => keys.includes(c || 'Other') ? (c || 'Other') : 'Everything else';
     const col = {}, used = new Set(), own = (pref || []).slice(0, 7);
     keys.forEach(k => { const i = own.indexOf(k); if (i >= 0) { col[k] = 's' + (i + 1); used.add(i + 1); } });
-    keys.forEach(k => { if (col[k]) return; if (k === 'Everything else') { col[k] = 's8'; return; } let n = 7; while (used.has(n) && n > 1) n--; col[k] = 's' + n; used.add(n); }); // smaller ones take colors from the end, leaving the big ones' colors alone
+    keys.forEach(k => { if (col[k]) return; if (k === 'Everything else') { col[k] = 'sx'; return; } let n = 7; while (used.has(n) && n > 0) n--; if (!n) n = 8; col[k] = 's' + n; used.add(n); }); // smaller ones take colors from the end, leaving the big ones' colors alone
     return { keys, grp, slot: k => col[k] || 's8' };
   }
   // The add row: amount, what, category (guessed from what you type until you pick one), paid with, date
@@ -9951,7 +9951,8 @@
       return { title: 'Spending', sub: '', actions: '', html };
     }
     // This month by category: click one to see just those
-    const SM = spSlots(xs.filter(aed), spPref), slotOf = c => SM.keys.includes(c) ? SM.slot(c) : 's8', topC = cats.length ? cats[0][1] : 1;
+    const SM = spSlots(xs.filter(aed), spPref), rest = cats.map(([c]) => c).filter(c => !SM.keys.includes(c)).sort(), slotOf = c => SM.keys.includes(c) ? SM.slot(c) : 's' + (9 + rest.indexOf(c) % 8), // the smaller ones get colors of their own (s9 to s16)
+       topC = cats.length ? cats[0][1] : 1;
     html += '<div class="section"><div class="section-head">' + esc(spMonthName(ym)) + ' by category</div><div class="sp-cats spt">' + cats.map(([c, v]) =>
       '<button type="button" class="sp-cat' + (ui.spCat === c ? ' on' : '') + '" data-spcat="' + esc(c) + '"><span class="sp-cname"><i class="sw ' + slotOf(c) + '"></i>' + esc(c) + '</span><span class="sp-bar"><i class="' + slotOf(c) + '" style="width:' + (v > 0 ? Math.max(2, Math.round(v / (topC || 1) * 100)) : 0) + '%"></i></span><span class="sp-pct">' + (v > 0 ? Math.round(v / (gross || 1) * 100) + '%' : '') + '</span><span class="sp-amt' + (v < 0 ? ' in' : '') + '">' + (v < 0 ? '+ ' + esc(spMoney(-v)) + ' back' : esc(spMoney(v))) + '</span></button>').join('') + '</div></div>';
     // The list, by day
@@ -10179,7 +10180,7 @@
   }
   /* ---------- Insurance (More → Insurance): staff health insurance, one item per person ----------
      type:'ins' { title: name, exp: 'YYYY-MM-DD' (expiry), cost: yearly cost in AED, note, hist: [{ exp, cost }] earlier years, left: 'YYYY-MM-DD' when removed }
-     Removed people stay (folded) so the cost of past years still adds up. Due ones (expired or within INS_DAYS) show in My Day: no pop-ups. */
+     Removed people stay (found by searching) so the cost of past years still adds up. Due ones (expired or within INS_DAYS) show in My Day: no pop-ups. */
   const INS_DAYS = 30;
   const insItems = () => S.tasks.filter(isIns);
   const insLive = () => insItems().filter(t => !t.left);
@@ -10233,7 +10234,7 @@
       '<button type="button" class="chipbtn solid" data-insadd="1">' + I.plus + 'Add</button></div>' +
       '<div class="sp-top"><span class="hint">Expiry date and the yearly cost. Renewing keeps last year’s cost.</span><span><button type="button" class="chipbtn" data-inspaste="1">Paste a list</button> <button type="button" class="chipbtn" data-inscopy="1">' + I.copy + 'Copy for Excel</button></span></div>' +
       '<div class="pcards sp-pcards">' +
-      '<div class="pcard"><small>Covered</small><b>' + live.length + ' ' + (live.length === 1 ? 'person' : 'people') + '</b><em>' + (gone.length ? gone.length + ' removed' : '&nbsp;') + '</em></div>' +
+      '<div class="pcard"><small>Covered</small><b>' + live.length + ' ' + (live.length === 1 ? 'person' : 'people') + '</b><em>right now</em></div>' +
       '<div class="pcard"><small>Cost a year</small><b>' + esc(insMoney(yearly)) + '</b><em>everyone covered now</em></div>' +
       '<div class="pcard"><small>To renew</small><b>' + due.length + '</b><em>' + (bad.length ? bad.length + ' expired · ' : '') + 'next ' + INS_DAYS + ' days</em></div></div>';
     const sec = (title, xs) => xs.length ? '<div class="sp-day"><div class="sp-dayhead"><span>' + title + ' (' + xs.length + ')</span><span>' + esc(insMoney(xs.reduce((a, t) => a + (Number(t.cost) || 0), 0))) + '</span></div>' + xs.map(insRow).join('') + '</div>' : '';
@@ -10243,7 +10244,8 @@
       return '<button type="button" class="ins-yr' + (open ? ' on' : '') + '" data-insyear="' + y + '" aria-expanded="' + open + '">' + I.chev + '<span>' + y + '</span><small>' + v.n + ' ' + (v.n === 1 ? 'policy' : 'policies') + '</small><b>' + esc(insMoney(v.cost)) + '</b></button>' +
         (open ? '<div class="ins-yrlist">' + v.rows.sort((a, b) => b.p.cost - a.p.cost).map(r => '<button type="button" data-insedit="' + esc(r.t.id) + '"><span>' + esc(r.t.title) + (r.t.left ? ' <em>(removed)</em>' : '') + '</span><small>' + esc(insDate(r.p.from)) + ' to ' + esc(insDate(r.p.exp)) + '</small>' + (insChg(r.pct) || '<span class="ins-chg"></span>') + '<b>' + esc(insMoney(r.p.cost)) + '</b></button>').join('') + '</div>' : '');
     }).join('') + '</div></div>';
-    if (gone.length) { const shown = ui.showDone.insgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="insgone" aria-expanded="' + shown + '">' + I.chev + 'Removed <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(insRow).join('') : '') + '</div>'; }
+    if (gone.length && iq) { const shown = ui.showDone.insgone !== false; h += // removed people only turn up when you search (and in Cost by year, for the years they were covered)
+      '<div class="section"><div class="section-head"><button type="button" data-done-toggle="insgone" aria-expanded="' + shown + '">' + I.chev + 'Removed <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(insRow).join('') : '') + '</div>'; }
     if (!insItems().length) h += empty('No one here yet', 'Add each person with their expiry date and yearly cost, or paste your list from Excel.');
     return { title: 'Insurance', sub: 'Staff health insurance', actions: '', html: h };
   }
@@ -10271,7 +10273,7 @@
           '<button type="button" class="linkbtn" id="inAddYear">Add an earlier year</button><div id="inYearRow" hidden class="ins-yearrow"><input class="ctl" id="inYExp" type="date" title="That year’s expiry date"><input class="ctl" id="inYCost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cost (AED)"><button type="button" class="chipbtn" id="inYSave">Add</button></div></div>' : '') +
         '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="inSave">Save</button>' +
         (t.left ? '<button type="button" class="chipbtn" id="inBack">Put back</button><button type="button" class="chipbtn danger" id="inDel">Delete for good</button>'
-          : '<button type="button" class="chipbtn" id="inRenew">Renew</button><button type="button" class="chipbtn danger" id="inLeft" title="They’re no longer covered. Kept under Removed, so past costs still count.">Remove</button>') + '</div>') +
+          : '<button type="button" class="chipbtn" id="inRenew">Renew</button><button type="button" class="chipbtn danger" id="inLeft" title="They’re no longer covered. Past costs still count; search their name to find them again.">Remove</button>') + '</div>') +
       '</div></div>';
     el.hidden = false; setTimeout(() => { const f = $(renew ? '#inCost' : '#inExp'); if (f) f.focus(); }, 30);
     const done = msg => { closeSheet(); save(); render(); toast(msg, true); };
@@ -10294,7 +10296,7 @@
       $('#inDel').onclick = () => { snapshot(); S.tasks = S.tasks.filter(o => o !== t); done('Deleted ' + t.title); };
     } else {
       $('#inRenew').onclick = () => openInsEdit(id, true);
-      $('#inLeft').onclick = () => { snapshot(); t.left = todayISO(); done('Removed ' + t.title + ' (kept under Removed)'); };
+      $('#inLeft').onclick = () => { snapshot(); t.left = todayISO(); done('Removed ' + t.title + ' (search their name to find them again)'); };
     }
   }
   // Paste rows from Excel or Google Sheets: name, expiry, cost, in any order on the line. Dates like 02/24/27 are month/day/year.
@@ -10336,17 +10338,18 @@
      note, left: last working day once they've gone, leftWhy }.
      Each person has one page: their name's page (the [[link]] page), which starts with a card from here and from Insurance,
      Vacation and Payments (matched by name, pickName). Tally keeps the dates; the scans stay in SharePoint (only linked).
-     Due (in My Day, the reminder): a visa/EID within SD_VISA_DAYS or past, a passport under SD_PASS_DAYS (a visa renewal
+     Due (Needs attention on Staff, the count in the sidebar): a visa/EID within SD_VISA_DAYS or past, a passport under SD_PASS_DAYS (a visa renewal
      needs 6 months on the passport), or no visa date at all.
-     Visa renewal, new visa and leaving each make a task with steps (sdFor: the person, sdKind: 'renew'|'new'|'leave');
+     Visa renewal, passport renewal, new visa and leaving each make a task with steps (sdFor: the person, sdKind: 'renew'|'pass'|'new'|'leave');
      the steps are yours to change (Visa steps, S.settings.sdSteps). */
   const SD_VISA_DAYS = 60, SD_PASS_DAYS = 183;
   const SD_STEPS0 = {
     renew: ['Send the renewal application', 'Medical fitness test', 'Emirates ID biometrics', 'Visa renewed', 'Emirates ID delivered', 'Put the new expiry dates in Tally'],
+    pass: ['Ask them to renew their passport', 'New passport received', 'Visa moved to the new passport', 'Put the new expiry date in Tally'],
     new: ['Offer letter signed', 'Entry permit issued', 'Entered the UAE / change of status', 'Medical fitness test', 'Emirates ID biometrics', 'Visa issued', 'Emirates ID delivered', 'Health insurance added', 'Added to payroll', 'Put the expiry dates in Tally'],
     leave: ['Final pay: salary to the last day and unused vacation', 'Cancel the visa and Emirates ID', 'Cancel health insurance', 'Collect company items (laptop, keys, uniform, access card)', 'Last payroll done: untick them in the roster']
   };
-  const SD_KIND = { renew: 'Visa renewal', new: 'New visa', leave: 'Leaving' };
+  const SD_KIND = { renew: 'Visa renewal', pass: 'Passport renewal', new: 'New visa', leave: 'Leaving' };
   const sdSteps = k => { const s = (S.settings.sdSteps || {})[k]; return Array.isArray(s) && s.length ? s : SD_STEPS0[k]; };
   const sdItems = () => S.tasks.filter(isSdoc);
   const sdLive = () => sdItems().filter(t => !t.left);
@@ -10372,8 +10375,6 @@
   }
   const sdPassDue = t => !!t.pass && sdDays(t.pass) <= SD_PASS_DAYS;
   const sdDue = t => !t.left && (sdVisaDue(t) || sdPassDue(t));
-  const sdSoonest = t => Math.min(sdVE(t) ? sdDays(sdVE(t)) : -1e4, t.pass ? sdDays(t.pass) - SD_PASS_DAYS + SD_VISA_DAYS : 1e9);
-  const sdDueList = () => sdLive().filter(sdDue).sort((a, b) => sdSoonest(a) - sdSoonest(b) || a.title.localeCompare(b.title));
   // Names are written differently across pages ("Max" in Vacation, "Max Itani" here, [[Juber]] for Mo Juber): the same name,
   // or a one-word name that is one of the other's words, when only one person fits
   const nameWords = s => String(s || '').toLowerCase().split(/[\s_]+/).map(w => w.replace(/[^a-z]/g, '')).filter(w => w.length >= 3);
@@ -10414,19 +10415,40 @@
       (p ? ' · <span class="sd-proc">' + esc(sdProcTxt(p)) + '</span>' : '') + (t.note ? ' · ' + esc(t.note) : '') + '</small></span></button>' +
       sdDocsLink(t) + '<button type="button" class="iconbtn" data-sdedit="' + esc(t.id) + '" title="Edit" aria-label="Edit ' + esc(t.title) + '">' + I.edit + '</button></div>';
   }
-  // My Day: whose documents need renewing. This is the reminder (no pop-ups).
-  function sdMyDay() {
-    if (!SD_ON) return '';
-    const xs = sdDueList(); if (!xs.length) return '';
-    return '<div class="section"><div class="section-head">Staff documents to renew <span class="n">' + xs.length + '</span><button type="button" class="sect-act" data-view="staffdocs">Open Staff</button></div><div class="ins-list">' + xs.map(sdRow).join('') + '</div></div>';
+  /* Needs attention (on Staff): one line per document, not per person. sdIssues: { t, kind: 'renew'|'pass', lab, iso, n (days left) }.
+     A document whose renewal is already a task is under In progress instead. */
+  const sdHasProc = (t, kind) => sdProcs(t).some(x => !x.done && x.sdKind === kind);
+  function sdIssues(t) {
+    const out = [], ve = sdVE(t); if (t.left) return out;
+    if (ve && sdVisaDue(t) && !sdHasProc(t, 'renew')) out.push({ t, kind: 'renew', lab: 'Visa / Emirates ID', iso: ve, n: sdDays(ve) });
+    if (sdPassDue(t) && !sdHasProc(t, 'pass')) out.push({ t, kind: 'pass', lab: 'Passport', iso: t.pass, n: sdDays(t.pass) });
+    return out;
+  }
+  const sdNoDate = t => !t.left && !sdVE(t) && !sdHasProc(t, 'new') && !sdHasProc(t, 'renew');
+  const sdLeftTxt = n => n < 0 ? 'Expired ' + (n === -1 ? 'yesterday' : -n + ' days ago') : n === 0 ? 'Expires today' : n === 1 ? '1 day left' : n <= 90 ? n + ' days left' : Math.floor(n / 30.4) + ' months left';
+  const sdWho = t => '<button type="button" class="sdn-who" data-sdopen="' + esc(t.id) + '" title="Open their page"><b>' + esc(t.title) + '</b><small>' + esc([t.org, t.site].filter(Boolean).join(' · ')) + '</small></button>';
+  const sdIssueRow = x => '<div class="sdn-row">' + sdWho(x.t) + '<span class="sdn-what">' + esc(x.lab) + '</span>' +
+    '<span class="sdn-when' + (x.n < 0 ? ' bad' : x.n <= 30 ? ' soon' : '') + '"><b>' + esc(sdLeftTxt(x.n)) + '</b><small>' + esc(sdDate(x.iso)) + '</small></span>' +
+    '<button type="button" class="chipbtn" data-sdproc="' + x.kind + '" data-sdfor="' + esc(x.t.id) + '" title="Makes a task with the steps, due 30 days before it expires">' + I.plus + 'Add to tasks</button></div>';
+  const sdProcRow = (t, p) => '<div class="sdn-row">' + sdWho(t) + '<span class="sdn-what">' + esc(SD_KIND[p.sdKind]) + '</span>' +
+    '<span class="sdn-when"><b>' + p.steps.filter(z => z.done).length + ' of ' + p.steps.length + ' steps</b><small>' + (p.due ? 'due ' + esc(D.dueLabel(p.due)) : 'no due date') + '</small></span>' +
+    '<button type="button" class="chipbtn" data-sdtask="' + esc(p.id) + '">Open task</button></div>';
+  function sdAttention(live, q) {
+    const xs = live.flatMap(sdIssues).sort((a, b) => a.n - b.n || a.t.title.localeCompare(b.t.title)), none = live.filter(sdNoDate).sort((a, b) => a.title.localeCompare(b.title));
+    if (!xs.length && !none.length) return '';
+    const fold = (key, title, n, body, dflt) => { const shown = q ? true : ui.showDone[key] === undefined ? dflt : ui.showDone[key] === true; return '<div class="sdn-grp"><button type="button" class="sdn-head" data-sdfold="' + key + '" aria-expanded="' + shown + '">' + I.chev + title + ' <span class="n">' + n + '</span></button>' + (shown ? body : '') + '</div>'; };
+    const grp = (key, title, ys, dflt) => ys.length ? fold(key, title, ys.length, ys.map(sdIssueRow).join(''), dflt) : '';
+    const later = xs.filter(x => x.n > 30);
+    return '<div class="section"><div class="section-head">Needs attention <span class="n">' + (xs.length + none.length) + '</span></div><div class="sdn">' +
+      grp('sdnbad', 'Expired', xs.filter(x => x.n < 0), true) + grp('sdnsoon', 'Next 30 days', xs.filter(x => x.n >= 0 && x.n <= 30), true) + grp('sdnlater', 'Later', later, later.length <= 6) +
+      (none.length ? fold('sdnnone', 'No visa date', none.length, '<div class="sdn-chips">' + none.map(t => '<button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '" title="Add the date">' + esc(t.title) + '</button>').join('') + '</div>', none.length <= 12) : '') + '</div></div>';
   }
   function renderStaffDocs() {
     const q = modQ('staffdocs'), m = t => !q || [t.title, t.org, t.note, t.job, t.site].join(' ').toLowerCase().includes(q);
     const live = sdLive().filter(m), gone = sdItems().filter(t => t.left && m(t)).sort((a, b) => b.left.localeCompare(a.left));
-    const due = live.filter(sdDue).sort((a, b) => sdSoonest(a) - sdSoonest(b) || a.title.localeCompare(b.title));
     const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
     const orgs = [...new Set(live.map(t => t.org || 'Other'))].sort((a, b) => a === 'WET' ? -1 : b === 'WET' ? 1 : a.localeCompare(b));
-    const procs = live.map(t => [t, sdOpenProc(t)]).filter(x => x[1]);
+    const procs = live.flatMap(t => sdProcs(t).filter(p => !p.done).map(p => [t, p])).sort((a, b) => (a[1].due || '9999').localeCompare(b[1].due || '9999'));
     let h = '<div class="sp-addrow ins-addrow sd-addrow">' +
       '<input class="ctl" id="sdName" placeholder="Name" autocomplete="off">' +
       '<select class="ctl" id="sdOrg" aria-label="Company">' + ['WET', 'DULSCO'].map(o => '<option>' + o + '</option>').join('') + '</select>' +
@@ -10438,10 +10460,10 @@
       '<div class="pcard"><small>People</small><b>' + live.length + '</b><em>' + orgs.map(o => live.filter(t => (t.org || 'Other') === o).length + ' ' + esc(o)).join(' · ') + '</em></div>' +
       '<div class="pcard"><small>Visa/EID to renew</small><b>' + live.filter(sdVisaDue).length + '</b><em>next ' + SD_VISA_DAYS + ' days or no date</em></div>' +
       '<div class="pcard"><small>Passports</small><b>' + live.filter(sdPassDue).length + '</b><em>under 6 months left</em></div></div>';
-    if (procs.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>In progress (' + procs.length + ')</span></div>' + procs.map(([t]) => sdRow(t)).join('') + '</div>';
-    if (due.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Needs attention (' + due.length + ')</span></div>' + due.map(sdRow).join('') + '</div>';
+    h += sdAttention(live, q);
+    if (procs.length) h += '<div class="section"><div class="section-head">In progress <span class="n">' + procs.length + '</span></div><div class="sdn">' + procs.map(([t, p]) => sdProcRow(t, p)).join('') + '</div></div>';
     orgs.forEach(o => {
-      const xs = live.filter(t => (t.org || 'Other') === o && !sdDue(t)).sort(byName); if (!xs.length) return;
+      const xs = live.filter(t => (t.org || 'Other') === o).sort(byName); if (!xs.length) return;
       const key = 'sdorg-' + o, shown = q ? true : ui.showDone[key] !== false;
       h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="' + esc(key) + '" aria-expanded="' + shown + '">' + I.chev + esc(o) + ' <span class="n">' + xs.length + '</span></button></div>' + (shown ? '<div class="ins-list">' + xs.map(sdRow).join('') + '</div>' : '') + '</div>';
     });
@@ -10531,14 +10553,17 @@
     return 'Final pay: ' + bits.join(', ') + '.';
   }
   // A visa renewal, a new visa or leaving: one task with the steps, tied to the person (sdFor)
+  // A renewal is due 30 days before the document expires (today if that has passed), so My Day only shows it when it's time
   function sdProcTask(t, kind, day) {
+    const iso = kind === 'renew' ? sdVE(t) : kind === 'pass' ? t.pass : '', lead = iso ? D.toISO(D.addDays(D.fromISO(iso), -30)) : '';
+    const when = iso ? { due: lead > todayISO() ? lead : todayISO() } : { myDay: todayISO() };
     const steps = sdSteps(kind).map((s, i) => ({ id: uid(), title: kind === 'leave' && i === 0 ? sdFinalTxt(t, sdVac(t), day || todayISO()) : s, done: false }));
-    return newTask({ title: SD_KIND[kind] + ': [[' + t.title + ']]', listId: 'inbox', steps, sdFor: t.id, sdKind: kind, myDay: todayISO() });
+    return newTask(Object.assign({ title: SD_KIND[kind] + ': [[' + t.title + ']]', listId: 'inbox', steps, sdFor: t.id, sdKind: kind }, when));
   }
   function openSdSteps() {
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="ssTitle"><div class="sheet-head"><h2 id="ssTitle">Visa steps</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-      '<p class="hint">One step a line. Starting a renewal, a new visa or a leaving makes a task with these steps, on that person’s page and in My Day.</p>' +
+      '<p class="hint">One step a line. Starting one makes a task with these steps, also shown on that person’s page.</p>' +
       Object.keys(SD_KIND).map(k => '<div class="field"><label for="ss_' + k + '">' + SD_KIND[k] + '</label><textarea class="ctl" id="ss_' + k + '" rows="' + (sdSteps(k).length + 1) + '">' + esc(sdSteps(k).join('\n')) + '</textarea></div>').join('') +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="ssSave">Save</button><button type="button" class="linkbtn" id="ssReset">Back to the usual steps</button></div></div></div>';
     el.hidden = false;
@@ -10595,8 +10620,8 @@
       if (e.target.closest('[data-view="staffdocs"]')) { setView('staffdocs'); return; }
       const op = e.target.closest('[data-sdopen]'); if (op) { const t = taskById(op.dataset.sdopen); if (t) { ui.sdPick = t.id; openLink(t.title); } return; }
       const ed = e.target.closest('[data-sdedit]'); if (ed) { openSdEdit(ed.dataset.sdedit); return; }
-      const lv = e.target.closest('[data-sdleave]'); if (lv) { openSdLeave(lv.dataset.sdleave); return; }
-      const pr = e.target.closest('[data-sdproc]'); if (pr) { const t = taskById(pr.dataset.sdfor); if (!t) return; snapshot(); const k = pr.dataset.sdproc, x = sdProcTask(t, k); save(); render(); toast(SD_KIND[k] + ' started: ' + x.steps.length + ' steps, in My Day', true); return; }
+      const pr = e.target.closest('[data-sdproc]'); if (pr) { const t = taskById(pr.dataset.sdfor); if (!t) return; snapshot(); const k = pr.dataset.sdproc, x = sdProcTask(t, k); save(); render(); toast(SD_KIND[k] + ' added to your tasks' + (x.due ? ', due ' + D.dueLabel(x.due) : ''), true); return; }
+      const fo = e.target.closest('[data-sdfold]'); if (fo) { ui.showDone[fo.dataset.sdfold] = fo.getAttribute('aria-expanded') !== 'true'; renderMain(); return; }
       const tk = e.target.closest('[data-sdtask]'); if (tk) { ui.dayPanel = null; ui.selected = tk.dataset.sdtask; renderDetail(); markSel && markSel(); return; }
       if (ui.view !== 'staffdocs') return;
       if (e.target.closest('[data-sdadd]')) { sdAdd(); return; }
@@ -10635,7 +10660,9 @@
       (pay ? cell('Pay', esc(pay), '', 'payments') : '') + '</div>' +
       (procs.length ? '<div class="sd-procs">' + procs.map(x => '<button type="button" class="chipbtn" data-sdtask="' + esc(x.id) + '">' + I.steps + esc(sdProcTxt(x)) + '</button>').join('') + '</div>' : '') +
       '<div class="sd-cardfoot"><span class="hint">' + (t.note ? esc(t.note) : '') + '</span>' + sdDocsLink(t) +
-      (t.left ? '' : '<button type="button" class="chipbtn" data-sdproc="renew" data-sdfor="' + esc(t.id) + '">Visa renewal</button><button type="button" class="chipbtn" data-sdproc="new" data-sdfor="' + esc(t.id) + '">New visa</button><button type="button" class="chipbtn" data-sdleave="' + esc(t.id) + '">Leaving…</button>') +
+      // only what applies now: a renewal when it's coming up, New visa for someone with no visa yet. Leaving is under Edit
+      sdIssues(t).map(x => '<button type="button" class="chipbtn" data-sdproc="' + x.kind + '" data-sdfor="' + esc(t.id) + '">' + SD_KIND[x.kind] + '</button>').join('') +
+      (sdNoDate(t) ? '<button type="button" class="chipbtn" data-sdproc="new" data-sdfor="' + esc(t.id) + '">New visa</button>' : '') +
       '<button type="button" class="linkbtn" data-sdedit="' + esc(t.id) + '">Edit</button></div></div>';
   }
   /* ---------- Investments (personal; original site only, api/_cfg.js features 'invest') ----------
@@ -10701,7 +10728,7 @@
 
   /* ---- Charts: value over time, allocation, gain/loss by holding ----
      Value over time = today's shares × each day's closing price (+ today's cash), from /api/stocks?h=<range>.
-     Tally also records the real value once a day while prices load (a.hist, synced), shown as dots: real history that builds up. */
+     Tally also records the real value once a day while prices load (a.hist, synced). It isn't drawn yet: it can become the real line once there is enough of it. */
   const IV_RANGES = [['5d', '1W'], ['1mo', '1M'], ['3mo', '3M'], ['6mo', '6M'], ['ytd', 'YTD'], ['1y', '1Y'], ['5y', '5Y']];
   function ivRecord() { // today's value for each account whose prices are all live; at most one write an hour
     const T = todayISO(); let ch = false;
@@ -10732,7 +10759,7 @@
     const range = ui.ivRange || '1y';
     let h = '<div class="iv-card"><div class="iv-chead"><b>Value over time</b><span class="iv-ranges" role="group" aria-label="Time range">' + IV_RANGES.map(([k, l]) => '<button type="button" class="iv-rng" data-ivrange="' + k + '" aria-pressed="' + (k === range) + '">' + l + '</button>').join('') + '</span></div>' +
       '<div id="ivChart" class="iv-chart" aria-label="Value over time"></div>' +
-      '<p class="iv-cap">The line is what today’s shares were worth each day. Shares you bought or sold along the way aren’t in it. Dots are values Tally recorded on days you opened this page.</p></div>';
+      '<p class="iv-cap">What the shares you hold today were worth each day. Past buys and sells aren’t in it.</p></div>';
     const held = rows.filter(r => (r.val || 0) > 0), total = v.total || 1;
     // Allocation: one 100% bar, holdings biggest first in the fixed color order; past 7, the rest fold into Other
     let parts = held.slice(0, held.length > 8 ? 7 : 8).map((r, i) => ({ name: r.sym, val: r.val, c: i + 1 }));
@@ -10762,10 +10789,10 @@
     // Today's live value as the last point, so the line ends where the cards are
     const v = IV.value(a.positions.filter(p => !missing.includes(p.sym)), iv.quotes, a.cash || 0), T = todayISO();
     if (v.allLive) { if (points[points.length - 1].d === T) points[points.length - 1].v = v.total; else points.push({ d: T, v: v.total }); }
-    const first = points[0].d, rec = (a.hist || []).filter(x => x.d >= first && x.d <= T && !missing.length);
+    const first = points[0].d;
     const cost = missing.length ? null : v.cost + (a.cash || 0);
     const W = Math.max(280, box.clientWidth), H = W < 500 ? 200 : 240, padL = 8, padR = W < 500 ? 8 : 12, padT = 14, padB = 26;
-    const vals = points.map(p => p.v).concat(rec.map(x => x.total), cost != null ? [cost] : []);
+    const vals = points.map(p => p.v).concat(cost != null ? [cost] : []);
     const k = IV.ticks(Math.min(...vals), Math.max(...vals), 4), lo = k.lo, hi = k.hi;
     const fmtAx = x => '$' + (hi >= 1e6 ? (x / 1e6).toFixed(x % 1e6 ? 1 : 0) + 'M' : hi >= 1e4 ? Math.round(x / 1000) + 'k' : x.toLocaleString('en-US'));
     const axW = Math.max(...k.ticks.map(t => fmtAx(t).length)) * 7 + 6, x0 = padL + axW, x1 = W - padR, y0 = padT, y1 = H - padB;
@@ -10778,7 +10805,6 @@
     xl.forEach(p => { const x = X(p.d); svg += '<line class="iv-grid" x1="' + x.toFixed(1) + '" x2="' + x.toFixed(1) + '" y1="' + y1 + '" y2="' + (y1 + 4) + '"/><text class="iv-ax" x="' + x.toFixed(1) + '" y="' + (H - 8) + '" text-anchor="' + (x - x0 < 24 ? 'start' : x1 - x < 24 ? 'end' : 'middle') + '">' + esc(p.label) + '</text>'; });
     svg += '<path class="iv-line" d="' + path + '"/>';
     if (cost != null && cost >= lo && cost <= hi) svg += '<line class="iv-cost" x1="' + x0 + '" x2="' + x1 + '" y1="' + Y(cost).toFixed(1) + '" y2="' + Y(cost).toFixed(1) + '"/><text class="iv-costlbl" x="' + (x0 + 4) + '" y="' + (Y(cost) - 5).toFixed(1) + '">What you paid ' + esc(ivMoney(cost)) + '</text>';
-    rec.forEach(x => { svg += '<circle class="iv-dot" cx="' + X(x.d).toFixed(1) + '" cy="' + Y(x.total).toFixed(1) + '" r="4"/>'; });
     svg += '<line class="iv-xh" id="ivXh" x1="0" x2="0" y1="' + y0 + '" y2="' + y1 + '" visibility="hidden"/><circle class="iv-xdot" id="ivXd" r="4" visibility="hidden"/>';
     svg += '<rect x="' + x0 + '" y="0" width="' + (x1 - x0) + '" height="' + H + '" fill="transparent" id="ivHit"/></svg>';
     const chg = points[points.length - 1].v - points[0].v, chgPct = points[0].v ? chg / points[0].v * 100 : null;
@@ -10787,9 +10813,9 @@
     const show = e => {
       const r = hit.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * (x1 - x0) + x0;
       let best = 0, bd = 1e9; points.forEach((p, i) => { const dd = Math.abs(X(p.d) - px); if (dd < bd) { bd = dd; best = i; } });
-      const p = points[best], cx = X(p.d), cy = Y(p.v), r2 = rec.find(x => x.d === p.d);
+      const p = points[best], cx = X(p.d), cy = Y(p.v);
       xh.setAttribute('x1', cx); xh.setAttribute('x2', cx); xh.setAttribute('visibility', 'visible'); xd.setAttribute('cx', cx); xd.setAttribute('cy', cy); xd.setAttribute('visibility', 'visible');
-      tip.innerHTML = '<b>' + esc(new Date(p.d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</b><span>Value <b>' + esc(ivMoney(p.v)) + '</b></span>' + (cost != null ? '<span>Gain/loss <b>' + esc(ivMoney(p.v - cost, true)) + '</b></span>' : '') + (r2 ? '<span>Recorded <b>' + esc(ivMoney(r2.total)) + '</b></span>' : '');
+      tip.innerHTML = '<b>' + esc(new Date(p.d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })) + '</b><span>Value <b>' + esc(ivMoney(p.v)) + '</b></span>' + (cost != null ? '<span>Gain/loss <b>' + esc(ivMoney(p.v - cost, true)) + '</b></span>' : '');
       tip.hidden = false; const tw = tip.offsetWidth; tip.style.left = Math.min(Math.max(0, cx - tw / 2), W - tw) + 'px'; tip.style.top = Math.max(0, cy - tip.offsetHeight - 14 + 22) + 'px';
     };
     const hide = () => { tip.hidden = true; xh.setAttribute('visibility', 'hidden'); xd.setAttribute('visibility', 'hidden'); };
