@@ -6458,7 +6458,7 @@
         add.push({ k, date: D.toISO(new Date(m.at)), at: m.at, text: r.name, ref: r.acctLabel, out: r.kind === 'out' ? r.amount : 0, inn: r.kind === 'in' ? r.amount : 0, bal: b ? toNum(b[1]) : null });
       }
     }
-    for (const x of spCfg().toPay || []) { // texts you sent here with To Payments
+    for (const x of spCfg().toPay || []) { // texts sent here with the old To Payments button (removed), so none are lost
       if (have.has(x.k) || add.some(a => a.k === x.k)) continue;
       const r = window.TallySpend.parseBank(x.text), b = BAL_RE.exec(x.text);
       let amt = r ? r.amount : 0, kind = r ? r.kind : '';
@@ -9684,7 +9684,6 @@
     const num = t.src === 'sms' && t.person && /^[\d\s+()-]{8,}$/.test(t.from || '') ? t.from.replace(/[^\d+]/g, '') : '';
     const spBtn = SP_ON ? '<button type="button" class="chipbtn" data-msgact="spend" title="Open Spending with this filled in, as money spent or a credit">' + I.wallet + 'Add to spending</button>' : '';
     const ignBtn = '<button type="button" class="chipbtn msg-ign" data-msgact="ignore" title="Spam or not needed: texts from ' + esc(t.name || t.title) + ' skip My Day from now on and go straight to Cleared (kept ' + MSG_KEEP_DAYS + ' days). Undo any time.">' + I.x + 'Ignore from now on</button>';
-    const payBtn = SP_ON && !t.person ? '<button type="button" class="chipbtn" data-msgact="pay" title="Work money: send it to Payments (Company account texts, on the computer)">' + I.pay + 'To Payments</button>' : '';
     return '<div class="msg' + (t.person ? '' : ' biz') + '" data-msg="' + esc(t.id) + '">' +
       '<div class="msg-head">' + I.chat + '<b>' + esc(t.title) + '</b><span class="msg-when">' + esc(msgSrc(t)) + ' · ' + esc(msgWhen(t.last || (ms[ms.length - 1] || {}).at || Date.now())) + (ms.length > 1 ? ' · ' + ms.length + ' messages' : '') + '</span>' +
       (t.person ? '' : '<button type="button" class="iconbtn" data-msgact="drop" aria-label="Remove" title="Remove">' + I.x + '</button>') + '</div>' +
@@ -9692,7 +9691,7 @@
       (ms.length > 1 ? '<button type="button" class="linkbtn msg-more" data-msgact="more">' + (open ? 'Show only the latest' : 'Show all ' + ms.length) + '</button>' : '') +
       (t.person ? '<div class="msg-btns"><button type="button" class="chipbtn solid" data-msgact="replied">' + I.check + 'Replied</button>' +
         (num && IS_ANDROID ? '<a class="chipbtn" href="sms:' + esc(num) + '">Text back</a>' : '') +
-        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + ignBtn + '</div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + payBtn + ignBtn + '</div>') +
+        '<button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + ignBtn + '</div>' : '<div class="msg-btns"><button type="button" class="chipbtn" data-msgact="task" title="Make it a task for today and clear it from here">Make a task</button>' + spBtn + ignBtn + '</div>') +
       '</div>';
   }
   // Message text with web links clickable, nothing else interpreted
@@ -9719,7 +9718,7 @@
   // More → Texts: every text still waiting, in one place, to decide what each one becomes
   function renderTexts() {
     const html = msgSections('all', true), old = renderOldMsgs();
-    return { title: 'Texts', sub: 'Make a task, add to spending or payments, or clear', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old + renderIgnored() };
+    return { title: 'Texts', sub: 'Make a task, add to spending, or clear', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old + renderIgnored() };
   }
   // A text → the Spending add row, filled in from the text (amount, shop, money in or out, date). Adding it clears the text.
   function msgToSpend(t) {
@@ -9786,13 +9785,6 @@
     const shown = !!ui.showDone.msgold;
     return '<div class="section"><div class="section-head"><button type="button" data-done-toggle="msgold" aria-expanded="' + shown + '">' + I.chev + 'Cleared in the last ' + MSG_KEEP_DAYS + ' days <span class="n">' + xs.length + '</span></button></div>' +
       (shown ? '<div class="msgs">' + xs.slice(0, 300).map(o => '<div class="msg biz"><div class="msg-head">' + I.chat + '<b>' + esc(o.name || o.title) + '</b><span class="msg-when">' + esc(msgWhen(o.at)) + ' · ' + esc(o.why || 'Cleared') + '</span></div><div class="msg-text">' + linkText(o.text) + '</div><div class="msg-btns"><button type="button" class="chipbtn" data-msgback="' + esc(o.id) + '">' + I.restore + 'Bring back</button></div></div>').join('') + '</div>' : '') + '</div>';
-  }
-  // A work text → Payments. Payments live on the computer only, so it waits in Spending's settings (synced) until Payments opens there.
-  function msgToPay(t) {
-    const live = msgWaiting().find(x => x.id === t.id) || t, m = (live.msgs || [])[(live.msgs || []).length - 1]; if (!m) return;
-    const cfg = spCfg(), key = t.id + ':' + m.at; snapshot();
-    spSetCfg({ toPay: (cfg.toPay || []).filter(x => x.k !== key).concat([{ k: key, at: m.at, text: m.text }]).slice(-200), skipped: (cfg.skipped || []).concat([key]).slice(-1500) });
-    save(); render(); toast(PAY_ON ? 'Sent to Payments: Company account texts' : 'Sent to Payments. It’s under Company account texts on the computer.', true);
   }
   function dropMsg(t, msg) {
     if (!t) return;
@@ -9968,7 +9960,6 @@
       else if (a === 'ignore') ignoreMsg(t);
       else if (a === 'task') msgToTask(t);
       else if (a === 'spend') msgToSpend(t);
-      else if (a === 'pay') msgToPay(t);
     });
     $('#menu').addEventListener('click', e => { if (e.target.closest('[data-mact="msgs"]')) { e.stopPropagation(); ui.menu = null; renderMenu(); openMsgSetup(); } }, true);
     setTimeout(tidyMsgs, 5000); setInterval(tidyMsgs, 3600000);
