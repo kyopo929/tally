@@ -328,6 +328,7 @@
     [new RegExp('^' + KO_T + ' ([+-]\\d)$'), m => koTime(m[1], m[2], m[3]) + (m[4] === '-1' ? ' (전날)' : ' (다음 날)')],
     [/^(Sunday|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday), ([A-Z][a-z]+) (\d+)(?:, (\d{4}))?$/, m => (m[4] ? m[4] + '년 ' : '') + KO_MON[m[2]] + '월 ' + m[3] + '일 ' + KO_WDL[m[1]]],
     [/^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), ([A-Z][a-z]+) (\d+)$/, m => KO_MON[m[2]] + '월 ' + m[3] + '일 (' + KO_WDS[m[1]] + ')'],
+    [new RegExp('^(Today|Tomorrow|Yesterday|Sun|Mon|Tue|Wed|Thu|Fri|Sat), ([A-Z][a-z]+) (\\d+), (\\d{4})(?: ' + KO_T + ')?$'), m => KO_MON[m[2]] ? m[4] + '년 ' + KO_MON[m[2]] + '월 ' + m[3] + '일 (' + (KO_WDS[m[1]] || KO_DICT[m[1]]) + ')' + (m[5] ? ' ' + koTime(m[5], m[6], m[7]) : '') : null], // "Mon, Dec 28, 2026 9am"
     [/^([A-Z][a-z]+) (\d{4})$/, m => KO_MON[m[1]] ? m[2] + '년 ' + KO_MON[m[1]] + '월' : null],
     [/^([A-Z][a-z]{2,8}) (\d{1,2})$/, m => KO_MON[m[1]] ? KO_MON[m[1]] + '월 ' + m[2] + '일' : null],
     [/^([A-Z][a-z]{2,8}) (\d{1,2}) \u2013 (\d{1,2})$/, m => KO_MON[m[1]] ? KO_MON[m[1]] + '월 ' + m[2] + '일 \u2013 ' + m[3] + '일' : null],
@@ -2233,7 +2234,7 @@
         const di = dayItems(iso);
         const ts = di.singles.concat(sortTasks(o.filter(t => t.due === iso)));
         const d = D.fromISO(iso);
-        const lbl = (i === 0 ? 'Today · ' : i === 1 ? 'Tomorrow · ' : '') + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate();
+        const lbl = (i === 0 ? 'Today · ' : i === 1 ? 'Tomorrow · ' : '') + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
         html += section(lbl, ts, { showList: true, day: iso, spans: di.spans.filter(sp => sp.s === iso || i === 0) });
       }
       const end = D.toISO(D.addDays(new Date(), 13));
@@ -2564,7 +2565,7 @@
     const tasks = S.tasks.filter(t => !t.type && t.due && (t.done && !t.recur ? doneDay(t) : t.due) === iso && taskInScope(t)).sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
     const d = D.fromISO(iso);
     return '<div class="d-scroll">' +
-      '<div class="d-title"><span class="evicon big" style="color:' + tc('note') + '">' + I.note + '</span><div class="daytitle">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '') + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
+      '<div class="d-title"><span class="evicon big" style="color:' + tc('note') + '">' + I.note + '</span><div class="daytitle">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
       '<div class="field"><span class="field-label">Journal</span>' + jEntry(iso, true) + '<span class="hint">Saved as you type. A line that starts with a time (1pm Lunch) or says \u201cevery week\u201d also goes on the calendar.</span></div>' +
       '<label class="toggle-row dayadd">' + I.star + '<input id="dayEv" class="dayev-in" autocomplete="off" placeholder="Add an event on this day, e.g. Dinner 7pm" aria-label="Add an event on this day"></label>' +
       ((di.singles.length || di.spans.length) ? '<div class="field"><span class="field-label">Events</span><div class="tasks">' + di.spans.map(sp => eventRow(sp.t, { occ: sp.s })).join('') + di.singles.map(t => eventRow(t, { occ: iso })).join('') + '</div></div>' : '') +
@@ -8936,7 +8937,7 @@
     const items = es.map(n => ({ id: n.id, n }));
     if (editing && (!items.length || ui.jNewFor === iso)) items.push({ id: 'new:' + iso, n: null });
     const links = [...new Set([].concat(...es.map(n => linksIn((n.meet || '') + '\n' + n.notes))))];
-    return '<div class="jentry' + (editing ? ' editing' : '') + '" data-jiso="' + iso + '"><div class="jhead"><button type="button" class="jdate" data-jedit="' + iso + '">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '') + '</button>' + (!editing && es.some(n => !isMeet(n) && parseOutline(n.notes).filter(l => l.lvl === 0 && l.text.trim()).length > 1) ? '<button type="button" class="chipbtn jsplit-h" data-jsplitday="' + iso + '" title="Each top-level bullet becomes its own entry">Split into entries</button>' : '') + (iso === T ? '<span class="jtoday">Today</span>' : iso > T ? '<span class="jtoday jfuture">' + (D.diffDays(d, D.fromISO(T)) === 1 ? 'Tomorrow' : 'In ' + D.diffDays(d, D.fromISO(T)) + ' days') + '</span>' : '') + '</div>' +
+    return '<div class="jentry' + (editing ? ' editing' : '') + '" data-jiso="' + iso + '"><div class="jhead"><button type="button" class="jdate" data-jedit="' + iso + '">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</button>' + (!editing && es.some(n => !isMeet(n) && parseOutline(n.notes).filter(l => l.lvl === 0 && l.text.trim()).length > 1) ? '<button type="button" class="chipbtn jsplit-h" data-jsplitday="' + iso + '" title="Each top-level bullet becomes its own entry">Split into entries</button>' : '') + (iso === T ? '<span class="jtoday">Today</span>' : iso > T ? '<span class="jtoday jfuture">' + (D.diffDays(d, D.fromISO(T)) === 1 ? 'Tomorrow' : 'In ' + D.diffDays(d, D.fromISO(T)) + ' days') + '</span>' : '') + '</div>' +
       items.map(({ id, n }, k) => '<div class="jitem' + (n && isMeet(n) ? ' ismeet' : '') + (k === items.length - 1 ? ' jlast' : '') + '" data-jid="' + id + '">' + meetHead(n, editing) +
         (editing ? '<button type="button" class="jcam" data-jphoto="' + id + '" title="Add a photo to this entry" aria-label="Add a photo to this entry">' + I.image + '</button>' + (n ? '<button type="button" class="jcam jdel" data-jdel="' + id + '" title="Delete this entry" aria-label="Delete this entry">' + I.trash + '</button>' : '') + olEditor(id, iso, n && n.notes ? parseOutline(n.notes) : [{ lvl: 0, text: '' }], n && isMeet(n) ? 'Notes, decisions, [ ] to-dos, [[people]]' : k === 0 && !es.length ? 'What happened? [ ] = task' : 'New entry')
           : (n.notes ? '<div class="jbody" data-jedit="' + iso + '">' + olView(n) + '</div>' : isMeet(n) ? '<div class="jbody hint" data-jedit="' + iso + '">No notes yet</div>' : '')) +
@@ -8968,7 +8969,7 @@
     const firstLine = iso => { const n = entriesFor(iso)[0]; if (!n) return ''; if (isMeet(n)) return mName(n) || 'Meeting'; const l = parseOutline(n.notes).find(x => x.text.trim()); return l ? plainLinks(l.text).replace(/^\[[ x]\]\s*/, '') : ''; };
     const side = '<aside class="jside">' + jMiniCal(ed) +
       '<button type="button" class="chipbtn jplan" data-jopen="' + tmr + '">' + I.plus + 'Plan tomorrow</button>' +
-      '<div class="jside-head">Coming up</div>' + (ahead.length ? '<div class="jahead">' + ahead.map(iso => { const d = D.fromISO(iso); return '<button type="button" class="jahead-row" data-jopen="' + iso + '"><b>' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + '</b><span>' + esc(firstLine(iso)) + '</span></button>'; }).join('') + '</div>' : '<p class="hint jside-none">Nothing planned yet. Pick a day above, or Plan tomorrow, and write in it the same way.</p>') +
+      '<div class="jside-head">Coming up</div>' + (ahead.length ? '<div class="jahead">' + ahead.map(iso => { const d = D.fromISO(iso); return '<button type="button" class="jahead-row" data-jopen="' + iso + '"><b>' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</b><span>' + esc(firstLine(iso)) + '</span></button>'; }).join('') + '</div>' : '<p class="hint jside-none">Nothing planned yet. Pick a day above, or Plan tomorrow, and write in it the same way.</p>') +
       '<p class="hint jside-none">Ctrl+O jumps to anything.</p>' + (railFits() && newsShown() ? railNews() : '') + '</aside>';
     const html = '<datalist id="meetNames">' + meetNames().map(x => '<option value="' + esc(x) + '">').join('') + '</datalist><div class="jlayout"><div class="jmain"><div class="jtop"><button type="button" class="chipbtn jtmr" data-jopen="' + tmr + '">' + I.plus + 'Tomorrow</button><label class="hint" for="jDate">Go to a day</label><input type="date" class="ctl" id="jDate" value="' + ed + '"></div>' +
       days.map(iso => jEntry(iso, iso === ed)).join('') + (more ? '<button type="button" class="chipbtn jmore" data-jmore="1">Show earlier days</button>' : '') + '</div>' + side + '</div>';
@@ -9594,7 +9595,7 @@
   const resting = t => !t.done && isWaiting(t) && !!t.waiting.every && !!t.waiting.count && !!t.waiting.nudge && !nudgeDue(t);
   // Past its date but not overdue while you're waiting on someone: the nudge decides when to chase (Follow up in My Day)
   const isLate = t => !!(t && t.due && !t.done && t.due < todayISO() && !isWaiting(t));
-  const shortDate = iso => { const d = D.fromISO(iso); return D.MON_SHORT[d.getMonth()] + ' ' + d.getDate(); };
+  const shortDate = iso => { const d = D.fromISO(iso); return D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear(); };
   // "waiting on Axl: EID copy", "waiting for [[Axl]] EID copy", "wf Axl - quote" → { who, rest }
   const WAIT_RE = /^\s*(?:waiting\s+(?:on|for)|wf)\s+(?:\[\[([^\[\]]+)\]\]|([^\s:,\-–]+))\s*[:,\-–]?\s*/i;
   function parseWaiting(text) { const m = (text || '').match(WAIT_RE); if (!m) return null; const who = (m[1] || m[2]).trim(); const rest = text.slice(m[0].length).trim(); return { who, rest: rest || 'Reply from ' + who }; }
@@ -12790,13 +12791,13 @@
       const it = p.items[0], d = D.fromISO(it.due), old = have.get(it.uid);
       return '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="icsTitle"><div class="sheet-head"><h2 id="icsTitle">' + (old ? 'Update this meeting?' : 'Add this meeting?') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
         '<div class="field"><label for="icsPT">Name</label><input class="ctl" id="icsPT" value="' + esc(old ? old.title : it.title) + '"></div>' +
-        '<p class="icswhen">' + I.cal + ' ' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + (it.due.slice(0, 4) !== todayISO().slice(0, 4) ? ', ' + it.due.slice(0, 4) : '') + ' \u00b7 ' + esc(D.fmtTime(it.time)) + '</p>' +
+        '<p class="icswhen">' + I.cal + ' ' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + it.due.slice(0, 4) + ' \u00b7 ' + esc(D.fmtTime(it.time)) + '</p>' +
         (old ? '<p class="hint">You already have this meeting (' + esc(D.dueLabel(old.due)) + (old.time ? ' ' + esc(D.fmtTime(old.time)) : '') + '). It moves to the new date and time, and its notes are replaced.</p>' : '') +
         (it.notes ? '<div class="icsnotes">' + esc(it.notes) + '</div>' : '') +
         '<div class="row" style="gap:8px;margin-top:12px"><button type="button" class="chipbtn solid" data-icsgo="1">' + (old ? 'Update it' : 'Add to calendar') + '</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
     }
     const gone = p.cal ? S.tasks.filter(t => t.icsFrom && t.icsFrom === p.cal && !p.items.some(x => x.uid === t.icsUid)) : [];
-    const row = it => { const d = D.fromISO(it.due); return '<label class="icsrow' + (it.on ? '' : ' off') + '"><input type="checkbox" data-icson="' + it.k + '"' + (it.on ? ' checked' : '') + '><span class="icsd">' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + (d.getFullYear() !== new Date().getFullYear() ? ', ' + d.getFullYear() : '') + '</span><span class="icst">' + (it.time ? D.fmtTime(it.time) : it.end ? 'to ' + D.dueLabel(it.end) : 'All day') + '</span><span class="icsn">' + esc(it.title) + (have.has(it.uid) ? ' <em>update</em>' : '') + '</span></label>'; };
+    const row = it => { const d = D.fromISO(it.due); return '<label class="icsrow' + (it.on ? '' : ' off') + '"><input type="checkbox" data-icson="' + it.k + '"' + (it.on ? ' checked' : '') + '><span class="icsd">' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</span><span class="icst">' + (it.time ? D.fmtTime(it.time) : it.end ? 'to ' + D.dueLabel(it.end) : 'All day') + '</span><span class="icsn">' + esc(it.title) + (have.has(it.uid) ? ' <em>update</em>' : '') + '</span></label>'; };
     return '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="icsTitle"><div class="sheet-head"><h2 id="icsTitle">' + (p.paste ? (have.has(p.items[0].uid) ? 'Update this meeting?' : 'Add this meeting?') : 'Import ' + esc(p.cal || p.file)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
       (p.items.length ? '<p>' + p.items.length + ' event' + (p.items.length === 1 ? '' : 's') + ' in the file. Untick any you don’t want. They come in as events, with their notes and reminders.' + (p.items.some(x => have.has(x.uid)) ? ' Ones marked <em>update</em> are already in Tally and will be updated.' : '') + '</p>' +
         '<div class="icsall"><button type="button" class="linkbtn" data-icsall="1">Tick all</button> · <button type="button" class="linkbtn" data-icsall="0">Untick all</button></div><div class="icslist">' + p.items.map(row).join('') + '</div>' : '<p>No events found in this file.</p>') +

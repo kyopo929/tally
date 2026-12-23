@@ -44,12 +44,12 @@ ok('birthdays: the day before at 6am (early in the morning)', () => {
   const at6 = Date.parse('2026-11-23T02:03:00Z'); // 6:03am in Dubai
   const d = dueNow({ subs: [sub], tasks, sent: [] }, at6);
   assert.ok(d.some(x => x.taskId === 'bday'));
-  assert.strictEqual(d.find(x => x.taskId === 'bday').payload.body, 'Tomorrow');
+  assert.strictEqual(d.find(x => x.taskId === 'bday').payload.body, 'Tomorrow, Nov 24, 2026');
 });
 ok('message text', () => {
   const d = dueNow({ subs: [sub], tasks, sent: [] }, now);
-  assert.strictEqual(d.find(x => x.taskId === 'rent').payload.body, 'Due Today 9am');
-  assert.strictEqual(d.find(x => x.taskId === 'rem').payload.body, 'Due Wed, Nov 25');
+  assert.strictEqual(d.find(x => x.taskId === 'rent').payload.body, 'Due Today, Nov 23, 2026 9am');
+  assert.strictEqual(d.find(x => x.taskId === 'rem').payload.body, 'Due Wed, Nov 25, 2026');
 });
 ok('never sends the same reminder twice to a device', () => {
   const ids = dueNow({ subs: [sub], tasks, sent: [[sub.endpoint, 'rent', '2026-11-23T09:00']] }, now).map(d => d.taskId);

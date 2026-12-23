@@ -16,6 +16,6 @@ assert.strictEqual(list[0].id, lnId('a|2026-12-10T09:25'));
 assert.strictEqual(list[0].at, Date.UTC(2026, 11, 10, 5, 25));
 assert.strictEqual(list[0].title, 'meeting with Tim');
 assert.strictEqual(list[0].other, true);
-assert.strictEqual(list[1].body, 'Today, 3pm');
+assert.strictEqual(list[1].body, 'Today, Dec 10, 2026, 3pm');
 assert.strictEqual(upcoming(rows, { autoRemind: false }, 'Asia/Dubai', now).length, 1);
 console.log('upcoming tests passed');

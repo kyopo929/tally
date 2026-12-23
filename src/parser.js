@@ -102,12 +102,9 @@
     const today = startOfDay(now || new Date());
     const d = fromISO(dueISO);
     const diff = diffDays(d, today);
-    if (diff === 0) return 'Today';
-    if (diff === 1) return 'Tomorrow';
-    if (diff === -1) return 'Yesterday';
-    if (diff > 1 && diff < 7) return WD_LONG[d.getDay()];
-    const s = WD_LONG[d.getDay()].slice(0, 3) + ', ' + MON_SHORT[d.getMonth()] + ' ' + d.getDate();
-    return d.getFullYear() === today.getFullYear() ? s : s + ', ' + d.getFullYear();
+    const md = MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear();
+    // always the full date: "Monday" alone doesn't say which one
+    return (diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : WD_LONG[d.getDay()].slice(0, 3)) + ', ' + md;
   }
 
   /*
