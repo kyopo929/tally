@@ -1215,9 +1215,7 @@ body.onpay .qa-wrap { display: none; }
 .prun-acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 12px 10px 38px; }
 .prun .plist { border: 0; border-top: 1px solid var(--line); border-radius: 0 0 10px 10px; }
 .badtxt { color: var(--danger); font-weight: 600; }
-.usdline { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
-.usdline .ctl { flex: 1; min-width: 0; padding-top: 4px; padding-bottom: 4px; }
-.pgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+.pgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: 12px; margin-bottom: 12px; }
 .pform > .field, .prform > .field { margin-bottom: 12px; }
 .pcheck { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font-size: 13px; }
 .pform-acts { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
@@ -2499,8 +2497,14 @@ a.sd-docs { text-decoration: none; }
 .sd-cardfoot { flex-wrap: wrap; }
 .sp-form .chk { display: flex; align-items: center; gap: 8px; margin: 4px 0; font-size: 14px; }
 .sp-form .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.pform .pf-rcpt { display: flex; align-items: flex-end; }
-.pform .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 0 0 10px; cursor: pointer; }
+.pf-how { display: flex; gap: 6px; }
+.pf-how .ctl { flex: 1; }
+.pf-how .ctl[hidden] { display: none; }
+.sptype { display: flex; gap: 6px; flex-basis: 100%; }
+.sptype .ctl { flex: 1; }
+.pcredits { max-width: var(--payw); margin: 0 auto 14px; }
+.pcredits h3 { margin: 0 0 6px; font-size: 13px; }
+.credbtns { display: flex; gap: 6px; }
 .sd-idcell { cursor: default; }
 .sd-idcell:hover { background: none; }
 .sd-no { all: unset; cursor: pointer; font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 13px; font-weight: 600; letter-spacing: .02em; border-radius: 4px; padding: 0 2px; margin-left: -2px; width: fit-content; }
