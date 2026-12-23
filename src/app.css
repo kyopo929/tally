@@ -1250,6 +1250,8 @@ body.onpay .qa-wrap { display: none; }
 .ptable tbody tr[data-rosteropen]:hover { background: var(--hover); }
 .ptable tfoot td { font-weight: 600; background: color-mix(in srgb, var(--line) 30%, transparent); }
 .ptable .r, .btable .r { text-align: right; }
+.salsheet td { white-space: nowrap; }
+.salsheet tr.saltot td { font-weight: 600; background: color-mix(in srgb, var(--line) 30%, transparent); }
 .ptable td.in { color: #2a9d8f; }
 .ptable .psub, .ptable td > .psub { display: block; }
 .ptable tr.off td { opacity: .45; }

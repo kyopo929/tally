@@ -73,6 +73,16 @@
     return [y ? y + ' year' + (y === 1 ? '' : 's') : '', m ? m + ' month' + (m === 1 ? '' : 's') : ''].filter(Boolean).join(', ');
   }
 
-  const api = { KINDS, KIND_NAME, sorted, has, at, payFor, story, lastRaise, span, from, addDays, days };
+  // "1 year, 3 months, 22 days": length of service, counted like Excel's DATEDIF (whole years, whole months, days left over)
+  function service(a, b) {
+    if (!a || !b || b < a) return '';
+    const [y1, m1, d1] = a.split('-').map(Number), [y2, m2, d2] = b.split('-').map(Number);
+    let m = (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0);
+    const mark = Date.UTC(y1, m1 - 1 + m, Math.min(d1, new Date(Date.UTC(y1, m1 + m, 0)).getUTCDate())), y = Math.floor(m / 12); m -= y * 12;
+    const n = Math.round((ms(b) - mark) / DAY), w = (v, s) => v + ' ' + s + (v === 1 ? '' : 's');
+    return [w(y, 'year'), w(m, 'month'), w(n, 'day')].join(', ');
+  }
+
+  const api = { KINDS, KIND_NAME, sorted, has, at, payFor, story, lastRaise, span, service, from, addDays, days };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallySalary = api;
 })(typeof window !== 'undefined' ? window : globalThis);
