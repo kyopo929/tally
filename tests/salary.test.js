@@ -59,4 +59,11 @@ ok('time between dates', () => {
   assert.strictEqual(S.span('2024-07-12', '2026-11-30'), '2 years, 4 months');
   assert.strictEqual(S.span('2026-11-20', '2026-11-30'), '10 days');
 });
+ok('length of service, like the Excel list', () => {
+  assert.strictEqual(S.service('2025-09-01', '2026-12-23'), '1 year, 3 months, 22 days');
+  assert.strictEqual(S.service('2021-09-30', '2026-12-23'), '5 years, 2 months, 23 days');
+  assert.strictEqual(S.service('2026-09-23', '2026-12-23'), '0 years, 3 months, 0 days');
+  assert.strictEqual(S.service('2026-01-31', '2026-03-01'), '0 years, 1 month, 1 day');
+  assert.strictEqual(S.service('2027-01-05', '2026-12-23'), '');
+});
 console.log(n + ' salary tests passed');

@@ -5639,7 +5639,7 @@
   }
   const periodLabel = (s, e) => D.MON_SHORT[s.getMonth()] + ' ' + s.getDate() + ' to ' + D.MON_SHORT[e.getMonth()] + ' ' + e.getDate();
   const chaseWhy = p => [p.failed && !p.redone ? 'Didn’t go through' : '', p.receipt === 'no' ? 'Need receipt' : '', p.chase || ''].filter(Boolean);
-  const payTabs = [['all', 'All'], ['topay', 'Pending'], ['runs', 'Payroll'], ['fc', 'Forecast'], ['spend', 'Spending'], ['chase', 'Chase'], ['sheet', 'Sheet']];
+  const payTabs = [['all', 'All'], ['topay', 'Pending'], ['runs', 'Payroll'], ['pay', 'Salaries'], ['fc', 'Forecast'], ['spend', 'Spending'], ['chase', 'Chase'], ['sheet', 'Sheet']];
   function payFilter(tab, all) {
     if (tab === 'topay') return all.filter(x => !isPaid(x.p));
     if (tab === 'chase') return all.filter(x => chaseWhy(x.p).length);
@@ -5780,9 +5780,10 @@
       (tab === 'all' || tab === 'sheet' ? '<button type="button" class="chipbtn" data-paybottom="1" title="Jump to the bottom, where new entries go">↓ Bottom</button>' : '') +
       (ui.paySel.size ? '' : (() => { const set = !!payCfg().xlDone, n = set ? xlNew().length : 0, up = set && xlUpTo(); return '<button type="button" class="chipbtn" data-paycopynew="1" title="Only the paid rows your shared Excel doesn’t have yet, then the Pending rows">Copy new' + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>' + (up ? '<button type="button" class="linkbtn xlupto" data-payxlupto="1" title="Change where your Excel is up to">Excel has up to ' + esc(xlDate(up)) + '</button>' : ''); })()) + '</div>';
     const selOnly = ui.paySel.size ? '<div class="paybar"><span class="psel">' + selTotal() + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paycopy="sel">Copy for Excel</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button></div>' : '';
-    html = '<div class="pstick">' + html + (tab === 'runs' || tab === 'fc' || tab === 'spend' ? selOnly : bar()) + '</div>'; // frozen on top while you scroll
+    html = '<div class="pstick">' + html + (tab === 'runs' || tab === 'pay' || tab === 'fc' || tab === 'spend' ? selOnly : bar()) + '</div>'; // frozen on top while you scroll
     if (SP_ON && (tab === 'all' || tab === 'topay' || tab === 'sheet')) html += creditsHtml();
     if (tab === 'runs') html += renderPayroll(all);
+    else if (tab === 'pay') html += renderSalaries();
     else if (tab === 'sheet') html += renderSheet(all);
     else if (tab === 'fc') html += renderForecast(all);
     else if (tab === 'spend') html += renderSpending(all);
@@ -5929,6 +5930,43 @@
     });
     if (runs.length > (ui.runLimit || 12)) h += '<div class="more-wrap"><button type="button" class="chipbtn" data-runmore="1">Show older</button></div>';
     return h;
+  }
+
+  /* ---- Salaries: everyone's pay today on one sheet, for when management asks ----
+     Worked out from the roster, never typed here: salary and housing from the salary history, start date from Staff first (the one record
+     for a person), then the salary history, then the roster. Unticked people and people who left aren't on it; people who haven't started
+     come after the total and don't count in it. */
+  function salRows() {
+    const today = todayISO(), out = { on: [], soon: [] };
+    rosterList().filter(r => r.active !== false).forEach(r => {
+      const a = salNow(r), hs = SAL.sorted(r.hist), first = hs.find(e => e.kind === 'start'); if (a.left) return;
+      const who = SD_ON ? pickName(sdWet(sdLive()), r.name, ...akas(r)) : null;
+      const start = (who && sdStart(who)) || (first && first.date) || sheetDate(r.start) || '';
+      const soon = !!a.before || (!hs.length && (start > today || (!start && /^tbd$/i.test(String(r.start || '').trim())))), m = a.before ? first : a;
+      out[soon ? 'soon' : 'on'].push({ r, start, time: soon ? 'Not started' : SAL.service(start, today), usd: Number(m.usd) || 0, housing: Number(m.housing) || 0 });
+    });
+    return out;
+  }
+  const salSum = (xs, k) => xs.reduce((s, x) => s + (k ? x[k] : x.usd + x.housing), 0);
+  function renderSalaries() {
+    const L = salRows(), usd = n => n ? '$' + money(n) : '';
+    if (!L.on.length && !L.soon.length) return empty('No one in the roster yet', 'Add people in the Payroll tab (Edit roster).');
+    const row = (x, i) => '<tr data-rosteropen="' + x.r.id + '" title="Click for their salary story"><td class="r"><span class="psub">' + i + '</span></td><td><b>' + esc(x.r.name) + '</b></td><td>' + esc(sdDate(x.start) || x.r.start || '') + '</td><td>' + esc(x.time) + '</td><td>' + esc(x.r.sponsor || '') + '</td>' +
+      '<td class="r">' + usd(x.usd) + '</td><td class="r">' + usd(x.housing) + '</td><td class="r"><b>' + usd(x.usd + x.housing) + '</b></td></tr>';
+    return '<div class="psec"><h3>Salaries <span class="n">' + L.on.length + '</span></h3><span class="hint">As of ' + esc(sdDate(todayISO())) + ' · US dollars a year</span><span class="spacer"></span><button type="button" class="chipbtn solid" data-salcopy="1">Copy for Excel or email</button></div>' +
+      '<div class="pscroll"><table class="ptable salsheet"><thead><tr><th class="r">#</th><th>Name</th><th>Dubai start date</th><th>Length of service</th><th>Visa sponsor</th><th class="r">Annual salary</th><th class="r">Housing allowance</th><th class="r">Total</th></tr></thead>' +
+      '<tbody>' + L.on.map((x, i) => row(x, i + 1)).join('') + '<tr class="saltot"><td></td><td colspan="4">Dubai payroll</td><td class="r">' + usd(salSum(L.on, 'usd')) + '</td><td class="r">' + usd(salSum(L.on, 'housing')) + '</td><td class="r">' + usd(salSum(L.on)) + '</td></tr>' +
+      L.soon.map(x => row(x, '')).join('') + '</tbody></table></div>';
+  }
+  // The same sheet with its headings, as a bordered table (keeps its look in Excel, Outlook and Word)
+  function salCopy() {
+    const L = salRows(), d = iso => { if (!iso) return ''; const [y, m, k] = iso.split('-').map(Number); return m + '/' + k + '/' + y; }, usd = n => n ? '$' + money(n) : '';
+    const line = (x, i) => [i, x.r.name, d(x.start) || x.r.start || '', x.time, x.r.sponsor || '', usd(x.usd), usd(x.housing), usd(x.usd + x.housing)];
+    const head = ['#', 'Name', 'Dubai Start Date', 'Length of Service', 'Visa Sponsor', 'Annual Salary', 'Housing Allowance', 'Total'];
+    const rows = [head].concat(L.on.map((x, i) => line(x, i + 1)), [['', 'Dubai Payroll', '', '', '', usd(salSum(L.on, 'usd')), usd(salSum(L.on, 'housing')), usd(salSum(L.on))]], L.soon.map(x => line(x, ''))).map(r => r.map(v => String(v).replace(/[\t\r\n]+/g, ' ')));
+    const td = (v, i, b) => { const t = b ? 'th' : 'td'; return '<' + t + ' style="border:1px solid #999;padding:3px 8px;white-space:nowrap;font-weight:' + (b ? 'bold' : 'normal') + ';text-align:' + (i >= 5 ? 'right' : i === 1 ? 'left' : 'center') + (i >= 5 ? ';mso-number-format:&quot;\\0022$\\0022\\#\\,\\#\\#0\\.00&quot;' : '') + '">' + esc(v) + '</' + t + '>'; };
+    const html = '<html><body><table style="border-collapse:collapse">' + rows.map((r, n) => '<tr>' + r.map((v, i) => td(v, i, !n || n === L.on.length + 1)).join('') + '</tr>').join('') + '</table></body></html>';
+    xlClip(rows.map(r => r.join('\t')), 'Copied ' + (L.on.length + L.soon.length) + ' people. Paste into Excel or an email.', null, html);
   }
 
   /* ---- the basket: a whole payroll in one table ---- */
@@ -6605,10 +6643,10 @@
     const td = (v, i) => { const n = i >= 5 && i <= 7, st = '<td style="' + cell + (n ? num : '') + '"'; return /^=/.test(v) ? st + ' x:fmla="' + esc(v) + '">' + esc(v) + '</td>' : st + '>' + esc(n && v !== '' && isFinite(v) ? (+v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : v) + '</td>'; };
     return '<html xmlns:x="urn:schemas-microsoft-com:office:excel"><body><table>' + rows.map(r => '<tr>' + r.split('\t').map(td).join('') + '</tr>').join('') + '</table></body></html>';
   }
-  function xlClip(rows, msg, then) {
+  function xlClip(rows, msg, then, html) { // html: its own table instead of the payment sheet's columns
     if (!(navigator.clipboard && navigator.clipboard.writeText)) { toast('Copying isn’t available here.'); return; }
     const text = rows.join('\r\n'), done = () => { if (then) then(); toast(msg); }, plain = () => navigator.clipboard.writeText(text).then(done, () => toast('Couldn’t copy. Try again.'));
-    if (window.ClipboardItem && navigator.clipboard.write) navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([xlHtml(rows)], { type: 'text/html' }) })]).then(done, plain);
+    if (window.ClipboardItem && navigator.clipboard.write) navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob([text], { type: 'text/plain' }), 'text/html': new Blob([html || xlHtml(rows)], { type: 'text/html' }) })]).then(done, plain);
     else plain();
   }
   function payCopy(xs) {
@@ -6895,7 +6933,7 @@
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-payspell],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-credit],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-payspell],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-credit],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-salcopy],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
@@ -6909,6 +6947,7 @@
       if (d.recedit) return openRecurring();
       if (d.recfind) return openRecFind();
       if (d.rosteropen) { if (Date.now() - (ui.rhDone || 0) < 500) return; return openStory(d.rosteropen); } // not right after a hold-and-drag
+      if (d.salcopy) return salCopy();
       if (d.payedit) return openPayForm(d.payedit);
       if (d.paysel) { // Shift-click ticks (or unticks) everything between the last box you clicked and this one
         const boxes = [...document.querySelectorAll('#content [data-paysel]')].map(x => x.dataset.paysel), i = boxes.indexOf(d.paysel), j = boxes.indexOf(ui.payLast);
