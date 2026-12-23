@@ -38,12 +38,10 @@ function fmtTime(t) {
   return (((h + 11) % 12) + 1) + (m ? ':' + pad(m) : '') + (h < 12 ? 'am' : 'pm');
 }
 function dayLabel(iso, today) {
-  if (iso === today) return 'Today';
-  if (iso === addDaysISO(today, 1)) return 'Tomorrow';
-  if (iso === addDaysISO(today, -1)) return 'Yesterday';
   const [y, m, d] = iso.split('-').map(Number);
   const dt = new Date(Date.UTC(y, m - 1, d));
-  return WD[dt.getUTCDay()].slice(0, 3) + ', ' + MON[m - 1] + ' ' + d;
+  const near = iso === today ? 'Today' : iso === addDaysISO(today, 1) ? 'Tomorrow' : iso === addDaysISO(today, -1) ? 'Yesterday' : WD[dt.getUTCDay()].slice(0, 3);
+  return near + ', ' + MON[m - 1] + ' ' + d + ', ' + y; // the same full date as the app (dueLabel)
 }
 
 const isYearly = t => !!(t.recur && t.recur.freq === 'year' && (t.recur.interval || 1) === 1);
