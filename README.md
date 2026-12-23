@@ -92,5 +92,9 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 - Copy for Excel writes the sheet's columns; Balance is a formula that works on any row (row above + Deposit - Check); a transfer that didn't go through is the amount in both Deposit and Check with a note.
 - Sheet tab: paid rows by date; then scheduled (by date) and pending (drag to reorder, shared with the Pending tab); the balance runs on through them. Opens at the bottom.
 - Forecast: dashboard of two charts (money out by kind and money in per month; month-end balance), month-by-month table, repeating payments with an optional change of amount from a date (renewals). Payments that look regular are flagged to add or dismiss (`recIgnore`). A payment's Repeats setting keeps one linked repeating payment (`src`).
+- Payment form: **Paid by** is Online transfer or Check (with its number). Both are kept in the sheet's Check # column (`check`: `Online`, the number, or `Check` before there is one).
+- Categories: Tally fills one in from the vendor and the words; `No category` when it can't tell. There is no Other. Your own are added with + New category.
+- Texts: only credits to the company account (marked work in Spending) are offered, above the list, to Add or Ignore. Payments are never taken from texts.
+- Money boxes put commas in as you type: add `data-money` to the input and read it with `toNum`, never `Number` or `parseFloat`.
 - Bank statement check: drop the bank's Excel export (read in the browser by a small .xlsx reader) or paste its rows. Lines are matched one-to-one, as baskets (a payroll or a day's payments), and fees per day; it lists what's missing on either side, payments still pending, and offers the statement's balance.
 - Spending tab: paid payments by category (automatic, or set per payment) or by project, per month (stacked chart) and in total, for a chosen period; click a row for its payments.

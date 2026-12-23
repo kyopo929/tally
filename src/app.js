@@ -4612,7 +4612,7 @@
   /* ---- App lock and remembering the passphrase ----
      Computers: Tally asks for the passphrase when it opens, once per browser session (a session cookie marks it), never while the browser stays open.
      Phones: no lock on opening (the phone has its own); Payments ask once, then the device remembers.
-     The key itself is kept in this device's own database as a key the browser can use but never reveal. "Lock now" forgets it. */
+     The key itself is kept in this device's own database as a key the browser can use but never reveal. Closing Tally on a computer forgets it. */
   const APPLOCK_KEY = 'tally-applock';
   const onPhone = () => IS_ANDROID || /iPhone|iPad|iPod/i.test(navigator.userAgent || '') || !!(window.matchMedia && matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches); // the device, not the window size: a narrow window on a computer still locks
   const appLockWanted = () => { try { const v = localStorage.getItem(APPLOCK_KEY); return v === null ? !onPhone() : v === '1'; } catch (e) { return !onPhone(); } };
@@ -5572,10 +5572,10 @@
     return nearMemo.v;
   }
   function openSpelling() {
-    const list = payNear(), F = { payee: 'Vendor', site: 'Project', check: 'Check' }; if (!list.length) { closeSheet(); renderMain(); return; }
+    const list = payNear(), F = { payee: 'Vendor', site: 'Project', check: 'Paid by' }; if (!list.length) { closeSheet(); renderMain(); return; }
     const use = (x, i) => { const to = x.pair[i][0], from = x.pair[1 - i][0]; return '<button type="button" class="chipbtn" data-spuse="' + esc(JSON.stringify([x.f, from, to])) + '">' + esc(to) + ' <span class="cnt">' + x.pair[i][1] + '</span></button>'; };
     $('#sheet').innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">Same name? Click the right spelling</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
-      list.map(x => '<div class="spline"><span class="psub">' + F[x.f] + '</span><span class="spbtns">' + use(x, 0) + use(x, 1) + '</span><button type="button" class="linkbtn" data-spskip="' + esc(SPL.pairKey(x.pair[0][0], x.pair[1][0])) + '">Different</button></div>').join('') + '</div></div>';
+      list.map(x => '<div class="spline"><span class="psub">' + F[x.f] + '</span><span class="spbtns">' + use(x, 0) + use(x, 1) + '<span class="sptype"><input class="ctl" placeholder="Both wrong? Type the right one" aria-label="The right name for both" autocomplete="off"><button type="button" class="chipbtn" data-spboth="' + esc(JSON.stringify([x.f, x.pair[0][0], x.pair[1][0]])) + '">Use</button></span></span><button type="button" class="linkbtn" data-spskip="' + esc(SPL.pairKey(x.pair[0][0], x.pair[1][0])) + '">Different</button></div>').join('') + '</div></div>';
     $('#sheet').hidden = false;
   }
   function payAutoPaid() {
@@ -5585,6 +5585,9 @@
     setTimeout(() => toast((runs.length ? 'Payroll ' + runs.join(', ') + ' went out' : due.length + ' scheduled payment' + (due.length === 1 ? '' : 's') + ' went out') + ': marked Paid'), 300);
   }
   const PAY_NAME = Object.assign(Object.fromEntries(PAY_ST), { ok: 'Pending' });
+  // How a payment went out. Kept in `check`, like the sheet's Check # column: Online, a check number, "Check" (no number yet), or your own word
+  const isCheckNo = v => /^\s*(check|chk|cheque|chq)?\s*(no\.?|#)?\s*\d[\d\s-]*$/i.test(v || '') || /^\s*(check|cheque)\s*$/i.test(v || '');
+  const payHow = v => !v ? '' : SPL.check(v) === 'Online' ? 'Online transfer' : isCheckNo(v) && !/^\s*c/i.test(v) ? 'Check ' + v.trim() : v;
   const payOf = t => ((vault.plain[t.id] || {}).body) || null;
   const pays = () => vault.key ? S.tasks.filter(isPay).map(t => ({ t, p: payOf(t) })).filter(x => x.p) : [];
   const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -5593,6 +5596,16 @@
   const toNum = s => { const n = parseFloat(String(s == null ? '' : s).replace(/[^0-9.\-]/g, '')); return isFinite(n) ? r2(n) : NaN; };
   // Dollars to dirhams, rounded half up to the fil like the books do (worked in whole cents, so no 1.005 surprises)
   const usdToAed = (usd, rate) => { const n = Number(usd); if (!isFinite(n)) return NaN; const c = Math.round(Math.abs(n) * 100), r = Math.round((rate || 3.67) * 100); return (n < 0 ? -1 : 1) * Math.round(c * r / 100) / 100; };
+  // Money boxes put the commas in as you type (27500 → 27,500), keeping the cursor where it was. Read them with toNum
+  const commas = s => { s = String(s == null ? '' : s).trim(); const m = /^(-?\$?)([\d,]+)(\.\d*)?$/.exec(s); return m ? m[1] + m[2].replace(/,/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (m[3] || '') : s; };
+  const MONEY_BOX = '[data-money], .s-dep, .s-chk, .b-amt, .r-usd, .r-housing, .h-usd, .h-housing, .c-amt, .c-amt2, #fcBal';
+  document.addEventListener('input', e => {
+    const el = e.target; if (!el.matches || !el.matches(MONEY_BOX)) return;
+    const v = commas(el.value); if (v === el.value) return;
+    let left = el.value.slice(0, el.selectionStart).replace(/,/g, '').length, at = 0; el.value = v;
+    while (left > 0 && at < v.length) { if (v[at] !== ',') left--; at++; }
+    el.setSelectionRange(at, at);
+  }, true);
   const isUsd = s => /\$|\busd\b/i.test(String(s || ''));
   // An amount box: "500" is dirhams; "$500" or "500 usd" is dollars, turned into dirhams at the payroll rate (3.67)
   const amtIn = s => { const n = toNum(s); return isFinite(n) && isUsd(s) ? usdToAed(n, rateOf()) : n; };
@@ -5674,7 +5687,7 @@
 
   function payRow(x, opts) {
     const p = x.p, why = chaseWhy(p), sel = ui.paySel && ui.paySel.has(x.t.id);
-    const sub = [p.site, p.payee ? p.what : '', p.check ? 'Check ' + p.check : ''].filter(Boolean).map(esc).join(' · ') + (payRepeats(x.t.id) ? ' <span class="ptag">↻ ' + esc(payRepeats(x.t.id)) + '</span>' : '');
+    const sub = [p.site, p.payee ? p.what : '', payHow(p.check)].filter(Boolean).map(esc).join(' · ') + (payRepeats(x.t.id) ? ' <span class="ptag">↻ ' + esc(payRepeats(x.t.id)) + '</span>' : '');
     return '<div class="prow' + (sel ? ' on' : '') + (p.failed && !p.redone ? ' bad' : '') + (opts && opts.drag ? ' pdrag" draggable="true" data-pdrag="' + x.t.id + '" title="Drag to change the order' : opts && opts.rdrag ? ' pdrag" draggable="true" data-odrag="' + x.t.id + '" title="Drag to change the order' : '') + '">' + (opts && (opts.drag || opts.rdrag) ? '<span class="pgrip" aria-hidden="true">⋮⋮</span>' : '') +
       '<input type="checkbox" class="pchk" data-paysel="' + x.t.id + '"' + (sel ? ' checked' : '') + ' aria-label="Select">' +
       '<span class="pdate' + (isPaid(p) ? '' : isSched(p) ? ' sched' : ' pend') + '">' + (isPaid(p) || isSched(p) ? esc(payDate(p.date)) : 'Pending') + '</span>' +
@@ -5758,17 +5771,17 @@
     if (!vault.key) return { title, sub: 'Locked', actions: '', html: '<div class="empty"><strong>Payments are locked</strong>They’re scrambled with your passphrase, so only you can read them.<div style="margin-top:14px"><button type="button" class="chipbtn solid" data-payunlock="1">' + I.lock + (vaultItem() ? 'Unlock' : 'Choose a passphrase') + '</button></div></div>' };
     if (SP_ON) payBankCapture();
     const all = pays().sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || (b.t.createdAt - a.t.createdAt));
-    const bankTodo = SP_ON ? bankTextsTodo() : 0;
     const tab = modQ('payments') ? 'all' : ui.payTab || 'all'; if (!ui.paySel) ui.paySel = new Set();
     const n = { topay: payFilter('topay', all).length, chase: payFilter('chase', all).length };
     let html = '<div class="ntabs ptabs" role="tablist">' + payTabs.map(([k, l]) => '<button type="button" role="tab" class="ntab" data-paytab="' + k + '" aria-selected="' + (tab === k) + '">' + l + (n[k] ? ' <span class="cnt">' + n[k] + '</span>' : '') + '</button>').join('') + '</div>';
-    const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (payNear().length ? '<button type="button" class="chipbtn" data-payspell="1">Similar names <span class="cnt">' + payNear().length + '</span></button>' : '') + (SP_ON ? '<button type="button" class="chipbtn" data-banktexts="1" title="Texts from the company account, matched to your payments">Company account texts' + (bankTodo ? ' <span class="cnt">' + bankTodo + '</span>' : '') + '</button>' : '') + (extra || '') + '<span class="spacer"></span>' +
+    const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (payNear().length ? '<button type="button" class="chipbtn" data-payspell="1">Similar names <span class="cnt">' + payNear().length + '</span></button>' : '') + (extra || '') + '<span class="spacer"></span>' +
       (ui.paySel.size ? '<span class="psel">' + selTotal() + '</span><button type="button" class="chipbtn" data-paystatus="req">Mark pending</button><button type="button" class="danger-btn" data-paydelsel="1">Delete</button><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button>' : '') +
       '<button type="button" class="chipbtn" data-paycopy="' + (ui.paySel.size ? 'sel' : tab) + '" title="Copies rows in your sheet’s columns: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes">Copy for Excel' + (ui.paySel.size ? ' (' + ui.paySel.size + ')' : '') + '</button>' +
       (tab === 'all' || tab === 'sheet' ? '<button type="button" class="chipbtn" data-paybottom="1" title="Jump to the bottom, where new entries go">↓ Bottom</button>' : '') +
       (ui.paySel.size ? '' : (() => { const set = !!payCfg().xlDone, n = set ? xlNew().length : 0, up = set && xlUpTo(); return '<button type="button" class="chipbtn" data-paycopynew="1" title="Only the paid rows your shared Excel doesn’t have yet, then the Pending rows">Copy new' + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>' + (up ? '<button type="button" class="linkbtn xlupto" data-payxlupto="1" title="Change where your Excel is up to">Excel has up to ' + esc(xlDate(up)) + '</button>' : ''); })()) + '</div>';
     const selOnly = ui.paySel.size ? '<div class="paybar"><span class="psel">' + selTotal() + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paycopy="sel">Copy for Excel</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button></div>' : '';
     html = '<div class="pstick">' + html + (tab === 'runs' || tab === 'fc' || tab === 'spend' ? selOnly : bar()) + '</div>'; // frozen on top while you scroll
+    if (SP_ON && (tab === 'all' || tab === 'topay' || tab === 'sheet')) html += creditsHtml();
     if (tab === 'runs') html += renderPayroll(all);
     else if (tab === 'sheet') html += renderSheet(all);
     else if (tab === 'fc') html += renderForecast(all);
@@ -5790,7 +5803,7 @@
       else if (tab !== 'all' || !all.length || (ui.payFind || '').trim()) if (!(tab === 'topay' && payFilter('topay', all).length)) html += empty({ topay: 'Nothing waiting to be paid', chase: 'Nothing to chase', all: all.length ? 'No matches' : 'No payments yet' }[tab], { topay: 'New requests, payrolls you set up, and Pending or Due items show up here.', chase: 'Missing receipts, transfers that didn’t go through and anything you’re following up show up here.', all: all.length ? 'Try a different word.' : 'Click “Import from sheet” to bring in rows from your Excel, or “+ Payment” to add one.' }[tab]);
     }
     const toPay = payFilter('topay', all);
-    return { title, sub: toPay.length ? toPay.length + ' pending · AED ' + money(payTotal(toPay)) : 'Nothing pending', html, actions: lockBtn() };
+    return { title, sub: toPay.length ? toPay.length + ' pending · AED ' + money(payTotal(toPay)) : 'Nothing pending', html, actions: '' };
   }
 
   // All payments folded by month (newest first); last year and before fold into one line per year. Pending stays on top.
@@ -5846,7 +5859,7 @@
     const fp = payFind(q ? paid : paid.filter(x => (x.p.date || '').slice(0, 4) === yr)), fo = q || cur ? payFind(open) : [], lim = ui.sheetLimit || 150, shown = fp.slice(-lim);
     const first = shown[0], openBal = first && bal.has(first.t.id) ? bal.get(first.t.id) - netOf(first.p) : null;
     const yearBar = years.length > 1 ? '<div class="syears"><span class="hint">Year</span>' + years.map(y => '<button type="button" class="chipbtn' + (y === yr && !q ? ' solid' : '') + '" data-sheetyear="' + y + '">' + y + (y === yNow ? '' : ' · archived') + '</button>').join('') + (q ? '<span class="hint">Filtering every year</span>' : '') + '</div>' : '';
-    const head = '<thead><tr><th>Date</th><th>Vendor/Customer</th><th>Check #</th><th>Project</th><th>Description/Invoice #</th><th class="r">Deposit</th><th class="r">Check</th><th class="r">Balance</th><th>Notes</th><th>Status</th><th></th></tr></thead>';
+    const head = '<thead><tr><th>Date</th><th>Vendor/Customer</th><th>Paid by</th><th>Project</th><th>Description/Invoice #</th><th class="r">Deposit</th><th class="r">Check</th><th class="r">Balance</th><th>Notes</th><th>Status</th><th></th></tr></thead>';
     let h = '<input class="ctl pfind" id="payFind" placeholder="Filter by name, project, description or amount, or a date like 2026-11" value="' + esc(ui.payFind || '') + '" aria-label="Filter payments">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
       yearBar +
@@ -6260,20 +6273,20 @@
   function barPath(x, y, w, h, round) { if (h <= 0) return ''; const r = round ? Math.min(4, w / 2, h) : 0; return 'M' + x + ',' + (y + h) + 'V' + (y + r) + (r ? 'Q' + x + ',' + y + ' ' + (x + r) + ',' + y : '') + 'H' + (x + w - r) + (r ? 'Q' + (x + w) + ',' + y + ' ' + (x + w) + ',' + (y + r) : '') + 'V' + (y + h) + 'Z'; }
 
   /* ---- Spending: where the money went (paid payments), by category or by project ---- */
-  const CATS = ['Payroll', 'Rent & housing', 'Insurance', 'Expense reports', 'Visas', 'Bonuses', 'Bank fees', 'Other'];
-  // Your own categories (paycfg.payCats) sit before Other
-  const payCats = () => CATS.slice(0, -1).concat((payCfg().payCats || []).filter(c => !CATS.includes(c))).concat(['Other']);
+  const CATS = ['Payroll', 'Rent & housing', 'Insurance', 'Expense reports', 'Visas', 'Bonuses', 'Bank fees'];
+  const NOCAT = 'No category'; // nothing picked and no guess. '-' is you choosing none; 'Other' is from before it was removed (Dec 2026)
+  // Your own categories (paycfg.payCats) come after these
+  const payCats = () => CATS.concat((payCfg().payCats || []).filter(c => !CATS.includes(c)));
   // The category for a vendor: the one picked last time for them, else a guess from the words (catOf), else nothing
   function payCatGuess(payee, what) {
     const who = (payee || '').trim().toLowerCase(); if (!who && !(what || '').trim()) return '';
     if (who) { const last = pays().filter(x => (x.p.payee || '').trim().toLowerCase() === who && x.p.cat && payCats().includes(x.p.cat)).sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || b.t.createdAt - a.t.createdAt)[0]; if (last) return last.p.cat; }
     const cfg = payCfg(), rs = new Set(cfg.roster.flatMap(r => [normName(payName(r)), normName(r.name), ...akas(r).map(normName)]).filter(Boolean)), g = catOf({ payee, what }, rs);
-    return g && g !== 'Other' && payCats().includes(g) ? g : '';
+    return g && payCats().includes(g) ? g : '';
   }
-  // The task to get a payment's receipt (made from the payment form), if there is one still open
-  const payRcptTask = id => S.tasks.find(t => t.payFor === id && !t.done && !t.type) || null;
   function catOf(p, rosterSet) {
     if (p.cat && payCats().includes(p.cat)) return p.cat;
+    if (p.cat === '-' || p.cat === 'Other') return NOCAT;
     const t = ((p.payee || '') + ' ' + (p.what || '')).toLowerCase();
     if (isFeePay(p)) return 'Bank fees';
     if (/\bbonus/.test(t)) return 'Bonuses';
@@ -6282,7 +6295,7 @@
     if (/insurance|premium/.test(t)) return 'Insurance';
     if (/\bvisa/.test(t)) return 'Visas';
     if (/report id|expense|petty cash/.test(t)) return 'Expense reports';
-    return 'Other';
+    return NOCAT;
   }
   function renderSpending(all) {
     const cfg = payCfg(), rate = cfg.rate || 3.67, by = ui.spendBy || 'cat', per = ui.spendPer || '12', today = new Date();
@@ -6293,14 +6306,14 @@
     if (!out.length) return empty('Nothing paid in this period', 'Paid payments show up here, by category and by month.') + spendControls(by, per);
     // groups: categories in a fixed order, or projects (largest 7, the rest as Other)
     const keyOf = x => by === 'cat' ? catOf(x.p, rosterSet) : (x.p.site || '(no project)');
-    let keys; if (by === 'cat') keys = payCats().filter(c => out.some(x => keyOf(x) === c));
+    let keys; if (by === 'cat') keys = payCats().concat([NOCAT]).filter(c => out.some(x => keyOf(x) === c));
     else { const tot = {}; out.forEach(x => { tot[keyOf(x)] = (tot[keyOf(x)] || 0) + x.p.amount; }); const ks = Object.keys(tot).sort((a, b) => tot[b] - tot[a]); keys = ks.length > 8 ? ks.slice(0, 7).concat(['Other']) : ks; }
     const grp = x => keys.includes(keyOf(x)) ? keyOf(x) : 'Other';
     const months = [...new Set(out.map(x => x.p.date.slice(0, 7)))].sort(), first = months[0], mlist = [];
     for (let d = D.fromISO(first + '-01'); D.toISO(d).slice(0, 7) <= todayISO().slice(0, 7); d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) mlist.push(D.toISO(d).slice(0, 7));
     const cell = {}; out.forEach(x => { const k = grp(x) + '|' + x.p.date.slice(0, 7); cell[k] = (cell[k] || 0) + x.p.amount; });
     const tot = k => mlist.reduce((s, m) => s + (cell[k + '|' + m] || 0), 0), totOut = out.reduce((s, x) => s + x.p.amount, 0), totIn = inn.reduce((s, x) => s + x.p.amount, 0);
-    const slot = k => 's' + ((by === 'cat' ? payCats().indexOf(k) : keys.indexOf(k)) % 8 + 1);
+    const slot = k => 's' + ((by === 'cat' ? payCats().concat([NOCAT]).indexOf(k) : keys.indexOf(k)) % 8 + 1);
     const ranked = keys.slice().sort((a, b) => tot(b) - tot(a));
     let h = spendControls(by, per);
     h += '<div class="pcards">' + '<div class="pcard"><small>Paid out</small>' + usdAed(totOut, rate, true) + '<em>' + out.length + ' payments · ' + mlist.length + ' month' + (mlist.length === 1 ? '' : 's') + '</em></div>' +
@@ -6444,53 +6457,41 @@
   const isFeePay = p => { const w = p.what || ''; return /\bbank (fees?|charges?)\b|^charges|tt corr|value added tax/i.test(w) || (/\b(fees?|charges?|vat)\b/i.test(w) && (Number(p.amount) || 0) < 500); }; // bank charges, not an accountant's or agency fee
   const feeVendor = () => { const c = {}; pays().filter(x => isFeePay(x.p) && x.p.payee).forEach(x => { c[x.p.payee] = (c[x.p.payee] || 0) + 1; }); return (Object.entries(c).sort((a, b) => b[1] - a[1])[0] || [''])[0]; }; // the name you use on your bank-fee rows
   const near = (a, b, n) => Math.abs(D.diffDays(D.fromISO(a), D.fromISO(b))) <= n;
-  /* ---- Company account texts: the work account's bank texts, checked like a statement ----
-     Captured into paycfg.bankTexts (locked with the rest of Payments) so they outlast the texts list. */
-  const BAL_RE = /(?:available|avl\.?|current)\s*(?:bal(?:ance)?|bal\.?)\s*(?:is|:)?\s*(?:AED|Dhs?\.?)\s?(-?[\d,]+(?:\.\d+)?)/i;
+  /* ---- Money in, from the bank's texts: credits to the company account that aren't in Payments yet ----
+     Only credits: payments are never taken from texts. Kept in paycfg.bankTexts (locked with the rest of Payments) so they
+     outlast the texts list. The company account is the one marked work in Spending. */
   function payBankCapture() {
-    if (!vault.key || !SP_ON || !window.TallySpend || !taskById('paycfg')) return 0;
-    const acc = spCfg().accts, cfg = payCfg(), have = new Set((cfg.bankTexts || []).map(b => b.k)), add = [];
+    if (!vault.key || !SP_ON || !window.TallySpend || !taskById('paycfg')) return;
+    const sp = spCfg(), had = payCfg().bankTexts || [], have = new Set(had.map(b => b.k)), add = [];
+    const take = (k, at, r) => { if (r && r.kind === 'in' && r.amount > 0 && (!r.cur || r.cur === 'AED')) add.push({ k, date: D.toISO(new Date(at)), at, text: r.name, ref: r.acctLabel, out: 0, inn: r.amount }); };
     for (const t of S.tasks) {
       if (!isMsg(t) || t.person || t.src !== 'sms') continue;
-      for (const m of t.msgs || []) {
-        const k = t.id + ':' + m.at; if (have.has(k)) continue;
-        const r = window.TallySpend.parseBank(m.text); if (!r || acc[r.acct] !== 'work' || (r.cur && r.cur !== 'AED')) continue;
-        const b = BAL_RE.exec(m.text);
-        add.push({ k, date: D.toISO(new Date(m.at)), at: m.at, text: r.name, ref: r.acctLabel, out: r.kind === 'out' ? r.amount : 0, inn: r.kind === 'in' ? r.amount : 0, bal: b ? toNum(b[1]) : null });
-      }
+      for (const m of t.msgs || []) { const k = t.id + ':' + m.at; if (have.has(k)) continue; const r = window.TallySpend.parseBank(m.text); if (r && sp.accts[r.acct] === 'work') take(k, m.at, r); }
     }
-    for (const x of spCfg().toPay || []) { // texts sent here with the old To Payments button (removed), so none are lost
-      if (have.has(x.k) || add.some(a => a.k === x.k)) continue;
-      const r = window.TallySpend.parseBank(x.text), b = BAL_RE.exec(x.text);
-      let amt = r ? r.amount : 0, kind = r ? r.kind : '';
-      if (!r) { const a = /(?:AED|Dhs?\.?)\s?([\d,]+(?:\.\d{1,2})?)/i.exec(x.text); amt = a ? toNum(a[1]) : 0; kind = /\b(credited|deposited|received|refund)\b/i.test(x.text) ? 'in' : 'out'; }
-      if (!(amt > 0)) continue;
-      add.push({ k: x.k, date: D.toISO(new Date(x.at)), at: x.at, text: r ? r.name : x.text.slice(0, 80), ref: r ? r.acctLabel : 'Text', out: kind === 'out' ? amt : 0, inn: kind === 'in' ? amt : 0, bal: b ? toNum(b[1]) : null });
-    }
-    if (!add.length) return 0;
+    if (!add.length) return;
     const cut = D.toISO(D.addDays(new Date(), -120));
-    const keep = (cfg.bankTexts || []).concat(add).filter(b => b.date >= cut).sort((a, b) => a.at - b.at).slice(-500);
-    setPayCfg({ bankTexts: keep });
-    return add.length;
+    setPayCfg({ bankTexts: had.concat(add).filter(b => b.inn > 0 && b.date >= cut).sort((a, b) => a.at - b.at).slice(-500) });
   }
-  function bankTextsSt() {
-    const cfg = payCfg(), ign = new Set(cfg.bankIgnore || []);
-    const tx = (cfg.bankTexts || []).filter(b => !ign.has(b.k)).map(b => Object.assign({}, b));
-    if (!tx.length) return null;
-    const ds = tx.map(t => t.date).sort(), lastBal = tx.slice().reverse().find(t => t.bal != null);
-    return { tx, from: ds[0], to: ds[ds.length - 1], bal: lastBal ? lastBal.bal : null, balDate: lastBal ? lastBal.date : null, texts: true };
+  // { fresh: credits Tally doesn't have, due: [{ t, xs }] ones it has as Pending or Scheduled }
+  function payCredits() {
+    const cfg = payCfg(), ign = new Set(cfg.bankIgnore || []), tx = (cfg.bankTexts || []).filter(b => b.inn > 0 && !ign.has(b.k)).map(b => Object.assign({}, b));
+    if (!tx.length) return { fresh: [], due: [] };
+    const ds = tx.map(t => t.date).sort(), m = bankMatch({ tx, from: ds[0], to: ds[ds.length - 1] });
+    return { fresh: m.bankOnly, due: m.toPaid };
   }
-  // What the company account's texts still need from you: payments that left but are Pending in Tally, and lines Tally doesn't have
-  function bankTextsTodo() { const st = bankTextsSt(); if (!st) return 0; const r = bankMatch(st); return r.toPaid.length + r.bankOnly.length; }
-  function openBankTexts() {
-    payBankCapture();
-    const st = bankTextsSt();
-    $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="bcTitle"><div class="sheet-head"><h2 id="bcTitle">Company account texts</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
-      (st ? '<p class="hint">Every text from the company account (the one you marked <b>work</b> in Spending) is matched to your payments, like a bank statement. A payroll the bank sends as two batches matches too.</p>'
-        : '<p>No company account texts yet. They come in once the phone sends bank texts to Tally and the company account is marked <b>work</b> (Spending, the first time a text from it arrives).</p>') +
-      '<div id="bcOut"></div></div></div>';
-    $('#sheet').hidden = false;
-    ui.bank = st; if (st) bankRender();
+  function creditsHtml() {
+    const c = payCredits(), n = c.fresh.length + c.due.length; if (!n) return '';
+    const row = (t, btns) => '<div class="prow bcrow"><span class="pdate">' + esc(payDate(t.date)) + '</span><span class="pmain"><span class="pwho">' + esc(t.text) + '</span><span class="psub">' + esc(t.ref || '') + '</span></span><span class="pamt in">+' + money(t.inn) + '</span><span class="credbtns">' + btns + '</span></div>';
+    const b = (a, k, l, solid) => '<button type="button" class="chipbtn' + (solid ? ' solid' : '') + '" data-credit="' + a + '" data-k="' + esc(k) + '">' + l + '</button>';
+    return '<div class="pcredits"><h3>Money in, from the bank’s texts</h3><div class="plist">' + c.due.map(m => row(m.t, b('paid', m.t.k, 'Mark received', true))).join('') + c.fresh.map(t => row(t, b('add', t.k, 'Add', true) + b('skip', t.k, 'Ignore'))).join('') + '</div></div>';
+  }
+  async function creditDo(act, k) {
+    const c = payCredits(), t = c.fresh.find(x => x.k === k), m = c.due.find(x => x.t.k === k); if (!t && !m) return;
+    snapshot();
+    if (act === 'skip' && t) { await setPayCfg({ bankIgnore: (payCfg().bankIgnore || []).concat([k]).slice(-500) }); toast('Ignored', true); }
+    else if (act === 'paid' && m) { m.xs.forEach(x => { x.p.status = 'paid'; x.p.date = m.t.date; }); save(); toast('Marked received on ' + payDate(m.t.date), true); }
+    else if (act === 'add' && t) { const ho = /^money in$/i.test(t.text) ? headOffice() : null; await addPayment({ date: t.date, payee: ho ? ho.payee : '', what: ho ? ho.what : t.text, site: ho ? ho.site : '', check: 'Online', amount: t.inn, dir: 'in', status: 'paid', note: t.ref || '' }); save(); toast('Credit added: AED ' + money(t.inn), true); }
+    keepScroll(renderMain);
   }
   function bankMatch(st) {
     const used = new Set(), res = { single: [], basket: [], fees: [], bankOnly: [], tallyOnly: [], toPaid: [] };
@@ -6531,7 +6532,7 @@
     res.partial = [];
     runFree().forEach(g => {
       const tot = r2(g.reduce((s, x) => s + x.p.amount, 0)), day = g.map(x => x.p.date).filter(Boolean).sort()[0];
-      loose().filter(t => (!day || near(day, t.date, 5)) && t.out < tot - 0.01 && !res.partial.some(q => q.t === t)).forEach(t => { if (st.texts || g.some(x => !isPaid(x.p))) res.partial.push({ t, run: g[0].p.run, tot }); });
+      loose().filter(t => (!day || near(day, t.date, 5)) && t.out < tot - 0.01 && !res.partial.some(q => q.t === t)).forEach(t => { if (g.some(x => !isPaid(x.p))) res.partial.push({ t, run: g[0].p.run, tot }); });
     });
     // 3. bank fees: the day's fee lines against Tally's bank-fee payments around that day
     const fd = new Map(); fees.forEach(t => fd.set(t.date, (fd.get(t.date) || 0) + t.out));
@@ -6560,14 +6561,14 @@
     const st = ui.bank, el = $('#bcOut'); if (!st || !el) return;
     const r = bankMatch(st), cfg = payCfg(), line = t => '<span class="pdate">' + esc(payDate(t.date)) + '</span><span class="pmain"><span class="pwho">' + esc(t.text) + '</span><span class="psub">' + esc(t.ref) + '</span></span><span class="pamt' + (t.inn > 0 ? ' in' : '') + '">' + (t.inn > 0 ? '+' + money(t.inn) : money(t.out)) + '</span>';
     const nMatch = r.single.length + r.basket.length, badFees = r.fees.filter(f => !f.ok);
-    let h = '<div class="bcsum"><b>' + esc(payDate(st.from)) + ' – ' + esc(payDate(st.to)) + '</b> · ' + st.tx.length + ' bank lines · <span class="ok">' + nMatch + ' matched</span>' + (r.basket.length ? ' (' + r.basket.length + ' basket' + (r.basket.length === 1 ? '' : 's') + ')' : '') + ' · ' + (r.bankOnly.length ? '<span class="bad">' + r.bankOnly.length + ' not in Tally</span>' : 'nothing missing') + (st.texts ? '' : ' · ' + (r.tallyOnly.length ? '<span class="bad">' + r.tallyOnly.length + ' in Tally but not at the bank</span>' : 'nothing extra')) + '</div>';
-    if (st.bal != null) h += '<div class="pnext"><div><b>Bank balance: AED ' + money(st.bal) + '</b><span class="psub">From the ' + (st.texts ? 'latest text' : 'statement') + ', ' + esc(payDate(st.balDate || st.to)) + (cfg.balance != null ? ' · Tally has AED ' + money(cfg.balance) + ' entered ' + esc(payDate(cfg.balanceDate)) : '') + '</span></div>' + (cfg.balance != null && same2(cfg.balance, st.bal) && cfg.balanceDate === (st.balDate || st.to) ? '<span class="hint">Already in use</span>' : '<button type="button" class="chipbtn solid" data-bcbal="1">Use as bank balance</button>') + '</div>';
+    let h = '<div class="bcsum"><b>' + esc(payDate(st.from)) + ' – ' + esc(payDate(st.to)) + '</b> · ' + st.tx.length + ' bank lines · <span class="ok">' + nMatch + ' matched</span>' + (r.basket.length ? ' (' + r.basket.length + ' basket' + (r.basket.length === 1 ? '' : 's') + ')' : '') + ' · ' + (r.bankOnly.length ? '<span class="bad">' + r.bankOnly.length + ' not in Tally</span>' : 'nothing missing') + ' · ' + (r.tallyOnly.length ? '<span class="bad">' + r.tallyOnly.length + ' in Tally but not at the bank</span>' : 'nothing extra') + '</div>';
+    if (st.bal != null) h += '<div class="pnext"><div><b>Bank balance: AED ' + money(st.bal) + '</b><span class="psub">From the statement, ' + esc(payDate(st.balDate || st.to)) + (cfg.balance != null ? ' · Tally has AED ' + money(cfg.balance) + ' entered ' + esc(payDate(cfg.balanceDate)) : '') + '</span></div>' + (cfg.balance != null && same2(cfg.balance, st.bal) && cfg.balanceDate === (st.balDate || st.to) ? '<span class="hint">Already in use</span>' : '<button type="button" class="chipbtn solid" data-bcbal="1">Use as bank balance</button>') + '</div>';
     if (r.toPaid.length) h += '<h3>Left the bank but still pending in Tally</h3><div class="plist">' + r.toPaid.map((m, i) => '<div class="prow bcrow">' + line(m.t) + '<button type="button" class="chipbtn" data-bcpaid="' + i + '">Mark ' + (m.xs.length > 1 ? m.xs.length + ' paid' : 'paid') + '</button></div>').join('') + '</div>';
     if (r.partial && r.partial.length) h += '<h3>First batch of a payroll?</h3><p class="hint">Smaller than the payroll it sits next to. When the bank’s second batch arrives and the two add up, it matches by itself.</p><div class="plist">' + r.partial.map(q => '<div class="prow bcrow">' + line(q.t) + '<span class="hint">Payroll ' + esc(q.run) + ': AED ' + money(q.tot) + ' in all, AED ' + money(r2(q.tot - q.t.out)) + ' to go</span></div>').join('') + '</div>';
     if (r.bankOnly.length > 1) h += '<div class="pform-acts" style="justify-content:flex-end"><button type="button" class="chipbtn solid" data-bcaddall="1">Add all ' + r.bankOnly.length + ' to Tally</button></div>';
-    if (r.bankOnly.length) h += '<h3>At the bank, not in Tally</h3>' + (st.texts ? '<p class="hint">Not a payment you track (a transfer between your own accounts, say)? <b>Ignore</b> hides it for good.</p>' : '') + '<div class="plist">' + r.bankOnly.map((t, i) => '<div class="prow bcrow">' + line(t) + '<button type="button" class="chipbtn" data-bcadd="' + i + '">Add to Tally</button>' + (st.texts ? '<button type="button" class="chipbtn" data-bcign="' + i + '">Ignore</button>' : '') + '</div>').join('') + '</div>';
+    if (r.bankOnly.length) h += '<h3>At the bank, not in Tally</h3>' + '<div class="plist">' + r.bankOnly.map((t, i) => '<div class="prow bcrow">' + line(t) + '<button type="button" class="chipbtn" data-bcadd="' + i + '">Add to Tally</button>' + '</div>').join('') + '</div>';
     if (badFees.length) h += '<h3>Bank fees that don’t match</h3><div class="plist">' + badFees.map((f, i) => '<div class="prow bcrow"><span class="pdate">' + esc(payDate(f.d)) + '</span><span class="pmain"><span class="pwho">Bank charged ' + money(f.amt) + '</span><span class="psub">Tally has ' + money(f.have || 0) + ' that day</span></span><span class="pamt">' + money(r2(f.amt - (f.have || 0))) + '</span><button type="button" class="chipbtn" data-bcfee="' + i + '">Add the difference</button></div>').join('') + '</div>';
-    if (r.tallyOnly.length && !st.texts) h += '<h3>Paid in Tally, not on this statement</h3><p class="hint">It may still be on its way, or it didn’t go through. Open it to check.</p><div class="plist">' + r.tallyOnly.map(x => payRow(x, { why: true })).join('') + '</div>';
+    if (r.tallyOnly.length) h += '<h3>Paid in Tally, not on this statement</h3><p class="hint">It may still be on its way, or it didn’t go through. Open it to check.</p><div class="plist">' + r.tallyOnly.map(x => payRow(x, { why: true })).join('') + '</div>';
     h += '<details class="bcok"><summary class="hint">Matched (' + nMatch + ')</summary><div class="plist">' + r.single.map(m => '<div class="prow bcrow">' + line(m.t) + '<span class="hint">' + esc(m.x.p.payee || m.x.p.what || '') + (m.x.p.date && m.x.p.date !== m.t.date ? ' · Tally date ' + esc(payDate(m.x.p.date)) : '') + '</span></div>').join('') + r.basket.map(m => '<div class="prow bcrow">' + line(m.t) + '<span class="hint">' + (m.batch ? 'Batch ' + m.batch + (m.of ? ' (' + m.xs.length + ' of ' + m.of + ' people)' : ' of 2') + ' · ' : '') + m.xs.length + ' payments' + (m.xs[0] && m.xs[0].p.run ? ' · payroll ' + esc(m.xs[0].p.run) : '') + '</span></div>').join('') + '</div></details>';
     ui.bankRes = r; el.innerHTML = h;
   }
@@ -6686,47 +6687,59 @@
 
   /* ---- one payment ---- */
   function openPayForm(id) {
-    const raw = id && taskById(id), p = raw ? payOf(raw) : Object.assign(BLANK_PAY(), { amount: '', check: 'Online' }); // a new payment's Check # starts as Online (most are)
+    const raw = id && taskById(id), p = raw ? payOf(raw) : Object.assign(BLANK_PAY(), { amount: '', check: 'Online' }); // a new payment starts as an online transfer (most are)
     if (!p) return;
     const opt = (list, v) => list.map(([k, l]) => '<option value="' + k + '"' + (v === k ? ' selected' : '') + '>' + l + '</option>').join('');
     const f = (key, label, inner) => '<div class="field"><label for="pf_' + key + '">' + label + '</label>' + inner + '</div>';
     const inp = (key, label, attrs) => f(key, label, '<input class="ctl" id="pf_' + key + '" value="' + esc(p[key] == null ? '' : p[key]) + '" ' + (attrs || '') + '>');
+    // Paid by: online transfer or check (with its number). An older payment with nothing or another word there keeps it as a third choice
+    const how = SPL.check(p.check) === 'Online' ? 'Online' : isCheckNo(p.check) ? 'check' : p.check || '', hows = [['Online', 'Online transfer'], ['check', 'Check']].concat(how === 'Online' || how === 'check' ? [] : [[esc(how), how ? esc(how) : 'Not set']]);
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="pfTitle"><div class="sheet-head"><h2 id="pfTitle">' + (raw ? 'Payment' : 'New payment') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body pform" data-payid="' + (raw ? raw.id : '') + '">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
-      '<div class="pgrid">' + inp('payee', 'Vendor / Customer', 'autocomplete="off"') + f('amount', 'Amount (AED)', '<input class="ctl" id="pf_amount" value="' + esc(p.amount == null ? '' : p.amount) + '" inputmode="decimal" autocomplete="off"><div class="usdline"><span>or USD $</span><input class="ctl" id="pf_usd" value="' + esc(p.usd == null ? '' : p.usd) + '" inputmode="decimal" autocomplete="off" aria-label="Amount in US dollars"><span>× ' + rateOf() + '</span></div>') +
+      inp('payee', 'Vendor / Customer', 'autocomplete="off"') +
+      '<div class="pgrid">' + f('amount', 'Amount (AED)', '<input class="ctl" id="pf_amount" data-money value="' + (p.amount == null || p.amount === '' ? '' : money(p.amount)) + '" inputmode="decimal" autocomplete="off">') + f('usd', 'or in USD (× ' + rateOf() + ')', '<input class="ctl" id="pf_usd" data-money value="' + (p.usd == null ? '' : money(p.usd)) + '" inputmode="decimal" autocomplete="off">') +
       f('date', 'Date', '<input class="ctl" type="date" id="pf_date" value="' + esc(p.date || '') + '">') + f('dir', 'Column', '<select class="ctl" id="pf_dir">' + opt([['out', 'Debit (money out)'], ['in', 'Credit (money in)']], p.dir) + '</select>') +
-      inp('site', 'Project', 'list="pfSites" autocomplete="off"') + inp('check', 'Check #', 'autocomplete="off"') + '</div>' +
+      inp('site', 'Project', 'list="pfSites" autocomplete="off"') + f('how', 'Paid by', '<div class="pf-how"><select class="ctl" id="pf_how">' + opt(hows, esc(how)) + '</select><input class="ctl" id="pf_check" value="' + esc(how === 'check' && /\d/.test(p.check) ? p.check : '') + '" placeholder="Check number" aria-label="Check number" autocomplete="off"' + (how === 'check' ? '' : ' hidden') + '></div>') + '</div>' +
       inp('what', 'Description / Invoice #', 'autocomplete="off"') +
-      '<div class="pgrid">' + f('status', 'Status', '<select class="ctl" id="pf_status">' + opt(PAY_ST, p.status) + '</select>') + '<div class="field pf-rcpt"><label class="chk"><input type="checkbox" id="pf_getrcpt"' + (raw && payRcptTask(raw.id) ? ' checked disabled' : '') + '> ' + (raw && payRcptTask(raw.id) ? 'Getting the receipt (a task)' : 'No receipt yet: make a task to get it') + '</label></div></div>' +
-      f('cat', 'Category (for Spending)', '<select class="ctl" id="pf_cat">' + opt([['', 'Automatic']].concat(payCats().map(c => [c, c]), [['+new', '+ New category…']]), p.cat || '') + '</select><div class="row" id="pfCatNew" hidden style="gap:8px;margin-top:6px"><input class="ctl" id="pf_catname" placeholder="New category, e.g. Office supplies" autocomplete="off"><button type="button" class="chipbtn solid" id="pfCatAdd">Add</button></div>') +
+      '<div class="pgrid">' + f('status', 'Status', '<select class="ctl" id="pf_status">' + opt(PAY_ST, p.status === 'ok' ? 'req' : p.status) + '</select>') +
+      f('cat', 'Category', '<select class="ctl" id="pf_cat">' + opt([['-', NOCAT]].concat(payCats().map(c => [c, c]), [['+new', '+ New category…']]), '-') + '</select><span class="hint" id="pfCatHint" hidden>Tally’s guess. Change it if it’s wrong.</span><div class="row" id="pfCatNew" hidden style="gap:8px;margin-top:6px"><input class="ctl" id="pf_catname" placeholder="New category, e.g. Office supplies" autocomplete="off"><button type="button" class="chipbtn solid" id="pfCatAdd">Add</button></div>') + '</div>' +
       f('note', 'Notes (copied to the sheet)', '<textarea class="ctl" id="pf_note" rows="2">' + esc(p.note || '') + '</textarea>') +
       (p.run ? '<p class="hint">Part of payroll ' + esc(p.run) + '.</p>' : '') +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-paysave="1">Save</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="pfMsg"></span><span class="spacer"></span>' + (raw ? '<button type="button" class="danger-btn" data-paydel="' + raw.id + '">Delete</button>' : '') + '</div></div></div>';
     $('#sheet').hidden = false; setTimeout(() => $('#pf_payee') && $('#pf_payee').focus(), 30);
-    // Vendor: past names as you type; picking one fills the project, check # and category from their last payment when those are empty
+    // Vendor: past names as you type; picking one fills the project, how it's paid and category from their last payment when those are empty
     typeAhead($('#pf_payee'), payeeList, name => {
       const last = pays().filter(x => x.p.payee === name).sort((a, b) => (b.p.date || '').localeCompare(a.p.date || '') || b.t.createdAt - a.t.createdAt)[0]; if (!last) return;
       if (!$('#pf_site').value.trim() && last.p.site) $('#pf_site').value = last.p.site;
-      if ((!$('#pf_check').value.trim() || $('#pf_check').value.trim() === 'Online') && last.p.check) $('#pf_check').value = last.p.check;
-      if (!$('#pf_cat').value && last.p.cat && payCats().includes(last.p.cat)) $('#pf_cat').value = last.p.cat;
+      if (!raw && last.p.check) { $('#pf_how').value = isCheckNo(last.p.check) ? 'check' : 'Online'; howShow(); } // every check has its own number, so that isn't copied
+      guessCat();
       $('#pf_amount').focus();
     }, null, v => hideName('hidePayees', v));
+    const howShow = () => { $('#pf_check').hidden = $('#pf_how').value !== 'check'; };
+    $('#pf_how').addEventListener('change', () => { howShow(); if (!$('#pf_check').hidden) $('#pf_check').focus(); });
     // USD typed: AED fills in at the rate. AED typed by hand: the USD box empties (it no longer matches)
-    $('#pf_usd').addEventListener('input', () => { const u = toNum($('#pf_usd').value); $('#pf_amount').value = isFinite(u) && u > 0 ? usdToAed(u, rateOf()).toFixed(2) : ''; });
+    $('#pf_usd').addEventListener('input', () => { const u = toNum($('#pf_usd').value); $('#pf_amount').value = isFinite(u) && u > 0 ? money(usdToAed(u, rateOf())) : ''; });
     $('#pf_amount').addEventListener('input', () => { if (isUsd($('#pf_amount').value)) return; $('#pf_usd').value = ''; });
-    $('#pf_amount').addEventListener('change', () => { const a = $('#pf_amount'); if (isUsd(a.value)) { const u = toNum(a.value); if (isFinite(u) && u > 0) { $('#pf_usd').value = u.toFixed(2); a.value = usdToAed(u, rateOf()).toFixed(2); } } });
+    $('#pf_amount').addEventListener('change', () => { const a = $('#pf_amount'); if (isUsd(a.value)) { const u = toNum(a.value); if (isFinite(u) && u > 0) { $('#pf_usd').value = money(u); a.value = money(usdToAed(u, rateOf())); } } });
     typeAhead($('#pf_site'), siteList, null, (q, all) => q && !all.some(v => v.toLowerCase() === q.toLowerCase()) ? { label: '+ Add “' + q + '” as a new project', act: async () => { $('#pf_site').value = q; await unhideName('hideSites', q); await setPayCfg({ projects: [...new Set((payCfg().projects || []).concat([q]))] }); toast('Project added: ' + q); } } : null, v => hideName('hideSites', v));
-    const cs = $('#pf_cat'); let prevCat = cs.value, catPicked = !!p.cat;
-    cs.addEventListener('change', () => { catPicked = true; if (cs.value === '+new') { $('#pfCatNew').hidden = false; cs.value = prevCat; $('#pf_catname').focus(); } else prevCat = cs.value; });
-    // Like Spending: the category follows what you type (the one you last used for this vendor, or a guess from the words) until you pick one yourself
-    const guessCat = () => { if (catPicked) return; const g = payCatGuess($('#pf_payee').value, $('#pf_what').value); if (g && [...cs.options].some(o => o.value === g)) { cs.value = g; prevCat = g; } };
+    const cs = $('#pf_cat'), has = c => [...cs.options].some(o => o.value === c), mine = p.cat === 'Other' ? '-' : p.cat; let prevCat = '-', catPicked = !!mine && has(mine);
+    const catHint = () => { $('#pfCatHint').hidden = catPicked || cs.value === '-'; };
+    cs.addEventListener('change', () => { if (cs.value === '+new') { $('#pfCatNew').hidden = false; cs.value = prevCat; $('#pf_catname').focus(); return; } catPicked = true; prevCat = cs.value; cs.dataset.picked = '1'; catHint(); });
+    // Until you pick one, the category follows what you type: a new payment takes the one last used for this vendor, or a guess
+    // from the words; one already there shows what Spending counts it as
+    const guessCat = () => {
+      if (catPicked) return; const payee = $('#pf_payee').value, what = $('#pf_what').value;
+      const g = raw ? catOf(Object.assign({}, p, { cat: '', payee, what }), new Set(payCfg().roster.flatMap(r => [normName(payName(r)), normName(r.name)]))) : payCatGuess(payee, what);
+      cs.value = prevCat = g && has(g) ? g : '-'; catHint();
+    };
+    if (catPicked) { cs.value = prevCat = mine; cs.dataset.picked = '1'; } else guessCat();
     $('#pf_payee').addEventListener('input', guessCat); $('#pf_what').addEventListener('input', guessCat); $('#pf_payee').addEventListener('change', guessCat);
     const addCat = async () => {
       const n = $('#pf_catname').value.trim().replace(/\s+/g, ' '); if (!n) return;
       const have = payCats().find(c => c.toLowerCase() === n.toLowerCase());
       if (!have) await setPayCfg({ payCats: (payCfg().payCats || []).concat([n]) });
       const name = have || n; if (![...cs.options].some(o => o.value === name)) cs.querySelector('option[value="+new"]').insertAdjacentHTML('beforebegin', '<option value="' + esc(name) + '">' + esc(name) + '</option>');
-      cs.value = name; prevCat = name; $('#pfCatNew').hidden = true; $('#pf_catname').value = ''; toast(have ? 'Picked ' + name : 'Category added: ' + name);
+      cs.value = name; prevCat = name; catPicked = true; cs.dataset.picked = '1'; catHint(); $('#pfCatNew').hidden = true; $('#pf_catname').value = ''; toast(have ? 'Picked ' + name : 'Category added: ' + name);
     };
     $('#pfCatAdd').onclick = addCat; $('#pf_catname').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addCat(); } });
   }
@@ -6739,13 +6752,13 @@
   const dupLine = d => esc(d.payee) + ', AED ' + money(+d.amount) + (d.date ? ', ' + esc(payDate(d.date)) : ', no date');
   async function savePayForm() {
     const form = $('.pform'); if (!form) return;
-    const raw0 = form.dataset.payid && taskById(form.dataset.payid) && payOf(taskById(form.dataset.payid)), wantRcpt = $('#pf_getrcpt') && $('#pf_getrcpt').checked && !$('#pf_getrcpt').disabled;
-    const v = k => $('#pf_' + k).value.trim(), usd = toNum(v('usd')), amt = isFinite(usd) && usd > 0 && !v('amount') ? usdToAed(usd, rateOf()) : amtIn(v('amount'));
+    const v0 = k => $('#pf_' + k).value.trim(), raw0 = form.dataset.payid && taskById(form.dataset.payid) && payOf(taskById(form.dataset.payid)), cat = $('#pf_cat'), how = v0('how');
+    const v = v0, usd = toNum(v('usd')), amt = isFinite(usd) && usd > 0 && !v('amount') ? usdToAed(usd, rateOf()) : amtIn(v('amount'));
     if (!v('payee') && !v('what')) { $('#pfMsg').textContent = 'Add who it’s for or a description.'; return; }
     if (!isFinite(amt) || amt <= 0) { $('#pfMsg').textContent = 'Type the amount, like 1500.00'; return; }
     if (!(await needVault())) return;
     if (v('status') === 'sched' && !v('date')) { $('#pfMsg').textContent = 'Pick the date it goes out.'; return; }
-    const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: v('check'), site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: raw0 ? (raw0.receipt || 'yes') : 'yes', note: v('note'), cat: $('#pf_cat').value === '+new' ? '' : $('#pf_cat').value, usd: isFinite(usd) && usd > 0 && Math.abs(usdToAed(usd, rateOf()) - amt) < 0.005 ? usd : null }; // the USD it came from, while the AED still matches
+    const fields = { date: v('date') || (v('status') === 'paid' ? todayISO() : ''), payee: v('payee'), check: how === 'check' ? v('check') || 'Check' : how, site: v('site'), what: v('what'), amount: amt, dir: v('dir'), status: v('status'), receipt: raw0 ? (raw0.receipt || 'yes') : 'yes', note: v('note'), cat: cat.dataset.picked ? cat.value : raw0 || cat.value === '-' ? '' : cat.value, /* a guess on an existing payment stays a guess */ usd: isFinite(usd) && usd > 0 && Math.abs(usdToAed(usd, rateOf()) - amt) < 0.005 ? usd : null }; // the USD it came from, while the AED still matches
     const dup = payDup(fields, form.dataset.payid), dupKey = [fields.payee.toLowerCase(), fields.amount, fields.date].join('|');
     if (dup && form.dataset.dupok !== dupKey) { form.dataset.dupok = dupKey; $('#pfMsg').innerHTML = '<b>Possible duplicate:</b> ' + dupLine(dup) + ' is already there. Press Save again to keep both.'; $('[data-paysave]').textContent = 'Save anyway'; return; }
     if (!form.dataset.payid) Object.assign(fields, { failed: false, redone: false, chase: '' }); // these left the form (Dec 2026); an existing payment keeps what it had
@@ -6753,7 +6766,6 @@
     snapshot();
     const raw = form.dataset.payid && taskById(form.dataset.payid);
     const t = raw || await addPayment(fields); if (raw) { const o = Object.assign({}, payOf(raw)); Object.assign(payOf(raw), fields); ['payee', 'site', 'check', 'what'].forEach(k => payRecase(k, o[k], fields[k])); }
-    if (wantRcpt && t && !payRcptTask(t.id)) newTask({ title: 'Get the receipt: ' + (fields.payee || fields.what) + ', AED ' + money(fields.amount) + (fields.date ? ' (' + payDate(fields.date) + ')' : ''), listId: 'inbox', payFor: t.id, myDay: todayISO(), notes: fields.what && fields.payee ? fields.what : '' });
     // Repeats: no longer in the form (Dec 2026); set up repeating payments in the Forecast tab
     const every = '', cfg = payCfg(), had = null;
     if (every) { let nx = stepDate(fields.date ? D.fromISO(fields.date) : D.startOfDay(new Date()), every); while (nx < D.startOfDay(new Date())) nx = stepDate(nx, every);
@@ -6883,7 +6895,7 @@
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-payspell],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-banktexts],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-payspell],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-credit],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
@@ -6913,7 +6925,7 @@
       }
       if (d.payspell) return openSpelling();
       if (d.bankcheck) return openBankCheck();
-      if (d.banktexts) return openBankTexts();
+      if (d.credit) return creditDo(d.credit, d.k);
       if (d.spendopen !== undefined) { ui.spendOpen = ui.spendOpen === d.spendopen ? null : d.spendopen; const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return; }
       if (d.rosteraz) { (async () => { snapshot(); await setPayCfg({ rosterSort: 'alpha' }); renderMain(); toast('Roster order: A–Z', true); })(); return; }
       if (d.sheetyear) { ui.sheetYear = d.sheetyear; ui.sheetLimit = 150; ui.payFind = ''; renderMain(); return; }
@@ -7039,6 +7051,10 @@
       if (t.closest('[data-bsave]')) return basketSave(t.closest('[data-bsave]').dataset.bsave);
       if (t.closest('[data-badd]')) { const tb = $('#bkRows'); tb.insertAdjacentHTML('beforeend', basketRowHtml({ on: true, payee: '', site: '', amount: '', what: '', info: '' }, tb.children.length)); $('.b-payee', tb.lastElementChild).focus(); basketSum(); return; }
       if (t.closest('[data-spuse]')) { const [f, from, to] = JSON.parse(t.closest('[data-spuse]').dataset.spuse); snapshot(); const n = payRename(f, from, to); save(); renderMain(); openSpelling(); toast(n + ' payment' + (n === 1 ? '' : 's') + ' changed to ' + to, true); return; }
+      if (t.closest('[data-spboth]')) {
+        const b = t.closest('[data-spboth]'), box = b.previousElementSibling, to = SPL.tidy(box.value), [f, a, c] = JSON.parse(b.dataset.spboth); if (!to) { box.focus(); return; }
+        snapshot(); const n = [a, c].reduce((n, from) => n + (from === to ? 0 : payRename(f, from, to)), 0); save(); renderMain(); openSpelling(); toast(n + ' payment' + (n === 1 ? '' : 's') + ' changed to ' + to, true); return;
+      }
       if (t.closest('[data-spskip]')) { const k = t.closest('[data-spskip]').dataset.spskip; setPayCfg({ spellSkip: [...new Set((payCfg().spellSkip || []).concat(k))] }).then(() => { renderMain(); openSpelling(); }); return; }
       if (t.closest('[data-bsame]')) {
         const tr = t.closest('tr'), was = t.closest('[data-bsame]').dataset.bsame, name = $('.b-payee', tr).value.trim(), xs = pays().filter(x => normName(x.p.payee) === normName(was)); if (!name) return;
@@ -7063,14 +7079,13 @@
       if (t.closest('[data-crm]')) { t.closest('tr').remove(); return; }
       if (t.closest('[data-csave]')) return recSave();
       if (t.closest('[data-bcpaste]')) { const v = $('#bc_rows').value; bankLoad(v.includes('\t') ? v.split(/\r?\n/).map(l => l.split('\t')) : csvRows(v)); return; }
-      const bc = t.closest('[data-bcbal],[data-bcpaid],[data-bcadd],[data-bcaddall],[data-bcfee],[data-bcign]');
+      const bc = t.closest('[data-bcbal],[data-bcpaid],[data-bcadd],[data-bcaddall],[data-bcfee]');
       if (bc && ui.bank && ui.bankRes) { (async () => {
         const st = ui.bank, r = ui.bankRes, d = bc.dataset; snapshot();
         if (d.bcbal) { await setPayCfg({ balance: st.bal, balanceDate: st.balDate || st.to }); toast('Bank balance set to AED ' + money(st.bal)); }
         if (d.bcpaid) { const m = r.toPaid[+d.bcpaid]; m.xs.forEach(x => { x.p.status = 'paid'; x.p.date = m.t.date; }); save(); toast(m.xs.length + ' marked paid on ' + payDate(m.t.date), true); }
         if (d.bcadd) { const tx = r.bankOnly[+d.bcadd], ho = tx.inn > 0 && /^money in$/i.test(tx.text) ? headOffice() : null; await addPayment({ date: tx.date, payee: ho ? ho.payee : '', what: ho ? ho.what : tx.text, site: ho ? ho.site : '', amount: tx.inn > 0 ? tx.inn : tx.out, dir: tx.inn > 0 ? 'in' : 'out', status: 'paid', note: tx.ref }); save(); toast('Added to Tally', true); }
         if (d.bcaddall) { for (const tx of r.bankOnly) { const ho = tx.inn > 0 && /^money in$/i.test(tx.text) ? headOffice() : null, f = !ho && (isFeeLine(tx) || /charges|tt corr|fee|value added tax/i.test(tx.text)); await addPayment({ date: tx.date, payee: ho ? ho.payee : f ? feeVendor() : '', what: ho ? ho.what : f ? 'bank fees' : tx.text, site: ho ? ho.site : '', amount: tx.inn > 0 ? tx.inn : tx.out, dir: tx.inn > 0 ? 'in' : 'out', status: 'paid', note: f ? tx.text : tx.ref || '' }); } save(); toast(r.bankOnly.length + ' added to Tally', true); }
-        if (d.bcign) { const tx = r.bankOnly[+d.bcign]; await setPayCfg({ bankIgnore: (payCfg().bankIgnore || []).concat([tx.k]).slice(-500) }); ui.bank = bankTextsSt(); if (!ui.bank) { closeSheet(); renderMain(); toast('Ignored', true); return; } toast('Ignored', true); }
         if (d.bcfee) { const f = r.fees.filter(f => !f.ok)[+d.bcfee]; await addPayment({ date: f.d, payee: feeVendor(), what: 'bank fees', amount: r2(f.amt - (f.have || 0)), dir: 'out', status: 'paid' }); save(); toast('Bank fees added', true); }
         bankRender(); renderMain();
       })(); return; }
@@ -7090,7 +7105,8 @@
     });
     $('#sheet').addEventListener('change', e => { if (e.target.id === 'bc_file' && e.target.files[0]) { const f = e.target.files[0]; $('#bcMsg').textContent = 'Reading…'; (/\.xlsx$/i.test(f.name) ? readXlsx(f) : f.text().then(csvRows)).then(bankLoad).catch(() => { $('#bcMsg').textContent = 'I couldn’t read that file. Try copying the rows and pasting them instead.'; }); e.target.value = ''; } });
     $('#sheet').addEventListener('change', e => { if (e.target.closest('#bkRows')) basketSum(); if (e.target.closest('#roRows')) rosterSum(); if (e.target.closest('#stRows')) storyCalc(); });
-    $('#sheet').addEventListener('focusout', e => { if (e.target.matches('.b-amt, .r-usd, .r-housing, .c-amt, .h-usd, .h-housing')) { const n = toNum(e.target.value); if (isFinite(n) && !/aed|\/|mo/i.test(e.target.value)) e.target.value = money(n); } });
+    $('#sheet').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest('.sptype') && e.target.matches('input')) { e.preventDefault(); e.target.nextElementSibling.click(); } });
+    $('#sheet').addEventListener('focusout', e => { if (e.target.matches('#pf_amount, #pf_usd, .b-amt, .r-usd, .r-housing, .c-amt, .h-usd, .h-housing')) { const n = toNum(e.target.value); if (isFinite(n) && !/aed|\/|mo/i.test(e.target.value)) e.target.value = money(n); } });
     $('#sheet').addEventListener('keydown', e => {
       if (e.key === 'Enter' && e.target.matches('.pform input')) { e.preventDefault(); savePayForm(); }
       if (e.key === 'Enter' && e.target.matches('#bkRows input')) { e.preventDefault(); const tr = e.target.closest('tr'), nx = tr.nextElementSibling, cls = [...e.target.classList].find(c => c.startsWith('b-')); if (nx && cls) $('.' + cls, nx).focus(); } // Enter moves down a column, like Excel
@@ -7627,7 +7643,7 @@
     if (cut) html += '<div class="nmore"><button type="button" class="chipbtn" data-nall="1">Show all ' + list.length.toLocaleString() + (pinned.length && rest.length ? ' others' : ' notes') + '</button><span class="hint">Search finds every note either way.</span></div>';
     if (!arch) html = expiredBanner() + html;
     if (!ns.length) html += empty(arch ? 'Nothing archived' : 'No notes yet', '');
-    const actions = lockBtn();
+    const actions = '';
     return { title: 'Notes', sub: ns.length + ' note' + (ns.length === 1 ? '' : 's'), html, actions };
   }
   // Expired and not archived: always shown at the top of Notes until you archive it or enter the new date
@@ -7657,7 +7673,6 @@
     if (ocr.busy && ocr.left) h += '<p class="hint">Reading the text in ' + ocr.left + ' photo' + (ocr.left === 1 ? '' : 's') + ' so search can find it…</p>';
     return h;
   }
-  const lockBtn = () => vault.key ? '<button type="button" class="chipbtn" data-vlock="1" title="Lock items again now">' + I.lock + 'Lock now</button>' : '';
   function noteTabs() {
     const nArch = S.tasks.filter(n => isPaper(n) && n.archived).length, nDocs = S.tasks.filter(n => isDoc(n) && !n.archived).length;
     const tab = (v, label, n) => '<button type="button" role="tab" class="ntab" data-nview="' + v + '" aria-selected="' + (ui.view === v) + '">' + label + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>';
@@ -7672,7 +7687,7 @@
     if (ds.length) html += '<div class="ngrid">' + ds.slice().sort((a, b) => noteTitle(a).localeCompare(noteTitle(b))).map(docCard).join('') + '</div>';
     if (!ds.length) html += empty('No important documents yet', 'Add your passport, Emirates ID, visa, driver’s license or trade license, with a photo or PDF of each. Then they’re one click away when someone asks for a copy.');
     const t0 = todayISO(), gone = ds.filter(d => d.expires && d.expires < t0).length, soon = ds.filter(d => d.expires && d.expires >= t0 && expInfo(d.expires).cls).length;
-    const actions = (ds.length ? '<button type="button" class="chipbtn" data-dselect="1">' + I.share + 'Share several</button>' : '') + lockBtn();
+    const actions = (ds.length ? '<button type="button" class="chipbtn" data-dselect="1">' + I.share + 'Share several</button>' : '');
     return { title: 'Notes', sub: ds.length + ' important document' + (ds.length === 1 ? '' : 's') + (soon ? ' · ' + soon + ' expiring soon' : '') + (gone ? ' · ' + gone + ' expired' : ''), html, actions };
   }
   function noteRowForSearch(raw) {
@@ -8423,7 +8438,6 @@
     });
     $('#viewActions').addEventListener('click', e => {
       const nv = e.target.closest('[data-nview]'); if (nv) { setView(nv.dataset.nview); return; }
-      if (e.target.closest('[data-vlock]')) lockVault();
       if (e.target.closest('[data-dselect]')) { ui.docSel = new Set(); ui.selected = null; render(); }
     });
     // right panel: files on any item, plus the note/document editors
@@ -10123,7 +10137,7 @@
     const kind = dr.kind === 'in' ? 'in' : 'out', fromMsg = dr.from && taskById(dr.from.id);
     return (fromMsg ? '<div class="sp-from">' + I.chat + '<span>From a text by <b>' + esc(fromMsg.name || fromMsg.title) + '</b></span> <button type="button" class="linkbtn" data-sanofrom="1">Cancel</button></div>' : '') + '<div class="sp-addrow' + (kind === 'in' ? ' credit' : '') + '">' +
       '<select class="ctl" id="saKind" aria-label="Spent or credit"><option value="out"' + (kind === 'out' ? ' selected' : '') + '>Spent</option><option value="in"' + (kind === 'in' ? ' selected' : '') + '>Credit</option></select>' +
-      '<div class="sa-amt"><select class="ctl" id="saCur" aria-label="Currency">' + ['AED', 'USD'].map(c => '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="saAmt" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Amount" aria-label="Amount" value="' + esc(dr.amt || '') + '"></div>' +
+      '<div class="sa-amt"><select class="ctl" id="saCur" aria-label="Currency">' + ['AED', 'USD'].map(c => '<option' + (c === cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="saAmt" data-money inputmode="decimal" autocomplete="off" placeholder="Amount" aria-label="Amount" value="' + esc(commas(dr.amt || '')) + '"></div>' +
       '<input class="ctl" id="saWhat" placeholder="What or where" autocomplete="off" aria-label="What or where" value="' + esc(dr.what || '') + '">' +
       '<select class="ctl" id="saCat" aria-label="Category"><option value="">Category\u2026</option>' + spCats().map(c => '<option' + (c === dr.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' +
       '<select class="ctl" id="saVia" aria-label="Paid with">' + vias.map(v => '<option' + (v === last ? ' selected' : '') + '>' + esc(v) + '</option>').join('') + '</select>' +
@@ -10131,7 +10145,7 @@
       '<button type="button" class="chipbtn solid" data-saadd="1">' + I.plus + 'Add</button></div>';
   }
   function spAddFromRow() {
-    const amt = Number($('#saAmt').value), what = $('#saWhat').value.trim();
+    const amt = toNum($('#saAmt').value), what = $('#saWhat').value.trim();
     if (!(amt > 0)) { $('#saAmt').focus(); toast('Enter the amount'); return; }
     if (!what) { $('#saWhat').focus(); toast('What was it for?'); return; }
     const cat = $('#saCat').value; if (!cat) { $('#saCat').focus(); toast('Pick a category'); return; }
@@ -10255,7 +10269,7 @@
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">' + (t ? 'Edit' : 'Add spending') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       '<div class="field"><label for="spKind">Type</label><select class="ctl" id="spKind"><option value="out"' + (x.kind !== 'in' ? ' selected' : '') + '>Spent</option><option value="in"' + (x.kind === 'in' ? ' selected' : '') + '>Credit (refund, money back)</option></select></div>' +
-      '<div class="field"><label for="spAmt">Amount</label><div style="display:flex;gap:8px"><select class="ctl" id="spCur" style="width:auto">' + ['AED', 'USD'].concat(['AED', 'USD'].includes(x.cur) ? [] : [x.cur]).map(c => '<option' + (c === x.cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="spAmt" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(x.amt) + '"></div></div>' +
+      '<div class="field"><label for="spAmt">Amount</label><div style="display:flex;gap:8px"><select class="ctl" id="spCur" style="width:auto">' + ['AED', 'USD'].concat(['AED', 'USD'].includes(x.cur) ? [] : [x.cur]).map(c => '<option' + (c === x.cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="spAmt" data-money inputmode="decimal" autocomplete="off" value="' + esc(commas(x.amt)) + '"></div></div>' +
       '<div class="field"><label for="spWhat">What or where</label><input class="ctl" id="spWhat" value="' + esc(x.title) + '" placeholder="Lunch, Carrefour…"></div>' +
       '<div class="field"><label for="spCatSel">Category</label><select class="ctl" id="spCatSel">' + spCats().concat(spCats().includes(x.cat) ? [] : [x.cat || 'Uncategorized']).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' + (t && t.key ? '<span class="hint">Changing it also sorts future ' + (t.bofaRef || t.enbdRef ? 'statement lines' : 'texts') + ' from ' + esc(x.title) + '.</span>' : '') + '</div>' +
       '<div class="field"><label for="spDay">Date</label><input class="ctl" id="spDay" type="date" value="' + esc(x.day) + '"></div>' +
@@ -10265,7 +10279,7 @@
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="spSave">Save</button>' + (t ? '<button type="button" class="chipbtn danger" id="spDel">Delete</button>' : '') + '</div></div></div>';
     el.hidden = false; setTimeout(() => (t ? $('#spWhat') : $('#spAmt')).focus(), 30);
     $('#spSave').onclick = () => {
-      const amt = Number($('#spAmt').value); if (!(amt > 0)) { $('#spAmt').focus(); toast('Enter an amount'); return; }
+      const amt = toNum($('#spAmt').value); if (!(amt > 0)) { $('#spAmt').focus(); toast('Enter an amount'); return; }
       const what = $('#spWhat').value.trim() || 'Expense', cat = $('#spCatSel').value;
       snapshot();
       const it = t || newTask({ type: 'spend' });
@@ -10512,7 +10526,7 @@
     const yearly = live.reduce((a, t) => a + (Number(t.cost) || 0), 0), years = insByYear();
     let h = '<div class="sp-addrow ins-addrow">' +
       '<input class="ctl" id="iaName" placeholder="Name" autocomplete="off">' +
-      '<input class="ctl" id="iaCost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cost a year (AED)">' +
+      '<input class="ctl" id="iaCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost a year (AED)">' +
       '<input class="ctl" id="iaExp" type="date" title="Expiry date">' +
       '<button type="button" class="chipbtn solid" data-insadd="1">' + I.plus + 'Add</button></div>' +
       '<div class="sp-top"><span class="hint">Expiry date and the yearly cost. Renewing keeps last year’s cost.</span><span><button type="button" class="chipbtn" data-inspaste="1">Paste a list</button> <button type="button" class="chipbtn" data-inscopy="1">' + I.copy + 'Copy for Excel</button></span></div>' +
@@ -10533,7 +10547,7 @@
     return { title: 'Insurance', sub: 'Staff health insurance', actions: '', html: h };
   }
   function insAdd() {
-    const name = $('#iaName').value.trim(), cost = Number($('#iaCost').value), exp = $('#iaExp').value;
+    const name = $('#iaName').value.trim(), cost = toNum($('#iaCost').value), exp = $('#iaExp').value;
     if (!name) { $('#iaName').focus(); toast('Enter a name'); return; }
     snapshot(); newTask({ type: 'ins', title: name, cost: cost > 0 ? cost : 0, exp: exp || '', hist: [] });
     save(); render(); toast('Added ' + name, true); setTimeout(() => { const a = $('#iaName'); if (a) a.focus(); }, 30);
@@ -10545,15 +10559,15 @@
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="insTitle"><div class="sheet-head"><h2 id="insTitle">' + (renew ? 'Renew ' + esc(t.title) : esc(t.title)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       (renew ? '<p class="hint">Now covered to ' + esc(insDate(t.exp)) + (t.cost ? ' at ' + esc(insMoney(t.cost)) : '') + '. That year is kept in the history.</p>' +
         '<div class="field"><label for="inExp">New expiry date</label><input class="ctl" id="inExp" type="date" value="' + esc(nextExp) + '"></div>' +
-        '<div class="field"><label for="inCost">Cost for the new year (AED)</label><input class="ctl" id="inCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(t.cost || '') + '"></div>' +
+        '<div class="field"><label for="inCost">Cost for the new year (AED)</label><input class="ctl" id="inCost" data-money inputmode="decimal" autocomplete="off" value="' + esc(commas(t.cost || '')) + '"></div>' +
         '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="inRenewSave">Renew</button></div>'
       : '<div class="field"><label for="inName">Name</label><input class="ctl" id="inName" value="' + esc(t.title) + '"></div>' +
         '<div class="field"><label for="inExp">Expiry date</label><input class="ctl" id="inExp" type="date" value="' + esc(t.exp || '') + '"></div>' +
-        '<div class="field"><label for="inCost">Cost a year (AED)</label><input class="ctl" id="inCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(t.cost || '') + '"></div>' +
+        '<div class="field"><label for="inCost">Cost a year (AED)</label><input class="ctl" id="inCost" data-money inputmode="decimal" autocomplete="off" value="' + esc(commas(t.cost || '')) + '"></div>' +
         '<div class="field"><label for="inNote">Note</label><input class="ctl" id="inNote" value="' + esc(t.note || '') + '" placeholder="Policy number, insurer…"></div>' +
         (per.length ? '<div class="field"><label>Cost by year</label><div class="ins-hist">' + per.map((p, i) => '<div><span>' + esc(insDate(p.from)) + ' to ' + esc(insDate(p.exp)) + (p.now ? ' <em>(now)</em>' : '') + '</span>' + (per[i + 1] ? insChg(insPct(p.cost, per[i + 1].cost)) : '') + '<b>' + esc(insMoney(p.cost)) + '</b></div>').join('') +
           (per.length > 1 ? '<div class="ins-histtot"><span>Total, ' + per.length + ' years</span><b>' + esc(insMoney(paid)) + '</b></div>' : '') + '</div>' +
-          '<button type="button" class="linkbtn" id="inAddYear">Add an earlier year</button><div id="inYearRow" hidden class="ins-yearrow"><input class="ctl" id="inYExp" type="date" title="That year’s expiry date"><input class="ctl" id="inYCost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cost (AED)"><button type="button" class="chipbtn" id="inYSave">Add</button></div></div>' : '') +
+          '<button type="button" class="linkbtn" id="inAddYear">Add an earlier year</button><div id="inYearRow" hidden class="ins-yearrow"><input class="ctl" id="inYExp" type="date" title="That year’s expiry date"><input class="ctl" id="inYCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost (AED)"><button type="button" class="chipbtn" id="inYSave">Add</button></div></div>' : '') +
         '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="inSave">Save</button>' +
         (t.left ? '<button type="button" class="chipbtn" id="inBack">Put back</button><button type="button" class="chipbtn danger" id="inDel">Delete for good</button>'
           : '<button type="button" class="chipbtn" id="inRenew">Renew</button><button type="button" class="chipbtn danger" id="inLeft" title="They’re no longer covered. Past costs still count; search their name to find them again.">Remove</button>') + '</div>') +
@@ -10563,19 +10577,19 @@
     if (renew) { $('#inRenewSave').onclick = () => {
       const exp = $('#inExp').value; if (!exp) { $('#inExp').focus(); toast('Pick the new expiry date'); return; }
       snapshot(); if (t.exp) t.hist = (t.hist || []).concat({ exp: t.exp, cost: Number(t.cost) || 0 });
-      t.exp = exp; t.cost = Number($('#inCost').value) || 0;
+      t.exp = exp; t.cost = toNum($('#inCost').value) || 0;
       const tk = insOpenTask(t); if (tk) { tk.done = true; tk.doneAt = Date.now(); } // renewed: its task is done too
       done('Renewed ' + t.title + ' to ' + insDate(exp));
     }; return; }
     if ($('#inAddYear')) {
       $('#inAddYear').onclick = () => { $('#inYearRow').hidden = false; $('#inYExp').value = per.length ? insYear(per[per.length - 1].exp, -1) : ''; $('#inYCost').focus(); };
       $('#inYSave').onclick = () => {
-        const exp = $('#inYExp').value, cost = Number($('#inYCost').value); if (!exp || !(cost > 0)) { toast('Enter that year’s expiry date and cost'); return; }
+        const exp = $('#inYExp').value, cost = toNum($('#inYCost').value); if (!exp || !(cost > 0)) { toast('Enter that year’s expiry date and cost'); return; }
         if (t.exp && exp >= t.exp) { toast('Pick a date before the current expiry'); return; }
         snapshot(); t.hist = (t.hist || []).filter(p => p.exp !== exp).concat({ exp, cost }); save(); render(); openInsEdit(id); toast('Added the year to ' + insDate(exp));
       };
     }
-    $('#inSave').onclick = () => { snapshot(); t.title = $('#inName').value.trim() || t.title; t.exp = $('#inExp').value || ''; t.cost = Number($('#inCost').value) || 0; t.note = $('#inNote').value.trim(); done('Saved'); };
+    $('#inSave').onclick = () => { snapshot(); t.title = $('#inName').value.trim() || t.title; t.exp = $('#inExp').value || ''; t.cost = toNum($('#inCost').value) || 0; t.note = $('#inNote').value.trim(); done('Saved'); };
     if (t.left) {
       $('#inBack').onclick = () => { snapshot(); delete t.left; done(t.title + ' is back'); };
       $('#inDel').onclick = () => { snapshot(); S.tasks = S.tasks.filter(o => o !== t); done('Deleted ' + t.title); };
@@ -11094,7 +11108,7 @@
         (r.day != null ? ' · <span class="' + ivCls(r.day).trim() + '">today ' + esc(ivMoney(r.day, true)) + '</span>' : r.price == null ? ' · no price yet' : r.stale && iv.at ? ' · price from the file' : '') + '</small></span>' +
         '<span class="sp-amt iv-amt">' + esc(ivMoney(r.val)) + '<small class="' + ivCls(r.gain).trim() + '">' + (r.gain == null ? (r.val == null ? '' : 'no cost basis') : esc(ivMoney(r.gain, true)) + ' (' + esc(ivPct(r.gainPct)) + ')') + '</small></span></button>').join('') +
       (v.cash ? '<div class="sp-row iv-row iv-cash"><span class="iv-sym">$</span><span class="sp-what"><b>Cash</b><small>Cash & money market</small></span><span class="sp-amt iv-amt">' + esc(ivMoney(v.cash)) + '</span></div>' : '') + '</div>';
-    h += '<div class="sp-addrow iv-addrow"><input class="ctl" id="ivSym" placeholder="Ticker" autocomplete="off" autocapitalize="characters"><input class="ctl" id="ivQty" type="number" inputmode="decimal" step="any" min="0" placeholder="Shares"><input class="ctl" id="ivCost" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Cost basis, total ($)"><button type="button" class="chipbtn solid" data-ivadd="1">' + I.plus + 'Add</button></div>';
+    h += '<div class="sp-addrow iv-addrow"><input class="ctl" id="ivSym" placeholder="Ticker" autocomplete="off" autocapitalize="characters"><input class="ctl" id="ivQty" type="number" inputmode="decimal" step="any" min="0" placeholder="Shares"><input class="ctl" id="ivCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost basis, total ($)"><button type="button" class="chipbtn solid" data-ivadd="1">' + I.plus + 'Add</button></div>';
     h += '<p class="hint iv-foot">' + (a.asOf ? 'Shares and cost basis from Schwab, ' + esc(ivDay(a.asOf)) + '. ' : '') + 'After you buy or sell, export Positions again and import it; it replaces this account’s holdings. ' +
       'Prices are public quotes, about 15 minutes behind' + (state ? ' (' + esc(state) + ')' : '') + '. Gain/loss doesn’t include dividends you took as cash.</p>';
     if (!iv.at && !iv.loading) setTimeout(() => ivPrices(), 0);
@@ -11202,7 +11216,7 @@
   }
   function ivEnsure() { return ivCur() || newTask({ type: 'invacct', title: 'Schwab', key: '', positions: [], cash: 0, hist: [] }); }
   function ivAdd() {
-    const sym = ($('#ivSym').value || '').trim().toUpperCase(), qty = Number($('#ivQty').value), cost = $('#ivCost').value === '' ? null : Number($('#ivCost').value);
+    const sym = ($('#ivSym').value || '').trim().toUpperCase(), qty = Number($('#ivQty').value), cost = $('#ivCost').value === '' ? null : toNum($('#ivCost').value);
     if (!/^[A-Z0-9.^=-]{1,12}$/.test(sym)) { toast('Type a ticker, like VOO'); $('#ivSym').focus(); return; }
     if (!(qty > 0)) { toast('How many shares?'); $('#ivQty').focus(); return; }
     snapshot(); const a = ivEnsure(); a.positions = (a.positions || []).slice();
@@ -11217,12 +11231,12 @@
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="ivTitle"><div class="sheet-head"><h2 id="ivTitle">' + esc(sym) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       (p.desc ? '<p class="hint" style="margin-top:0">' + esc(p.desc) + '</p>' : '') +
       '<div class="field"><label for="ieQty">Shares</label><input class="ctl" id="ieQty" type="number" inputmode="decimal" step="any" min="0" value="' + esc(p.qty) + '"></div>' +
-      '<div class="field"><label for="ieCost">Cost basis, total ($)</label><input class="ctl" id="ieCost" type="number" inputmode="decimal" step="0.01" min="0" value="' + esc(p.cost != null ? p.cost : '') + '"><span class="hint">What you paid for all the shares together. Schwab shows it on the Positions page.</span></div>' +
+      '<div class="field"><label for="ieCost">Cost basis, total ($)</label><input class="ctl" id="ieCost" data-money inputmode="decimal" autocomplete="off" value="' + esc(p.cost != null ? commas(p.cost) : '') + '"><span class="hint">What you paid for all the shares together. Schwab shows it on the Positions page.</span></div>' +
       '<p class="hint"><a href="https://finance.yahoo.com/quote/' + encodeURIComponent(sym) + '" target="_blank" rel="noopener noreferrer">' + esc(sym) + ' on Yahoo Finance</a></p>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="ieSave">Save</button><button type="button" class="chipbtn danger" id="ieDel">Remove</button></div></div></div>';
     el.hidden = false; setTimeout(() => $('#ieQty').focus(), 30);
     $('#ieSave').onclick = () => {
-      const qty = Number($('#ieQty').value), cost = $('#ieCost').value === '' ? null : Number($('#ieCost').value);
+      const qty = Number($('#ieQty').value), cost = $('#ieCost').value === '' ? null : toNum($('#ieCost').value);
       if (!(qty > 0)) { toast('Shares must be more than 0'); return; }
       snapshot(); a.positions = a.positions.map(x => x.sym === sym ? Object.assign({}, x, { qty, cost, value: x.qty === qty ? x.value : null }) : x); a.updatedAt = Date.now();
       closeSheet(); save(); renderMain(); toast('Saved ' + sym, true);
@@ -11604,7 +11618,7 @@
         '<a class="chipbtn" href="' + esc(l.url) + '" target="_blank" rel="noopener" data-chrome="1">Open</a>' + (g.links.length > 1 ? '<button type="button" class="chipbtn" data-wisplit="' + esc(l.id) + '" title="Make this its own item">Split</button>' : '') +
         (lm.src === 'manual' ? '<button type="button" class="chipbtn" data-wirm="' + esc(l.id) + '">Remove</button>' : '') + '</div>';
     }).join('') + '<div class="sp-addrow"><input class="ctl wi-morelink" placeholder="Same thing at another store? Paste its link" autocomplete="off" inputmode="url"><button type="button" class="chipbtn" data-wiaddlink="1">' + I.plus + 'Add store</button></div></div>';
-    h += '<div class="wi-fields"><label class="field"><span class="field-label">Tell me when it’s at or under (' + esc(cur) + ')</span><input class="ctl" type="number" inputmode="decimal" min="0" step="0.01" data-wif="target" value="' + (m.target != null ? esc(m.target) : '') + '" placeholder="e.g. ' + (g.low != null ? Math.floor(g.low) : 100) + '"></label>' +
+    h += '<div class="wi-fields"><label class="field"><span class="field-label">Tell me when it’s at or under (' + esc(cur) + ')</span><input class="ctl" data-money inputmode="decimal" autocomplete="off" data-wif="target" value="' + (m.target != null ? esc(commas(m.target)) : '') + '" placeholder="e.g. ' + (g.low != null ? Math.floor(g.low) : 100) + '"></label>' +
       '<label class="field"><span class="field-label">Discount codes</span><input class="ctl" data-wif="codes" value="' + esc((m.codes || []).join(', ')) + '" placeholder="SAVE10, WELCOME15"></label>' +
       '<label class="field"><span class="field-label">How much you want it</span><select class="ctl" data-wif="prio"><option value="">—</option>' + Object.entries(WI.PRIORITY).map(([k, l]) => '<option value="' + k + '"' + (m.prio === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
       '<label class="field"><span class="field-label">Name in Tally</span><input class="ctl" data-wif="name" value="' + esc(m.name || '') + '" placeholder="' + esc(g.head.name || '') + '"></label>' +
@@ -11623,7 +11637,7 @@
       '<div class="wi-two"><label class="field"><span class="field-label">Telegram bot token</span><input class="ctl" type="password" id="wiTgTok" value="' + esc(t.token || '') + '" autocomplete="off" placeholder="from @BotFather"></label>' +
       '<label class="field"><span class="field-label">Telegram chat ID</span><input class="ctl" id="wiTgChat" value="' + esc(t.chat || '') + '" inputmode="numeric"></label></div>' +
       '<div class="wi-two"><label class="field"><span class="field-label">Alert when the price drops at least (%)</span><input class="ctl" type="number" min="0" step="0.5" id="wiMinPct" value="' + r.minPct + '"></label>' +
-      '<label class="field"><span class="field-label">…and at least (AED)</span><input class="ctl" type="number" min="0" step="1" id="wiMinAmt" value="' + r.minAmt + '"></label></div>' +
+      '<label class="field"><span class="field-label">…and at least (AED)</span><input class="ctl" data-money inputmode="decimal" autocomplete="off" id="wiMinAmt" value="' + commas(r.minAmt) + '"></label></div>' +
       '<p class="hint" style="margin-top:-4px">You’re also told when something beats its lowest price, reaches your target, or comes back in stock. A price that bounces up and down is only reported again if it goes lower.</p>' +
       '<label class="field"><span class="field-label">Store-wide discount codes (one per line: store code note)</span><textarea class="ctl" rows="2" id="wiStoreCodes" placeholder="noon.com SAVE10 10% off electronics">' + esc(Object.entries(sc).map(([s, cs]) => cs.map(c => s + ' ' + c).join('\n')).filter(Boolean).join('\n')) + '</textarea></label>' +
       '<div class="row-btns"><button type="button" class="chipbtn solid" data-wisave="1">Save settings</button><button type="button" class="chipbtn" data-witest="1">Send a test alert</button>' +
@@ -11902,7 +11916,7 @@
       if (t.closest('[data-wisave]')) {
         const lists = $('#wiLists').value.split(/\s+/).map(x => x.trim()).filter(Boolean);
         const storeCodes = {}; $('#wiStoreCodes').value.split('\n').map(x => x.trim()).filter(Boolean).forEach(line => { const [s, ...rest] = line.split(/\s+/); const st = WI.storeOf(s) || s.toLowerCase(); if (rest.length) (storeCodes[st] = storeCodes[st] || []).push(rest.join(' ')); });
-        try { await wiCfgSave({ lists, telegram: { token: $('#wiTgTok').value.trim(), chat: $('#wiTgChat').value.trim() }, rules: { minPct: Math.max(0, +$('#wiMinPct').value || 0), minAmt: Math.max(0, +$('#wiMinAmt').value || 0) }, storeCodes }); toast('Saved'); w.panel = null; renderMain(); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); }
+        try { await wiCfgSave({ lists, telegram: { token: $('#wiTgTok').value.trim(), chat: $('#wiTgChat').value.trim() }, rules: { minPct: Math.max(0, +$('#wiMinPct').value || 0), minAmt: Math.max(0, toNum($('#wiMinAmt').value) || 0) }, storeCodes }); toast('Saved'); w.panel = null; renderMain(); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); }
         return;
       }
       // The file picker lives outside the page: Tally redraws the page when its window gets focus back, which would
@@ -11918,7 +11932,7 @@
       if (t.dataset.wimerge && t.value) { const into = t.value, ls = w.links.filter(l => l.item === g.item); ls.forEach(l => { l.item = into; }); try { await wiSaveLinks(ls); } catch (err) { toast('Couldn’t save: ' + (err.message || err)); } w.open = into; renderMain(); toast('Grouped'); return; }
       const f = t.dataset.wif; if (!f) return;
       const m = Object.assign({}, g.head.meta);
-      if (f === 'target') { const v = parseFloat(t.value); if (isFinite(v) && v > 0) m.target = v; else delete m.target; }
+      if (f === 'target') { const v = toNum(t.value); if (isFinite(v) && v > 0) m.target = v; else delete m.target; }
       else if (f === 'codes') m.codes = t.value.split(/[,\s]+/).map(x => x.trim()).filter(Boolean);
       else if (f === 'name') { if (t.value.trim()) m.name = t.value.trim(); else delete m.name; }
       else if (f === 'notes') m.notes = t.value;
