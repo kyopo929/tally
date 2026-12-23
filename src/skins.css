@@ -1010,6 +1010,10 @@
 :root[data-skin="hero"] .toast { font: 400 17px var(--font-display); letter-spacing: .04em; text-transform: uppercase; background: var(--pop3); color: #fff; border: 2px solid var(--pop1); }
 :root[data-skin="hero"] .toast button { color: var(--pop1); }
 
+/* Light versions that keep a dark sidebar: the page's pale highlight would hide the sidebar's pale text
+   (the next prayer, a row being dragged over), so the sidebar gets one made from its own text color */
+:root[data-skin-mode="light"]:is([data-skin="mission"], [data-skin="pixel"], [data-skin="colony"], [data-skin="hero"], [data-skin="inferno"], [data-skin="dancheong"], [data-skin="seoul"], [data-skin="deco"], [data-skin="synthwave"], [data-skin="arcade"], [data-skin="starship"]) .side { --accent-soft: color-mix(in srgb, var(--ink) 16%, transparent); }
+
 /* ---------- Inferno: gothic dungeon, carved stone, gold trim, blood red ---------- */
 :root[data-skin="inferno"] {
   --font-display: "Cinzel", Georgia, serif; --font-body: "Alegreya", Georgia, serif;

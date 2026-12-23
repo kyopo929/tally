@@ -130,6 +130,7 @@ svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; s
 .pray li b { font-weight: 600; }
 .pray li em { font-style: normal; text-align: right; font-size: 11.5px; color: var(--accent); font-weight: 600; }
 .pray li.next { background: var(--accent-soft); }
+.pray li.next em { color: inherit; } /* the row's own text color: some themes' accent is too dim on the highlight */
 .pray li.past { color: var(--muted); }
 .pray li.past b { font-weight: 500; }
 .stock-list { list-style: none; margin: 0; padding: 0; }
