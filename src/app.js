@@ -645,6 +645,14 @@
   }
   // Themes that were removed because another one looked nearly the same: anyone still on one gets its twin
   const THEME_MOVED = { wasteland: 'homecomp', emerald: 'homecomp', sagepaper: 'sage', paper: 'graphite', nordic: 'harbor', comic: 'sunday', starfighter: 'arcade', neon: 'synthwave', nightowl: 'tokyo', rosepine: 'catppuccin', sheetmusic: 'chartbook', player: 'sage' };
+  // Android app: the clock and battery at the top follow Tally's theme, not the phone's dark mode (white on a white page can't be read)
+  function phoneBars(mode) {
+    try {
+      const C = window.Capacitor;
+      if (!C || !C.isNativePlatform || !C.isNativePlatform() || !(C.PluginHeaders || []).some(h => h.name === 'SystemBars')) return;
+      const p = C.nativePromise('SystemBars', 'setStyle', { style: mode === 'dark' ? 'DARK' : 'LIGHT' }); if (p && p.catch) p.catch(() => { });
+    } catch (e) { }
+  }
   function applyTheme() {
     if (THEME_MOVED[S.settings.theme]) S.settings.theme = THEME_MOVED[S.settings.theme];
     const th = THEMES[S.settings.theme] || THEMES.harbor, mode = resolvedMode();
@@ -658,6 +666,7 @@
     if (th.ff) { loadSkinFonts(th); st.setProperty('--font-display', '"' + th.ff[0] + '", "Segoe UI", system-ui, sans-serif'); st.setProperty('--font-body', '"' + th.ff[1] + '", "Segoe UI", system-ui, sans-serif'); }
     else { st.removeProperty('--font-display'); st.removeProperty('--font-body'); }
     st.setProperty('color-scheme', mode);
+    phoneBars(mode);
     if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
     if (th.bold) root.setAttribute('data-bold', ''); else root.removeAttribute('data-bold');
     if (S.settings.themeAnim === false) root.setAttribute('data-calm', ''); else root.removeAttribute('data-calm'); // bold themes' small animations (skins.css) // shared bold look (thick lines, pills) in skins.css
