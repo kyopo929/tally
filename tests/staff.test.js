@@ -49,4 +49,15 @@ ok('names', () => {
   assert.strictEqual(m('Mohammed Shahjahan Khan'), 5); assert.strictEqual(m('Nobody Here'), null);
 });
 ok('mismatch', () => { assert.ok(S.mismatch({ visa: '2027-01-01', eid: '2027-02-01' })); assert.ok(!S.mismatch({ visa: '2027-01-01', eid: '2027-01-01' })); assert.ok(!S.mismatch({ visa: '2027-01-01' })); });
+ok('projects', () => {
+  const T = S.projects(null, ['TDF', 'Saadiyat', '', 'BD', 'saadiyat ', 'The Dubai Fountain']);
+  assert.deepStrictEqual(T.map(p => p.name), ['BD', 'Downtown', 'Saadiyat']); assert.deepStrictEqual(T[1].subs, ['TDF', 'BK', 'Opera']);
+  for (const x of ['TDF', 'tdf', 'Downtown · TDF', 'Downtown - TDF', 'The Dubai Fountain']) assert.deepStrictEqual(S.place(x, T), { top: 'Downtown', sub: 'TDF', leaf: 'TDF' }, x);
+  assert.deepStrictEqual(S.place('downtown', T), { top: 'Downtown', sub: '', leaf: 'Downtown' }); assert.strictEqual(S.place('', T), null); assert.strictEqual(S.place('Yas', T), null);
+  const d = { was: 'Downtown', name: 'Downtown Dubai', up: null }, rows = [d, { was: 'TDF', name: 'Fountain', up: d }, { was: 'Saadiyat', name: 'Saadiyat', up: null }, { was: '', name: 'Yas', up: null }];
+  const e = S.editProjects(rows, T);
+  assert.deepStrictEqual(e.tree, [{ name: 'Downtown Dubai', subs: ['Fountain'] }, { name: 'Saadiyat', subs: [] }, { name: 'Yas', subs: [] }]);
+  assert.deepStrictEqual(e.moved, { BD: '', Downtown: 'Downtown Dubai', TDF: 'Fountain', BK: 'Downtown Dubai', Opera: 'Downtown Dubai', Saadiyat: 'Saadiyat' });
+  assert.ok(S.editProjects([d, { was: '', name: 'downtown dubai', up: null }], T).err); assert.ok(S.editProjects([{ name: ' ' }], T).err);
+});
 console.log('staff: ' + n + ' passed');
