@@ -138,4 +138,34 @@ ok('Emirates NBD line matches a text or a typed expense', () => {
   assert.strictEqual(enbdMatch({ kind: 'out', amount: 47.67, day: '2026-12-05', card: '1111' }, [{ id: 'e', kind: 'out', amt: 12.99, cur: 'USD', day: '2026-12-03' }]).id, 'e'); // a dollar charge
   assert.ok(acctLike('101XXX04XXX01', '1012220412301')); assert.ok(!acctLike('101XXX04XXX01', '1012271114701'));
 });
+ok('ignoring bank texts that aren\u2019t spending', () => {
+  const { ignoreText, textWords, mustSee } = require('../src/spend.js');
+  const all = { on: true }, w = (t, x) => ({ w: textWords(t), x });
+  const buy = 'Purchase of AED 300.04 with Debit Card ending 8938 at STEAMGAMES.COM 4259522, 912-1844160. Avl Balance is AED 17,480.40.';
+  const promo = 'Enjoy 20% off at Noon with your Emirates NBD card! Valid until 31 Dec 2026. T&Cs apply: https://enbd.co/x1';
+  const promo2 = 'Enjoy 35% off at Noon with your Emirates NBD card! Valid until 15 Jan 2027. T&Cs apply: https://enbd.co/zz9';
+  const loan = 'Get a personal loan with rates from 5.49%. Apply now on ENBD X.';
+  const due = 'Your Credit Card ending 1234 statement is ready. Total due AED 500.00, due date 12/01/2027.';
+  // spending is never ignored, whatever was learned
+  assert.strictEqual(ignoreText(buy, { on: true, drop: [w(buy, 1)] }), '');
+  // nothing learned, nothing switched on: everything stays
+  assert.strictEqual(ignoreText(promo, {}), ''); assert.strictEqual(ignoreText(promo, null), '');
+  // the switch: offers go, texts that matter stay
+  assert.strictEqual(ignoreText(promo, all), 'all'); assert.strictEqual(ignoreText(loan, all), 'all');
+  for (const t of [due, 'Your transaction of AED 90.00 at NOON was declined due to insufficient balance.', 'We noticed a suspicious login. Call us if this was not you.', 'Your card has been blocked.', 'AED 500 transferred to Ravi via Aani.', 'Your Emirates ID on file expires soon. Update it in the app.', 'Salik: your balance is low, please recharge'])
+    { assert.strictEqual(ignoreText(t, all), '', t); }
+  // learned without the switch: the same offer with other numbers goes, a different one stays
+  assert.strictEqual(ignoreText(promo2, { drop: [w(promo)] }), 'same'); assert.strictEqual(ignoreText(loan, { drop: [w(promo)] }), '');
+  // one you kept or brought back wins
+  assert.strictEqual(ignoreText(promo2, { on: true, drop: [w(promo)], keep: [w(promo2)] }), '');
+  // important ones only when you pressed Ignore on that kind
+  assert.ok(mustSee(due)); assert.strictEqual(ignoreText(due, { on: true, drop: [w(due)] }), ''); assert.strictEqual(ignoreText(due.replace('500.00', '812.10'), { drop: [w(due, 1)] }), 'same');
+  // Arabic
+  assert.strictEqual(ignoreText('\u0627\u062d\u0635\u0644 \u0639\u0644\u0649 \u062e\u0635\u0645 20% \u0627\u0644\u064a\u0648\u0645', { drop: [w('\u0627\u062d\u0635\u0644 \u0639\u0644\u0649 \u062e\u0635\u0645 35% \u0627\u0644\u064a\u0648\u0645')] }), 'same');
+});
+ok('an offer isn\u2019t a purchase', () => {
+  assert.strictEqual(parseBank('Use your Credit Card by 31 Dec 2026 for a purchase of AED 500 and win a trip to Paris!'), null);
+  assert.strictEqual(parseBank('Your Credit Card XXXX1234 was used for AED 50.00 at FREE ZONE CAFE on 03/12/2026').amount, 50);
+  assert.strictEqual(parseBank('AED 50.00 spent on your card 1234 at WIN MART').amount, 50);
+});
 console.log('spend tests passed: ' + n);
