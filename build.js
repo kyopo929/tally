@@ -7,7 +7,9 @@ let s = read('src/shell.html');
  ['/*SPEND*/', 'src/spend.js'], ['/*SALARY*/', 'src/salary.js'], ['/*SPELLING*/', 'src/spelling.js'], ['/*INVEST*/', 'src/invest.js'], ['/*WISH*/', 'src/wish.js'],
  ['/*SHIFTS*/', 'src/shifts.js'], ['/*VACATION*/', 'src/vacation.js'], ['/*STAFF*/', 'src/staff.js'], ['/*APP*/', 'src/app.js']]
   .forEach(([mark, file]) => { s = s.split(mark).join(read(file)); }); // split/join: every copy of the mark, and no $ surprises
-s = s.split('/*BUILT*/').join(new Date().toISOString().slice(0, 19) + 'Z');
+const built = new Date().toISOString().slice(0, 19) + 'Z';
+s = s.split('/*BUILT*/').join(built);
+fs.writeFileSync('version.json', JSON.stringify({ built }) + '\n'); // an open Tally reads this to see that a newer page is out
 fs.writeFileSync('index.html', s);
 console.log(s.length);
 // The Windows app's Wishlist scanner, also served at /scan.js so it can use the newest one without a reinstall
