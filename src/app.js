@@ -2001,6 +2001,8 @@
       const after = sibs.find(x => { const r = x.getBoundingClientRect(); return e.clientY < r.top + r.height / 2; });
       if (after) box.insertBefore(d.it, after); else box.appendChild(d.it);
     });
+    // A finger scrolls the sidebar, except while a page is being moved
+    side.addEventListener('touchmove', e => { if (d && d.on && e.cancelable) e.preventDefault(); }, { passive: false });
     const end = e => {
       if (!d) return; clearTimeout(d.t);
       if (d.on) {
@@ -2115,7 +2117,9 @@
     sideRight = railFits() && newsShown();
     if (newsShown() && !sideRight) h = h.replace('<nav class="nav">', '<nav class="nav has-news">') + '<section class="news" id="newsBox" aria-label="Sidebar boxes">' + newsHtml() + '</section>';
     h += '<div class="side-foot"><div id="syncLine" class="syncline">' + syncLineHtml() + '</div><div class="row"><button type="button" class="chipbtn" id="settingsBtn" data-menu="settings:">Settings</button><button type="button" class="chipbtn" id="copyBackup" title="Save a backup file now">Back up</button></div></div>';
+    const navWas = $('#sideBody .nav'), navTop = navWas ? navWas.scrollTop : 0;
     $('#sideBody').innerHTML = h;
+    if (navTop) $('#sideBody .nav').scrollTop = navTop; // stay where it was scrolled to
     updateBadge();
     const ne = $('#navEdit'); if (ne) { ne.focus(); ne.select(); }
   }
