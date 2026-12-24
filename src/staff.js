@@ -136,6 +136,34 @@
   const NEED = { passNo: 'passport number', pass: 'passport expiry', eidNo: 'Emirates ID number', docs: 'documents link', visaNo: 'visa / UID', start: 'start date', job: 'job', site: 'project', phone: 'mobile', nat: 'nationality', dob: 'date of birth' };
   const NEED_DOCS = ['passNo', 'pass', 'eidNo', 'docs'];
   const missing = x => (x.org === 'DULSCO' ? NEED_DOCS : Object.keys(NEED)).filter(k => x[k] === false);
-  const api = { phone, nat, natList, NEED, missing, parse, match, date, eid, column, mismatch, NUMS };
+  /* Projects: [{ name, subs: [names] }], one level of parts (Downtown → TDF, BK, Opera). A person keeps only the name of their project or
+     part (site: 'TDF'), so moving a part to another project moves its people along. */
+  const PROJ0 = [{ name: 'Downtown', subs: ['TDF', 'BK', 'Opera'] }];
+  const PROJ_AS = { dubaifountain: 'tdf', thedubaifountain: 'tdf', burjkhalifa: 'bk', dubaiopera: 'opera' };
+  const pkey = s => String(s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  // Which project a name means: { top, sub, leaf }, or null when it isn't one of them ("TDF", "Downtown - TDF" and "The Dubai Fountain" are the same)
+  function place(site, tree) {
+    const k = pkey(site); if (!k) return null;
+    for (const p of tree) { if (pkey(p.name) === k) return { top: p.name, sub: '', leaf: p.name }; for (const n of p.subs || []) if (pkey(n) === k || pkey(p.name + n) === k) return { top: p.name, sub: n, leaf: n }; }
+    return PROJ_AS[k] && PROJ_AS[k] !== k ? place(PROJ_AS[k], tree) : null;
+  }
+  // The saved projects plus any name people already have that isn't in there, A to Z (parts stay in your order)
+  function projects(saved, used) {
+    const out = (Array.isArray(saved) ? saved : PROJ0).map(p => ({ name: p.name, subs: (p.subs || []).slice() }));
+    (used || []).forEach(u => { u = String(u || '').trim(); if (pkey(u) && !place(u, out)) out.push({ name: u, subs: [] }); });
+    return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
+  }
+  // The Edit projects form: rows [{ was, name, up }] (up: the row it's part of, or null) → { tree, moved: { old name: new name } } or { err }.
+  // was: the names before; one that's gone hands its people to the project it was part of, or to none.
+  function editProjects(rows, before) {
+    const seen = new Set(), tree = [], at = new Map(), moved = {};
+    for (const r of rows) { const k = pkey(r.name); if (!k) return { err: 'Every project needs a name' }; if (seen.has(k)) return { err: r.name + ' is there twice' }; seen.add(k); }
+    rows.filter(r => !r.up).forEach(r => { const p = { name: r.name.trim(), subs: [] }; tree.push(p); at.set(r, p); });
+    for (const r of rows.filter(x => x.up)) { const p = at.get(r.up); if (!p) return { err: r.name + ' can’t be part of a part' }; p.subs.push(r.name.trim()); }
+    const now = n => { const r = rows.find(x => x.was === n); return r ? r.name.trim() : null; };
+    (before || []).forEach(p => { moved[p.name] = now(p.name) || ''; (p.subs || []).forEach(n => { moved[n] = now(n) || moved[p.name]; }); });
+    return { tree, moved };
+  }
+  const api = { PROJ0, place, projects, editProjects, phone, nat, natList, NEED, missing, parse, match, date, eid, column, mismatch, NUMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyStaff = api;
 })(typeof window !== 'undefined' ? window : globalThis);

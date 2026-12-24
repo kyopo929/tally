@@ -2404,9 +2404,9 @@
      Every page you land on is remembered (this window only), with the part of it you were on: whose page, whose staff details,
      the Payments or Korean tab, the journal day. An open photo or form closes first, then BK Orders goes back through its own pages. */
   const places = { list: [], at: -1, going: false };
-  const PLACE_IN = { jlink: ['jlink', 'sdPick'], staffinfo: ['sdInfo'], payments: ['payTab'], journal: ['jEdit'] };
+  const PLACE_IN = { jlink: ['jlink', 'sdPick'], staffinfo: ['sdInfo'], payments: ['payTab', 'box'], journal: ['jEdit'], staffdocs: ['box'], insure: ['box'], vacation: ['box'], spend: ['box'], invest: ['box'] };
   function placeNow() { const v = ui.view, p = { v }; (PLACE_IN[v] || []).forEach(k => { p[k] = ui[k]; }); if (v === 'korean' && ui.ko) p.koTab = ui.ko.tab || 'home'; if (v === 'payments') p.payTab = ui.payTab || ''; if (v === 'journal') p.jEdit = ui.jEdit || ''; return p; }
-  const placeKey = p => JSON.stringify([p.v, p.jlink, p.sdInfo, p.payTab, p.koTab, p.jEdit]);
+  const placeKey = p => JSON.stringify([p.v, p.jlink, p.sdInfo, p.payTab, p.koTab, p.jEdit, p.box && p.box.v === p.v ? p.box.k : '']);
   function placeSeen() {
     if (gSearch() || places.going) return; const p = placeNow(), cur = places.list[places.at];
     if (cur && placeKey(cur) === placeKey(p)) { places.list[places.at] = p; return; }
@@ -2429,6 +2429,7 @@
     if (ui.view !== p.v) { places.list.splice(places.at, 1); places.at = Math.max(-1, places.at - 1); placeSeen(); } // that page is gone (a deleted person or list)
   }
   function bindPlaces() {
+    $('#content').addEventListener('click', e => { const b = e.target.closest('[data-box]'); if (!b) return; const x = b.dataset.box, i = x.indexOf('|'); if (!x) closeBox(); else openBox(x.slice(0, i), x.slice(i + 1)); });
     // 3 and 4 are the side buttons (back, forward). The browser's own back would leave Tally, so it's stopped.
     const side = e => { if (e.button !== 3 && e.button !== 4) return; e.preventDefault(); e.stopPropagation(); if (e.type === 'mouseup') goPlace(e.button === 3 ? -1 : 1); };
     ['mousedown', 'mouseup', 'auxclick'].forEach(t => window.addEventListener(t, side, true));
@@ -3100,7 +3101,7 @@
   let backArmed = false;
   // Android Back goes to the previous screen: the pages you came through are remembered (phone only)
   const viewBack = [];
-  function panelOpen() { return !$('#lightbox').hidden || viewBack.length > 0 || bkCanBack() || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
+  function panelOpen() { return !$('#lightbox').hidden || viewBack.length > 0 || (isPhone() && !!boxOn(ui.view)) || bkCanBack() || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
   function syncBack() {
     if (!isPhone()) return;
     const open = panelOpen();
@@ -3315,7 +3316,16 @@
   }
   function clearDropMarks() { document.querySelectorAll('.drop-before,.drop-target').forEach(x => x.classList.remove('drop-before', 'drop-target')); }
   function openTaskMenu(id, rect, occ) { ui.menu = { key: 'task:' + id, rect, occ: occ || null }; renderMenu(); }
-  function setView(v, fromBack) { if (!fromBack && isPhone() && v !== ui.view) { if (viewBack[viewBack.length - 1] !== ui.view) viewBack.push(ui.view); if (viewBack.length > 30) viewBack.shift(); } if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); if (DRAFT && v !== ui.view) { if (DRAFT.dirty) DRAFT.ask = DRAFT.ask || {}; else draftDrop(); } const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
+  /* The boxes at the top of a page (People 89, Passports 4…) each open the list they count: ui.box = { v: the page, k: which box }.
+     pbox draws one, boxOn(v) says which list is open on that page (or ''), boxPage puts the way back on top of it.
+     It's a place of its own for Back and the mouse's side buttons (PLACE_IN). */
+  const boxOn = v => ui.box && ui.box.v === v ? ui.box.k : '';
+  const pbox = (v, k, inner) => '<button type="button" class="pcard pcard-go" data-box="' + esc(v + '|' + k) + '">' + inner + '</button>';
+  const boxPage = (v, title, html, back) => ({ title, sub: '', actions: '', html: boxBack(back || VIEWS[v].title) + (html || empty('Nothing here', '')) });
+  const boxBack = label => '<div class="sd-infohead boxback"><button type="button" class="chipbtn" data-box="">' + I.left + esc(label) + '</button></div>';
+  function openBox(v, k) { const c = $('#content'); ui.boxTop = c.scrollTop; setView(v, false, { v, k }); c.scrollTop = 0; }
+  function closeBox() { ui.box = null; render(); syncBack(); $('#content').scrollTop = ui.boxTop || 0; }
+  function setView(v, fromBack, box) { if (!fromBack && isPhone() && v !== ui.view) { const was = boxOn(ui.view) ? { v: ui.view, box: ui.box } : ui.view; if (viewBack[viewBack.length - 1] !== was) viewBack.push(was); if (viewBack.length > 30) viewBack.shift(); } if (!fromBack) ui.box = box || null; if (v !== 'staffdocs') ui.sdSel = null; if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); if (DRAFT && v !== ui.view) { if (DRAFT.dirty) DRAFT.ask = DRAFT.ask || {}; else draftDrop(); } const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
 
   function bind() {
     $('#qa').addEventListener('input', () => { updatePreview(); draftFromBar(); });
@@ -3368,7 +3378,8 @@
       if (ui.menu) { ui.menu = null; renderMenu(); closed = true; }
       if (ui.selected || ui.dayPanel || ui.awayPanel) { ui.selected = null; ui.dayPanel = null; ui.awayPanel = false; ui.confirmDelete = false; renderMain(); renderDetail(); closed = true; }
       if (!closed && bkCanBack()) closed = bkWin().back();
-      if (!closed && viewBack.length) { const v = viewBack.pop(); setView(v, true); closed = true; }
+      if (!closed && boxOn(ui.view)) { closeBox(); closed = true; }
+      if (!closed && viewBack.length) { const b = viewBack.pop(); if (b.box) ui.box = b.box; setView(b.v || b, true); closed = true; }
       if (closed) syncBack();
     });
 
@@ -5015,7 +5026,7 @@
     const td = koToday(), n = td.due.length + td.fresh.length, st = K.streak(cfg.log, T), heard = cs.reduce((a, c) => a + ((c.ko || {}).hits || 0), 0);
     const known = cs.filter(c => (c.ko || {}).known).length, doneToday = (cfg.log[T] || {}).r || 0, have = new Set(cs.map(c => koKey(c.title)));
     let h = tabs + koAddHtml() + '<div class="ko-home">';
-    h += '<div class="ko-stats"><div class="pcard"><small>To review</small><b>' + td.due.length + '</b><em>' + td.fresh.length + ' new</em></div><div class="pcard"><small>Streak</small><b>' + st + '</b><em>day' + (st === 1 ? '' : 's') + (doneToday ? ' · ' + doneToday + ' today' : '') + '</em></div><div class="pcard"><small>Cards</small><b>' + cs.length + '</b><em>' + (known ? known + ' known · ' : '') + heard + ' tally mark' + (heard === 1 ? '' : 's') + '</em></div></div>';
+    h += '<div class="ko-stats"><' + (n ? 'button type="button" data-kostart="1" class="pcard pcard-go"' : 'div class="pcard"') + '><small>To review</small><b>' + td.due.length + '</b><em>' + td.fresh.length + ' new</em></' + (n ? 'button' : 'div') + '><div class="pcard"><small>Streak</small><b>' + st + '</b><em>day' + (st === 1 ? '' : 's') + (doneToday ? ' · ' + doneToday + ' today' : '') + '</em></div><button type="button" class="pcard pcard-go" data-kotab="cards"><small>Cards</small><b>' + cs.length + '</b><em>' + (known ? known + ' known · ' : '') + heard + ' tally mark' + (heard === 1 ? '' : 's') + '</em></button></div>';
     if (!cs.length) h += '<div class="ko-go"><p><b>No cards yet.</b> Start with a word pack below, paste a YouTube transcript, or add a word you didn’t catch in the boxes above.</p></div>';
     const nRev = cs.filter(c => { const k = c.ko || {}; return !k.known && !k.aside && k.back && k.s && k.s.reps; }).length;
     const revBtn = '';
@@ -5890,13 +5901,20 @@
   /* ---- Payroll tab: totals, what's next, roster, history ---- */
   function renderPayroll(all) {
     const cfg = payCfg(), T = payrollTotals(cfg), rate = T.rate, runs = payRuns(all);
-    let h = '';
+    let h = ''; const bx = boxOn('payments');
+    if (/^(two|month|year)$/.test(bx)) { // who's in the box you clicked, and how much each one is
+      const per = r => bx === 'two' ? perPay(r, rate) : bx === 'year' ? annUSD(r) * rate : r.freq === 'mo' ? perPay(r, rate) : annUSD(r) * rate / 12;
+      const xs = (bx === 'two' ? T.two : T.two.concat(T.mo)).slice().sort((a, b) => nameCmp(payName(a), payName(b))), sum = xs.reduce((a, r) => a + per(r), 0);
+      return boxBack('Payroll') + '<div class="psec"><h3>' + { two: 'Every 2 weeks', month: 'Per month', year: 'Per year' }[bx] + ' <span class="n">' + xs.length + '</span></h3></div><div class="pscroll"><table class="ptable"><thead><tr><th>Name</th><th>Project</th><th>Paid</th><th class="r">AED</th><th class="r">USD</th></tr></thead><tbody>' +
+        xs.map(r => '<tr data-rosteropen="' + r.id + '"><td><b>' + esc(r.name) + '</b>' + (SAL.has(r) ? notOnTag(r) : '') + '</td><td>' + esc(r.site || '') + '</td><td>' + (r.freq === 'mo' ? 'Month-end' : 'Every 2 weeks') + '</td><td class="r"><b>' + money(per(r)) + '</b></td><td class="r">' + money(per(r) / rate) + '</td></tr>').join('') +
+        '</tbody><tfoot><tr><td colspan="3">Total</td><td class="r"><b>' + money(sum) + '</b></td><td class="r">' + money(sum / rate) + '</td></tr></tfoot></table></div>';
+    }
     if (cfg.roster.length) {
       const moYr = T.yrMo * rate, twoYr = T.yrTwo * rate;
       h += '<div class="pcards">' +
-        '<div class="pcard"><small>Every 2 weeks</small>' + usdAed(T.twoPay, rate) + '<em>' + T.two.length + ' people</em></div>' +
-        '<div class="pcard"><small>Per month</small>' + usdAed(twoYr / 12 + T.moPay, rate) + '<em>2-week staff ' + money0(twoYr / 12) + ' + month-end ' + money0(T.moPay) + '</em></div>' +
-        '<div class="pcard"><small>Per year</small>' + usdAed(twoYr + moYr, rate, true) + '<em>2-week ' + money0(twoYr) + ' + month-end ' + money0(moYr) + '</em></div></div>' +
+        pbox('payments', 'two', '<small>Every 2 weeks</small>' + usdAed(T.twoPay, rate) + '<em>' + T.two.length + ' people</em>') +
+        pbox('payments', 'month', '<small>Per month</small>' + usdAed(twoYr / 12 + T.moPay, rate) + '<em>2-week staff ' + money0(twoYr / 12) + ' + month-end ' + money0(T.moPay) + '</em>') +
+        pbox('payments', 'year', '<small>Per year</small>' + usdAed(twoYr + moYr, rate, true) + '<em>2-week ' + money0(twoYr) + ' + month-end ' + money0(moYr) + '</em>') + '</div>' +
         '<p class="hint pcenter">AED at ' + rate + ' to the dollar. Monthly and yearly are from salaries in the roster (26 paydays a year for 2-week staff).</p>';
     }
     const nx = nextPayroll(all), today = new Date(), me = monthEndName(today);
@@ -6353,9 +6371,14 @@
     const tot = k => mlist.reduce((s, m) => s + (cell[k + '|' + m] || 0), 0), totOut = out.reduce((s, x) => s + x.p.amount, 0), totIn = inn.reduce((s, x) => s + x.p.amount, 0);
     const slot = k => 's' + ((by === 'cat' ? payCats().concat([NOCAT]).indexOf(k) : keys.indexOf(k)) % 8 + 1);
     const ranked = keys.slice().sort((a, b) => tot(b) - tot(a));
-    let h = spendControls(by, per);
-    h += '<div class="pcards">' + '<div class="pcard"><small>Paid out</small>' + usdAed(totOut, rate, true) + '<em>' + out.length + ' payments · ' + mlist.length + ' month' + (mlist.length === 1 ? '' : 's') + '</em></div>' +
-      ranked.slice(0, 2).map(k => '<div class="pcard"><small>' + esc(k) + '</small>' + usdAed(tot(k), rate, true) + '<em>' + Math.round(tot(k) / totOut * 100) + '% of money out · ' + money0(tot(k) / mlist.length) + ' a month</em></div>').join('') + '</div>';
+    let h = spendControls(by, per); const bx = boxOn('payments');
+    if (/^out:/.test(bx)) { // the payments behind a box: everything paid out, or one category or project
+      const k = bx.slice(4), xs = (k ? out.filter(x => grp(x) === k) : out).slice().sort((a, b) => b.p.date.localeCompare(a.p.date)), lim = ui.payLimit || 200; ui.payShown = xs.map(x => x.t.id);
+      return boxBack('Spending') + h + '<div class="psec"><h3>' + esc(k || 'Paid out') + ' <span class="n">' + xs.length + '</span></h3><span class="spacer"></span><b>AED ' + money(xs.reduce((a, x) => a + x.p.amount, 0)) + '</b></div>' +
+        (xs.length ? '<div class="plist">' + xs.slice(0, lim).map(x => payRow(x, { why: true })).join('') + '</div>' : empty('Nothing here', '')) + (xs.length > lim ? '<div class="more-wrap"><button type="button" class="chipbtn" data-paymore="1">Show older</button></div>' : '');
+    }
+    h += '<div class="pcards">' + pbox('payments', 'out:', '<small>Paid out</small>' + usdAed(totOut, rate, true) + '<em>' + out.length + ' payments · ' + mlist.length + ' month' + (mlist.length === 1 ? '' : 's') + '</em>') +
+      ranked.slice(0, 2).map(k => pbox('payments', 'out:' + k, '<small>' + esc(k) + '</small>' + usdAed(tot(k), rate, true) + '<em>' + Math.round(tot(k) / totOut * 100) + '% of money out · ' + money0(tot(k) / mlist.length) + ' a month</em>')).join('') + '</div>';
     // chart: money out per month, stacked by group
     const W = 900, H = 240, L = 64, R = 12, T = 12, B = 28, cw = (W - L - R) / mlist.length, bw = Math.min(34, cw * 0.6);
     const nice = v => { const e = Math.pow(10, Math.floor(Math.log10(v || 1))), f = v / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * e; };
@@ -6937,7 +6960,7 @@
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
-      if (d.paytab) { ui.payTab = d.paytab; ui.paySel = new Set(); renderMain(); if (d.paytab === 'sheet') requestAnimationFrame(() => { const w = $('.sheetwrap'); if (w) w.scrollTop = w.scrollHeight; }); return; } // the sheet opens at the bottom: scheduled and pending
+      if (d.paytab) { ui.box = null; ui.payTab = d.paytab; ui.paySel = new Set(); renderMain(); if (d.paytab === 'sheet') requestAnimationFrame(() => { const w = $('.sheetwrap'); if (w) w.scrollTop = w.scrollHeight; }); return; } // the sheet opens at the bottom: scheduled and pending
       if (d.paybottom) { const c = $('#content'), w = $('.sheetwrap'); if (w) w.scrollTo({ top: w.scrollHeight, behavior: 'smooth' }); c.scrollTo({ top: c.scrollHeight, behavior: 'smooth' }); return; }
       if (d.paynew) return openPayForm(null);
       if (d.payimport) return openImport();
@@ -7078,7 +7101,7 @@
     $('#content').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('table.sheet') && e.target.matches('input')) { e.preventDefault(); const tr = e.target.closest('tr'), cls = [...e.target.classList].find(c => c.startsWith('s-')), nx = tr.nextElementSibling; e.target.blur(); if (nx && cls && $('.' + cls, nx)) $('.' + cls, nx).focus(); } });
     $('#content').addEventListener('change', async e => {
       if (e.target.id === 'fcMonths') { ui.fcMonths = +e.target.value; renderMain(); }
-      if (e.target.id === 'spBy') { ui.spendBy = e.target.value; ui.spendOpen = null; renderMain(); }
+      if (e.target.id === 'spBy') { ui.spendBy = e.target.value; ui.spendOpen = null; ui.box = null; renderMain(); }
       if (e.target.id === 'spPer') { ui.spendPer = e.target.value; renderMain(); }
       if (e.target.id === 'fcBal') { const v = e.target.value.trim(), n = toNum(v); if (!(await needVault())) return; await setPayCfg({ balance: v === '' ? null : n, balanceDate: todayISO() }); renderMain(); }
     });
@@ -10269,8 +10292,29 @@
   const SP_ZOOM = 'tally-sp-zoom', SP_ZR = { day: [7, 14, 92], week: [4, 12, 104], month: [3, 6, 36] };
   function spZoom(by) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, def, hi] = SP_ZR[by]; const n = Number(z[by]) || def; return Math.min(hi, Math.max(lo, n)); }
   function spSetZoom(by, n) { let z = {}; try { z = JSON.parse(localStorage.getItem(SP_ZOOM) || '{}') || {}; } catch (e) { } const [lo, , hi] = SP_ZR[by]; z[by] = Math.min(hi, Math.max(lo, n)); try { localStorage.setItem(SP_ZOOM, JSON.stringify(z)); } catch (e) { } return z[by]; }
+  // Expenses under their days, newest first
+  function spDays(xs) {
+    const aed = t => spAed(t) !== null, shown = xs.slice().sort((a, b) => (b.day || '').localeCompare(a.day || '') || b.createdAt - a.createdAt), days = [...new Set(shown.map(t => t.day))];
+    return days.map(d => {
+      const ds = shown.filter(t => t.day === d), tot = ds.filter(aed).reduce((a, t) => a + spAed(t), 0);
+      return '<div class="sp-day" data-day="' + esc(d) + '"><div class="sp-dayhead"><span>' + esc(spDayLabel(d)) + '</span>' + (tot ? '<span>' + esc(spMoney(tot)) + '</span>' : '') + '</div>' + ds.map(t =>
+        '<button type="button" class="sp-row" data-spedit="' + esc(t.id) + '"><span class="sp-what"><b>' + esc(t.title) + '</b><small>' + (spIn(t) ? 'Credit · ' : '') + esc(t.cat || 'Other') + (t.via ? ' · ' + esc(t.via) : '') + (t.note ? ' · ' + esc(t.note) : '') + '</small></span><span class="sp-amt' + (spIn(t) ? ' in' : '') + '">' + (spIn(t) ? '+ ' : '') + esc(spMoney(t.amt, t.cur)) + ((t.cur || 'AED') !== 'AED' && spAed0(t) !== null ? '<small>\u2248 ' + esc(spMoney(spAed0(t))) + '</small>' : '') + '</span></button>').join('') + '</div>';
+    }).join('');
+  }
+  // The lists behind the boxes: a month's expenses ('m:2026-12'), one category in it ('m:2026-12:Dining'), or the months behind the average ('avg')
+  function spBox(k, mine) {
+    const sum = xs => xs.filter(t => spAed(t) !== null).reduce((a, t) => a + spAed(t), 0), [, ym, cat] = /^m:(\d{4}-\d{2})(?::(.*))?$/.exec(k) || [];
+    if (!ym) {
+      const ms = []; for (let i = 5; i >= 0; i--) ms.push(spShiftMonth(spMonth(), -i));
+      const rows = ms.map(m => [m, mine.filter(t => (t.day || '').slice(0, 7) === m)]).filter(([, xs]) => sum(xs) > 0).reverse();
+      return boxPage('spend', 'Monthly average', rows.length ? '<div class="sp-day"><div class="sp-dayhead"><span>Average</span><span>' + esc(spMoney(rows.reduce((a, [, xs]) => a + sum(xs), 0) / rows.length)) + '</span></div>' + rows.map(([m, xs]) => '<button type="button" class="sp-row" data-box="spend|m:' + m + '"><span class="sp-what"><b>' + esc(spMonthName(m)) + '</b><small>' + xs.length + ' item' + (xs.length === 1 ? '' : 's') + '</small></span><span class="sp-amt">' + esc(spMoney(sum(xs))) + '</span></button>').join('') + '</div>' : '');
+    }
+    const xs = mine.filter(t => (t.day || '').slice(0, 7) === ym && (cat === undefined || (t.cat || 'Other') === cat));
+    return boxPage('spend', (cat === undefined ? 'Spent' : cat) + ' in ' + spMonthName(ym), xs.length ? '<div class="section"><div class="section-head">' + xs.length + ' item' + (xs.length === 1 ? '' : 's') + '<span class="spacer"></span>' + esc(spMoney(sum(xs))) + '</div>' + spDays(xs) + '</div>' : '');
+  }
   function renderSpend() {
     const spq = modQ('spend'), ym = spMonth(), cfg = spCfg(), all = spItems().filter(t => !spq || [t.title, t.cat, t.via, t.bank, t.note, t.notes, String(t.amt)].join(' ').toLowerCase().includes(spq));
+    if (boxOn('spend')) return spBox(boxOn('spend'), all.filter(spMine));
     let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><span class="sp-topbtns"><button type="button" class="chipbtn" data-spimport="1" title="Add a Bank of America card statement (CSV)">Import BofA statement</button><button type="button" class="chipbtn" data-spenbd="1" title="Add an Emirates NBD account statement (PDF)">Import Emirates NBD statement</button><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></span></div>';
     html += spAddHtml();
     // New cards and accounts from the bank: yours or work?
@@ -10292,9 +10336,9 @@
     const used = months.filter(m => mTot(m) > 0), avg = used.length ? used.reduce((a, m) => a + mTot(m), 0) / used.length : 0;
     const byCat = {}; xs.filter(aed).forEach(t => { byCat[t.cat || 'Other'] = (byCat[t.cat || 'Other'] || 0) + spAed(t); });
     const cats = Object.entries(byCat).filter(([, v]) => Math.abs(v) >= 0.005).sort((a, b) => b[1] - a[1]);
-    html += '<div class="pcards sp-pcards"><div class="pcard"><small>Spent in ' + esc(spMonthName(ym)) + '</small><b>' + esc(spMoney(total)) + '</b><em>' + xs.length + ' item' + (xs.length === 1 ? '' : 's') + (credits ? ' · after ' + esc(spMoney(credits)) + ' back' : '') + (curs.length ? ' · plus ' + curs.map(c => esc(spMoney(xs.filter(t => t.cur === c).reduce((a, t) => a + Number(t.amt || 0), 0), c))).join(', ') : '') + '</em></div>' +
-      '<div class="pcard"><small>Monthly average</small><b>' + esc(spMoney(avg)) + '</b><em>' + (used.length ? 'over ' + used.length + ' month' + (used.length === 1 ? '' : 's') : 'not enough yet') + '</em></div>' +
-      '<div class="pcard"><small>Biggest category</small><b>' + esc(cats.length ? cats[0][0] : '—') + '</b><em>' + (cats.length && gross ? esc(spMoney(cats[0][1])) + ' · ' + Math.round(cats[0][1] / (gross || 1) * 100) + '% of the month' : 'nothing yet') + '</em></div></div>';
+    html += '<div class="pcards sp-pcards">' + pbox('spend', 'm:' + ym, '<small>Spent in ' + esc(spMonthName(ym)) + '</small><b>' + esc(spMoney(total)) + '</b><em>' + xs.length + ' item' + (xs.length === 1 ? '' : 's') + (credits ? ' · after ' + esc(spMoney(credits)) + ' back' : '') + (curs.length ? ' · plus ' + curs.map(c => esc(spMoney(xs.filter(t => t.cur === c).reduce((a, t) => a + Number(t.amt || 0), 0), c))).join(', ') : '') + '</em>') +
+      pbox('spend', 'avg', '<small>Monthly average</small><b>' + esc(spMoney(avg)) + '</b><em>' + (used.length ? 'over ' + used.length + ' month' + (used.length === 1 ? '' : 's') : 'not enough yet') + '</em>') +
+      pbox('spend', 'm:' + ym + (cats.length ? ':' + cats[0][0] : ''), '<small>Biggest category</small><b>' + esc(cats.length ? cats[0][0] : '—') + '</b><em>' + (cats.length && gross ? esc(spMoney(cats[0][1])) + ' · ' + Math.round(cats[0][1] / (gross || 1) * 100) + '% of the month' : 'nothing yet') + '</em>') + '</div>';
     // Chart: spending per day, week or month, stacked by category (same look as Payments)
     const by = ui.spBy || 'month', T0 = todayISO(), N = spZoom(by);
     // The chart ends today (this month) or on the last day of the month you're looking at, and reaches back N days, weeks or months (scroll on it to change N)
@@ -10363,12 +10407,7 @@
       '<button type="button" class="sp-cat' + (ui.spCat === c ? ' on' : '') + '" data-spcat="' + esc(c) + '"><span class="sp-cname"><i class="sw ' + slotOf(c) + '"></i>' + esc(c) + '</span><span class="sp-bar"><i class="' + slotOf(c) + '" style="width:' + (v > 0 ? Math.max(2, Math.round(v / (topC || 1) * 100)) : 0) + '%"></i></span><span class="sp-pct">' + (v > 0 ? Math.round(v / (gross || 1) * 100) + '%' : '') + '</span><span class="sp-amt' + (v < 0 ? ' in' : '') + '">' + (v < 0 ? '+ ' + esc(spMoney(-v)) + ' back' : esc(spMoney(v))) + '</span></button>').join('') + '</div></div>';
     // The list, by day
     const shown = xs.filter(t => !ui.spCat || (t.cat || 'Other') === ui.spCat).sort((a, b) => (b.day || '').localeCompare(a.day || '') || b.createdAt - a.createdAt);
-    const days = [...new Set(shown.map(t => t.day))];
-    html += '<div class="section"><div class="section-head">' + (ui.spCat ? esc(ui.spCat) + ' <button type="button" class="sect-act" data-spcat="">Show all</button>' : 'Every expense') + '</div>' + days.map(d => {
-      const ds = shown.filter(t => t.day === d), tot = ds.filter(aed).reduce((a, t) => a + spAed(t), 0);
-      return '<div class="sp-day" data-day="' + esc(d) + '"><div class="sp-dayhead"><span>' + esc(spDayLabel(d)) + '</span>' + (tot ? '<span>' + esc(spMoney(tot)) + '</span>' : '') + '</div>' + ds.map(t =>
-        '<button type="button" class="sp-row" data-spedit="' + esc(t.id) + '"><span class="sp-what"><b>' + esc(t.title) + '</b><small>' + (spIn(t) ? 'Credit · ' : '') + esc(t.cat || 'Other') + (t.via ? ' · ' + esc(t.via) : '') + (t.note ? ' · ' + esc(t.note) : '') + '</small></span><span class="sp-amt' + (spIn(t) ? ' in' : '') + '">' + (spIn(t) ? '+ ' : '') + esc(spMoney(t.amt, t.cur)) + ((t.cur || 'AED') !== 'AED' && spAed0(t) !== null ? '<small>\u2248 ' + esc(spMoney(spAed0(t))) + '</small>' : '') + '</span></button>').join('') + '</div>';
-    }).join('') + '</div>';
+    html += '<div class="section"><div class="section-head">' + (ui.spCat ? esc(ui.spCat) + ' <button type="button" class="sect-act" data-spcat="">Show all</button>' : 'Every expense') + '</div>' + spDays(shown) + '</div>';
     return { title: 'Spending', sub: '', actions: '', html };
   }
   function openSpendEdit(id) {
@@ -10632,6 +10671,10 @@
     const live = insLive().filter(im).sort((a, b) => (a.exp || '9999').localeCompare(b.exp || '9999') || a.title.localeCompare(b.title)), gone = insItems().filter(t => t.left && im(t)).sort((a, b) => b.left.localeCompare(a.left));
     const due = live.filter(insDue), ok = live.filter(t => !insDue(t)), bad = due.filter(t => insDaysLeft(t) < 0), soon = due.filter(t => insDaysLeft(t) >= 0);
     const yearly = live.reduce((a, t) => a + (Number(t.cost) || 0), 0), years = insByYear();
+    const bx = boxOn('insure'), sec = (title, xs) => xs.length ? '<div class="sp-day"><div class="sp-dayhead"><span>' + title + ' (' + xs.length + ')</span><span>' + esc(insMoney(xs.reduce((a, t) => a + (Number(t.cost) || 0), 0))) + '</span></div>' + xs.map(insRow).join('') + '</div>' : '';
+    if (bx === 'live') return boxPage('insure', 'Covered', sec('Everyone', live.slice().sort((a, b) => a.title.localeCompare(b.title))));
+    if (bx === 'cost') return boxPage('insure', 'Cost a year', sec('Highest first', live.slice().sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))));
+    if (bx === 'due') return boxPage('insure', 'To renew', sec('Expired', bad) + sec('Expiring in the next ' + INS_DAYS + ' days', soon));
     let h = '<div class="sp-addrow ins-addrow">' +
       '<input class="ctl" id="iaName" placeholder="Name" autocomplete="off">' +
       '<input class="ctl" id="iaCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost a year (AED)">' +
@@ -10639,10 +10682,9 @@
       '<button type="button" class="chipbtn solid" data-insadd="1">' + I.plus + 'Add</button></div>' +
       '<div class="sp-top"><span class="hint">Expiry date and the yearly cost. Renewing keeps last year’s cost.</span><span><button type="button" class="chipbtn" data-inspaste="1">Paste a list</button> <button type="button" class="chipbtn" data-inscopy="1">' + I.copy + 'Copy for Excel</button></span></div>' +
       '<div class="pcards sp-pcards">' +
-      '<div class="pcard"><small>Covered</small><b>' + live.length + ' ' + (live.length === 1 ? 'person' : 'people') + '</b><em>right now</em></div>' +
-      '<div class="pcard"><small>Cost a year</small><b>' + esc(insMoney(yearly)) + '</b><em>everyone covered now</em></div>' +
-      '<div class="pcard"><small>To renew</small><b>' + due.length + '</b><em>' + (bad.length ? bad.length + ' expired · ' : '') + 'next ' + INS_DAYS + ' days</em></div></div>';
-    const sec = (title, xs) => xs.length ? '<div class="sp-day"><div class="sp-dayhead"><span>' + title + ' (' + xs.length + ')</span><span>' + esc(insMoney(xs.reduce((a, t) => a + (Number(t.cost) || 0), 0))) + '</span></div>' + xs.map(insRow).join('') + '</div>' : '';
+      pbox('insure', 'live', '<small>Covered</small><b>' + live.length + ' ' + (live.length === 1 ? 'person' : 'people') + '</b><em>right now</em>') +
+      pbox('insure', 'cost', '<small>Cost a year</small><b>' + esc(insMoney(yearly)) + '</b><em>everyone covered now</em>') +
+      pbox('insure', 'due', '<small>To renew</small><b>' + due.length + '</b><em>' + (bad.length ? bad.length + ' expired · ' : '') + 'next ' + INS_DAYS + ' days</em>') + '</div>';
     h += sec('Expired', bad) + sec('Expiring in the next ' + INS_DAYS + ' days', soon) + sec('Covered', ok);
     if (years.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Cost by year (the year each policy started) · click a year</span></div><div class="ins-years">' + years.map(([y, v]) => {
       const open = ui.insYear === y;
@@ -10816,12 +10858,82 @@
     const n = sdDays(iso);
     return '<span class="sd-d' + (n < 0 ? ' bad' : due ? ' soon' : '') + '">' + label + ' ' + esc(sdDate(iso)) + (due || n < 0 ? ' · ' + esc(sdIn(n)) : '') + '</span>';
   }
+  /* Projects (SF.place, SF.projects): a person's site is the name of their project or of a part of it (Downtown → TDF, BK, Opera).
+     The projects themselves are in the synced 'appcfg' item (cfg.staffProj). Someone with none takes the one payroll has, while that's unlocked. */
+  const sdSite = t => t.site || (sdRoster(t) || {}).site || '';
+  const sdTree = () => SF.projects(((appCfgItem() || {}).cfg || {}).staffProj, sdItems().map(t => t.site || (t.left ? '' : sdSite(t))));
+  const sdProjName = p => p ? p.top + (p.sub ? ' · ' + p.sub : '') : '';
+  const sdProjOpts = (tree, cur) => tree.map(p => [[p.name, p.name]].concat(p.subs.map(n => [n, p.name + ' · ' + n]))).flat().map(([v, l]) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
+  // Everyone in live, by project (with its parts) or by company. Ticking people (ui.sdSel) moves them together
+  function sdGroups(live, q, whole) {
+    const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }), by = S.settings.sdBy === 'org' ? 'org' : 'proj', tree = sdTree(), sel = ui.sdSel;
+    const list = xs => '<div class="ins-list">' + xs.slice().sort(byName).map(sdRow).join('') + '</div>', all = n => sel && n ? '<button type="button" class="sect-act" data-sdselall="1">Tick all ' + n + '</button>' : '';
+    let gs;
+    if (by === 'org') gs = [...new Set(live.map(t => t.org || 'Other'))].sort((a, b) => a === 'WET' ? -1 : b === 'WET' ? 1 : a.localeCompare(b)).map(o => ({ key: 'sdorg-' + o, name: o, xs: live.filter(t => (t.org || 'Other') === o), subs: [] }));
+    else {
+      const at = live.map(t => [t, SF.place(sdSite(t), tree)]);
+      gs = tree.map(p => { const mine = at.filter(([, x]) => x && x.top === p.name); return { key: 'sdproj-' + p.name, name: p.name, xs: mine.map(x => x[0]), subs: p.subs.map(n => [n, mine.filter(([, x]) => x.sub === n).map(x => x[0])]).concat(p.subs.length ? [['Not split yet', mine.filter(([, x]) => !x.sub).map(x => x[0])]] : []).filter(([n, xs], i) => xs.length || (whole && !q && i < p.subs.length)) }; })
+        .filter(g => g.xs.length || (whole && !q)).concat([{ key: 'sdproj-', name: 'No project', xs: at.filter(([, x]) => !x).map(x => x[0]), subs: [] }]).filter(g => g.xs.length || g.name !== 'No project');
+    }
+    return '<div class="sd-gbar' + (sel ? ' on' : '') + '"><div class="seg sp-by" role="group" aria-label="Group by">' + [['proj', 'By project'], ['org', 'By company']].map(([k, l]) => '<button type="button" data-sdby="' + k + '" aria-pressed="' + (by === k) + '">' + l + '</button>').join('') + '</div><span class="spacer"></span>' +
+      (sel ? '<b>' + sel.size + ' ticked</b><select class="ctl" id="sdMove" aria-label="Move to project"' + (sel.size ? '' : ' disabled') + '><option value="">Move to…</option>' + sdProjOpts(tree) + '<option value="-">No project</option></select><button type="button" class="chipbtn solid" data-sdpick="0">Done</button>'
+        : '<button type="button" class="chipbtn" data-sdpick="1">Move people</button><button type="button" class="chipbtn" data-sdprojs="1">Edit projects</button>') + '</div>' +
+      gs.map(g => {
+        const shown = q ? true : ui.showDone[g.key] !== false;
+        return '<div class="section"><div class="section-head"><button type="button" data-done-toggle="' + esc(g.key) + '" aria-expanded="' + shown + '">' + I.chev + esc(g.name) + ' <span class="n">' + g.xs.length + '</span></button>' + (shown && !g.subs.length ? all(g.xs.length) : '') + '</div>' +
+          (!shown ? '' : g.subs.length ? g.subs.map(([n, xs]) => '<div class="sd-part"><div class="sd-parthead">' + esc(n) + ' <span class="n">' + xs.length + '</span>' + all(xs.length) + '</div>' + (xs.length ? list(xs) : '') + '</div>').join('') : g.xs.length ? list(g.xs) : '') + '</div>';
+      }).join('');
+  }
+  function sdMoveTo(ids, name) {
+    const xs = ids.map(taskById).filter(isSdoc); if (!xs.length) return;
+    snapshot(); xs.forEach(t => { t.site = name; }); ui.sdSel = new Set(); save(); render();
+    toast((xs.length === 1 ? xs[0].title : xs.length + ' people') + (name ? ' moved to ' + sdProjName(SF.place(name, sdTree())) : ' taken off their project'), true);
+  }
+  // Edit projects: names, and which project each one is part of. Renaming one keeps its people
+  function openSdProjects() {
+    const el = $('#sheet'), before = sdTree(), n = {}, rows = [];
+    sdLive().forEach(t => { const p = SF.place(sdSite(t), before); if (p) n[p.leaf] = (n[p.leaf] || 0) + 1; });
+    before.forEach(p => { const r = { was: p.name, name: p.name, up: null }; rows.push(r); p.subs.forEach(x => rows.push({ was: x, name: x, up: r })); });
+    const read = () => el.querySelectorAll('[data-pjname]').forEach(x => { rows[+x.dataset.pjname].name = x.value; });
+    const draw = focus => {
+      const order = rows.filter(r => !r.up).flatMap(r => [r].concat(rows.filter(x => x.up === r))); rows.splice(0, rows.length, ...order);
+      el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="pjTitle"><div class="sheet-head"><h2 id="pjTitle">Projects</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form"><div class="pj-list">' +
+        rows.map((r, i) => '<div class="pj-row' + (r.up ? ' pj-sub' : '') + '"><input class="ctl" data-pjname="' + i + '" value="' + esc(r.name) + '" placeholder="Project" aria-label="Project name"><span class="hint">' + ((r.was && n[r.was]) || '') + '</span>' +
+          '<select class="ctl" data-pjup="' + i + '" aria-label="Part of"' + (rows.some(x => x.up === r) ? ' disabled' : '') + '><option value="">Main project</option>' + rows.map((x, j) => x.up || x === r ? '' : '<option value="' + j + '"' + (r.up === x ? ' selected' : '') + '>Part of ' + esc(x.name || '…') + '</option>').join('') + '</select>' +
+          '<button type="button" class="iconbtn" data-pjdel="' + i + '" aria-label="Remove ' + esc(r.name) + '" title="Remove">' + I.trash + '</button></div>').join('') +
+        '</div><div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn" id="pjAdd">' + I.plus + 'Add project</button><span class="spacer"></span><button type="button" class="chipbtn solid" id="pjSave">Save</button></div></div></div>';
+      el.hidden = false; if (focus) { const x = el.querySelector('[data-pjname="' + (rows.length - 1) + '"]'); if (x) x.focus(); }
+      el.querySelectorAll('[data-pjup]').forEach(x => { x.onchange = () => { read(); rows[+x.dataset.pjup].up = x.value === '' ? null : rows[+x.value]; draw(); }; });
+      el.querySelectorAll('[data-pjdel]').forEach(x => { x.onclick = () => { read(); const r = rows[+x.dataset.pjdel]; rows.forEach(y => { if (y.up === r) y.up = null; }); rows.splice(rows.indexOf(r), 1); draw(); }; });
+      $('#pjAdd').onclick = () => { read(); rows.push({ was: '', name: '', up: null }); draw(true); };
+      $('#pjSave').onclick = () => {
+        read(); const r = SF.editProjects(rows, before); if (r.err) { toast(r.err); return; }
+        snapshot(); sdItems().forEach(t => { const p = t.site && SF.place(t.site, before); if (p && r.moved[p.leaf] !== undefined) t.site = r.moved[p.leaf]; });
+        const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { staffProj: r.tree }); closeSheet(); save(); render(); toast('Projects saved', true);
+      };
+    };
+    draw();
+  }
+  // The lists behind the boxes: everyone, the visas or passports to renew (soonest first), or one project ('proj:Downtown')
+  function sdBox(k, live, q) {
+    if (k === 'people') return boxPage('staffdocs', 'People', sdGroups(live, q, true));
+    if (/^proj:/.test(k)) { const tree = sdTree(), n = k.slice(5); return boxPage('staffdocs', n, sdGroups(live.filter(t => (SF.place(sdSite(t), tree) || {}).top === n), q)); }
+    const visa = k === 'visa', iso = t => visa ? sdVE(t) : t.pass, xs = live.filter(visa ? sdVisaDue : sdPassDue).sort((a, b) => (iso(a) || '9999').localeCompare(iso(b) || '9999') || a.title.localeCompare(b.title));
+    const row = t => {
+      const p = sdProcs(t).find(x => !x.done && (visa ? x.sdKind === 'renew' || x.sdKind === 'new' : x.sdKind === 'pass')), n = sdDays(iso(t));
+      if (iso(t) && !p) return sdIssueRow({ t, kind: visa ? 'renew' : 'pass', lab: visa ? 'Visa / Emirates ID' : 'Passport', iso: iso(t), n });
+      return '<div class="sdn-row">' + sdWho(t) + '<span class="sdn-what">' + esc(p ? sdProcTxt(p) : visa ? 'Visa / Emirates ID' : 'Passport') + '</span><span class="sdn-when' + (n !== null && n < 0 ? ' bad' : n !== null && n <= 30 ? ' soon' : '') + '"><b>' + (iso(t) ? esc(sdLeftTxt(n)) : 'No date') + '</b><small>' + esc(sdDate(iso(t))) + '</small></span>' +
+        (p ? '<button type="button" class="chipbtn" data-sdtask="' + esc(p.id) + '">Open task</button>' : '<button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '">Fill in</button>') + '</div>';
+    };
+    return boxPage('staffdocs', visa ? 'Visa/EID to renew' : 'Passports under 6 months', xs.length ? '<div class="sdn">' + xs.map(row).join('') + '</div>' : '');
+  }
   function sdRow(t) {
     const bad = (sdVE(t) && sdDays(sdVE(t)) < 0) || (t.pass && sdDays(t.pass) < 0), p = !t.left && sdOpenProc(t);
     const sub = t.left ? 'Left ' + esc(sdDate(t.left)) + (t.leftWhy ? ' · ' + esc(t.leftWhy) : '')
       : (t.job || t.site ? esc([t.job, t.site].filter(Boolean).join(' · ')) + ' · ' : '') + sdLine('Visa/EID', sdVE(t), sdVisaDue(t)) + ' · ' + sdLine('Passport', t.pass, sdPassDue(t));
     return '<div class="sp-row ins-row sd-row' + (t.left ? ' sd-left' : bad ? ' ins-bad' : sdDue(t) ? ' ins-soon' : '') + '">' +
-      '<button type="button" class="sd-main" data-sdopen="' + esc(t.id) + '" title="Open their page"><span class="sp-what"><b>' + esc(t.title) + ' <em class="sd-org">' + esc(t.org || '') + '</em></b><small>' + sub +
+      (ui.sdSel && !t.left ? '<input type="checkbox" class="sd-tick" data-sdtick="' + esc(t.id) + '"' + (ui.sdSel.has(t.id) ? ' checked' : '') + ' aria-label="' + esc(t.title) + '">' : '') +
+      '<button type="button" class="sd-main" data-sdopen="' + esc(t.id) + '" title="' + (ui.sdSel && !t.left ? '' : 'Open their page') + '"><span class="sp-what"><b>' + esc(t.title) + ' <em class="sd-org">' + esc(t.org || '') + '</em></b><small>' + sub +
       (sdMis(t) ? ' · <span class="sd-d bad">Visa and Emirates ID dates don’t match</span>' : '') + (p ? ' · <span class="sd-proc">' + esc(sdProcTxt(p)) + '</span>' : '') + (t.note ? ' · ' + esc(t.note) : '') + '</small></span></button>' +
       sdDocsLink(t) + '<button type="button" class="iconbtn" data-sdedit="' + esc(t.id) + '" title="Edit" aria-label="Edit ' + esc(t.title) + '">' + I.edit + '</button></div>';
   }
@@ -10878,9 +10990,9 @@
   }
   function renderStaffDocs() {
     if (vault.key) sdItems().forEach(sdIds); // opened ahead, so the form knows every nationality in use
-    const q = modQ('staffdocs'), m = t => !q || [t.title, t.org, t.note, t.job, t.site].join(' ').toLowerCase().includes(q);
+    const q = modQ('staffdocs'), tree0 = sdTree(), m = t => !q || [t.title, t.org, t.note, t.job, sdProjName(SF.place(t.site, tree0))].join(' ').toLowerCase().includes(q);
     const live = sdLive().filter(m), gone = sdItems().filter(t => t.left && m(t)).sort((a, b) => b.left.localeCompare(a.left));
-    const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' });
+    if (boxOn('staffdocs')) return sdBox(boxOn('staffdocs'), live, q);
     const orgs = [...new Set(live.map(t => t.org || 'Other'))].sort((a, b) => a === 'WET' ? -1 : b === 'WET' ? 1 : a.localeCompare(b));
     const procs = live.flatMap(t => sdProcs(t).filter(p => !p.done).map(p => [t, p])).sort((a, b) => (a[1].due || '9999').localeCompare(b[1].due || '9999'));
     const adding = ui.sdAdding || !sdItems().length;
@@ -10892,16 +11004,12 @@
       '<button type="button" class="chipbtn solid" data-sdadd="1">' + I.plus + 'Add</button></div>' : '') +
       '<div class="sp-top"><span class="hint">One page per person: click a name. Tally keeps the dates; Documents opens their scans in SharePoint.</span><span class="sp-topbtns"><button type="button" class="chipbtn' + (adding ? '' : ' solid') + '" data-sdaddtog="1" aria-expanded="' + adding + '">' + (adding ? 'Close' : I.plus + 'Add person') + '</button> <button type="button" class="chipbtn" data-sdsteps="1">Visa steps</button> <button type="button" class="chipbtn" data-sdpaste="1">Paste a list</button> <button type="button" class="chipbtn" data-sdxls="1">' + I.copy + 'Copy for Excel</button></span></div>' +
       '<div class="pcards sp-pcards">' +
-      '<div class="pcard"><small>People</small><b>' + live.length + '</b><em>' + orgs.map(o => live.filter(t => (t.org || 'Other') === o).length + ' ' + esc(o)).join(' · ') + '</em></div>' +
-      '<div class="pcard"><small>Visa/EID to renew</small><b>' + live.filter(sdVisaDue).length + '</b><em>next ' + SD_VISA_DAYS + ' days or no date</em></div>' +
-      '<div class="pcard"><small>Passports</small><b>' + live.filter(sdPassDue).length + '</b><em>under 6 months left</em></div></div>';
+      pbox('staffdocs', 'people', '<small>People</small><b>' + live.length + '</b><em>' + orgs.map(o => live.filter(t => (t.org || 'Other') === o).length + ' ' + esc(o)).join(' · ') + '</em>') +
+      pbox('staffdocs', 'visa', '<small>Visa/EID to renew</small><b>' + live.filter(sdVisaDue).length + '</b><em>next ' + SD_VISA_DAYS + ' days or no date</em>') +
+      pbox('staffdocs', 'pass', '<small>Passports</small><b>' + live.filter(sdPassDue).length + '</b><em>under 6 months left</em>') + '</div>';
     h += sdAttention(live, q) + sdMissing(live, q);
     if (procs.length) h += '<div class="section"><div class="section-head">In progress <span class="n">' + procs.length + '</span></div><div class="sdn">' + procs.map(([t, p]) => sdProcRow(t, p)).join('') + '</div></div>';
-    orgs.forEach(o => {
-      const xs = live.filter(t => (t.org || 'Other') === o).sort(byName); if (!xs.length) return;
-      const key = 'sdorg-' + o, shown = q ? true : ui.showDone[key] !== false;
-      h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="' + esc(key) + '" aria-expanded="' + shown + '">' + I.chev + esc(o) + ' <span class="n">' + xs.length + '</span></button></div>' + (shown ? '<div class="ins-list">' + xs.map(sdRow).join('') + '</div>' : '') + '</div>';
-    });
+    if (live.length) h += sdGroups(live, q, true);
     if (gone.length) { const shown = q ? true : ui.showDone.sdgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="sdgone" aria-expanded="' + shown + '">' + I.chev + 'Left the company <span class="n">' + gone.length + '</span></button></div>' + (shown ? '<div class="ins-list">' + gone.map(sdRow).join('') + '</div>' : '') + '</div>'; }
     if (!sdItems().length) h += empty('No one here yet', 'Add each person with their visa/Emirates ID and passport expiry, or paste your list.');
     return { title: 'Staff', sub: 'One page per person: documents, insurance, vacation, pay', actions: '', html: h };
@@ -10929,13 +11037,13 @@
   }
   function openSdEdit(id) {
     const t = taskById(id); if (!t) return;
-    const el = $('#sheet');
+    const el = $('#sheet'), tree = sdTree();
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="sdTitle"><div class="sheet-head"><h2 id="sdTitle">' + esc(t.title) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       '<div class="field"><label for="seName">Name</label><input class="ctl" id="seName" value="' + esc(t.title) + '"></div>' +
       '<div class="row2"><div class="field"><label for="seOrg">Company</label><select class="ctl" id="seOrg">' + [...new Set(['WET', 'DULSCO', t.org || 'WET'])].map(o => '<option' + (o === (t.org || 'WET') ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label for="seStart">Start date</label><input class="ctl" id="seStart" type="date" value="' + esc(sdStart(t)) + '"></div></div>' +
       '<div class="row2"><div class="field"><label for="seJob">Job</label><input class="ctl" id="seJob" value="' + esc(t.job || '') + '" placeholder="Technician"></div>' +
-      '<div class="field"><label for="seSite">Project</label><input class="ctl" id="seSite" value="' + esc(t.site || '') + '" placeholder="Saadiyat, Atlantis…"></div></div>' +
+      '<div class="field"><label for="seSite">Project</label><select class="ctl" id="seSite"><option value=""></option>' + sdProjOpts(tree, (SF.place(sdSite(t), tree) || {}).leaf) + '<option value="*">New project…</option></select><input class="ctl" id="seSiteO" aria-label="New project" placeholder="Project" autocomplete="off" hidden></div></div>' +
       sdIdFields(t) +
       '<div class="field"><label for="seDocs">Link to their documents</label><input class="ctl" id="seDocs" type="url" value="' + esc(t.docs || '') + '" placeholder="https://… (their SharePoint folder)"></div>' +
       '<div class="field"><label for="seNote">Note</label><input class="ctl" id="seNote" value="' + esc(t.note || '') + '" placeholder="Renewal in progress, waiting on DULSCO…"></div>' +
@@ -10944,6 +11052,7 @@
       '<span class="spacer"></span><button type="button" class="linkbtn" id="seDel" title="For a mistake or a duplicate. Someone who left goes under Leaving… instead.">Delete</button><button type="button" class="chipbtn" id="seLeave">' + (t.left ? 'Back at the company' : 'Leaving…') + '</button></div></div></div>';
     el.hidden = false;
     const ul = $('#seUnlock'); if (ul) ul.onclick = async () => { if (await needVault()) { sdIds(t); setTimeout(() => openSdEdit(id), 150); } };
+    $('#seSite').onchange = () => { const o = $('#seSiteO'); o.hidden = $('#seSite').value !== '*'; if (!o.hidden) o.focus(); };
     const ns = $('#seIdNat'); if (ns) ns.onchange = () => { const o = $('#seIdNatO'); o.hidden = ns.value !== '*'; if (!o.hidden) o.focus(); };
     $('#seSave').onclick = async () => {
       const name = $('#seName').value.trim(); if (!name) { $('#seName').focus(); return; }
@@ -10953,7 +11062,7 @@
       if ($('#seIdPass') && ids0) { snapshot(); await sdIdsSet(t, Object.assign({}, ids0, { pass: $('#seIdPass').value, visa: $('#seIdVisa').value, eid: idNo, nat: $('#seIdNat').value === '*' ? SF.nat($('#seIdNatO').value) : $('#seIdNat').value, dob: $('#seIdDob').value })); }
       const docs = $('#seDocs').value.trim();
       if (docs && !/^https?:\/\//i.test(docs)) { toast('The link should start with https://'); $('#seDocs').focus(); return; }
-      snapshot(); Object.assign(t, { title: name, org: $('#seOrg').value, start: $('#seStart').value || '', job: $('#seJob').value.trim(), site: $('#seSite').value.trim(), visa: visa || eidExp, eid: visa && eidExp && eidExp !== visa ? eidExp : '', pass: $('#sePass').value || '', phone: SF.phone($('#sePhone').value), docs, note: $('#seNote').value.trim() });
+      snapshot(); Object.assign(t, { title: name, org: $('#seOrg').value, start: $('#seStart').value || '', job: $('#seJob').value.trim(), site: $('#seSite').value === '*' ? $('#seSiteO').value.trim() : $('#seSite').value, visa: visa || eidExp, eid: visa && eidExp && eidExp !== visa ? eidExp : '', pass: $('#sePass').value || '', phone: SF.phone($('#sePhone').value), docs, note: $('#seNote').value.trim() });
       delete t.eidWait; delete t.email; // no longer kept
       if (t.left && $('#seLeft') && $('#seLeft').value) t.left = $('#seLeft').value;
       closeSheet(); save(); render(); toast('Saved', true);
@@ -11053,7 +11162,8 @@
       if (!P) return; const { hit, miss, nums } = P, over = $('#spOver').checked, add = $('#spNew').checked, txt = $('#spText').value;
       if (nums && !vault.key) { ui.sdPaste = txt; if (await needVault()) openSdPaste(ui.sdPaste); ui.sdPaste = null; return; } // unlock first, then back here with the same rows
       $('#spGo').disabled = true;
-      const todo = hit.concat(add ? miss.map(x => [x, null]) : []), locked = new Map();
+      const todo = hit.concat(add ? miss.map(x => [x, null]) : []), locked = new Map(), tree = sdTree();
+      todo.forEach(([x]) => { const p = SF.place(x.site, tree); if (p) x.site = p.leaf; }); // "Downtown · TDF" (Copy for Excel) or "The Dubai Fountain" is TDF
       for (const [x, t] of todo) { // the locked part first (it takes a moment), so the rest is one change you can undo
         const got = {}; SF.NUMS.forEach(k => { if (x[k]) got[k] = x[k]; }); if (!Object.keys(got).length) continue;
         const had = t && t.ids ? JSON.parse(await decStr(t.ids).catch(() => 'null')) : {}; if (!had) continue; // can't open what's there: leave it alone
@@ -11081,6 +11191,12 @@
       if (e.target.closest('[data-sdunlock]')) { needVault().then(ok => { if (ok) render(); }); return; }
       const sv = e.target.closest('.sd-cells [data-view]'); if (sv) { setView(sv.dataset.view); return; } // a person's card: Visa → Staff, Insurance, Vacation, Payments
       if (e.target.closest('[data-view="staffdocs"]')) { setView('staffdocs'); return; }
+      const keepY = () => { const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; };
+      if (ui.sdSel && ui.view === 'staffdocs') { // ticking people: a click on the row ticks it
+        const all = e.target.closest('[data-sdselall]'), tick = e.target.closest('[data-sdtick]'), row = tick || e.target.closest('.sd-row [data-sdopen]');
+        if (all) { const xs = [...all.closest('.sd-part, .section').querySelectorAll('[data-sdtick]')].map(x => x.dataset.sdtick), on = xs.some(x => !ui.sdSel.has(x)); xs.forEach(x => on ? ui.sdSel.add(x) : ui.sdSel.delete(x)); keepY(); return; }
+        if (row && !(row.closest('.sd-left'))) { const x = row.dataset.sdtick || row.dataset.sdopen; if (ui.sdSel.has(x)) ui.sdSel.delete(x); else ui.sdSel.add(x); keepY(); return; }
+      }
       const op = e.target.closest('[data-sdopen]'); if (op) { const t = taskById(op.dataset.sdopen); if (t) { ui.sdPick = t.id; openLink(t.title); } return; }
       const us = e.target.closest('[data-sdunsnz]'); if (us) { const t = taskById(us.dataset.sdunsnz); if (t) { snapshot(); delete t.missSnz; save(); render(); } return; }
       const ed = e.target.closest('[data-sdedit]'); if (ed) { openSdEdit(ed.dataset.sdedit); return; }
@@ -11090,15 +11206,19 @@
       if (ui.view !== 'staffdocs') return;
       if (e.target.closest('[data-sdaddtog]')) { ui.sdAdding = !ui.sdAdding; renderMain(); if (ui.sdAdding) $('#sdName').focus(); return; }
       if (e.target.closest('[data-sdadd]')) { sdAdd(); return; }
+      const gb = e.target.closest('[data-sdby]'); if (gb) { S.settings.sdBy = gb.dataset.sdby; save(); renderMain(); return; }
+      const pk = e.target.closest('[data-sdpick]'); if (pk) { ui.sdSel = pk.dataset.sdpick === '1' ? new Set() : null; renderMain(); return; }
+      if (e.target.closest('[data-sdprojs]')) { openSdProjects(); return; }
       if (e.target.closest('[data-sdsteps]')) { openSdSteps(); return; }
       if (e.target.closest('[data-sdpaste]')) { openSdPaste(); return; }
       if (e.target.closest('[data-sdxls]')) {
-        const rows = [['Name', 'Company', 'Job', 'Project', 'Start', 'Visa/EID expiry', 'Passport expiry', 'Documents', 'Note']].concat(sdLive().sort((a, b) => (a.org || '').localeCompare(b.org || '') || a.title.localeCompare(b.title)).map(t => [t.title, t.org || '', t.job || '', t.site || '', t.start || '', t.visa || '', t.pass || '', t.docs || '', t.note || '']));
+        const tr = sdTree(), rows = [['Name', 'Company', 'Job', 'Project', 'Start', 'Visa/EID expiry', 'Passport expiry', 'Documents', 'Note']].concat(sdLive().sort((a, b) => (a.org || '').localeCompare(b.org || '') || a.title.localeCompare(b.title)).map(t => [t.title, t.org || '', t.job || '', sdProjName(SF.place(sdSite(t), tr)), t.start || '', t.visa || '', t.pass || '', t.docs || '', t.note || '']));
         const txt = rows.map(r => r.join('\t')).join('\n');
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied ' + (rows.length - 1) + ' rows: paste into Excel'), () => toast('Couldn’t copy'));
       }
     });
     $('#content').addEventListener('change', e => {
+      if (e.target.id === 'sdMove') { if (ui.sdSel && e.target.value) sdMoveTo([...ui.sdSel], e.target.value === '-' ? '' : e.target.value); return; }
       const sz = e.target.closest('[data-sdsnz]'), t = sz && sz.value && taskById(sz.dataset.sdsnz); if (!t) return;
       snapshot(); if (sz.value === 'off') t.missOff = [...new Set((t.missOff || []).concat(sdGaps(t)))]; else t.missSnz = D.toISO(D.addDays(new Date(), Number(sz.value)));
       save(); render(); toast(sz.value === 'off' ? 'Won’t show those for ' + t.title : t.title + ' snoozed until ' + sdDate(t.missSnz), true);
@@ -11149,7 +11269,7 @@
       sect('Documents', idCell('Passport', v.pass, dc(t.pass, sdPassDue(t))) + idCell('Visa', v.visa, vd) + idCell('Emirates ID', v.eid, ed)) +
       sect('Personal', cell('Mobile', SF.phone(t.phone) ? '<a class="sd-a" href="tel:' + esc(SF.phone(t.phone).replace(/[^\d+]/g, '')) + '">' + esc(SF.phone(t.phone)) + '</a>' + (wa.length > 8 ? ' <a class="sd-a" href="https://wa.me/' + wa + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') : '') +
         cell('Nationality', esc(SF.nat(v.nat))) + cell('Date of birth', v.dob ? esc(sdDate(v.dob)) + '<em>' + age + ' years old</em>' : '')) +
-      sect('Work', cell('Job', esc(t.job || '')) + cell('Project', esc(t.site || (ro && ro.site) || '')) + cell('Sponsor', esc((ro && ro.sponsor) || '')) + cell('Started', start ? esc(sdDate(start)) + '<em>' + served + '</em>' : '') +
+      sect('Work', cell('Job', esc(t.job || '')) + cell('Project', sdSite(t) ? (t.left ? esc(sdSite(t)) : (p => '<button type="button" class="linkbtn" data-box="' + esc('staffdocs|proj:' + p.top) + '">' + esc(sdProjName(p)) + '</button>')(SF.place(sdSite(t), sdTree()))) : '') + cell('Sponsor', esc((ro && ro.sponsor) || '')) + cell('Started', start ? esc(sdDate(start)) + '<em>' + served + '</em>' : '') +
         (i ? cell('Insurance', i[0], i[1], 'insure') : '') + cell(t.left ? 'Vacation left on last day' : 'Vacation left', esc(vacTxt), '', 'vacation') + cell('Pay', esc(pay), '', 'payments') + cell('Note', esc(t.note || ''))) +
       (past.length ? '<div class="section"><div class="section-head">History</div><div class="sdn">' + past.map(x => '<div class="sdn-row"><span class="sdn-what">' + esc(SD_KIND[x.sdKind] || x.title) + '</span><span class="sdn-when">' + (x.doneAt ? 'finished ' + esc(sdDate(D.toISO(new Date(x.doneAt)))) : 'finished') + '</span><button type="button" class="chipbtn" data-sdtask="' + esc(x.id) + '">Open task</button></div>').join('') + '</div></div>' : '');
     return { title: t.title, sub: 'Staff details · ' + (t.org || ''), actions: '', html };
@@ -11205,16 +11325,22 @@
     }
     const v = IV.value(a.positions || [], iv.quotes, a.cash || 0);
     const state = (v.rows.map(r => iv.quotes[r.sym]).find(Boolean) || {}).state;
+    const ivRow = r => '<button type="button" class="sp-row iv-row" data-ivedit="' + esc(r.sym) + '"><span class="iv-sym">' + esc(r.sym) + '</span><span class="sp-what"><b>' + esc(r.desc || r.sym) + '</b><small>' + esc(ivQty(r.qty)) + ' share' + (r.qty === 1 ? '' : 's') + (r.price != null ? ' × ' + esc(ivMoney(r.price)) : '') + (r.weight != null ? ' · ' + r.weight.toFixed(1) + '%' : '') +
+        (r.day != null ? ' · <span class="' + ivCls(r.day).trim() + '">today ' + esc(ivMoney(r.day, true)) + '</span>' : r.price == null ? ' · no price yet' : r.stale && iv.at ? ' · price from the file' : '') + '</small></span>' +
+        '<span class="sp-amt iv-amt">' + esc(ivMoney(r.val)) + '<small class="' + ivCls(r.gain).trim() + '">' + (r.gain == null ? (r.val == null ? '' : 'no cost basis') : esc(ivMoney(r.gain, true)) + ' (' + esc(ivPct(r.gainPct)) + ')') + '</small></span></button>';
+    const bx = boxOn('invest');
+    if (bx) { // the holdings behind a box, the biggest first
+      const K = { value: ['Value', 'val'], gain: ['Unrealized gain/loss', 'gain'], day: ['Today', 'day'] }[bx] || ['Value', 'val'], q = modQ('invest');
+      return boxPage('invest', K[0], '<div class="sp-day"><div class="sp-dayhead"><span>Holdings (' + v.rows.length + ')</span><span>' + esc(ivMoney({ val: v.total, gain: v.gain, day: v.day }[K[1]], K[1] !== 'val')) + '</span></div>' + v.rows.filter(r => !q || (r.sym + ' ' + (r.desc || '')).toLowerCase().includes(q)).sort((x, y) => (y[K[1]] == null ? -1e15 : y[K[1]]) - (x[K[1]] == null ? -1e15 : x[K[1]])).map(ivRow).join('') + '</div>');
+    }
     h += '<div class="pcards sp-pcards">' +
-      '<div class="pcard"><small>Value</small><b>' + esc(ivMoney(v.total)) + '</b><em>' + (v.cash ? esc(ivMoney(v.cash)) + ' cash · ' : '') + (v.allLive ? 'live prices' : v.live ? 'some prices from the file' : 'prices from the file') + '</em></div>' +
-      '<div class="pcard"><small>Unrealized gain/loss</small><b class="' + ivCls(v.gain).trim() + '">' + esc(ivMoney(v.gain, true)) + '</b><em class="' + ivCls(v.gain).trim() + '">' + esc(ivPct(v.gainPct)) + (v.cost ? ' on ' + esc(ivMoney(v.cost)) + ' cost' : '') + '</em></div>' +
-      '<div class="pcard"><small>Today</small><b class="' + ivCls(v.day).trim() + '">' + (v.day == null ? '–' : esc(ivMoney(v.day, true))) + '</b><em class="' + ivCls(v.day).trim() + '">' + (v.day == null ? (iv.loading ? 'getting prices…' : iv.err ? 'couldn’t get prices' : '&nbsp;') : esc(ivPct(v.dayPct))) + '</em></div></div>';
+      pbox('invest', 'value', '<small>Value</small><b>' + esc(ivMoney(v.total)) + '</b><em>' + (v.cash ? esc(ivMoney(v.cash)) + ' cash · ' : '') + (v.allLive ? 'live prices' : v.live ? 'some prices from the file' : 'prices from the file') + '</em>') +
+      pbox('invest', 'gain', '<small>Unrealized gain/loss</small><b class="' + ivCls(v.gain).trim() + '">' + esc(ivMoney(v.gain, true)) + '</b><em class="' + ivCls(v.gain).trim() + '">' + esc(ivPct(v.gainPct)) + (v.cost ? ' on ' + esc(ivMoney(v.cost)) + ' cost' : '') + '</em>') +
+      pbox('invest', 'day', '<small>Today</small><b class="' + ivCls(v.day).trim() + '">' + (v.day == null ? '–' : esc(ivMoney(v.day, true))) + '</b><em class="' + ivCls(v.day).trim() + '">' + (v.day == null ? (iv.loading ? 'getting prices…' : iv.err ? 'couldn’t get prices' : '&nbsp;') : esc(ivPct(v.dayPct))) + '</em>') + '</div>';
     const ivq = modQ('invest'), rows = v.rows.filter(r => !ivq || (r.sym + ' ' + (r.desc || '')).toLowerCase().includes(ivq)).sort((x, y) => (y.val || 0) - (x.val || 0));
     h += ivChartsHtml(a, v, rows);
     h += '<div class="sp-day"><div class="sp-dayhead"><span>Holdings (' + rows.length + ')</span><span>Value · gain/loss</span></div>' +
-      rows.map(r => '<button type="button" class="sp-row iv-row" data-ivedit="' + esc(r.sym) + '"><span class="iv-sym">' + esc(r.sym) + '</span><span class="sp-what"><b>' + esc(r.desc || r.sym) + '</b><small>' + esc(ivQty(r.qty)) + ' share' + (r.qty === 1 ? '' : 's') + (r.price != null ? ' × ' + esc(ivMoney(r.price)) : '') + (r.weight != null ? ' · ' + r.weight.toFixed(1) + '%' : '') +
-        (r.day != null ? ' · <span class="' + ivCls(r.day).trim() + '">today ' + esc(ivMoney(r.day, true)) + '</span>' : r.price == null ? ' · no price yet' : r.stale && iv.at ? ' · price from the file' : '') + '</small></span>' +
-        '<span class="sp-amt iv-amt">' + esc(ivMoney(r.val)) + '<small class="' + ivCls(r.gain).trim() + '">' + (r.gain == null ? (r.val == null ? '' : 'no cost basis') : esc(ivMoney(r.gain, true)) + ' (' + esc(ivPct(r.gainPct)) + ')') + '</small></span></button>').join('') +
+      rows.map(ivRow).join('') +
       (v.cash ? '<div class="sp-row iv-row iv-cash"><span class="iv-sym">$</span><span class="sp-what"><b>Cash</b><small>Cash & money market</small></span><span class="sp-amt iv-amt">' + esc(ivMoney(v.cash)) + '</span></div>' : '') + '</div>';
     h += '<div class="sp-addrow iv-addrow"><input class="ctl" id="ivSym" placeholder="Ticker" autocomplete="off" autocapitalize="characters"><input class="ctl" id="ivQty" type="number" inputmode="decimal" step="any" min="0" placeholder="Shares"><input class="ctl" id="ivCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost basis, total ($)"><button type="button" class="chipbtn solid" data-ivadd="1">' + I.plus + 'Add</button></div>';
     h += '<p class="hint iv-foot">' + (a.asOf ? 'Shares and cost basis from Schwab, ' + esc(ivDay(a.asOf)) + '. ' : '') + 'After you buy or sell, export Positions again and import it; it replaces this account’s holdings. ' +
@@ -12141,15 +12267,20 @@
     vacLive().forEach(v => (v.leaves || []).forEach(l => all.push({ v, l })));
     const away = all.filter(x => x.l.from <= T && (x.l.to || x.l.from) >= T), soon = all.filter(x => x.l.from > T && x.l.from <= D.toISO(D.addDays(new Date(), 60))).sort((a, b) => a.l.from.localeCompare(b.l.from));
     const stale = live.filter(v => VA.stale(v, T));
+    const lrow = x => '<button type="button" class="sp-row" data-vacedit="' + esc(x.v.id) + '"><span class="sp-what"><b>' + esc(x.v.title) + '</b><small>' + esc(vacRange(x.l)) + (x.l.note ? ' · ' + esc(x.l.note) : '') + '</small></span><span class="sp-amt">' + esc(VA.fmtDays(VA.leaveDays(x.l))) + '<small>days</small></span></button>';
+    const bx = boxOn('vacation'), blk = (l, r, rows) => rows.length ? '<div class="sp-day"><div class="sp-dayhead"><span>' + l + ' (' + rows.length + ')</span><span>' + r + '</span></div>' + rows.join('') + '</div>' : '';
+    if (bx === 'people') return boxPage('vacation', 'People', blk('Everyone', '', live.map(v => vacRow(v, T))));
+    if (bx === 'unused') return boxPage('vacation', 'Unused days', blk('Most first', esc(VA.fmtDays(total)) + ' days', live.slice().sort((a, b) => VA.balanceOn(b, T) - VA.balanceOn(a, T)).map(v => vacRow(v, T))));
+    if (bx === 'away') return boxPage('vacation', 'Away today', blk('Away today', '', away.map(lrow)));
+    if (bx === 'booked') return boxPage('vacation', 'Booked ahead', blk('Not taken yet', esc(VA.fmtDays(bk)) + ' days', all.filter(x => x.l.from > T && live.includes(x.v)).sort((a, b) => a.l.from.localeCompare(b.l.from)).map(lrow)));
     let h = '<div class="sp-top"><span class="hint">22 days a year, added each month on their start-date day. Vacation counts Mon–Fri.</span><span class="sp-topbtns">' +
       '<button type="button" class="chipbtn" data-vacimport="1">Import file</button> <button type="button" class="chipbtn" data-vaccopy="1">' + I.copy + 'Copy for Excel</button> <button type="button" class="chipbtn solid" data-vacadd="1">' + I.plus + 'Add a person</button></span></div>' +
       '<input type="file" id="vacFile" accept=".json,application/json" hidden>';
     if (vacItems().length) h += '<div class="pcards sp-pcards vac-4">' +
-      '<div class="pcard"><small>People</small><b>' + live.length + '</b><em>' + (gone.length ? gone.length + ' left' : '&nbsp;') + '</em></div>' +
-      '<div class="pcard"><small>Unused days, everyone</small><b>' + esc(VA.fmtDays(total)) + '</b><em>today</em></div>' +
-      '<div class="pcard"><small>Away today</small><b>' + away.length + '</b><em>' + (esc(away.map(x => x.v.title).join(', ')) || '&nbsp;') + '</em></div>' +
-      '<div class="pcard"><small>Booked ahead</small><b>' + esc(VA.fmtDays(bk)) + '</b><em>days not taken yet</em></div></div>';
-    const lrow = x => '<button type="button" class="sp-row" data-vacedit="' + esc(x.v.id) + '"><span class="sp-what"><b>' + esc(x.v.title) + '</b><small>' + esc(vacRange(x.l)) + (x.l.note ? ' · ' + esc(x.l.note) : '') + '</small></span><span class="sp-amt">' + esc(VA.fmtDays(VA.leaveDays(x.l))) + '<small>days</small></span></button>';
+      pbox('vacation', 'people', '<small>People</small><b>' + live.length + '</b><em>' + (gone.length ? gone.length + ' left' : '&nbsp;') + '</em>') +
+      pbox('vacation', 'unused', '<small>Unused days, everyone</small><b>' + esc(VA.fmtDays(total)) + '</b><em>today</em>') +
+      pbox('vacation', 'away', '<small>Away today</small><b>' + away.length + '</b><em>' + (esc(away.map(x => x.v.title).join(', ')) || '&nbsp;') + '</em>') +
+      pbox('vacation', 'booked', '<small>Booked ahead</small><b>' + esc(VA.fmtDays(bk)) + '</b><em>days not taken yet</em>') + '</div>';
     if (away.length || soon.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Away now and in the next 60 days</span></div>' + away.concat(soon).map(lrow).join('') + '</div>';
     if (stale.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Not kept up in the old sheet (' + stale.length + ')</span></div><p class="hint vac-pad">Their days kept adding up since the sheet’s last row, but any vacation they took since isn’t in. Open one to add it, then <b>Mark as checked</b>.</p>' + stale.map(v => vacRow(v, T)).join('') + '</div>';
     if (live.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Everyone (' + live.length + ')</span><span>' + esc(VA.fmtDays(total)) + ' days</span></div>' + live.map(v => vacRow(v, T)).join('') + '</div>';
