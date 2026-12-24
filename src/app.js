@@ -1118,6 +1118,59 @@
     });
   }
   if (DESK || ANDROID_APP) { setTimeout(checkAppVersion, 20000); setInterval(checkAppVersion, 6 * 3600e3); }
+  /* ---------- A newer page while Tally stays open ----------
+     Tally's pages come from the website and load when Tally opens. The Windows program stays in the tray for days, so without
+     this it keeps showing the page from the day it started. version.json (build.js) says when the live page was built.
+     In the tray or left alone: it refreshes by itself. While you're using Tally: a bar offers it. Never over something unsaved. */
+  const PG = { at: 0, busy: false, ready: null, used: 0, next: 0, hid: document.hidden ? Date.now() : 0 };
+  ['pointerdown', 'keydown', 'wheel', 'touchstart'].forEach(n => window.addEventListener(n, () => { PG.used = Date.now(); }, { capture: true, passive: true }));
+  function pageUnsaved(byYou) { // byYou: you pressed Refresh, so only what would really be lost counts
+    if (!S || !$('#sheet').hidden || DRAFT || STORE.failing || $('#qa').value) return true;
+    if (byYou) return false;
+    if (ui.view === 'bk' || (ui.ko && ui.ko.q)) return true;
+    if ([...document.querySelectorAll('.newver-bg, .lb-body')].some(e => e.offsetParent || e.getClientRects().length)) return true;
+    const bk = $('#bkFrame'), docs = [document]; try { if (bk && bk.contentDocument) docs.push(bk.contentDocument); } catch (e) { }
+    return docs.some(d => [...d.querySelectorAll('input:not([type=checkbox]):not([type=radio]):not([type=file]):not([type=hidden]):not([type=range]):not([type=color]), textarea')].some(x => x.value !== x.defaultValue));
+  }
+  async function pageRefresh(byYou) {
+    if (PG.busy || !PG.ready || (!byYou && Date.now() < PG.next)) return; PG.busy = true; PG.next = Date.now() + 10 * 60000;
+    try {
+      const a = document.activeElement; if (a && a !== document.body && a.blur) a.blur(); // like clicking away: what you typed in a line is saved
+      await new Promise(r => setTimeout(r, 300));
+      if (!byYou && pageUnsaved()) return;
+      const r = await fetch('./', { cache: 'reload' }); // fetched in full first, so the refresh can't land on the old saved copy
+      if (!r.ok || !(await r.text()).includes(PG.ready)) { if (byYou) toast('Couldn’t get the newest Tally. Check your connection and try again.'); return; }
+      await flushStore(); if (STORE.failing || (!byYou && (pageUnsaved() || !pageIdle()))) return;
+      try { sessionStorage.setItem('tally_page', JSON.stringify({ v: PG.ready, view: ui.view, at: Date.now() })); } catch (e) { }
+      location.reload();
+    } catch (e) { if (byYou) toast('Couldn’t get the newest Tally. Check your connection and try again.'); } finally { PG.busy = false; }
+  }
+  // Away: out of sight for a minute, or open but untouched for 15 (or since Tally opened)
+  const pageIdle = () => (PG.hid && Date.now() - PG.hid > 60000) || Date.now() - PG.used > 15 * 60000;
+  function pageBar() {
+    if (document.hidden || document.getElementById('pageBar') || document.getElementById('updBar')) return;
+    const el = document.createElement('div'); el.id = 'pageBar'; el.className = 'updbar'; el.setAttribute('role', 'status');
+    el.innerHTML = '<span>A newer Tally is ready.</span><button type="button" class="chipbtn solid">Refresh</button><button type="button" class="iconbtn" aria-label="Later" title="Later">' + I.x + '</button>';
+    document.body.appendChild(el);
+    const [go, later] = el.querySelectorAll('button');
+    go.onclick = () => { if (pageUnsaved(true)) { toast('Save or close what you’re working on first.'); return; } pageRefresh(true); };
+    later.onclick = () => { PG.later = PG.ready; el.remove(); };
+  }
+  async function pageCheck(force) {
+    if (isNaN(new Date(BUILT)) || !navigator.onLine) return;
+    if (force || Date.now() - PG.at > 10 * 60000) {
+      PG.at = Date.now();
+      try { const r = await fetch('version.json', { cache: 'no-store' }), v = r.ok ? (await r.json()).built : ''; if (/^\d{4}-\d\d-\d\dT[\d:]+Z$/.test(v) && v > BUILT) PG.ready = v; } catch (e) { }
+    }
+    if (!PG.ready) return;
+    let was = {}; try { was = JSON.parse(sessionStorage.getItem('tally_page') || '{}'); } catch (e) { }
+    if (pageIdle() && !pageUnsaved() && was.v !== PG.ready) pageRefresh(); // by itself once per version, so it can't go round in circles
+    else if (PG.later !== PG.ready && !pageIdle()) pageBar();
+  }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) PG.hid = Date.now(); else { PG.hid = 0; PG.used = Date.now(); pageCheck(true); } });
+  setTimeout(() => pageCheck(true), 20000); setInterval(() => pageCheck(), 60000);
+  // After a refresh: back on the page you were on
+  function pageBack() { try { const b = JSON.parse(sessionStorage.getItem('tally_page') || '{}'); if (b.view && Date.now() - b.at < 60000 && (PAGE_NAME[b.view] || (VIEWS[b.view] && moreAvail().includes(b.view)))) return b.view; } catch (e) { } return null; }
   const open = () => S.tasks.filter(t => !t.done && !t.type && taskInScope(t));
   const ZONE_TAB = 'ad:Europe/Andorra;ae:Asia/Dubai;af:Asia/Kabul;ag:America/Antigua;ai:America/Anguilla;al:Europe/Tirane;am:Asia/Yerevan;ao:Africa/Luanda;aq:Antarctica/McMurdo|Antarctica/Casey|Antarctica/Davis|Antarctica/DumontDUrville|Antarctica/Mawson|Antarctica/Palmer|Antarctica/Rothera|Antarctica/Syowa|Antarctica/Troll|Antarctica/Vostok;ar:America/Argentina/Buenos_Aires|America/Argentina/Cordoba|America/Argentina/Salta|America/Argentina/Jujuy|America/Argentina/Tucuman|America/Argentina/Catamarca|America/Argentina/La_Rioja|America/Argentina/San_Juan|America/Argentina/Mendoza|America/Argentina/San_Luis|America/Argentina/Rio_Gallegos|America/Argentina/Ushuaia;as:Pacific/Pago_Pago;at:Europe/Vienna;au:Australia/Lord_Howe|Antarctica/Macquarie|Australia/Hobart|Australia/Melbourne|Australia/Sydney|Australia/Broken_Hill|Australia/Brisbane|Australia/Lindeman|Australia/Adelaide|Australia/Darwin|Australia/Perth|Australia/Eucla;aw:America/Aruba;ax:Europe/Mariehamn;az:Asia/Baku;ba:Europe/Sarajevo;bb:America/Barbados;bd:Asia/Dhaka;be:Europe/Brussels;bf:Africa/Ouagadougou;bg:Europe/Sofia;bh:Asia/Bahrain;bi:Africa/Bujumbura;bj:Africa/Porto-Novo;bl:America/St_Barthelemy;bm:Atlantic/Bermuda;bn:Asia/Brunei;bo:America/La_Paz;bq:America/Kralendijk;br:America/Noronha|America/Belem|America/Fortaleza|America/Recife|America/Araguaina|America/Maceio|America/Bahia|America/Sao_Paulo|America/Campo_Grande|America/Cuiaba|America/Santarem|America/Porto_Velho|America/Boa_Vista|America/Manaus|America/Eirunepe|America/Rio_Branco;bs:America/Nassau;bt:Asia/Thimphu;bw:Africa/Gaborone;by:Europe/Minsk;bz:America/Belize;ca:America/St_Johns|America/Halifax|America/Glace_Bay|America/Moncton|America/Goose_Bay|America/Blanc-Sablon|America/Toronto|America/Iqaluit|America/Atikokan|America/Winnipeg|America/Resolute|America/Rankin_Inlet|America/Regina|America/Swift_Current|America/Edmonton|America/Cambridge_Bay|America/Inuvik|America/Vancouver|America/Creston|America/Dawson_Creek|America/Fort_Nelson|America/Whitehorse|America/Dawson;cc:Indian/Cocos;cd:Africa/Kinshasa|Africa/Lubumbashi;cf:Africa/Bangui;cg:Africa/Brazzaville;ch:Europe/Zurich;ci:Africa/Abidjan;ck:Pacific/Rarotonga;cl:America/Santiago|America/Coyhaique|America/Punta_Arenas|Pacific/Easter;cm:Africa/Douala;cn:Asia/Shanghai|Asia/Urumqi;co:America/Bogota;cr:America/Costa_Rica;cu:America/Havana;cv:Atlantic/Cape_Verde;cw:America/Curacao;cx:Indian/Christmas;cy:Asia/Nicosia|Asia/Famagusta;cz:Europe/Prague;de:Europe/Berlin|Europe/Busingen;dj:Africa/Djibouti;dk:Europe/Copenhagen;dm:America/Dominica;do:America/Santo_Domingo;dz:Africa/Algiers;ec:America/Guayaquil|Pacific/Galapagos;ee:Europe/Tallinn;eg:Africa/Cairo;eh:Africa/El_Aaiun;er:Africa/Asmara;es:Europe/Madrid|Africa/Ceuta|Atlantic/Canary;et:Africa/Addis_Ababa;fi:Europe/Helsinki;fj:Pacific/Fiji;fk:Atlantic/Stanley;fm:Pacific/Chuuk|Pacific/Pohnpei|Pacific/Kosrae;fo:Atlantic/Faroe;fr:Europe/Paris;ga:Africa/Libreville;gb:Europe/London;gd:America/Grenada;ge:Asia/Tbilisi;gf:America/Cayenne;gg:Europe/Guernsey;gh:Africa/Accra;gi:Europe/Gibraltar;gl:America/Nuuk|America/Danmarkshavn|America/Scoresbysund|America/Thule;gm:Africa/Banjul;gn:Africa/Conakry;gp:America/Guadeloupe;gq:Africa/Malabo;gr:Europe/Athens;gs:Atlantic/South_Georgia;gt:America/Guatemala;gu:Pacific/Guam;gw:Africa/Bissau;gy:America/Guyana;hk:Asia/Hong_Kong;hn:America/Tegucigalpa;hr:Europe/Zagreb;ht:America/Port-au-Prince;hu:Europe/Budapest;id:Asia/Jakarta|Asia/Pontianak|Asia/Makassar|Asia/Jayapura;ie:Europe/Dublin;il:Asia/Jerusalem;im:Europe/Isle_of_Man;in:Asia/Kolkata;io:Indian/Chagos;iq:Asia/Baghdad;ir:Asia/Tehran;is:Atlantic/Reykjavik;it:Europe/Rome;je:Europe/Jersey;jm:America/Jamaica;jo:Asia/Amman;jp:Asia/Tokyo;ke:Africa/Nairobi;kg:Asia/Bishkek;kh:Asia/Phnom_Penh;ki:Pacific/Tarawa|Pacific/Kanton|Pacific/Kiritimati;km:Indian/Comoro;kn:America/St_Kitts;kp:Asia/Pyongyang;kr:Asia/Seoul;kw:Asia/Kuwait;ky:America/Cayman;kz:Asia/Almaty|Asia/Qyzylorda|Asia/Qostanay|Asia/Aqtobe|Asia/Aqtau|Asia/Atyrau|Asia/Oral;la:Asia/Vientiane;lb:Asia/Beirut;lc:America/St_Lucia;li:Europe/Vaduz;lk:Asia/Colombo;lr:Africa/Monrovia;ls:Africa/Maseru;lt:Europe/Vilnius;lu:Europe/Luxembourg;lv:Europe/Riga;ly:Africa/Tripoli;ma:Africa/Casablanca;mc:Europe/Monaco;md:Europe/Chisinau;me:Europe/Podgorica;mf:America/Marigot;mg:Indian/Antananarivo;mh:Pacific/Majuro|Pacific/Kwajalein;mk:Europe/Skopje;ml:Africa/Bamako;mm:Asia/Yangon;mn:Asia/Ulaanbaatar|Asia/Hovd;mo:Asia/Macau;mp:Pacific/Saipan;mq:America/Martinique;mr:Africa/Nouakchott;ms:America/Montserrat;mt:Europe/Malta;mu:Indian/Mauritius;mv:Indian/Maldives;mw:Africa/Blantyre;mx:America/Mexico_City|America/Cancun|America/Merida|America/Monterrey|America/Matamoros|America/Chihuahua|America/Ciudad_Juarez|America/Ojinaga|America/Mazatlan|America/Bahia_Banderas|America/Hermosillo|America/Tijuana;my:Asia/Kuala_Lumpur|Asia/Kuching;mz:Africa/Maputo;na:Africa/Windhoek;nc:Pacific/Noumea;ne:Africa/Niamey;nf:Pacific/Norfolk;ng:Africa/Lagos;ni:America/Managua;nl:Europe/Amsterdam;no:Europe/Oslo;np:Asia/Kathmandu;nr:Pacific/Nauru;nu:Pacific/Niue;nz:Pacific/Auckland|Pacific/Chatham;om:Asia/Muscat;pa:America/Panama;pe:America/Lima;pf:Pacific/Tahiti|Pacific/Marquesas|Pacific/Gambier;pg:Pacific/Port_Moresby|Pacific/Bougainville;ph:Asia/Manila;pk:Asia/Karachi;pl:Europe/Warsaw;pm:America/Miquelon;pn:Pacific/Pitcairn;pr:America/Puerto_Rico;ps:Asia/Gaza|Asia/Hebron;pt:Europe/Lisbon|Atlantic/Madeira|Atlantic/Azores;pw:Pacific/Palau;py:America/Asuncion;qa:Asia/Qatar;re:Indian/Reunion;ro:Europe/Bucharest;rs:Europe/Belgrade;ru:Europe/Kaliningrad|Europe/Moscow|Europe/Kirov|Europe/Volgograd|Europe/Astrakhan|Europe/Saratov|Europe/Ulyanovsk|Europe/Samara|Asia/Yekaterinburg|Asia/Omsk|Asia/Novosibirsk|Asia/Barnaul|Asia/Tomsk|Asia/Novokuznetsk|Asia/Krasnoyarsk|Asia/Irkutsk|Asia/Chita|Asia/Yakutsk|Asia/Khandyga|Asia/Vladivostok|Asia/Ust-Nera|Asia/Magadan|Asia/Sakhalin|Asia/Srednekolymsk|Asia/Kamchatka|Asia/Anadyr;ua:Europe/Simferopol|Europe/Kyiv;rw:Africa/Kigali;sa:Asia/Riyadh;sb:Pacific/Guadalcanal;sc:Indian/Mahe;sd:Africa/Khartoum;se:Europe/Stockholm;sg:Asia/Singapore;sh:Atlantic/St_Helena;si:Europe/Ljubljana;sj:Arctic/Longyearbyen;sk:Europe/Bratislava;sl:Africa/Freetown;sm:Europe/San_Marino;sn:Africa/Dakar;so:Africa/Mogadishu;sr:America/Paramaribo;ss:Africa/Juba;st:Africa/Sao_Tome;sv:America/El_Salvador;sx:America/Lower_Princes;sy:Asia/Damascus;sz:Africa/Mbabane;tc:America/Grand_Turk;td:Africa/Ndjamena;tf:Indian/Kerguelen;tg:Africa/Lome;th:Asia/Bangkok;tj:Asia/Dushanbe;tk:Pacific/Fakaofo;tl:Asia/Dili;tm:Asia/Ashgabat;tn:Africa/Tunis;to:Pacific/Tongatapu;tr:Europe/Istanbul;tt:America/Port_of_Spain;tv:Pacific/Funafuti;tw:Asia/Taipei;tz:Africa/Dar_es_Salaam;ug:Africa/Kampala;um:Pacific/Midway|Pacific/Wake;us:America/New_York|America/Detroit|America/Kentucky/Louisville|America/Kentucky/Monticello|America/Indiana/Indianapolis|America/Indiana/Vincennes|America/Indiana/Winamac|America/Indiana/Marengo|America/Indiana/Petersburg|America/Indiana/Vevay|America/Chicago|America/Indiana/Tell_City|America/Indiana/Knox|America/Menominee|America/North_Dakota/Center|America/North_Dakota/New_Salem|America/North_Dakota/Beulah|America/Denver|America/Boise|America/Phoenix|America/Los_Angeles|America/Anchorage|America/Juneau|America/Sitka|America/Metlakatla|America/Yakutat|America/Nome|America/Adak|Pacific/Honolulu;uy:America/Montevideo;uz:Asia/Samarkand|Asia/Tashkent;va:Europe/Vatican;vc:America/St_Vincent;ve:America/Caracas;vg:America/Tortola;vi:America/St_Thomas;vn:Asia/Ho_Chi_Minh;vu:Pacific/Efate;wf:Pacific/Wallis;ws:Pacific/Apia;ye:Asia/Aden;yt:Indian/Mayotte;za:Africa/Johannesburg;zm:Africa/Lusaka;zw:Africa/Harare';
   /* ---------- Where you are: the country this device is in, from its time zone (no location access) ----------
@@ -13162,7 +13215,7 @@
   /* ---------- boot ---------- */
   (async () => {
   await loadStored(); persistLocal(); applyTheme(); applyTypeColors();
-  ui.view = startView(); // Settings → Pages & swiping
+  ui.view = pageBack() || startView(); // Settings → Pages & swiping
   bind(); if (isPhone()) $('#qa').placeholder = 'Add a task'; updatePreview(); render();
   const runReminders = () => { nativeSchedule(); return loadPushed().then(checkReminders, checkReminders); };
   runReminders(); setInterval(runReminders, 15000);

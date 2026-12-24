@@ -2281,6 +2281,7 @@ span.wi-img { background: var(--hover); }
 
 /* Windows program: an update is ready */
 .updbar { position: fixed; right: 16px; bottom: 16px; z-index: 9000; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; box-shadow: var(--shadow); display: flex; gap: 10px; align-items: center; font-size: 14px; }
+@media (max-width: 760px) { .updbar { bottom: calc(84px + env(safe-area-inset-bottom, 0px)); } } /* above the add box */
 /* Test a backup */
 .bktest { margin-top: 10px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: grid; gap: 4px; }
 .bktest > b { display: flex; align-items: center; gap: 6px; }
