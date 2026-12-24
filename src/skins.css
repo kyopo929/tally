@@ -667,7 +667,7 @@
 :root[data-skin="desk84"] .head h1 { font: 700 26px/1 var(--font-display); background: #fff; padding: 2px 12px; letter-spacing: 0; }
 :root[data-skin="desk84"] .head h1::after { content: ''; display: inline-block; width: 2px; height: .85em; margin-left: 6px; background: #000; vertical-align: -.08em; }
 :root[data-skin="desk84"] .head .sub { background: #fff; padding: 2px 8px; color: #000; }
-:root[data-skin="desk84"] .head .chipbtn, :root[data-skin="desk84"] .head .search { background: #fff; }
+:root[data-skin="desk84"] .head .chipbtn, :root[data-skin="desk84"] .head .search, :root[data-skin="desk84"] .head .menu-toggle { background: #fff; }
 :root[data-skin="desk84"] .qa-wrap, :root[data-skin="desk84"] .content { padding-left: 18px; padding-right: 18px; }
 :root[data-skin="desk84"] .section-head:not(.heading), :root[data-skin="desk84"] .section-head.heading { font: 600 15px var(--font-display); color: #000; }
 :root[data-skin="desk84"] .section-head .n { background: #000; color: #fff; border-radius: 0; padding: 0 5px; }
@@ -683,7 +683,11 @@
 :root[data-skin="desk84"] .cal-bar h2, :root[data-skin="desk84"] .cal-title { font-family: var(--font-display); }
 :root[data-skin="desk84"] .cal-day.today .dnum { background: #000; color: #fff; border-radius: 0; }
 :root[data-skin="desk84"] .toast { background: #fff; color: #000; border: 1px solid #000; border-radius: 0; box-shadow: 2px 2px 0 #000; font-family: var(--font-display); }
-@media (max-width: 760px) { :root[data-skin="desk84"] .app { padding: 0; gap: 0; } }
+@media (max-width: 760px) {
+  :root[data-skin="desk84"] .app { padding: 0; gap: 0; }
+  /* keep clear of the phone's status bar; the stripes stay level with the title */
+  :root[data-skin="desk84"] .head { padding: calc(10px + env(safe-area-inset-top, 0px)) 12px 10px 8px; background-position: 0 calc(50% + env(safe-area-inset-top, 0px) / 2); }
+}
 
 /* ---------- Workbench: a late-80s desktop. Blue and orange, white lines, 3D gadget buttons,
    and a checkered ball bouncing by the title ---------- */
