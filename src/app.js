@@ -9737,7 +9737,8 @@
     const ms = t.msgs || [], open = ui.msgOpen === t.id, shown = open ? ms : ms.slice(-1);
     const num = t.src === 'sms' && t.person && /^[\d\s+()-]{8,}$/.test(t.from || '') ? t.from.replace(/[^\d+]/g, '') : '';
     const spBtn = SP_ON ? '<button type="button" class="chipbtn" data-msgact="spend" title="Open Spending with this filled in, as money spent or a credit">' + I.wallet + 'Add to spending</button>' : '';
-    const ignBtn = '<button type="button" class="chipbtn msg-ign" data-msgact="ignore" title="Spam or not needed: texts from ' + esc(t.name || t.title) + ' skip My Day from now on and go straight to Cleared (kept ' + MSG_KEEP_DAYS + ' days). Undo any time.">' + I.x + 'Ignore from now on</button>';
+    const ignBtn = bankMsg(t) ? '<button type="button" class="chipbtn msg-ign" data-msgact="ignorelike" title="' + (msgLearn(t.id).on ? 'Texts like this one go straight to Cleared from now on.' : 'Offers and other texts from ' + esc(t.name || t.title) + ' go straight to Cleared from now on.') + ' Spending still comes in. Undo any time.">' + I.x + (msgLearn(t.id).on ? 'Ignore ones like this' : 'Ignore all but spending') + '</button>'
+      : '<button type="button" class="chipbtn msg-ign" data-msgact="ignore" title="Spam or not needed: texts from ' + esc(t.name || t.title) + ' skip My Day from now on and go straight to Cleared (kept ' + MSG_KEEP_DAYS + ' days). Undo any time.">' + I.x + 'Ignore from now on</button>';
     return '<div class="msg' + (t.person ? '' : ' biz') + '" data-msg="' + esc(t.id) + '">' +
       '<div class="msg-head">' + I.chat + '<b>' + esc(t.title) + '</b><span class="msg-when">' + esc(msgSrc(t)) + ' · ' + esc(msgWhen(t.last || (ms[ms.length - 1] || {}).at || Date.now())) + (ms.length > 1 ? ' · ' + ms.length + ' messages' : '') + '</span>' +
       (t.person ? '' : '<button type="button" class="iconbtn" data-msgact="drop" aria-label="Remove" title="Remove">' + I.x + '</button>') + '</div>' +
@@ -9792,6 +9793,9 @@
      Every way a text leaves the list goes through here: Remove, Replied, Clear all, Make a task, Top up, and the weekly tidy. */
   const MSG_KEEP_DAYS = 30;
   function archiveMsgs(t, ms, why) {
+    const seen = SP_ON && !t.person ? spendSeen() : null, open = seen ? (ms || t.msgs || []).filter(m => !seen.has(t.id + ':' + m.at)).map(m => m.text) : [];
+    if (why === 'Removed' || why === 'Cleared') learnMsg(t, open, 'drop');
+    else if (why === 'Made a task' || why === 'Added to spending') learnMsg(t, open.slice(-1), 'keep'); // the one you were looking at
     (ms || t.msgs || []).forEach(m => {
       const id = 'mo-' + spHash(t.id + ':' + m.at); if (taskById(id)) return;
       newTask({ id, type: 'msgold', title: t.name || t.title || 'Text', msgId: t.id, src: t.src || 'sms', from: t.from || '', name: t.name || '', person: !!t.person, at: m.at, text: m.text, why: why || 'Cleared', gone: Date.now(), createdAt: m.at });
@@ -9799,6 +9803,7 @@
   }
   function msgBack(o) {
     let t = taskById(o.msgId);
+    learnMsg({ id: o.msgId, src: o.src, from: o.from, name: o.name, title: o.name, person: o.person }, [o.text], 'keep', true);
     if (t && isMsg(t)) { if (!(t.msgs || []).some(m => m.at === o.at)) t.msgs = (t.msgs || []).concat([{ at: o.at, text: o.text }]).sort((a, b) => a.at - b.at); }
     else t = newTask({ id: o.msgId, type: 'msg', title: (o.person ? 'Reply to ' : '') + (o.name || 'Text'), src: o.src, from: o.from, name: o.name, person: o.person, msgs: [{ at: o.at, text: o.text }], last: o.at, createdAt: o.at });
     t.keepUntil = Date.now() + 7 * 86400000; // not tidied away again straight off
@@ -9820,8 +9825,70 @@
     if (ui.msgOpen === t.id) ui.msgOpen = null;
     save(); render(); toast('Ignoring ' + (t.name || t.title) + ' from now on. Their texts go straight to Cleared (Texts page).', true);
   }
-  function unignoreMsg(id) { setMsgIgnored(msgIgnored().filter(x => x.id !== id)); }
+  function unignoreMsg(id) {
+    setMsgIgnored(msgIgnored().filter(x => x.id !== id));
+    if (msgLearnAll()[id]) setMsgLearn(id, { on: false, drop: [] }); // starts over: nothing of theirs is ignored until you clear or ignore some again
+  }
+  /* A bank sends spending and offers from one number, so a bank isn't ignored as a whole. junkScan goes text by text
+     (TallySpend.ignoreText): spending always comes in; the rest follows what you did before with texts like it, kept per
+     sender in the synced 'appcfg' item as cfg.msgLearn { sender: { name, on, at, drop, keep } }. on = "Ignore all but spending".
+     Cleared or removed → drop, made a task, added to spending or brought back → keep. Starts from the last 30 days of Cleared. */
+  const msgLearnAll = () => ((appCfgItem() || {}).cfg || {}).msgLearn || {};
+  const msgLearn = id => msgLearnAll()[id] || {};
+  function setMsgLearn(id, patch) { const it = appCfgItem(true), all = msgLearnAll(); it.cfg = Object.assign({}, it.cfg, { msgLearn: Object.assign({}, all, { [id]: Object.assign({}, all[id], patch) }) }); }
+  const msgFrom = t => (t.from || '') + ' ' + (t.name || '');
+  // A sender whose texts include spending
+  function bankMsg(t) {
+    if (!SP_ON || !SP || t.person || t.src !== 'sms') return false;
+    if (msgLearnAll()[t.id]) return true;
+    const real = taskById(t.id) || t, pre = t.id + ':';
+    return (real.msgs || []).some(m => SP.parseBank(m.text)) || S.tasks.some(x => isSpend(x) && (x.key || '').startsWith(pre)) || (spCfg().skipped || []).some(k => k.startsWith(pre));
+  }
+  function learnMsg(t, texts, what, byHand) {
+    if (!texts.length || !bankMsg(t)) return;
+    const l = seedLearn(t); let drop = (l.drop || []).slice(), keep = (l.keep || []).slice();
+    texts.forEach(text => {
+      if (SP.isMoneyText(text, msgFrom(t)) || (what === 'drop' && !byHand && SP.mustSee(text))) return;
+      const w = SP.textWords(text); if (!w) return;
+      drop = drop.filter(e => e.w !== w && (what === 'drop' || SP.alike(e.w, w) < 0.75)); keep = keep.filter(e => e.w !== w && (what === 'keep' || !byHand || SP.alike(e.w, w) < 0.75)); // the latest decision wins
+      (what === 'drop' ? drop : keep).push(byHand && what === 'drop' ? { w, x: 1 } : { w });
+    });
+    setMsgLearn(t.id, { name: t.name || t.title || 'Text', drop: drop.slice(-60), keep: keep.slice(-60) });
+  }
+  // The first time: what you did with this sender's texts in the last 30 days
+  function seedLearn(t) {
+    if (msgLearnAll()[t.id]) return msgLearn(t.id);
+    const drop = [], keep = [], old = S.tasks.filter(o => o.type === 'msgold' && o.msgId === t.id).sort((a, b) => (a.gone || 0) - (b.gone || 0));
+    old.forEach(o => {
+      if (SP.isMoneyText(o.text, msgFrom(t))) return;
+      const w = SP.textWords(o.text), to = o.why === 'Made a task' ? keep : (o.why === 'Removed' || o.why === 'Cleared') && !SP.mustSee(o.text) ? drop : null;
+      if (w && to && !to.some(e => e.w === w)) to.push({ w });
+    });
+    if (drop.length || keep.length) setMsgLearn(t.id, { name: t.name || t.title || 'Text', drop: drop.slice(-60), keep: keep.slice(-60) });
+    return msgLearn(t.id);
+  }
+  function junkScan(only) {
+    if (!SP_ON || !SP) return 0;
+    let n = 0;
+    for (const t of S.tasks.slice()) {
+      if (!isMsg(t) || (only && t.id !== only) || !bankMsg(t)) continue;
+      const l = seedLearn(t); if (!l.on && !(l.drop || []).length) continue;
+      const spent = spendSeen(), hit = (t.msgs || []).filter(m => !spent.has(t.id + ':' + m.at) && SP.ignoreText(m.text, l, msgFrom(t))); if (!hit.length) continue;
+      hit.forEach(m => archiveMsgs(t, [m], SP.ignoreText(m.text, l, msgFrom(t)) === 'same' ? 'Ignored, like ones before' : 'Ignored'));
+      t.msgs = t.msgs.filter(m => !hit.includes(m)); n += hit.length;
+      if (!t.msgs.length) { clearReminder(t); S.tasks = S.tasks.filter(x => x !== t); }
+    }
+    return n;
+  }
+  function ignoreLike(t) {
+    const live = msgWaiting().find(x => x.id === t.id) || t, m = (live.msgs || [])[(live.msgs || []).length - 1]; if (!m) return;
+    const was = msgLearn(t.id).on, name = t.name || t.title;
+    snapshot(); learnMsg(t, [m.text], 'drop', true); if (!was) setMsgLearn(t.id, { name, on: true, at: Date.now() });
+    junkScan(t.id); if (ui.msgOpen === t.id) ui.msgOpen = null;
+    save(); render(); toast(was ? 'Texts like that one from ' + name + ' go straight to Cleared from now on.' : 'Only spending and account texts from ' + name + ' from now on. The rest go straight to Cleared.', true);
+  }
   function ignoreScan() {
+    if (junkScan()) { save(); if (ui.view === 'myday' || ui.view === 'texts') renderMain(); renderSide(); }
     const ids = new Set(msgIgnored().map(x => x.id)); if (!ids.size) return;
     const xs = S.tasks.filter(t => isMsg(t) && ids.has(t.id)); if (!xs.length) return;
     xs.forEach(t => { clearReminder(t); archiveMsgs(t, null, 'Ignored'); });
@@ -9829,10 +9896,10 @@
     if (ui.view === 'myday' || ui.view === 'texts') renderMain(); renderSide();
   }
   function renderIgnored() {
-    const xs = msgIgnored(); if (!xs.length) return '';
+    const xs = msgIgnored().concat(SP_ON ? Object.entries(msgLearnAll()).filter(([id, l]) => (l.on || (l.drop || []).length) && !msgIgnored().some(x => x.id === id)).map(([id, l]) => ({ id, name: l.name, at: l.at, some: l.on ? 'on' : 'like' })) : []); if (!xs.length) return '';
     const shown = !!ui.showDone.msgign;
     return '<div class="section"><div class="section-head"><button type="button" data-done-toggle="msgign" aria-expanded="' + shown + '">' + I.chev + 'Ignored senders <span class="n">' + xs.length + '</span></button></div>' +
-      (shown ? '<div class="msgs">' + xs.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map(x => '<div class="msg biz"><div class="msg-head">' + I.chat + '<b>' + esc(x.name) + '</b><span class="msg-when">Ignored since ' + esc(shortDate(D.toISO(new Date(x.at || Date.now())))) + '</span></div><div class="msg-btns"><button type="button" class="chipbtn" data-msgunign="' + esc(x.id) + '">' + I.restore + 'Stop ignoring</button></div></div>').join('') + '</div>' : '') + '</div>';
+      (shown ? '<div class="msgs">' + xs.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map(x => '<div class="msg biz"><div class="msg-head">' + I.chat + '<b>' + esc(x.name) + '</b><span class="msg-when">' + (x.some === 'like' ? 'Texts like ones you cleared' : (x.some ? 'All but spending, since ' : 'Ignored since ') + esc(shortDate(D.toISO(new Date(x.at || Date.now()))))) + '</span></div><div class="msg-btns"><button type="button" class="chipbtn" data-msgunign="' + esc(x.id) + '">' + I.restore + 'Stop ignoring</button></div></div>').join('') + '</div>' : '') + '</div>';
   }
   function renderOldMsgs() {
     const xs = S.tasks.filter(t => t.type === 'msgold').sort((a, b) => (b.gone || 0) - (a.gone || 0) || b.at - a.at); if (!xs.length) return '';
@@ -10004,7 +10071,7 @@
     $('#content').addEventListener('click', e => {
       if (e.target.closest('[data-msgclear]')) { const xs = S.tasks.filter(t => isMsg(t) && !t.person); snapshot(); xs.forEach(clearReminder); xs.forEach(t => archiveMsgs(t, null, 'Cleared')); S.tasks = S.tasks.filter(t => !xs.includes(t)); save(); render(); toast('Cleared ' + xs.length + ' text' + (xs.length === 1 ? '' : 's'), true); return; }
       const bb = e.target.closest('[data-msgback]'); if (bb) { const o = taskById(bb.dataset.msgback); if (o) { snapshot(); const ign = msgIgnored().some(x => x.id === o.msgId); if (ign) unignoreMsg(o.msgId); msgBack(o); save(); render(); toast(ign ? 'Text brought back. No longer ignoring ' + (o.name || o.title) : 'Text brought back', true); } return; }
-      const ub = e.target.closest('[data-msgunign]'); if (ub) { const x = msgIgnored().find(y => y.id === ub.dataset.msgunign); snapshot(); unignoreMsg(ub.dataset.msgunign); save(); render(); toast('No longer ignoring ' + (x ? x.name : 'them') + '. Their old texts are still under Cleared if you want any back.', true); return; }
+      const ub = e.target.closest('[data-msgunign]'); if (ub) { const x = msgIgnored().find(y => y.id === ub.dataset.msgunign) || msgLearnAll()[ub.dataset.msgunign]; snapshot(); unignoreMsg(ub.dataset.msgunign); save(); render(); toast('No longer ignoring ' + (x ? x.name : 'them') + '. Their old texts are still under Cleared if you want any back.', true); return; }
       const b = e.target.closest('[data-msgact]'); if (!b) return;
       const t = taskById(b.closest('[data-msg]').dataset.msg); if (!t) return;
       const a = b.dataset.msgact;
@@ -10012,6 +10079,7 @@
       if (a === 'replied') dropMsg(t, 'Marked as replied');
       else if (a === 'drop') dropMsg(t, 'Removed');
       else if (a === 'ignore') ignoreMsg(t);
+      else if (a === 'ignorelike') ignoreLike(t);
       else if (a === 'task') msgToTask(t);
       else if (a === 'spend') msgToSpend(t);
     });
@@ -10191,6 +10259,7 @@
     snapshot(); ui.spVia = $('#saVia').value; ui.spCur = $('#saCur').value;
     const kind = $('#saKind') && $('#saKind').value === 'in' ? 'in' : 'out', from = spDraft().from;
     newTask(Object.assign({ type: 'spend', title: what.charAt(0).toUpperCase() + what.slice(1), amt, cur: ui.spCur, cat, day: $('#saDay').value || todayISO(), kind, via: ui.spVia }, from && from.key ? { key: from.key } : {}));
+    if (from && !from.person) { const m = taskById(from.id), x = m && (m.msgs || []).find(y => from.key === m.id + ':' + y.at); if (x) learnMsg(m, [x.text], 'keep', true); } // so texts like it keep coming in
     if (from) { const m = taskById(from.id); if (m && from.person) { clearReminder(m); S.tasks = S.tasks.filter(x => x !== m); } } // a business text hides itself by its key; a person's text is cleared
     if (ui.spCatPicked) spSetCfg({ cats: Object.assign({}, spCfg().cats, { [what.toLowerCase()]: cat }) }); // you chose it: next time it's guessed
     ui.spCatPicked = false; try { localStorage.removeItem(SP_DRAFT); } catch (e) { } save(); render(); toast((kind === 'in' ? 'Credit added: ' : 'Added ') + what.charAt(0).toUpperCase() + what.slice(1) + ', ' + spMoney(amt, ui.spCur), true);

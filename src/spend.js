@@ -67,7 +67,9 @@
     //   "Transaction of AED 50.00 at SPINNEYS on your card ending with 1234"
     const card = /\b(Debit|Credit|Prepaid|Cr\.?|Dr\.?)?\s*Card\b[^.]{0,40}?(?:ending(?: with| in)?|no\.?|number|#)?\s*:?\s*[X*x•.]*\s*(\d{4})\b/i.exec(s);
     const amt = /\b(AED|USD|EUR|GBP|SAR|INR|KRW|QAR|OMR|BHD|KWD|Dhs?\.?)\s?([\d,]+(?:\.\d+)?)/i.exec(s);
-    if (card && amt && /\b(spent|used|using|purchase|transaction|payment|charged|debited|paid|refund|refunded|reversal|reversed|credited|withdrawal|withdrawn)\b/i.test(s)) {
+    // "Use your Credit Card by 31 Dec 2026, spend AED 500 and win…": an offer, and 2026 isn't a card number
+    const offer = card && PROMO.test(s) && !/(?:ending|no\.?|number|[X*•]{2})[^\d]{0,12}\d{4}$/i.test(card[0]) && !/\bcard\s*[:#]?\s*[X*x•.]*\d{4}$/i.test(card[0]);
+    if (card && !offer && amt && /\b(spent|used|using|purchase|transaction|payment|charged|debited|paid|refund|refunded|reversal|reversed|credited|withdrawal|withdrawn)\b/i.test(s)) {
       const kind = /\b(refund|refunded|reversal|reversed)\b/i.test(s) || (/\bcredited\b/i.test(s) && !/\bdebited\b/i.test(s)) ? 'in' : 'out';
       const atm = /\b(atm|cash withdrawal|withdrawn|withdrawal)\b/i.test(s);
       const at = (kind === 'in' ? /\b(?:at|@|from(?! your)|merchant:?)\s+(.+?)(?=\s+(?:on|dated|using|with|via)\s|\s+\d{1,2}[\/\-.]\d{1,2}|[.;]\s|,\s*(?:avl|available|bal|your|current|on)|\s+(?:avl|available|bal(?:ance)?)\b|\.?\s*$)/i.exec(s) : null) || /\b(?:at|@|from merchant|merchant:?)\s+(.+?)(?=\s+(?:on|dated|using|with|via)\s|\s+\d{1,2}[\/\-.]\d{1,2}|[.;]\s|,\s*(?:avl|available|bal|your|current|on)|\s+(?:avl|available|bal(?:ance)?)\b|\.?\s*$)/i.exec(s);
@@ -90,6 +92,43 @@
     if (/\bnol\b/i.test(both)) return { service: 'Nol' };
     if (/mawaqif/i.test(both)) return { service: 'Mawaqif' };
     return null;
+  }
+
+  /* Bank texts that aren't spending: which ones to ignore (Texts → "Ignore all but spending", and what you cleared before).
+     learn = { on, drop: [{ w, x }], keep: [{ w }] }: w = the text's words (textWords), x = you pressed Ignore on that very kind.
+     - Spending, money in and low balances are never ignored.
+     - Texts naming your card or account, about money that moved, or needing you (declined, blocked, due, expiring)
+       are ignored only when they're like one you pressed Ignore on.
+     - Anything else: like one you kept (made a task, added to spending, brought back) → keep; like one you cleared → ignore;
+       otherwise ignore only when "Ignore all but spending" is on. */
+  const PROMO = /\b(offers?|win|won|prizes?|cash ?back|discounts?|t&cs?|terms|enjoy|apply now|up to|exclusive|reward(?:s|ed)?|free|limited time|campaign|sale)\b|\d ?% off/i;
+  const NAMES_ACCT = /[X*•]{2,}\s?\d{2,}|\d{2,}[X*•]{2,}|\bending\b[^.]{0,12}\d{3,}|\b(?:card|account|a\/c|acct)\s*(?:no\.?|number|#)\s*:?\s*[X*\d]{3,}/i;
+  const NEEDS_YOU = /declin|unsuccessful|\bfailed\b|not been processed|\bblocked\b|suspicious|unusual|unauthori[sz]ed|suspended|\bfrozen\b|\bnot you\b|wasn.?t you|did you (?:make|try|attempt|authori[sz]e)|overdue|past due|due date|(?:amount|payment|minimum|total) due|insufficient|\bbounced\b|\bstatement\b|(?:card|emirates id|passport|visa|documents?|kyc)[^.]{0,30}expir|expir[^.]{0,30}(?:card|emirates id|passport|visa|documents?)|(?:update|renew)[^.]{0,20}(?:emirates id|kyc|passport|documents?|details)/i;
+  const MOVED = /\b(debited|credited|transferred|deposited|withdrawn|received|refunded|reversed|cheque|salary|standing order|direct debit)\b/i;
+  function mustSee(text) {
+    const s = String(text || '').replace(/\s+/g, ' ');
+    return NEEDS_YOU.test(s) || NAMES_ACCT.test(s) || (MOVED.test(s) && /\d/.test(s) && !PROMO.test(s));
+  }
+  const COMMON = new Set('the and for you your with from are has have was were will can this that our not now any all its his her get'.split(' '));
+  function textWords(text) {
+    const t = String(text || '').toLowerCase().replace(/(?:https?:\/\/|www\.)\S+|\b[\w-]+\.(?:com|ae|net|org|ly|me|co)\/\S*/g, ' ');
+    return [...new Set((t.match(/[\p{L}\p{M}]{2,}/gu) || []).filter(w => (w.length > 2 || /[^a-z]/.test(w)) && !COMMON.has(w)))].slice(0, 60).join(' ');
+  }
+  // How alike two texts are, 0 to 1: shared words, so other amounts, dates and links don't matter
+  function alike(a, b) {
+    const A = new Set(String(a || '').split(' ').filter(Boolean)), B = new Set(String(b || '').split(' ').filter(Boolean)); if (!A.size || !B.size) return 0;
+    let n = 0; A.forEach(w => { if (B.has(w)) n++; });
+    return 2 * n / (A.size + B.size);
+  }
+  const isMoneyText = (text, from) => !!(parseBank(text) || lowBalance(text, from));
+  // → '' to keep, or why it's ignored: 'same' (like one you ignored or cleared) or 'all' (everything but spending)
+  function ignoreText(text, learn, from) {
+    if (!learn || isMoneyText(text, from)) return '';
+    const w = textWords(text), best = xs => (xs || []).reduce((m, e) => Math.max(m, alike(w, e.w)), 0);
+    const must = mustSee(text), drop = best(must ? (learn.drop || []).filter(e => e.x) : learn.drop), keep = best(learn.keep);
+    if (keep >= 0.6 && keep >= drop) return '';
+    if (drop >= (must ? 0.75 : 0.6)) return 'same';
+    return learn.on && !must ? 'all' : '';
   }
 
   /* The add box on the Spending page: "45 lunch", "lunch 45 cash", "120.5 carrefour card", "+500 salary" (money in) */
@@ -264,6 +303,6 @@
   // "101XXX04XXX01" (how bank texts show an account) and "1012271114701" (the statement): the same account?
   const acctLike = (masked, full) => { const a = String(masked || '').toUpperCase(), b = String(full || ''); return !!a && a.length === b.length && [...a].every((ch, i) => /[X*]/.test(ch) || ch === b[i]); };
 
-  const api = { CATS, categorize, parseBank, parseQuick, cleanName, lowBalance, parseBofA, bofaName, bofaMatch, parseEnbd, enbdName, enbdMatch, acctLike };
+  const api = { CATS, categorize, parseBank, parseQuick, cleanName, lowBalance, isMoneyText, mustSee, textWords, alike, ignoreText, parseBofA, bofaName, bofaMatch, parseEnbd, enbdName, enbdMatch, acctLike };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallySpend = api;
 })(typeof window !== 'undefined' ? window : globalThis);
