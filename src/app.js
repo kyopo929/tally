@@ -5934,19 +5934,29 @@
       open.forEach(x => { b += (x.p.dir === 'in' ? 1 : -1) * (Number(x.p.amount) || 0); bal.set(x.t.id, b); }); } // then on through scheduled and pending: can we afford them?
     const yNow = String(new Date().getFullYear()), years = [...new Set(paid.map(x => (x.p.date || '').slice(0, 4)).filter(Boolean))].sort(); if (!years.includes(yNow)) years.push(yNow);
     const yr = years.includes(ui.sheetYear) ? ui.sheetYear : yNow, q = (ui.payFind || '').trim(), cur = yr === yNow;
-    const fp = payFind(q ? paid : paid.filter(x => (x.p.date || '').slice(0, 4) === yr)), fo = q || cur ? payFind(open) : [], lim = ui.sheetLimit || 150, shown = fp.slice(-lim);
+    const fp = payFind(q ? paid : paid.filter(x => (x.p.date || '').slice(0, 4) === yr)), fo = q || cur ? payFind(open) : [], lim = q ? ui.sheetLimit || 150 : Infinity, shown = fp.slice(-lim);
     const first = shown[0], openBal = first && bal.has(first.t.id) ? bal.get(first.t.id) - netOf(first.p) : null;
+    // Folded by month: only the latest one starts open; ui.sheetM keeps the ones you opened or folded yourself. A filter shows every match, unfolded
+    const months = new Map(); if (!q) shown.forEach(x => { const k = x.p.date.slice(0, 7); if (!months.has(k)) months.set(k, []); months.get(k).push(x); });
+    const mks = [...months.keys()], mOpen = k => (ui.sheetM || {})[k] ?? k === mks[mks.length - 1], row = x => sheetRowHtml(x, bal.get(x.t.id));
+    const tot = (rs, f) => { const n = rs.reduce((s, x) => s + (f(x.p) ? Number(x.p.amount) || 0 : 0), 0); return n ? money(n) : ''; };
+    const mHead = (k, rs) => { const b = bal.get(rs[rs.length - 1].t.id), on = mOpen(k); // the month's totals and the balance it ended on
+      return '<tr class="smonth" data-sheetmonth="' + k + '" data-open="' + (on ? 1 : '') + '"><td colspan="5"><button type="button" class="pmonth' + (on ? ' open' : '') + '" aria-expanded="' + on + '">' + I.chev + '<b>' + D.MON_SHORT[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4) + '</b><span class="hint">' + rs.length + ' row' + (rs.length === 1 ? '' : 's') + '</span></button></td>' +
+        '<td class="r sbal">' + tot(rs, p => p.dir === 'in' || p.failed || p.twice) + '</td><td class="r sbal">' + tot(rs, p => p.dir !== 'in') + '</td><td class="r sbal' + (b < 0 ? ' neg' : '') + '">' + (b == null ? '' : money(b)) + '</td><td colspan="3"></td></tr>'; };
+    const paidRows = q ? shown.map(row).join('') : mks.map(k => mHead(k, months.get(k)) + (mOpen(k) ? months.get(k).map(row).join('') : '')).join('');
+    const foldBar = mks.length > 1 ? '<div class="pselall sfold"><button type="button" class="linkbtn" data-sheetmonth="all">Open all months</button> · <button type="button" class="linkbtn" data-sheetmonth="none">Fold all</button></div>' : '';
     const yearBar = years.length > 1 ? '<div class="syears"><span class="hint">Year</span>' + years.map(y => '<button type="button" class="chipbtn' + (y === yr && !q ? ' solid' : '') + '" data-sheetyear="' + y + '">' + y + (y === yNow ? '' : ' · archived') + '</button>').join('') + (q ? '<span class="hint">Filtering every year</span>' : '') + '</div>' : '';
     const head = '<thead><tr><th>Date</th><th>Vendor/Customer</th><th>Paid by</th><th>Project</th><th>Description/Invoice #</th><th class="r">Deposit</th><th class="r">Check</th><th class="r">Balance</th><th>Notes</th><th>Status</th><th></th></tr></thead>';
     let h = '<input class="ctl pfind" id="payFind" placeholder="Filter by name, project, description or amount, or a date like 2026-11" value="' + esc(ui.payFind || '') + '" aria-label="Filter payments">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
-      yearBar +
+      yearBar + foldBar +
       (fp.length > shown.length ? '<div class="more-wrap"><button type="button" class="chipbtn" data-sheetmore="1">Show ' + Math.min(300, fp.length - shown.length) + ' older rows</button></div>' : '') +
-      '<div class="pscroll sheetwrap"><table class="btable sheet">' + head + '<tbody>' + (!q && openBal != null && fp.length === shown.length ? '<tr class="sopenbal"><td colspan="7">' + (cur ? 'Brought forward from ' + (+yr - 1) : 'Opening balance ' + yr) + '</td><td class="r sbal">' + money(openBal) + '</td><td colspan="3"></td></tr>' : '') + shown.map(x => sheetRowHtml(x, bal.get(x.t.id))).join('') + '</tbody>' +
+      '<div class="pscroll sheetwrap"><table class="btable sheet">' + head + '<tbody>' + (!q && openBal != null && fp.length === shown.length ? '<tr class="sopenbal"><td colspan="7">' + (cur ? 'Brought forward from ' + (+yr - 1) : 'Opening balance ' + yr) + '</td><td class="r sbal">' + money(openBal) + '</td><td colspan="3"></td></tr>' : '') + paidRows + '</tbody>' +
       (fo.length ? '<tbody class="sopen"><tr><td colspan="11" class="ssec">Scheduled and pending (' + fo.length + ') · balance shows what’s left after each · drag pending rows to reorder</td></tr>' + fo.map(x => sheetRowHtml(x, bal.get(x.t.id), true)).join('') + '</tbody>' : '') + '</table></div>' +
       '<div class="paybar"><button type="button" class="chipbtn" data-sadd="paid">' + I.plus + 'Row (paid)</button><button type="button" class="chipbtn" data-sadd="req">' + I.plus + 'Row (pending)</button><span class="spacer"></span><span class="hint">' + (cfg.balance == null ? 'Enter your bank balance in the Forecast tab to fill the Balance column.' : 'Balance ends at your bank balance of ' + money(cfg.balance) + ' (entered ' + esc(payDate(cfg.balanceDate)) + '). Enter moves down, like Excel.') + '</span></div>';
     return h;
   }
+  const sheetShow = p => { if (isPaid(p) && p.date) (ui.sheetM || (ui.sheetM = {}))[p.date.slice(0, 7)] = true; }; // a row that's new in a month: open it, so the row doesn't vanish
   // A cell was changed: write it to the payment
   function sheetCell(inp) {
     const tr = inp.closest('tr[data-sid]'), t = tr && taskById(tr.dataset.sid), p = t && payOf(t); if (!p) return;
@@ -5960,6 +5970,7 @@
       else { p.amount = d || c; p.dir = d ? 'in' : 'out'; p.twice = false; p.failed = false; }
     } else if (k === 'status') { if (v === 'paid' && !isPaid(p)) { p.was = p.date || ''; p.date = todayISO(); } else if (v !== 'paid' && isPaid(p) && p.was !== undefined) { p.date = p.was; delete p.was; } if (v === 'sched' && !p.date) p.date = D.toISO(D.addDays(new Date(), 1)); p.status = v; } // paid today
     else { const was = p[k]; p[k] = v; if (/^(payee|check|site|what)$/.test(k)) payRecase(k, was, v); }
+    if (k === 'date' || k === 'status') sheetShow(p);
     save();
     if (/^(payee|dep|chk|date)$/.test(k)) { const d = payDup(p, t.id); if (d) toast('Possible duplicate: ' + unbr(d.payee) + ', AED ' + money(+d.amount) + (d.date ? ', ' + payDate(d.date) : '') + ' is already there.'); }
   }
@@ -7022,7 +7033,7 @@
     $('#content').addEventListener('mousedown', e => { if (e.shiftKey && e.target.matches && e.target.matches('[data-paysel]')) e.preventDefault(); }); // no text highlighting on Shift-click
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'payments') return;
-      const b = e.target.closest('[data-payunlock],[data-payspell],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-credit],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-salcopy],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear]'); if (!b) return;
+      const b = e.target.closest('[data-payunlock],[data-payspell],[data-paytab],[data-paybottom],[data-paynew],[data-payimport],[data-paybasket],[data-payedit],[data-paynext],[data-paysel],[data-paysel-clear],[data-paystatus],[data-paycopy],[data-paycopynew],[data-payxlupto],[data-payopen],[data-payrunall],[data-paymore],[data-payselall],[data-paydelsel],[data-rosteraz],[data-bankcheck],[data-credit],[data-ssel],[data-spendopen],[data-sheetmore],[data-sadd],[data-sdel],[data-runmore],[data-payroster],[data-payrosterimport],[data-rosteropen],[data-salcopy],[data-recedit],[data-recfind],[data-paymonth],[data-sheetyear],[data-sheetmonth]'); if (!b) return;
       const d = b.dataset;
       if (d.payunlock) return go();
       if (!vault.key) return go();
@@ -7057,8 +7068,16 @@
       if (d.spendopen !== undefined) { ui.spendOpen = ui.spendOpen === d.spendopen ? null : d.spendopen; const y = $('#content').scrollTop; renderMain(); $('#content').scrollTop = y; return; }
       if (d.rosteraz) { (async () => { snapshot(); await setPayCfg({ rosterSort: 'alpha' }); renderMain(); toast('Roster order: A–Z', true); })(); return; }
       if (d.sheetyear) { ui.sheetYear = d.sheetyear; ui.sheetLimit = 150; ui.payFind = ''; renderMain(); return; }
+      if (d.sheetmonth) {
+        const k = d.sheetmonth, m = ui.sheetM || (ui.sheetM = {});
+        if (k === 'all' || k === 'none') document.querySelectorAll('.sheetwrap .smonth').forEach(r => { m[r.dataset.sheetmonth] = k === 'all'; }); else m[k] = !d.open;
+        const kb = document.activeElement && document.activeElement.closest('.smonth');
+        keepScroll(renderMain);
+        if (kb) { const f = $('.smonth[data-sheetmonth="' + k + '"] button'); if (f) f.focus({ preventScroll: true }); }
+        return;
+      }
       if (d.sheetmore) { ui.sheetLimit = (ui.sheetLimit || 150) + 300; renderMain(); return; }
-      if (d.sadd) { (async () => { snapshot(); const t = await addPayment({ status: d.sadd, date: d.sadd === 'paid' ? todayISO() : '' }); save(); ui.payFind = ''; renderMain(); const f = document.querySelector('tr[data-sid="' + t.id + '"] .s-payee'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } })(); return; }
+      if (d.sadd) { (async () => { snapshot(); const t = await addPayment({ status: d.sadd, date: d.sadd === 'paid' ? todayISO() : '' }); sheetShow(payOf(t)); save(); ui.payFind = ''; renderMain(); const f = document.querySelector('tr[data-sid="' + t.id + '"] .s-payee'); if (f) { f.scrollIntoView({ block: 'center' }); f.focus(); } })(); return; }
       if (d.sdel) { if (!b.dataset.sure) { b.dataset.sure = '1'; b.classList.add('danger-btn'); b.title = 'Click again to delete'; return; } const t = taskById(d.sdel); if (t) { snapshot(); trashTask(t); save(); renderMain(); toast('Row moved to Recently deleted', true); } return; }
       if (d.payselall) { const ids = ui.payShown || []; if (b.checked) ids.forEach(id => ui.paySel.add(id)); else ids.forEach(id => ui.paySel.delete(id)); renderMain(); return; }
       if (d.paydelsel) {
@@ -7164,7 +7183,7 @@
       if (e.target.type !== 'date' || !e.target.dataset.dirty || !e.target.closest('table.sheet')) return;
       delete e.target.dataset.dirty; sheetCommit(e.target);
     });
-    $('#content').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('table.sheet') && e.target.matches('input')) { e.preventDefault(); const tr = e.target.closest('tr'), cls = [...e.target.classList].find(c => c.startsWith('s-')), nx = tr.nextElementSibling; e.target.blur(); if (nx && cls && $('.' + cls, nx)) $('.' + cls, nx).focus(); } });
+    $('#content').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.closest && e.target.closest('table.sheet') && e.target.matches('input')) { e.preventDefault(); const tr = e.target.closest('tr'), cls = [...e.target.classList].find(c => c.startsWith('s-')); let nx = tr.nextElementSibling; while (nx && nx.classList.contains('smonth')) nx = nx.nextElementSibling; e.target.blur(); if (nx && cls && $('.' + cls, nx)) $('.' + cls, nx).focus(); } });
     $('#content').addEventListener('change', async e => {
       if (e.target.id === 'fcMonths') { ui.fcMonths = +e.target.value; renderMain(); }
       if (e.target.id === 'spBy') { ui.spendBy = e.target.value; ui.spendOpen = null; ui.box = null; renderMain(); }
