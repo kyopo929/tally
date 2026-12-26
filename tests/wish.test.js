@@ -20,6 +20,12 @@ ok('other stores keep the address minus tracking', () => {
   assert.strictEqual(W.storeOf('https://www.noon.com/uae-en/x/p/'), 'noon.com');
   assert.strictEqual(W.cleanUrl('not a link'), null);
 });
+ok('links that open the store\'s own app on the phone', () => {
+  assert.strictEqual(W.storeAppUrl('https://www.amazon.ae/dp/B0B45DJ5RQ'), 'com.amazon.mobile.shopping.web://amazon.ae/dp/B0B45DJ5RQ');
+  assert.strictEqual(W.storeAppUrl('https://store.steampowered.com/app/1145360/'), 'steammobile://openurl?url=https%3A%2F%2Fstore.steampowered.com%2Fapp%2F1145360%2F');
+  assert.strictEqual(W.storeAppUrl('https://shop.example.com/products/sling'), null);
+  assert.strictEqual(W.storeAppUrl('https://notamazon.ae/dp/B0B45DJ5RQ'), null);
+});
 ok('Steam games and profiles', () => {
   assert.strictEqual(W.linkKey('https://store.steampowered.com/app/1145360/Hades/?snr=1_7'), 'steam:1145360');
   assert.strictEqual(W.cleanUrl('store.steampowered.com/app/1145360/Hades/'), 'https://store.steampowered.com/app/1145360/');

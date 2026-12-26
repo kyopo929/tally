@@ -1092,6 +1092,17 @@
      Older programs and apps that can't say their version count as old (all new ones can). "Later" waits a day. */
   const APP_REPO = (window.TALLY_CONFIG || {}).repo || 'kyopo929/tally';
   const ANDROID_APP = (() => { try { const C = window.Capacitor; return !!(C && C.isNativePlatform && C.isNativePlatform() && C.getPlatform && C.getPlatform() === 'android'); } catch (e) { return false; } })();
+  // Android app: Wishlist and Steam listings (data-chrome) open in the Amazon or Steam app. When that app isn't on the phone
+  // nothing happens, so if Tally is still in front after a moment, the normal web link opens instead.
+  if (ANDROID_APP) document.addEventListener('click', e => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const a = e.target.closest && e.target.closest('a[data-chrome]'), app = a && window.TallyWish.storeAppUrl(a.href); if (!app) return;
+    e.preventDefault();
+    const web = a.href, left = () => { clearTimeout(timer); window.removeEventListener('blur', left); document.removeEventListener('visibilitychange', left); };
+    const timer = setTimeout(() => { left(); location.href = web; }, 1500);
+    window.addEventListener('blur', left); document.addEventListener('visibilitychange', left);
+    location.href = app;
+  });
   const verNum = v => (String(v || '').match(/\d+(?:\.\d+)*/) || ['0'])[0].split('.').map(Number);
   const verOlder = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { const d = (x[i] || 0) - (y[i] || 0); if (d) return d < 0; } return false; };
   async function myAppVersion() {
