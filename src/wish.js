@@ -38,6 +38,14 @@
     if (m) return 'amz:' + x.hostname.match(AMZ)[1].replace(/^com\./, '') + ':' + m[1].toUpperCase();
     return cleanUrl(u).replace(/^https?:\/\/(www\.)?/i, '').toLowerCase();
   }
+  /* On the Android phone: the link that opens a listing in the store's own app (Amazon Shopping, Steam), null for other stores.
+     Android sends plain web links to Chrome unless the app is approved for that site; these addresses belong to the app itself. */
+  function storeAppUrl(u) {
+    const x = parseUrl(u); if (!x) return null;
+    if (AMZ.test(x.hostname)) return 'com.amazon.mobile.shopping.web://' + x.hostname.replace(/^www\./, '') + x.pathname + x.search;
+    if (/^(store\.steampowered|steamcommunity)\.com$/i.test(x.hostname)) return 'steammobile://openurl?url=' + encodeURIComponent(x.href);
+    return null;
+  }
   // A Steam profile link (its wishlist is followed like an Amazon list)
   const isSteamProfile = u => { const x = parseUrl(u); return !!x && /^steamcommunity\.com$/i.test(x.hostname) && /^\/(profiles\/\d{17}|id\/[A-Za-z0-9_-]+)/.test(x.pathname); };
   const isAmazonList = u => { const x = parseUrl(u); return !!x && AMZ.test(x.hostname) && /\/hz\/wishlist\/(ls|genericItemsPage)\//.test(x.pathname); };
@@ -201,6 +209,6 @@
     return by;
   }
 
-  const api = { PRIORITY, prioRank, sinceAdded, totals, RULES, DAY, isSteamProfile, parseUrl, cleanUrl, storeOf, linkKey, isAmazonList, amazonDomain, median, isSuspect, stats, shouldStore, decide, money, message, similar, suggestGroups, fromV1, sparkPath };
+  const api = { PRIORITY, prioRank, sinceAdded, totals, RULES, DAY, isSteamProfile, parseUrl, cleanUrl, storeAppUrl, storeOf, linkKey, isAmazonList, amazonDomain, median, isSuspect, stats, shouldStore, decide, money, message, similar, suggestGroups, fromV1, sparkPath };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyWish = api;
 })(typeof window !== 'undefined' ? window : this);
