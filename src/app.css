@@ -1206,6 +1206,10 @@ body.onpay .qa-wrap { display: none; }
 .pmyear { padding: 6px 8px 2px; }
 .pselall .linkbtn { font-size: 12.5px; margin: 0 4px 0 12px; }
 .syears { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; max-width: var(--payw); margin: 4px auto 8px; }
+.btable.sheet tr.smonth { cursor: pointer; } .btable.sheet tr.smonth td { background: color-mix(in srgb, var(--line) 22%, var(--surface)); border-top-color: var(--line); font-weight: 600; }
+.btable.sheet tr.smonth:hover td { background: color-mix(in srgb, var(--line) 45%, var(--surface)); }
+.smonth .pmonth { padding: 7px 8px; } .smonth .hint { font-weight: 400; }
+.sfold { text-align: right; }
 .btable.sheet tr.sopenbal td { font-style: italic; color: var(--muted); padding: 6px 8px; }
 .prun { max-width: var(--payw); margin: 0 auto 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .prun-head { display: grid; grid-template-columns: 18px 1fr auto; grid-template-areas: "c n a" ". s a"; column-gap: 8px; width: 100%; text-align: left; padding: 10px 12px; color: var(--ink); }
@@ -1326,8 +1330,10 @@ label.fcrow { grid-template-columns: 22px 1fr auto; cursor: pointer; }
 .btable tr.badj td:nth-child(2) { padding-left: 18px; }
 
 .sheetwrap { max-height: 70vh; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
-.btable.sheet { min-width: 1150px; }
-.btable.sheet thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; padding: 8px 4px; border-bottom: 1px solid var(--line); }
+/* Pop-ups are .sheet too: undo their box (and their stacked phone rows), so this stays a real table and the headings line up */
+.btable.sheet { display: table; min-width: 1150px; max-height: none; border: 0; border-radius: 0; box-shadow: none; padding: 0; }
+.btable.sheet thead { display: table-header-group; } .btable.sheet tbody { display: table-row-group; } .btable.sheet tr { display: table-row; } .btable.sheet td { display: table-cell; vertical-align: middle; }
+.btable.sheet thead th { position: sticky; top: 0; background: var(--surface); z-index: 1; padding: 8px; border-bottom: 1px solid var(--line); }
 .btable.sheet td { padding: 1px 2px; border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 .btable.sheet .ctl { border-color: transparent; background: transparent; padding: 4px 6px; border-radius: 4px; }
 .btable.sheet .ctl:hover { border-color: var(--line); }
