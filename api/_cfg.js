@@ -23,7 +23,8 @@ function holidaysFor(req) {
 // 'staffdocs': Staff documents under More → Work (visa/Emirates ID and passport expiry, a link to each person's scans; WET and DULSCO).
 // 'bk': BK Orders under More → Work (spares orders, deliveries, problems; its own page bk.html and tables supabase/bk.sql).
 // 'claude': Settings → Connect Claude, and the connector itself (api/mcp.js; tasks and calendar only; supabase/claude.sql).
-const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'bk', 'claude'];
+// 'apptpaste': the Paste button in the add box: an appointment message becomes an event (src/appt.js, on the device).
+const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'bk', 'claude', 'apptpaste'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }
 function isOriginal(req) {
   const host = String((req && req.headers && (req.headers['x-forwarded-host'] || req.headers.host)) || '').toLowerCase();
