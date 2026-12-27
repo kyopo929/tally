@@ -29,6 +29,7 @@
   const SD_ON = feat('staffdocs'); // Staff documents (visa/Emirates ID and passport expiry, a link to each person's scans) under More → Work: original site only (api/_cfg.js)
   const isSdoc = t => !!t && t.type === 'sdoc';
   const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
+  const AP_ON = feat('apptpaste'); // Paste button in the add box (an appointment message becomes an event; src/appt.js): original site only (api/_cfg.js)
   const CL_ON = feat('claude'); // Connect Claude in Settings: original site only (api/_cfg.js)
   const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
@@ -289,7 +290,7 @@
   const KO_DICT = {
     'My Day': '나의 하루', 'Calendar': '캘린더', 'All tasks': '모든 할 일', 'Notes': '노트', 'Journal': '일기', 'More': '더보기', 'Settings': '설정', 'Back up': '백업',
     'Search': '검색', 'Search tasks': '할 일 검색', 'Add a task': '할 일 추가', 'Quick add task': '할 일 빠르게 추가', 'Add an event': '일정 추가', 'Show lists': '목록 보기',
-    'Event': '일정', 'Examples': '예시', 'New list': '새 목록', 'Completed': '완료됨', 'Recently deleted': '최근 삭제', 'Try': '예:', 'or': '또는', 'and': '및',
+    'Event': '일정', 'Paste': '붙여넣기', 'Examples': '예시', 'New list': '새 목록', 'Completed': '완료됨', 'Recently deleted': '최근 삭제', 'Try': '예:', 'or': '또는', 'and': '및',
     'Today': '오늘', 'Tomorrow': '내일', 'Yesterday': '어제', 'Next 7 days': '다음 7일', 'Later': '나중에', 'No date': '날짜 없음', 'Overdue': '기한 지남',
     'Waiting on others': '다른 사람을 기다리는 중', 'Follow up': '후속 연락', 'Today\u2019s events': '오늘 일정', 'Suggestions: due in the next 3 days': '추천: 3일 안에 마감',
     'Completed in the last 7 days': '지난 7일간 완료', 'Due today': '오늘 마감', 'Events': '일정', 'Hidden for today': '오늘은 숨김', 'Added to My Day or starting today': '나의 하루에 추가했거나 오늘 시작',
@@ -3978,6 +3979,7 @@
     });
 
     $('#helpBtn').addEventListener('click', openSheet);
+    if (AP_ON) { $('#qaPaste').hidden = false; $('#qaPaste').addEventListener('click', e => { e.preventDefault(); openAppt(); }); }
     watchSheetEdits();
     // A click on the dimmed backdrop closes the pop-up, but only if it also started there: selecting text in a box
     // and letting go of the mouse outside the pop-up (easy when you drag to select everything) keeps it open
@@ -7528,10 +7530,17 @@
     while ((m = EXP_WORDS.exec(text))) {
       // Every date just after the word; the latest is the expiry (cards often print "Issue Date  Expiry Date"
       // with both dates on the line below, so the first date there is the issue date)
-      const win = text.slice(m.index + m[0].length, m.index + m[0].length + 70), got = [];
-      for (let i = 0; i < win.length; i++) {
-        if (i && /[a-z0-9]/i.test(win[i - 1])) continue; // start at a word boundary
-        const d = readDate(win.slice(i), dayFirst); if (d) got.push(d);
+      // A date only has to start within 70 characters: it's read whole, never cut off in the middle
+      const rest = text.slice(m.index + m[0].length), got = [];
+      let near = 70;
+      for (let i = 0; i < Math.min(near, rest.length); i++) {
+        if (i && /[a-z0-9]/i.test(rest[i - 1])) continue; // start at a word boundary
+        const s = rest.slice(i, i + 80), d = readDate(s, dayFirst); if (!d) continue;
+        got.push(d);
+        // "21-Dec-2026 To 20-Dec-2027": the date after "to" belongs with this one, however far along it is.
+        // (PDF text often comes in another order than on the page, with a name and numbers between "Validity" and its dates.)
+        const to = s.match(/^[a-z0-9][a-z0-9 .,\/-]{4,20}?\d{2}\s*(?:to|till|until|thru|through|[-\u2013\u2014])\s*:?\s*(?=[a-z0-9])/i), end = to && readDate(s.slice(to[0].length), dayFirst);
+        if (end) got.push(end);
       }
       if (got.length) out.push(got.sort().pop());
     }
@@ -13208,6 +13217,50 @@
     icsPending = { file: 'meeting', cal: '', paste: true, items: [it] };
     const el = $('#sheet'); el.innerHTML = icsSheetHtml(); el.hidden = false;
     return true;
+  }
+  /* ---------- paste an appointment (the Paste button in the add box) ----------
+     Copy a message from a clinic, garage, courier… and click Paste: the form opens filled in from it (src/appt.js), to check and
+     save as an event. If the clipboard can't be read, paste into the Message box. Typing in the message fills in the other
+     boxes again, except ones you changed yourself. */
+  async function openAppt() {
+    let text = '';
+    try { text = await Promise.race([navigator.clipboard.readText(), new Promise((res, rej) => setTimeout(rej, 8000))]); } catch (e) { }
+    text = String(text || '').slice(0, 5000);
+    if (text.trim() && pasteInvite(text)) return; // a Teams or Outlook invite has its own form
+    const el = $('#sheet'), own = {}, REMS = [['due', 'At the start'], ['15m', '15 min before'], ['1h', '1 hour before'], ['morning', 'That morning, 6am']], rem = REMS.some(r => r[0] === S.settings.apptRem) ? S.settings.apptRem : '1h';
+    el.innerHTML = '<div class="sheet narrow appt" role="dialog" aria-modal="true" aria-labelledby="apTitle"><div class="sheet-head"><h2 id="apTitle">Add an appointment</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+      '<div class="field"><label for="apN">Name</label><input class="ctl" id="apN" autocomplete="off"></div>' +
+      '<div class="row2"><div class="field"><label for="apD">Date</label><input type="date" class="ctl" id="apD"></div><div class="field"><label for="apT">Time</label><input type="time" class="ctl" id="apT"></div></div>' +
+      '<div id="apWhen" aria-live="polite"></div>' +
+      '<div class="field"><label for="apR">Remind me</label><select class="ctl" id="apR">' + REMS.map(([k, n]) => '<option value="' + k + '"' + (k === rem ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' +
+      '<div class="field"><label for="apM">Message (kept in the notes)</label><textarea class="ctl" id="apM" rows="6" placeholder="Paste the message here"></textarea></div>' +
+      '<div class="row" style="gap:8px;margin-top:12px"><button type="button" class="chipbtn solid" id="apGo">Add to calendar</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
+    el.hidden = false;
+    const N = $('#apN'), DD = $('#apD'), TT = $('#apT'), M = $('#apM'); let r = null;
+    const when = () => {
+      const d = DD.value, out = [], others = r ? [...new Set([r.due, ...r.others])].filter(x => x && x !== d) : [];
+      if (d) out.push('<p class="icswhen">' + I.cal + ' ' + D.WD_LONG[D.fromISO(d).getDay()] + ', ' + fmtLong(d) + ' \u00b7 ' + (TT.value ? esc(D.fmtTime(TT.value)) : 'All day') + '</p>');
+      if (M.value.trim() && !d) out.push('<p class="hint apwarn">No date found in the message. Pick one above.</p>');
+      else if (d && d < todayISO()) out.push('<p class="hint apwarn">This date has passed. Check it.</p>');
+      if (others.length) out.push('<div class="presets apalt"><span class="hint">Or:</span>' + others.slice(0, 4).map(x => '<button type="button" class="chipbtn" data-apd="' + x + '">' + esc(D.dueLabel(x)) + '</button>').join('') + '</div>');
+      if (r && r.early && d && TT.value) out.push('<p class="hint">The message asks you to arrive ' + r.early + ' minutes early (' + esc(D.fmtTime(D.toLocalDT(new Date(D.parseLocalDT(d + 'T' + TT.value) - r.early * 60000)).slice(11))) + ').</p>');
+      const same = d && TT.value && S.tasks.find(t => isEvent(t) && t.due === d && t.time === TT.value);
+      if (same) out.push('<p class="hint apwarn">You already have \u201c' + esc(plainLinks(same.title)) + '\u201d at this time.</p>');
+      $('#apWhen').innerHTML = out.join('');
+    };
+    const fill = () => { r = window.TallyAppt.read(M.value); if (!own.n) N.value = r.title; if (!own.d) DD.value = r.due || ''; if (!own.t) TT.value = r.time || ''; when(); };
+    M.value = text; fill();
+    N.oninput = () => { own.n = true; }; DD.oninput = () => { own.d = true; when(); }; TT.oninput = () => { own.t = true; when(); }; M.oninput = fill;
+    $('#apWhen').onclick = e => { const b = e.target.closest('[data-apd]'); if (b) { own.d = true; DD.value = b.dataset.apd; when(); DD.focus(); } };
+    $('#apGo').onclick = () => {
+      const title = N.value.trim(); if (!title) { toast('Give it a name first'); N.focus(); return; } if (!DD.value) { toast('Pick a date first'); DD.focus(); return; }
+      snapshot(); const k = $('#apR').value; S.settings.apptRem = k;
+      const t = newTask({ type: 'event', listId: 'inbox', title, due: DD.value, time: TT.value || null, notes: (r && r.notes) || '' });
+      if (t.time || k === 'morning') presetReminder(t, k);
+      if (t.reminder && t.reminder <= D.toLocalDT(new Date())) { t.reminder = null; t.remRule = null; } // too late for that one
+      closeSheet(); save(); render(); toast('Added for ' + D.dueLabel(t.due) + (t.time ? ' ' + D.fmtTime(t.time) : ''), true);
+    };
+    (text.trim() ? $('#apGo') : M).focus();
   }
   function openIcsPicker() {
     const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.ics,text/calendar'; inp.hidden = true; document.body.appendChild(inp);

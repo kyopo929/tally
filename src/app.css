@@ -443,6 +443,13 @@ textarea.ctl { resize: vertical; min-height: 90px; }
 .cal-day .cchip { cursor: pointer; }
 .evnote { font-size: 12.5px; color: var(--muted); background: var(--accent-soft); border-radius: 8px; padding: 8px 10px; }
 .qamode { height: 28px; padding: 0 10px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); flex: none; }
+.qamode[hidden] { display: none; }
+.appt .row2 .ctl { width: 100%; }
+.appt .field { margin-bottom: 12px; }
+.appt .sheet-body > .row { display: flex; }
+.appt .apalt { align-items: center; margin: 6px 0; }
+.appt .apwarn { color: var(--danger, #b3261e); }
+.appt #apWhen { margin-bottom: 12px; }
 .qamode[aria-pressed="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; }
 .tok.event { background: var(--accent); color: var(--on-accent, #fff); }
 

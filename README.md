@@ -25,6 +25,7 @@ A personal to-do app to replace Microsoft To Do: lists in groups, quick add in p
 - Staff by project: a person's `site` is the name of their project or of a part of it; the projects and their parts (Downtown → TDF, BK, Opera) are in `appcfg` as `cfg.staffProj` (`projects`, `place`, `editProjects` in `src/staff.js`).
 - Salaries (a tab in Payments): everyone on the roster today with start date, length of service, visa sponsor, yearly salary, housing and total, with the payroll total; **Copy for Excel or email** copies it as a table. Nothing is typed there: it's worked out from the roster, the salary history and Staff (`salRows` in `src/app.js`).
 - BK Orders (original site only, `bk` in `api/_cfg.js`): the BK Tracker, moved in December 2026. Built around what was ordered, delivered and outstanding, and for how long: Outstanding (the page it opens on), Orders, Deliveries, with problems, invoices, documents, parts, shipping's list and history under More. Code in `src/bk` (built into `bk.html`, shown in a frame that only loads when you open the page), tables `bk_*` from `supabase/bk.sql` (run once; every change is kept in `bk_history`). Worked out, never typed: outstanding = ordered − shipped. A backup file (gear → Download a full backup) can be brought into an empty BK Orders. **This repo is public: no real order data in it, examples included.**
+- Paste (original site only, `apptpaste` in `api/_cfg.js`): copy an appointment message from anyone and click **Paste** in the add box. `src/appt.js` finds the date, time and name wherever they are in the text (day first for 05/01/2027, with the other reading offered); a form opens to check before it's saved. All on the device.
 - PDFs in PdfCraft (Windows program only, when PdfCraft is installed): a PDF opens there instead of in Tally's viewer (Settings → PDFs open in), and each save replaces the file in Tally, with the PDF as it was kept under Archived files. The program keeps the working copies (`desktop-app/src-tauri/src/pdf.rs`; tests: `rustc --test pdf.rs`), the page takes the saves in (`pcTake` in `src/app.js`). Locked PDFs stay in Tally's viewer.
 
 ## Copies stay bare bones
@@ -50,6 +51,8 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 
 ## Tests
 `node tests/parser.test.js` checks the quick-add language (dates, repeats, tags, start dates, reminders).
+`node tests/appt.test.js` checks reading pasted appointment messages.
+`node tests/expiry.test.js` checks finding expiry dates in the text of cards and documents.
 `node tests/push.test.js` checks which reminders the server sends and when (time zones, per-device settings, no repeats, clearing on other devices).
 `node tests/outlook.test.js` checks reading Outlook's calendar (repeats, exceptions, time zones).
 `node tests/salary.test.js` checks salary history: pay on a given day, raises and last days in the middle of a pay period.
