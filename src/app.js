@@ -2302,7 +2302,7 @@
       html = smsWarnMyDay() + html;
       html += msgSections('biz'); // Staff documents and insurance stay on their own pages (Add to tasks there puts one here when it's due); the Wishlist stays on its own page, not on My Day (Dec 2026)
       // Completed tasks leave My Day right away (they're still under All tasks > Completed)
-      if (!over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', '') + html;
+      if (!di.singles.length && !di.spans.length && !over.length && !today.length && !added.length && !S.tasks.some(t => isMsg(t) && t.person)) html = empty('Nothing planned for today', '') + html;
     } else if (v === 'upcoming') {
       title = 'Upcoming'; sub = 'Next two weeks';
       const over = sortTasks(o.filter(isLate));
