@@ -121,6 +121,27 @@ const titles = r => r.tasks.map(t => t.title);
     } finally { global.fetch = real; }
   });
 
+  const sx = async (db, method, params, ms) => { const r = await answer({ jsonrpc: '2.0', id: 1, method: 'saxoboom/' + method, params }, db, ms || MS); if (r.error) throw new Error(r.error.message); return r.result; };
+  await ok('saxoboom: when to wake, and today', async () => {
+    const at = (d, h) => Date.parse(d + 'T' + h + ':00+04:00');
+    const db = fake([T({ id: 'timed', title: 'timed', due: '2026-12-22', time: '15:00' }), T({ id: 'mark', title: 'mark', due: '2026-12-23', wake: true }), T({ id: 'plain', title: 'plain', due: '2026-12-23' }), T({ id: 'rem1', title: 'rem', reminder: '2026-12-22T12:00' }),
+      T({ id: 'meet', title: 'meet', type: 'event', due: '2026-12-21', time: '14:00', recur: { freq: 'day', interval: 1 }, off: { '2026-12-23': true } }), T({ id: 'allday', type: 'event', title: 'all day', due: '2026-12-21', end: '2026-12-23' }),
+      T({ id: 'late', title: 'late', due: '2026-12-20' }), T({ id: 'old1', title: 'old', due: '2026-12-22', time: '06:00' }), T({ id: 'hid1', title: 'hid', due: '2026-12-22', time: '18:00', mdHide: '2026-12-22' })]);
+    const r = await sx(db, 'feed'), w = id => r.wakes.filter(x => x.id === id);
+    assert.strictEqual(w('timed')[0].at, at('2026-12-22', '15:00')); assert.strictEqual(w('timed')[0].big, false);
+    assert.strictEqual(w('mark')[0].at, at('2026-12-23', '06:00')); assert.strictEqual(w('mark')[0].big, true); assert.strictEqual(w('rem1')[0].at, at('2026-12-22', '12:00'));
+    assert.strictEqual(w('meet')[0].at, at('2026-12-22', '13:45')); assert.strictEqual(w('meet')[1].at, at('2026-12-24', '13:45')); assert.ok(w('meet')[0].event);
+    ['plain', 'allday', 'old1', 'hid1'].forEach(id => assert.strictEqual(w(id).length, 0, id));
+    assert.deepStrictEqual(r.list.map(x => x.title), ['late', 'old', 'meet', 'timed', 'all day']); assert.match(r.list[0].late, /Dec 20, 2026/);
+  });
+  await ok('saxoboom: add and remind later; hidden from Claude', async () => {
+    const db = fake([T({ id: 'one1', due: '2026-12-22' }), T({ id: 'ev01', type: 'event', due: '2026-12-22' })]);
+    const a = await sx(db, 'add', { text: 'call Bruno tomorrow 3pm #work' }), t = db.rows[2].data;
+    assert.strictEqual(a.title, 'call Bruno'); assert.strictEqual(a.when, 'Tomorrow, Dec 23, 2026, 3pm'); assert.strictEqual(t.due + t.time + t.listId, '2026-12-2315:00w');
+    assert.strictEqual((await sx(db, 'later', { id: 'one1', minutes: 60 })).until, '12:15pm'); assert.strictEqual(db.get('one1').reminder, '2026-12-22T12:15');
+    await assert.rejects(sx(db, 'later', { id: 'ev01', minutes: 60 }), /event/); await assert.rejects(sx(db, 'add', { text: ' ' }), /Type/); await assert.rejects(sx(db, 'nope', {}), /not found/);
+    assert.ok(!/saxoboom/i.test(JSON.stringify(await answer({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, db, MS))));
+  });
   if (process.env.TALLY_PG) await ok('supabase/claude.sql', async () => {
     const { execFileSync } = require('child_process'), fs = require('fs'), path = require('path');
     const q = (sql, raw) => { const out = execFileSync('psql', [process.env.TALLY_PG, '-XqAt', '-v', 'ON_ERROR_STOP=1'], { input: sql, encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] }).trim(); return raw ? out : JSON.parse(out || 'null'); };
@@ -135,6 +156,10 @@ const titles = r => r.tasks.map(t => t.title);
     const as = 'set role anon; ', db = { read: async () => q(as + 'select claude_read(' + lit(KEY) + ')'), save: async (id, v, set, unset) => q(as + 'select claude_save(' + [KEY, id, v, set].map(lit).join(',') + ',array[' + unset.map(lit).join(',') + ']::text[])', true) };
     const seen = await db.read(); assert.deepStrictEqual(seen.items.map(x => x.data.id), ['mine1']); assert.strictEqual(seen.hidden, 2); assert.strictEqual(seen.items[0].files, 1); assert.ok(!/SECRET/.test(JSON.stringify(seen)));
     assert.strictEqual(q(as + "select claude_read('" + 'x'.repeat(32) + "')"), null);
+    const SK = 'S'.repeat(32); q('insert into saxo_keys(user_id,hash,tz) values (' + lit(U2) + ',' + lit(require('crypto').createHash('sha256').update(SK).digest('hex')) + ",'Asia/Dubai')", true);
+    assert.deepStrictEqual(q(as + 'select claude_read(' + lit(SK) + ')').items.map(x => x.data.id), ['other']); // Saxoboom's own key, that person's data only
+    q('delete from saxo_keys', true); assert.strictEqual(q(as + 'select claude_read(' + lit(SK) + ')'), null);
+    assert.throws(() => q(as + 'select * from saxo_keys', true)); assert.throws(() => q(as + 'select * from claude_who(' + lit(KEY) + ')', true));
     assert.throws(() => q(as + 'select * from claude_keys', true)); assert.throws(() => q(as + 'select * from items', true));
     for (const id of ['p-payment', 'p-sdoc', 'staff1', 'lock1', 'other']) assert.strictEqual(await db.save(id, '1', { title: 'x' }, []), 'missing');
     await assert.rejects(db.save('mine1', seen.items[0].v, { type: 'payment' }, []), /not allowed/); await assert.rejects(db.save('mine1', seen.items[0].v, { attachments: [] }, []), /not allowed/); await assert.rejects(db.save('mine1', seen.items[0].v, {}, ['id']), /not allowed/);

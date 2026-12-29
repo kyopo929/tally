@@ -2,6 +2,7 @@
 // Changes follow the same rules as the app (finishTask, snoozeTask, rebaseReminder, moveOneDate, evToggleOff in src/app.js).
 'use strict';
 const D = require('../src/parser');
+const R = require('./_reminders');
 
 class Oops extends Error { } // a message Claude can act on
 const isISO = s => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && D.toISO(D.fromISO(s)) === s;
@@ -322,6 +323,9 @@ function check(tl, a) {
 async function run(name, args, db, ms) {
   const tl = TOOLS.find(t => t.name === name); if (!tl) throw new Oops('Unknown tool');
   check(tl, args = args || {});
+  return exec(tl.run, args, db, ms);
+}
+async function exec(fn0, args, db, ms) {
   const got = await db.read(), at = nowIn(got.tz, ms), writes = [];
   const w = { tz: got.tz, ms, today: at.day, time: at.time, lists: got.lists || [], items: got.items || [], hidden: got.hidden || 0 };
   if (!w.lists.some(l => l.id === 'inbox')) w.lists = [{ id: 'inbox', name: 'Tasks' }].concat(w.lists);
@@ -331,7 +335,7 @@ async function run(name, args, db, ms) {
     const d = diff(r.data, t); writes.push([t.id, r.v, d.set, d.unset]);
     return show(w, { data: t, files: r.files }, true);
   };
-  const res = tl.run(w, args);
+  const res = fn0(w, args);
   const made = [];
   for (const [id, v, set, unset] of writes) {
     const s = await db.save(id, v, set, unset);
@@ -344,6 +348,49 @@ async function run(name, args, db, ms) {
   return Object.assign({ today: w.today + ' (' + D.WD_LONG[D.fromISO(w.today).getDay()] + '), ' + w.time + ' ' + w.tz }, res);
 }
 async function undoNew(db, id, ms) { const r = ((await db.read()).items || []).find(x => x.data.id === id); if (r) await db.save(id, r.v, { deletedAt: ms }, []); }
+
+/* ---- Saxoboom Helper (the Android character, github.com/kyopo929/saxoboom-helper) ----
+   Three methods outside Claude's tool list, so Claude never sees them. Same private data rules: tasks and calendar only.
+   feed → when to wake up in the next 7 days, and today's list. later → remind again in some minutes. add → a task typed like in Tally. */
+const SAXO = {
+  feed: w => {
+    const T = w.today, end = w.ms + 7 * 864e5, wakes = [], list = [];
+    const add = (t, at, until, sub) => { if (at < end && until > w.ms) wakes.push({ key: t.id + '|' + at, id: t.id, title: plain(t.title), sub, at, until, event: isEvent(t), big: !!t.wake }); };
+    const label = (iso, hm) => R.dayLabel(iso, T) + (hm ? ', ' + R.fmtTime(hm) : '');
+    w.items.forEach(({ data: t }) => {
+      if (t.deletedAt || t.done) return;
+      if (isEvent(t) && t.due && t.time) occursIn(t, T, plus(T, 7)).forEach(d => {
+        if (t.off && t.off[d]) return;
+        const start = R.localToUtc(d + 'T' + t.time, w.tz); add(t, start - 15 * 60000, start, label(d, t.time));
+      });
+      let r = isEvent(t) ? t.reminder && R.effectiveReminder(t, {}) : R.effectiveReminder(t, {});
+      if (!r && t.wake && t.due && !t.time && !(t.off && t.off[t.due]) && !(t.skip && t.skip[t.due])) r = t.due + 'T06:00';
+      if (!r || R.quietToday(t, r, T)) return;
+      const at = R.localToUtc(r, w.tz);
+      if (isEvent(t) && t.time && at === R.localToUtc(t.due + 'T' + t.time, w.tz) - 15 * 60000) return; // the usual 15 minutes before
+      add(t, at, at + 3 * 3600e3, isWaiting(t) && t.waiting.who ? 'Waiting on ' + plain(t.waiting.who) : t.due ? label(t.due, t.time) : '');
+    });
+    wakes.sort((a, b) => a.at - b.at);
+    const row = (t, late) => list.push({ id: t.id, title: plain(t.title), event: isEvent(t), time: t.time ? R.fmtTime(t.time) : '', late: late ? R.dayLabel(t.due, T) : '', s: (late ? '0' : '1') + (t.time || '99') });
+    w.items.forEach(({ data: t }) => { if (isEvent(t) && !t.deletedAt && !t.done && occursIn(t, plus(T, -spanLen(t)), T).some(d => !(t.off && t.off[d]))) row(t); });
+    const byId = {}; w.items.forEach(x => { byId[x.data.id] = x.data; });
+    TOOLS.find(t => t.name === 'list_tasks').run(w, { show: 'today', limit: 200 }).tasks.forEach(x => { const t = byId[x.id]; if (t.mdHide !== T) row(t, isLate(t, T)); });
+    list.sort((a, b) => a.s.localeCompare(b.s)); list.forEach(x => { delete x.s; });
+    return { now: w.ms, wakes: wakes.slice(0, 80), list };
+  },
+  later: (w, a) => {
+    const r = find(w, a.id), n = a.minutes; oneTask(r.data);
+    if (!Number.isInteger(n) || n < 1 || n > 10080) throw new Oops('minutes must be 1 to 10080');
+    const at = nowIn(w.tz, w.ms + n * 60000); w.change(r, t => { t.reminder = at.day + 'T' + at.time; t.remRule = null; });
+    return { until: R.fmtTime(at.time) };
+  },
+  add: (w, a) => {
+    const text = str(a.text, 'text', 500); if (!text) throw new Oops('Type something first');
+    const p = D.parseQuick(text, w.lists, D.parseLocalDT(w.today + 'T' + w.time), { noRange: true });
+    const t = blank(w, { title: p.title, due: p.due, time: p.time, recur: p.recur, reminder: p.reminder }); if (p.listId) t.listId = p.listId; if (p.start) t.start = p.start;
+    w.create(t); return { title: plain(t.title), when: t.due ? R.dayLabel(t.due, w.today) + (t.time ? ', ' + R.fmtTime(t.time) : '') : '' };
+  }
+};
 
 /* ---- MCP (JSON-RPC over one POST per message, no session) ---- */
 const VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26'];
@@ -360,6 +407,11 @@ async function answer(m, db, ms) {
     if (!TOOLS.some(t => t.name === p.name)) return bad(-32602, 'Unknown tool');
     try { return ok({ content: [{ type: 'text', text: JSON.stringify(await run(p.name, p.arguments, db, ms)) }] }); }
     catch (e) { if (!(e instanceof Oops)) console.error('claude connector', p.name, e && e.message); return ok({ content: [{ type: 'text', text: e instanceof Oops ? e.message : 'Tally’s database couldn’t be reached. Check Tally before trying again, in case it was saved.' }], isError: true }); }
+  }
+  const sx = /^saxoboom\/(feed|later|add)$/.exec(m.method);
+  if (sx) {
+    try { return ok(await exec(SAXO[sx[1]], p, db, ms)); }
+    catch (e) { if (!(e instanceof Oops)) console.error('saxoboom', sx[1], e && e.message); return bad(-32000, e instanceof Oops ? e.message : 'Couldn’t reach Tally'); }
   }
   return bad(-32601, 'Method not found');
 }
