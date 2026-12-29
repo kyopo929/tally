@@ -6172,6 +6172,80 @@
     xlClip(rows.map(r => r.join('\t')), 'Copied ' + (L.on.length + L.soon.length) + ' people. Paste into Excel or an email.', null, html);
   }
 
+  /* ---- Payslips: a PDF for someone who asks, from payrolls already paid (src/payslip.js draws it) ----
+     Paid amounts come from Payments, the basic/housing split from their salary, legal name and job from Staff, leave from Vacation.
+     Typed once and kept locked in paycfg.slip: { company, address, prep, prepTitle, appr, apprTitle, people: { name: { uid, dept, bank, acct, iban } } } */
+  const PS = window.TallyPayslip, PS_CO = ['company', 'address', 'prep', 'prepTitle', 'appr', 'apprTitle'], PS_ME = ['uid', 'dept', 'bank', 'acct', 'iban'];
+  const slipDates = run => { const m = /^([A-Za-z]{3,9})\.? (\d{4}) month-end/i.exec(run.name), i = m ? monIx(m[1]) : -1; if (i >= 0) return { start: new Date(+m[2], i, 1), end: new Date(+m[2], i + 1, 0) }; return periodDates(run.name, run.date); };
+  const monLong = d => d.toLocaleDateString('en-US', { month: 'long' });
+  // "April 28 to May 11, 2024"
+  function slipPeriod(d, name) { if (!d) return name; const a = d.start, b = d.end, y = a.getFullYear() !== b.getFullYear(); return monLong(a) + ' ' + a.getDate() + (y ? ', ' + a.getFullYear() : '') + ' to ' + (a.getMonth() === b.getMonth() && !y ? '' : monLong(b) + ' ') + b.getDate() + ', ' + b.getFullYear(); }
+  // Everything this person was paid, by payroll, newest first. A transfer that failed counts once it was sent again, with the day it went through
+  function slipRuns(r) {
+    const all = pays(), mine = x => isRosterMe(r, x.p.payee) && x.p.dir !== 'in' && !x.p.twice, again = p => /did(n.t| not) go through/i.test(p.what || '');
+    return payRuns(all).map(run => {
+      const xs = run.all.filter(x => mine(x) && isPaid(x.p) && !(x.p.failed && !x.p.redone)), reg = xs.filter(x => !x.p.extra); if (!reg.length) return null;
+      const late = reg.some(x => x.p.failed) && all.filter(x => mine(x) && isPaid(x.p) && !x.p.failed && again(x.p) && (x.p.what || '').startsWith(reg[0].p.what || run.name)).sort((a, b) => (a.p.date || '').localeCompare(b.p.date || ''))[0];
+      return { name: run.name, d: slipDates(run), date: (late && late.p.date) || reg[0].p.date || run.date, paid: r2(reg.reduce((s, x) => s + (Number(x.p.amount) || 0), 0)), extra: xs.filter(x => x.p.extra && !again(x.p)).map(x => [x.p.what || 'Other', Number(x.p.amount) || 0]) };
+    }).filter(Boolean).sort((a, b) => b.date.localeCompare(a.date));
+  }
+  async function openPayslip(id) {
+    if (!(await needVault())) return;
+    const r = payCfg().roster.find(x => x.id === id); if (!r) return;
+    const runs = slipRuns(r), who = SD_ON ? pickName(sdWet(sdItems()), r.name, ...akas(r)) : null, vac = who && sdVac(who), el = $('#sheet');
+    if (!runs.length) { toast('No paid payrolls for ' + r.name + ' yet'); return; }
+    const saved = () => payCfg().slip || {}, mineOf = c => { const ps = c.people || {}, k = [r.name].concat(akas(r)).map(normName).find(k => ps[k]); return k ? ps[k] : {}; };
+    const co = saved(), me = mineOf(co), full = (who && SF.fullName(who)) || r.name;
+    const st = { on: new Set([0]), extra: new Set(), leave: '', adv: '', oth: '' };
+    const f = (k, lab, v, x) => '<div class="field"><label for="ps_' + k + '">' + lab + '</label>' + (x || '<input class="ctl" id="ps_' + k + '" value="' + esc(v || '') + '" autocomplete="off" spellcheck="false">') + '</div>', two = (...x) => '<div class="row2">' + x.join('') + '</div>';
+    el.innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="psTitle"><div class="sheet-head"><h2 id="psTitle">Payslip · ' + esc(r.name) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form pslip"><div>' +
+      '<div class="row-btns"><button type="button" class="chipbtn" data-psq="1">Latest</button><button type="button" class="chipbtn" data-psq="3">Last 3 months</button><button type="button" class="chipbtn" data-psq="6">Last 6 months</button></div>' +
+      '<div class="ps-runs" id="psRuns"></div><div id="psOne">' + two(f('leave', 'Paid leave taken (days)', '', '<input class="ctl" id="ps_leave" type="number" min="0" step="0.5">'), '<div></div>') + two(f('adv', 'Salary advance (AED)', '', '<input class="ctl" id="ps_adv" data-money inputmode="decimal" autocomplete="off">'), f('oth', 'Other deduction (AED)', '', '<input class="ctl" id="ps_oth" data-money inputmode="decimal" autocomplete="off">')) + '</div>' +
+      '<details class="ps-det"' + (PS_ME.some(k => me[k]) ? '' : ' open') + '><summary>' + esc(r.name) + '</summary>' + two(f('uid', 'Employee no.', me.uid), f('dept', 'Department', me.dept)) + two(f('bank', 'Bank', me.bank), f('acct', 'Account no.', me.acct)) + f('iban', 'IBAN', me.iban) + '</details>' +
+      '<details class="ps-det"' + (co.company ? '' : ' open') + '><summary>Company and signatures</summary>' + f('company', 'Company name', co.company) + f('address', 'Address', '', '<textarea class="ctl" id="ps_address" rows="2">' + esc(co.address || '') + '</textarea>') + two(f('prep', 'Prepared by', co.prep), f('prepTitle', 'Title', co.prepTitle)) + two(f('appr', 'Approved by', co.appr), f('apprTitle', 'Title', co.apprTitle)) + '</details>' +
+      '</div><div class="ps-side"><div class="row-btns"><button type="button" class="chipbtn solid" id="psDown">' + I.download + 'Download</button><button type="button" class="chipbtn" id="psShare">' + I.share + 'Share</button><span class="hint" id="psMsg"></span></div><div class="ps-prev" id="psPrev"></div></div></div></div>';
+    el.hidden = false;
+    const v = k => $('#ps_' + k).value.trim(), live = () => !el.hidden && !!$('#psPrev') && box.isConnected, box = $('#psPrev');
+    const workFrom = d => { const a = D.toISO(d.start), b = D.toISO(d.end); let n = 0; for (let x = a; x <= b; x = SAL.addDays(x, 1)) { const w = D.fromISO(x).getDay(); if (w && w < 6 && (!SAL.has(r) || SAL.at(r, x).on)) n++; } return { all: window.TallyVacation.workdays(a, b), on: n }; };
+    // Vacation knows the days off since the old sheet ended; before that it's left off the slip rather than shown as 0
+    const leaveOf = d => { if (!d || !vac) return null; const a = D.toISO(d.start), b = D.toISO(d.end), o = (vac.open || {}).d || vac.hired || ''; if (!o || a < o) return null; return (vac.leaves || []).filter(l => l.from && l.from <= b && (l.to || l.from) >= a).reduce((s, l) => s + (l.from >= a && (l.to || l.from) <= b ? window.TallyVacation.leaveDays(l) : window.TallyVacation.workdays(l.from < a ? a : l.from, (l.to || l.from) > b ? b : l.to || l.from)), 0); };
+    const picked = () => [...st.on].sort((a, b) => a - b).map(i => runs[i]);
+    const slips = () => picked().slice().reverse().map(x => { // oldest first
+      const one = st.on.size === 1, i = runs.indexOf(x), adv = one ? toNum(v('adv')) || 0 : 0, oth = one ? toNum(v('oth')) || 0 : 0, a = SAL.at(r, x.d ? D.toISO(x.d.end) : x.date), b = x.d && SAL.at(r, D.toISO(x.d.start)), s = a.on && a.usd ? a : b && b.on && b.usd ? b : salNow(r);
+      const w = x.d ? workFrom(x.d) : null, lv = one ? (v('leave') === '' ? null : Number(v('leave'))) : leaveOf(x.d);
+      return Object.assign({ period: slipPeriod(x.d, x.name), name: full, job: (who && who.job) || '', paid: sdDate(x.date), working: w ? w.all : '', payable: w ? w.on : '', leave: lv, extra: st.extra.has(i) ? x.extra : [], advance: adv, other: oth }, PS.split(x.paid, adv + oth, s.usd, s.housing), Object.fromEntries(PS_CO.concat(PS_ME).map(k => [k, v(k)])));
+    });
+    const fname = () => { const p = picked(), a = p[p.length - 1], b = p[0]; return safeName((p.length > 1 ? 'Payslips ' : 'Payslip ') + full + ' ' + (p.length > 1 && a.d && b.d ? sdDate(D.toISO(a.d.start)) + ' to ' + sdDate(D.toISO(b.d.end)) : b.d ? slipPeriod(b.d) : b.name)).replace(/,/g, '') + '.pdf'; };
+    const file = () => new File([PS.pdf(slips(), fname().replace(/\.pdf$/, ''))], fname(), { type: 'application/pdf' });
+    let turn = 0, tm;
+    const draw = async () => { // the real PDF, drawn small
+      const my = ++turn; if (!st.on.size) { box.innerHTML = ''; return; }
+      try {
+        const lib = await loadPdf(), doc = await lib.getDocument({ data: PS.pdf(slips()) }).promise, cs = [], shut = () => doc.destroy && doc.destroy();
+        for (let i = 1; i <= Math.min(doc.numPages, 14); i++) { const c = await pdfPageCanvas(doc, i, 1300); if (my !== turn || !live()) { shut(); return; } cs.push(c); }
+        shut(); box.replaceChildren(...cs);
+      } catch (e) { if (my === turn && live()) box.textContent = 'Couldn’t draw the preview.'; }
+    };
+    const later = () => { const x = v('iban'); $('#psMsg').textContent = x && !PS.iban(x) ? 'Check the IBAN: it isn’t a valid one.' : ''; clearTimeout(tm); tm = setTimeout(draw, 350); };
+    const list = () => {
+      $('#psRuns').innerHTML = runs.map((x, i) => '<label class="ps-run"><input type="checkbox" data-psrun="' + i + '"' + (st.on.has(i) ? ' checked' : '') + '><span><b>' + esc(slipPeriod(x.d, x.name)) + '</b><small>Paid ' + esc(sdDate(x.date)) + '</small></span><b>' + money(x.paid) + '</b></label>' + (st.on.has(i) && x.extra.length ? '<label class="ps-extra"><input type="checkbox" data-psextra="' + i + '"' + (st.extra.has(i) ? ' checked' : '') + '>Include ' + esc(x.extra.map(e => e[0] + ' ' + money(e[1])).join(', ')) + '</label>' : '')).join('');
+      const one = st.on.size === 1; $('#psOne').hidden = !one; if (one) { const lv = leaveOf(picked()[0].d); $('#ps_leave').value = lv == null ? '' : lv; } $('#ps_adv').value = $('#ps_oth').value = '';
+      $('#psDown').disabled = $('#psShare').disabled = !st.on.size; later();
+    };
+    const keep = async () => { // what you typed is remembered for next time
+      const c = saved(), k = normName(r.name), mine = {}; PS_ME.forEach(x => { if (v(x)) mine[x] = v(x); }); const next = Object.assign({}, c, { people: Object.assign({}, c.people, { [k]: mine }) }); PS_CO.forEach(x => { next[x] = v(x); });
+      if (JSON.stringify(next) !== JSON.stringify(c)) await setPayCfg({ slip: next });
+    };
+    $('#psRuns').addEventListener('change', e => { const a = e.target.dataset.psrun, b = e.target.dataset.psextra, [set, i] = a !== undefined ? [st.on, +a] : [st.extra, +b]; if (e.target.checked) set.add(i); else set.delete(i); if (a !== undefined) list(); else later(); });
+    el.querySelectorAll('[data-psq]').forEach(b => { b.onclick = () => { const n = +b.dataset.psq, from = D.fromISO(runs[0].date); from.setMonth(from.getMonth() - n); const lim = D.toISO(from); st.on = new Set(n === 1 ? [0] : runs.map((x, i) => i).filter(i => runs[i].date > lim)); list(); }; });
+    el.querySelector('.pslip').addEventListener('input', e => { if (e.target.matches('.ctl')) later(); });
+    el.querySelector('.pslip').addEventListener('change', e => { if (/^ps_/.test(e.target.id) && !/leave|adv|oth/.test(e.target.id)) keep(); });
+    const need = () => { if (v('company')) return true; toast('Add the company name first'); $('#ps_company').closest('details').open = true; $('#ps_company').focus(); return false; };
+    $('#psDown').onclick = () => { if (!need()) return; const x = file(); keep(); downloadBlob(x, x.name); };
+    $('#psShare').onclick = () => { if (!need()) return; const x = file(); keep(); shareItemsFiles([x], x.name.replace(/\.pdf$/, '')); };
+    list();
+  }
+
   /* ---- the basket: a whole payroll in one table ---- */
   // kind: 'next' (2-week payroll from the roster), 'month' (month-end staff), 'blank', or an existing payroll's name
   function basketFor(kind) {
@@ -6390,7 +6464,7 @@
       '<h3 class="sth">Salary history</h3><p class="hint">' + (hs.length ? '' : 'No history yet. ') + 'Yearly US dollars</p>' +
       '<div class="pscroll"><table class="btable sttable"><thead><tr><th></th><th>From</th><th>What</th><th class="r">Salary $</th><th class="r">Housing $</th><th class="r">Total $</th><th class="r">Change</th><th>Note</th><th></th></tr></thead><tbody id="stRows">' + rows.map(storyRowHtml).join('') + '</tbody></table></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn" data-hadd="1">' + I.plus + 'Add line</button><span class="spacer"></span><button type="button" class="chipbtn solid" data-hsave="1">Save history</button><button type="button" class="chipbtn" data-close="1">Close</button></div><p class="hint" id="stMsg"></p>' +
-      '<h3 class="sth">Recent payments</h3>' + (pays_.length ? '<div class="stpays">' + pays_.map(x => '<span>' + esc(payDate(x.p.date) || 'Pending') + ' · ' + esc(x.p.what || '') + ' · <b>' + money(x.p.amount) + '</b></span>').join('') + '</div>' : '<p class="psub">No payments to ' + esc(r.name) + ' yet.</p>') +
+      '<div class="psec"><h3 class="sth">Recent payments</h3><span class="spacer"></span>' + (pays_.length ? '<button type="button" class="chipbtn" data-payslip="' + r.id + '">' + I.pay + 'Payslip</button>' : '') + '</div>' + (pays_.length ? '<div class="stpays">' + pays_.map(x => '<span>' + esc(payDate(x.p.date) || 'Pending') + ' · ' + esc(x.p.what || '') + ' · <b>' + money(x.p.amount) + '</b></span>').join('') + '</div>' : '<p class="psub">No payments to ' + esc(r.name) + ' yet.</p>') +
       '</div></div>';
     $('#sheet').hidden = false; storyCalc();
   }
@@ -7329,6 +7403,7 @@
       if (t.closest('[data-hadd]')) { const tb = $('#stRows'), rs = storyRead(), lastE = rs[rs.length - 1] || {}; tb.insertAdjacentHTML('beforeend', storyRowHtml({ date: todayISO(), kind: 'raise', usd: lastE.kind === 'left' ? 0 : lastE.usd, housing: lastE.kind === 'left' ? 0 : lastE.housing })); $('.h-usd', tb.lastElementChild).focus(); storyCalc(); return; }
       if (t.closest('[data-hrm]')) { t.closest('tr').remove(); storyCalc(); return; }
       if (t.closest('[data-hsave]')) return storySave();
+      const psl = t.closest('[data-payslip]'); if (psl) return openPayslip(psl.dataset.payslip);
       if (t.closest('[data-cadd]')) { $('#reRows').insertAdjacentHTML('beforeend', recRowHtml({})); $('.c-name', $('#reRows').lastElementChild).focus(); return; }
       if (t.closest('[data-crm]')) { t.closest('tr').remove(); return; }
       if (t.closest('[data-csave]')) return recSave();
@@ -11434,6 +11509,7 @@
       const cf = e.target.closest('[data-sdform]'); if (cf) { const t = taskById(cf.dataset.sdform); if (t) sdCopyForm(t); return; }
       const cp = e.target.closest('[data-sdcopy]'); if (cp) { try { navigator.clipboard.writeText(cp.dataset.sdcopy).then(() => toast('Copied ' + cp.dataset.sdcopy), () => toast('Couldn’t copy')); } catch (er) { } return; }
       const sm = e.target.closest('[data-sdsame]'); if (sm) { const t = taskById(sm.dataset.sdsame); if (!t) return; snapshot(); Object.assign(t, SF.sameName(t.title)); save(); render(); toast(t.sur ? 'Given names: ' + t.given + ' · Surname: ' + t.sur : 'Name in passport: ' + t.given, true); return; }
+      const ps = e.target.closest('[data-sdslip]'); if (ps) { needVault().then(ok => { const t = ok && taskById(ps.dataset.sdslip), r = t && sdRoster(t); if (r) openPayslip(r.id); else if (t) toast(t.title + ' isn’t in the payroll roster'); }); return; }
       const dy = e.target.closest('[data-sdday]'); if (dy) { sdCopyDay(dy.dataset.sdday); return; }
       if (e.target.closest('[data-sdunlock]')) { needVault().then(ok => { if (ok) render(); }); return; }
       const sv = e.target.closest('.sd-cells [data-view]'); if (sv) { setView(sv.dataset.view); return; } // a person's card: Visa → Staff, Insurance, Vacation, Payments
@@ -11512,7 +11588,7 @@
     const sect = (name, cells) => cells ? '<div class="section"><div class="section-head">' + name + '</div><div class="sd-card"><div class="sd-cells">' + cells + '</div></div></div>' : '';
     const past = sdProcs(t).filter(x => x.done).sort((a, b) => (b.doneAt || 0) - (a.doneAt || 0));
     const html = '<div class="sd-infohead"><button type="button" class="chipbtn" data-sdback="' + esc(t.id) + '">' + I.left + 'Their page</button><span class="spacer"></span>' + sdDocsLink(t) +
-      '<button type="button" class="chipbtn" data-sdform="' + esc(t.id) + '" title="Name, numbers and dates as text, for a form or an email">' + I.copy + 'Copy details</button><button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '">' + I.edit + 'Edit</button></div>' +
+      '<button type="button" class="chipbtn" data-sdform="' + esc(t.id) + '" title="Name, numbers and dates as text, for a form or an email">' + I.copy + 'Copy details</button>' + (PAY_ON && t.org !== 'DULSCO' ? '<button type="button" class="chipbtn" data-sdslip="' + esc(t.id) + '">' + I.pay + 'Payslip</button>' : '') + '<button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '">' + I.edit + 'Edit</button></div>' +
       sdLeftBadge(t) + sdAlerts(t) +
       sect('Name in passport', !SF.fullName(t) ? '<div class="sd-cell">' + sdSameBtn(t) + '</div>' : name('Full name', SF.fullName(t), SF.goesBy(t)) + (t.given && t.sur ? name('Given names', t.given) + name('Surname', t.sur) : '')) +
       sect('Documents', idCell('Passport', v.pass, dc(t.pass, sdPassDue(t))) + idCell('Visa', v.visa, vd) + idCell('Emirates ID', v.eid, ed)) +
