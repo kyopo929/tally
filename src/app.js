@@ -568,6 +568,30 @@
     ayu: ['Overpass Mono', 'Overpass', 'family=Overpass+Mono:wght@500;600;700&family=Overpass:wght@400;500;600;700'],
   };
   Object.keys(THEME_FONTS).forEach(k => { const th = THEMES[k]; if (th) { th.ff = THEME_FONTS[k]; th.fonts = THEME_FONTS[k][2]; } });
+  // WET themes (original site only): the company's identity guidelines as a corporate site. One skin ("wet" in skins.css); each scheme
+  // brings its accent, the page header (hero, hero-ink) and the three blocks of the tricolor bar (w1-w3: the official four color sets).
+  // Univers, the official typeface, isn't free on the web: Archivo in its wide cut stands in. The logo isn't used (it must not be redrawn or typed).
+  const WET_FONT = 'family=Archivo:wdth,wght@100..125,200..800';
+  if ((((window.TALLY_CONFIG || {}).features) || []).length) Object.assign(THEMES, {
+    wetred: { name: 'WET Red', note: 'The signature red on white', skin: 'wet', fonts: WET_FONT,
+      light: { bg: '#f1f3f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#d60028', 'accent-soft': '#fbe0e5', hover: '#f5f6f7', w1: '#e4002b', w2: '#e4002b', w3: '#231f20', hero: '#e4002b', 'hero-ink': '#ffffff' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ff5c74', 'accent-soft': '#451620', hover: '#25272a', 'on-accent': '#111213', w1: '#e4002b', w2: '#e4002b', w3: '#231f20', hero: '#c10025', 'hero-ink': '#ffffff' } },
+    wetwater: { name: 'WET Water', note: 'Teal, blue and navy', skin: 'wet', fonts: WET_FONT,
+      light: { bg: '#eaf3f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#0d6f98', 'accent-soft': '#d8eded', hover: '#eef6f7', w1: '#07b0b5', w2: '#1087b5', w3: '#2a5293', hero: 'linear-gradient(100deg, #2a5293 12%, #1087b5 58%, #07b0b5)', 'hero-ink': '#ffffff' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#4cc3dc', 'accent-soft': '#12384a', hover: '#25272a', 'on-accent': '#111213', w1: '#07b0b5', w2: '#1087b5', w3: '#2a5293', hero: 'linear-gradient(100deg, #2a5293 12%, #1087b5 58%, #07b0b5)', 'hero-ink': '#ffffff' } },
+    wetfire: { name: 'WET Fire', note: 'Orange to red', skin: 'wet', fonts: WET_FONT,
+      light: { bg: '#f6f2f0', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#cc2f2a', 'accent-soft': '#fde4da', hover: '#faf4f1', w1: '#f78f39', w2: '#ee6d3b', w3: '#e9433e', hero: 'linear-gradient(100deg, #d3342f 12%, #ee6d3b 58%, #f78f39)', 'hero-ink': '#ffffff' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ff7d5c', 'accent-soft': '#48211a', hover: '#25272a', 'on-accent': '#111213', w1: '#f78f39', w2: '#ee6d3b', w3: '#e9433e', hero: 'linear-gradient(100deg, #d3342f 12%, #ee6d3b 58%, #f78f39)', 'hero-ink': '#ffffff' } },
+    wetsun: { name: 'WET Sun', note: 'Yellow to orange', skin: 'wet', fonts: WET_FONT,
+      light: { bg: '#f6f3ec', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#ad4a05', 'accent-soft': '#ffeccb', hover: '#fbf6ec', w1: '#ffc22f', w2: '#f9a348', w3: '#f58030', hero: 'linear-gradient(100deg, #f58030 12%, #f9a348 58%, #ffc22f)', 'hero-ink': '#231f20' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ffb347', 'accent-soft': '#443012', hover: '#25272a', 'on-accent': '#111213', w1: '#ffc22f', w2: '#f9a348', w3: '#f58030', hero: 'linear-gradient(100deg, #f58030 12%, #f9a348 58%, #ffc22f)', 'hero-ink': '#231f20' } },
+    wetbloom: { name: 'WET Bloom', note: 'Crimson, magenta and purple', skin: 'wet', fonts: WET_FONT,
+      light: { bg: '#f5f1f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#c01f5b', 'accent-soft': '#fadfe8', hover: '#f9f3f6', w1: '#ef3f54', w2: '#da2e6a', w3: '#a85181', hero: 'linear-gradient(100deg, #8f3f6c 12%, #da2e6a 58%, #ef3f54)', 'hero-ink': '#ffffff' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ff7ba6', 'accent-soft': '#471c30', hover: '#25272a', 'on-accent': '#111213', w1: '#ef3f54', w2: '#da2e6a', w3: '#a85181', hero: 'linear-gradient(100deg, #8f3f6c 12%, #da2e6a 58%, #ef3f54)', 'hero-ink': '#ffffff' } },
+    wetblack: { name: 'WET Black', note: 'Black with a red edge, like the business cards (always dark)', skin: 'wet', mode: 'dark', fonts: WET_FONT,
+      light: { bg: '#0c0c0d', surface: '#17171a', side: '#000000', ink: '#f5f5f5', muted: '#a0a2a7', line: '#2b2c30', accent: '#ff5063', 'accent-soft': '#3d121b', hover: '#25272a', 'on-accent': '#111213', w1: '#ffffff', w2: '#8d8f93', w3: '#e4002b', hero: 'linear-gradient(0deg, #e4002b 3px, #000000 3px)', 'hero-ink': '#ffffff' },
+      dark: { bg: '#0c0c0d', surface: '#17171a', side: '#000000', ink: '#f5f5f5', muted: '#a0a2a7', line: '#2b2c30', accent: '#ff5063', 'accent-soft': '#3d121b', hover: '#25272a', 'on-accent': '#111213', w1: '#ffffff', w2: '#8d8f93', w3: '#e4002b', hero: 'linear-gradient(0deg, #e4002b 3px, #000000 3px)', 'hero-ink': '#ffffff' } }
+  });
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
     ['calm', 'Calm', ['harbor', 'sage', 'lavender', 'sand', 'rosewood', 'graphite', 'chartbook', 'newspaper', 'trueblack', 'ledger']],
@@ -582,6 +606,7 @@
   ];
   // Korean themes: near the top on the original site, at the end everywhere else
   THEME_GROUPS.splice((((window.TALLY_CONFIG || {}).features) || []).length ? 2 : THEME_GROUPS.length, 0, ['korean', 'Korean', ['hangul', 'konglish', 'hanji', 'dancheong', 'seoul']]);
+  if (THEMES.wetred) THEME_GROUPS.unshift(['wet', 'WET', ['wetred', 'wetwater', 'wetfire', 'wetsun', 'wetbloom', 'wetblack']]);
   const skinFontsLoaded = {};
   function loadSkinFonts(th) {
     if (!th.fonts || skinFontsLoaded[th.fonts]) return;
@@ -662,7 +687,7 @@
     const th = THEMES[S.settings.theme] || THEMES.harbor, mode = resolvedMode();
     const vars = Object.assign({}, SEMANTIC[mode], themePal(th, mode)); // a theme may set its own on-accent
     const root = document.documentElement, st = root.style;
-    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop', 'pop', 'side-ink', 'side-muted', 'side-hover', 'side-line', 'side-cur', 'side-edge'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme
+    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop', 'pop', 'side-ink', 'side-muted', 'side-hover', 'side-line', 'side-cur', 'side-edge', 'w1', 'w2', 'w3', 'hero', 'hero-ink'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme
     renderFx(th);
     koSet(!!th.lang);
     for (const k in vars) st.setProperty('--' + k, vars[k]);
@@ -3123,7 +3148,7 @@
     } else if (type === 'settings') {
       const mode = S.settings.mode || 'system';
       const opt = ([k, th]) => {
-        const c = themePal(th, resolvedMode()), sw = th.bold ? [c.bg, c.pop1, c.pop2, c.accent] : [c.bg, c.surface, c.accent];
+        const c = themePal(th, resolvedMode()), sw = c.w1 ? [c.w1, c.w2, c.w3] : th.bold ? [c.bg, c.pop1, c.pop2, c.accent] : [c.bg, c.surface, c.accent];
         return '<button type="button" class="theme-opt" data-theme-pick="' + k + '" aria-pressed="' + (S.settings.theme === k) + '"><span class="swatch">' + sw.map(x => '<i style="background:' + x + '"></i>').join('') + '</span><span>' + esc(th.name) + '<small>' + esc(typeof th.note === 'function' ? th.note() : th.note) + '</small></span></button>';
       };
       const all = Object.entries(THEMES);
