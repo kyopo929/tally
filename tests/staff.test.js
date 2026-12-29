@@ -29,7 +29,8 @@ ok('Excel day numbers and long numbers', () => { const r = S.parse('Name\tVisa E
 ok('phone numbers all look the same', () => {
   for (const x of ['501234567', '0501234567', '050 123 4567', '+971 50 123 4567', '00971501234567', '971-50-1234567', '+971 (0)50 123 4567']) assert.strictEqual(S.phone(x), '+971501234567', x);
   assert.strictEqual(S.phone('04 123 4567'), '+97141234567'); assert.strictEqual(S.phone('+1 (213) 555-0100'), '+12135550100'); assert.strictEqual(S.phone('001 213 555 0100'), '+12135550100');
-  assert.strictEqual(S.phone('919876543210'), '+919876543210'); assert.strictEqual(S.phone('555 0100'), '555 0100'); assert.strictEqual(S.phone(''), '');
+  assert.strictEqual(S.phone('919876543210'), '+919876543210'); assert.strictEqual(S.phone('639171234567'), '+639171234567'); assert.strictEqual(S.phone('12135550100'), '+12135550100');
+  assert.strictEqual(S.phone('971501234567'), '+971501234567'); assert.strictEqual(S.phone('41234567'), '+97141234567'); assert.strictEqual(S.phone('555 0100'), '+9715550100'); assert.strictEqual(S.phone('2135550100'), '+9712135550100'); assert.strictEqual(S.phone('ask Bo'), 'ask Bo'); assert.strictEqual(S.phone(''), '');
 });
 ok('missing info: all of it for WET, documents only for DULSCO, unknown is not missing', () => {
   const x = { passNo: false, pass: true, eidNo: null, docs: true, visaNo: true, start: false, job: true, site: true, phone: true, nat: true, dob: true };

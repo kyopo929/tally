@@ -135,13 +135,14 @@
   // Visa and Emirates ID expire on the same day. Different dates mean one was typed wrong (or an old card's date).
   const mismatch = t => !!(t.eid && t.visa && t.eid !== t.visa);
   // Every number the same way, country code first with nothing in between: +971501234567. UAE ones come in many shapes (050 123 4567, 501234567
-  // from Excel without its 0, 00971…); others need their country code (+1, 001; 1 and 91 are also known without the +). Anything else stays as written.
+  // from Excel without its 0, 00971…); no country code means UAE. 11 digits or more is too long for a UAE number, so it
+  // already starts with its country code and only gets the +. Something that isn't a number stays as written.
   // Excel shows a long one as 9.71553E+11: with its digits cut off it's no number at all, so it counts as blank
   function phone(c) { let s = String(c || '').trim(); const e = /^\d(?:\.(\d+))?E\+?\d+$/i.exec(s); if (e) { if ((e[1] || '').length < 9) return ''; s = Number(s).toFixed(0); }
     const d = s.replace(/[\s().-]/g, '').replace(/^00/, '+').replace(/^\+9710/, '+971'); let m;
-    if ((m = /^(?:\+?971|0)?(5\d{8})$/.exec(d)) || (m = /^(?:\+?971|0)([234679]\d{7})$/.exec(d))) return '+971' + m[1];
     if (/^\+\d{8,15}$/.test(d)) return d;
-    return /^(1[2-9]\d{9}|91[6-9]\d{9})$/.test(d) ? '+' + d : s; }
+    if ((m = /^(?:971)?0?([2-9]\d{6,8})$/.exec(d)) || (m = /^0?(\d{7,10})$/.exec(d))) return '+971' + m[1];
+    return /^[1-9]\d{10,14}$/.test(d) ? '+' + d : s; }
   // Nationality: the usual ones for the list; "Indian", "INDIA" and "IND" all become India. Anything else stays as written
   const NATS = ['Bangladesh', 'Egypt', 'India', 'Nepal', 'Pakistan', 'Philippines', 'South Korea', 'Sri Lanka', 'United States'];
   const NAT_AS = { bangladeshi: 0, bgd: 0, egyptian: 1, egy: 1, indian: 2, ind: 2, nepali: 3, nepalese: 3, npl: 3, pakistani: 4, pak: 4, filipino: 5, filipina: 5, philippine: 5, philipines: 5, phillipines: 5, philipine: 5, phl: 5, korean: 6, 'south korean': 6, korea: 6, kor: 6, 'republic of korea': 6, 'sri lankan': 7, srilanka: 7, srilankan: 7, lka: 7, american: 8, usa: 8, us: 8, 'united states of america': 8 };
