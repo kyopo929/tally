@@ -695,7 +695,7 @@
     if (on) { root.style.setProperty('--wlogo', 'url("data:image/png;base64,' + on + '")'); root.style.setProperty('--wlogo-r', l.w + ' / ' + l.h); root.setAttribute('data-wlogo', ''); }
     else { root.style.removeProperty('--wlogo'); root.style.removeProperty('--wlogo-r'); root.removeAttribute('data-wlogo'); }
   }
-  const wetLogoRow = () => { const has = !!wetLogoSaved(); return '<div class="row-btns" style="margin:4px 12px 10px"><button type="button" class="chipbtn" data-wlogo="add">' + (has ? 'Change WET logo' : 'Add WET logo') + '</button>' + (has ? '<button type="button" class="chipbtn" data-wlogo="del">Remove logo</button>' : '') + '</div>'; };
+  const wetLogoRow = () => { const has = !!wetLogoSaved(); return '<div class="row-btns" style="margin:4px 12px 10px"><button type="button" class="chipbtn" data-wlbtn="add">' + (has ? 'Change WET logo' : 'Add WET logo') + '</button>' + (has ? '<button type="button" class="chipbtn" data-wlbtn="del">Remove logo</button>' : '') + '</div>'; };
   function wetLogoPick() {
     const inp = wetLogoPick.inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; // not on the page: its click would count as one outside Settings and close it
     inp.onchange = async () => {
@@ -3652,7 +3652,7 @@
       const jm = e.target.closest('[data-jmonth]'); if (jm) { ui.calMonth = new Date(ui.menu.year || (ui.calMonth || new Date()).getFullYear(), Number(jm.dataset.jmonth), 1); ui.menu = null; renderMenu(); renderMain(); if (ui.awayPanel) renderDetail(); return; }
       const sg = e.target.closest('[data-sgrp]'); if (sg) { const g = sg.dataset.sgrp; if (!ui.setOpen.delete(g)) ui.setOpen.add(g); renderMenu(); return; }
       const tg = e.target.closest('[data-tgrp]'); if (tg) { const g = tg.dataset.tgrp; ui.themeOpen = (ui.themeOpen && ui.themeOpen.has(g)) ? new Set() : new Set([g]); renderMenu(); return; } // one group open at a time
-      const wl = e.target.closest('[data-wlogo]'); if (wl) { if (wl.dataset.wlogo === 'add') wetLogoPick(); else wetLogoSet(null); return; }
+      const wl = e.target.closest('[data-wlbtn]'); if (wl) { if (wl.dataset.wlbtn === 'add') wetLogoPick(); else if (wl.dataset.wlbtn === 'del') wetLogoSet(null); return; } // not data-wlogo: that's on the whole page while the logo shows, so every click matched it
       const tp = e.target.closest('[data-theme-pick]'); if (tp) { S.settings.theme = tp.dataset.themePick; save(); applyTheme(); renderMenu(); return; }
       const md = e.target.closest('[data-mode]'); if (md) { S.settings.mode = md.dataset.mode; save(); applyTheme(); renderMenu(); return; }
       const ma = e.target.closest('[data-mact]');
