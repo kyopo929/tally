@@ -10421,6 +10421,7 @@
     const spq = modQ('spend'), ym = spMonth(), cfg = spCfg(), all = spItems().filter(t => !spq || [t.title, t.cat, t.via, t.bank, t.note, t.notes, String(t.amt)].join(' ').toLowerCase().includes(spq));
     if (boxOn('spend')) return spBox(boxOn('spend'), all.filter(spMine));
     let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><span class="sp-topbtns"><button type="button" class="chipbtn" data-spimport="1" title="Add a Bank of America card statement (CSV)">Import BofA statement</button><button type="button" class="chipbtn" data-spenbd="1" title="Add an Emirates NBD account statement (PDF)">Import Emirates NBD statement</button><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></span></div>';
+    if (bofaLast()) html += '<p class="hint sp-last">' + esc(bofaLastText()) + '</p>';
     html += spAddHtml();
     // New cards and accounts from the bank: yours or work?
     const ask = [...new Set(all.filter(t => t.acct && !cfg.accts[t.acct]).map(t => t.acct))];
@@ -10553,6 +10554,14 @@
      Each line becomes an expense paid with BofA Visa, in USD, id 'sp-bofa-<reference number>': the same statement twice, or two that overlap,
      never doubles up (on any device). A line that matches an expense you typed yourself (TallySpend.bofaMatch: about the same amount,
      a few days apart) shows as "Already in", unticked. Card payments are left out. Read on this device only. */
+  // The last BofA import: { at: when (ms), to: the newest line it covered }. Kept in spendcfg (cfg.bofaLast); for imports from before that, read from the expenses.
+  function bofaLast() {
+    const c = spCfg().bofaLast || {}, xs = spItems().filter(t => /^bofa:/.test(t.key || ''));
+    const at = Math.max(c.at || 0, ...xs.map(t => t.createdAt || 0)), to = xs.map(t => t.day || '').concat(c.to || '').sort().pop();
+    return at && to ? { at, to } : null;
+  }
+  function bofaLastText() { const l = bofaLast(); return l ? 'Last BofA import: ' + fmtLong(D.toISO(new Date(l.at))) + ' · covers up to ' + fmtLong(l.to) : ''; }
+  function bofaMark(to) { const l = bofaLast(); if (to) spSetCfg({ bofaLast: { at: Date.now(), to: l && l.to > to ? l.to : to } }); }
   function bofaPlan(text) {
     const r = SP.parseBofA(text); if (!r) return null;
     const cfg = spCfg(), all = spItems(), skipped = new Set(cfg.skipped || []);
@@ -10566,20 +10575,21 @@
       const m = SP.bofaMatch(x, typed, used); if (m) used.add(m.id);
       rows.push(Object.assign({ id, match: m, on: !m, cat: cfg.cats[x.name.toLowerCase()] || spCatFor(x.cat) }, x));
     }
-    return { rows, dup, pay: r.skipped.length };
+    return { rows, dup, pay: r.skipped.length, to: r.rows.concat(r.skipped).map(x => x.day).sort().pop() };
   }
   function openBofaImport() {
     const el = $('#sheet'); let plan = null;
     const head = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="biTitle"><div class="sheet-head"><h2 id="biTitle">Import BofA statement</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">';
     const ask = msg => {
-      el.innerHTML = head + '<p class="hint" style="margin-top:0">In Bank of America online banking, open the card, click <b>Download</b> and pick <b>Microsoft Excel (CSV)</b>. Choose the file here, drop it on this box, or open it in Notepad and paste it all.</p>' +
+      const last = bofaLastText();
+      el.innerHTML = head + (last ? '<p style="margin-top:0"><b>' + esc(last) + '</b></p>' : '') + '<p class="hint" style="margin-top:0">In Bank of America online banking, open the card, click <b>Download</b> and pick <b>Microsoft Excel (CSV)</b>. Choose the file here, drop it on this box, or open it in Notepad and paste it all.</p>' +
         '<div class="field"><input type="file" id="biFile" accept=".csv,text/csv,text/plain"></div>' +
         '<textarea class="ctl" id="biText" rows="8" placeholder="Posted Date,Reference Number,Payee,Address,Amount…" style="font:12px ui-monospace,Consolas,monospace"></textarea>' +
         (msg ? '<p class="hint" style="color:var(--danger)">' + esc(msg) + '</p>' : '') +
         '<p class="hint">Lines you’ve already imported are skipped, and so are ones you typed in yourself as BofA Visa. Card payments aren’t counted as spending.</p>' +
         '<div class="row-btns"><button type="button" class="chipbtn solid" id="biGo">Check it</button></div></div></div>';
       el.hidden = false;
-      const go = text => { plan = bofaPlan(text); if (!plan) return ask('That doesn’t look like a BofA card CSV. It should start with “Posted Date,Reference Number,Payee”.'); show(); };
+      const go = text => { plan = bofaPlan(text); if (!plan) return ask('That doesn’t look like a BofA card CSV. It should start with “Posted Date,Reference Number,Payee”.'); if (!plan.rows.length && plan.to) { bofaMark(plan.to); save(); renderMain(); } show(); };
       $('#biGo').onclick = () => go($('#biText').value);
       $('#biFile').onchange = e => { const f = e.target.files[0]; if (f) f.text().then(go); };
       const ta = $('#biText');
@@ -10608,6 +10618,7 @@
           newTask({ id: x.id, type: 'spend', title: x.name, amt: x.amount, cur: 'USD', cat: x.cat, day: x.day, kind: x.kind, via: 'BofA Visa', bofaRef: x.ref, key: 'bofa:' + x.ref, bank: 'Bank of America', note: x.raw !== x.name ? x.raw : '' });
           n++;
         }
+        bofaMark(plan.to);
         const last = rows.filter(x => x.on).map(x => x.day).sort().pop(); if (last) ui.spMonth = last.slice(0, 7);
         closeSheet(); save(); render(); toast('Added ' + n + ' from your BofA statement', true);
       };
