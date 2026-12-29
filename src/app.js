@@ -84,6 +84,8 @@
     clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
     x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
     eyeoff: '<svg viewBox="0 0 24 24"><path d="M3 3l18 18M10.6 5.1A9.8 9.8 0 0 1 12 5c5 0 9 5 9.8 7-.4 1-1.4 2.6-2.9 4M6.6 6.6C4.4 8 2.9 10.2 2.2 12c.8 2 4.8 7 9.8 7 1.9 0 3.6-.7 5-1.6M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>',
+    film: '<svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M10 9l5 3-5 3z"/></svg>',
+    sound: '<svg viewBox="0 0 24 24"><path d="M9 17.5V6l10-2v11.5"/><circle cx="6.5" cy="17.5" r="2.5"/><circle cx="16.5" cy="15.5" r="2.5"/></svg>',
     note: '<svg viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h4"/></svg>',
     steps: '<svg viewBox="0 0 24 24"><path d="M4 7l2 2 3-3M4 15l2 2 3-3M12 8h8M12 16h8"/></svg>',
     bolt: '<svg viewBox="0 0 24 24"><path d="M13 2.5L4.5 13.5H12l-1 8 8.5-11H12z"/></svg>',
@@ -2505,7 +2507,7 @@
     const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || BK_ON && v === 'bk' || SD_ON && (v === 'staffdocs' || v === 'staffinfo') || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? 'Add spending' : onKo ? 'Add a Korean card' : 'Add a task'; updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
-    if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
+    if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); } else hydrate($('#content'));
     placeSeen();
   }
 
@@ -2700,7 +2702,7 @@
       if (DRAFT.dirty) { DRAFT.ask = { sel: ui.selected, day: ui.dayPanel, ev: ui.evOcc }; ui.selected = DRAFT.t.id; ui.dayPanel = null; }
       else draftDrop();
     }
-    renderDetail0();
+    renderDetail0(); hydrate($('#detail')); // photos and videos on tasks and events too
     const el = $('#detail'), on = !!(DRAFT && ui.selected === DRAFT.t.id && !el.hidden);
     el.classList.toggle('drafting', on); if (on) draftDress(el);
   }
@@ -2718,7 +2720,7 @@
     el.hidden = false;
     if (isEvent(t)) { el.innerHTML = eventDetail(t); autosize($('#dTitle')); return; }
     // (remembered as data-paper, not data-open: data-open on the panel made every later click in a day panel open this note)
-    if (isPaper(t)) { const keep = el.dataset.paper === t.id; el.dataset.paper = t.id; el.innerHTML = isDoc(t) ? docEditor(t) : noteEditor(t); autosize($('#nBody')); hydrate(el); if (!keep && !isPhone() && el.classList.contains('paper-modal')) { const b = $('#nBody'); if (b && !b.hidden && !(t.title || t.body)) b.focus(); } return; }
+    if (isPaper(t)) { const keep = el.dataset.paper === t.id; el.dataset.paper = t.id; el.innerHTML = isDoc(t) ? docEditor(t) : noteEditor(t); autosize($('#nBody')); if (!keep && !isPhone() && el.classList.contains('paper-modal')) { const b = $('#nBody'); if (b && !b.hidden && !(t.title || t.body)) b.focus(); } return; }
     const T = todayISO();
     const groupsOpts = (() => {
       let s = '';
@@ -3147,7 +3149,6 @@
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>') +
         '<div class="mlabel">Sound, lock and PDFs</div>' + (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this computer)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
-        (pc.on ? '<button type="button" data-mact="pdfin">' + I.note + 'PDFs open in: ' + (S.settings.pdfIn === 'tally' ? 'Tally' : 'PdfCraft') + '</button>' : '') +
         '<button type="button" data-mact="donesound">' + I.check + (S.settings.doneSound === false ? 'Sound when a task is done: off' : 'Sound when a task is done: on') + '</button>' +
         '<div class="mlabel">Your data</div>' + (syncAvailable() ? (sync.user ? '<button type="button" data-mact="signout">' + I.x + 'Sign out of sync (' + esc(sync.user.email || '') + ')</button>' : '<button type="button" data-mact="signin">' + I.repeat + 'Turn on sync\u2026</button>') : '') +
         '<button type="button" data-mact="backups">' + I.restore + 'Backups\u2026</button><button type="button" data-mact="restore">' + I.inbox + 'Restore from a backup\u2026</button>' +
@@ -3595,7 +3596,6 @@
       if (ma && ma.dataset.mact === 'emailtasks') { ui.menu = null; renderMenu(); openEmailTasks(); return; }
       if (ma && ma.dataset.mact === 'applock') { const on = !appLockWanted(); if (!on && !vault.key) { ui.menu = null; renderMenu(); toast('Unlock first, then turn the lock off.'); return; } try { localStorage.setItem(APPLOCK_KEY, on ? '1' : '0'); } catch (x) { } renderMenu(); toast(on ? 'Tally will ask for your passphrase when it opens' : 'Tally opens without a passphrase on this device'); return; }
       if (ma && ma.dataset.mact === 'themeanim') { S.settings.themeAnim = S.settings.themeAnim === false; save(); applyTheme(); renderMenu(); return; }
-      if (ma && ma.dataset.mact === 'pdfin') { S.settings.pdfIn = S.settings.pdfIn === 'tally' ? 'pdfcraft' : 'tally'; save(); renderMenu(); return; }
       if (ma && ma.dataset.mact === 'donesound') { S.settings.doneSound = S.settings.doneSound === false; save(); renderMenu(); if (S.settings.doneSound) playDone(); return; }
       if (ma && ma.dataset.mact === 'autorem') { S.settings.autoRemind = !S.settings.autoRemind; save(); renderMenu(); pushRefresh(false); return; }
       if (ma && ma.dataset.mact === 'notif') { askNotif(); return; }
@@ -4779,7 +4779,7 @@
     if (!vault.key) return;
     vault.key = null; vault.plain = {}; vault.json = {}; vault.sealedAs = {}; keyForget(); sdIdPlain = {};
     Object.keys(urlCache).forEach(k => { if (encUrls.has(k)) { URL.revokeObjectURL(urlCache[k]); delete urlCache[k]; } }); encUrls.clear();
-    if (!$('#lightbox').hidden) { const n = taskById($('#lightbox').dataset.note); if (n && n.locked) $('#lightbox').hidden = true; }
+    if (!$('#lightbox').hidden) { const n = taskById($('#lightbox').dataset.note); if (n && n.locked) closeLightbox(); }
     render(); if (appLockOn()) showAppLock(); else if (!quiet) toast('Locked. Payments and locked notes ask for the passphrase again.');
   }
   function armAutoLock() { } // no timed lock any more: unlock once and it stays open (computers: until the browser closes; phones: for good)
@@ -7384,7 +7384,7 @@
     if (!b && syncReady()) {
       try { const { data } = await sync.client.storage.from('attachments').download(sync.user.id + '/' + key); if (data) { b = data; fput(key, b); } } catch (e) { }
     }
-    if (!b && thumb) return raw ? null : blobFor(a, false);
+    if (!b && thumb) return raw || !isMedia(a) ? null : blobFor(a, false);
     if (b && a.enc && !raw) {
       if (!vault.key) return null;
       try { b = new Blob([await decBytes(new Uint8Array(await b.arrayBuffer()))], { type: thumb ? 'image/jpeg' : a.mime }); } catch (e) { return null; }
@@ -7437,11 +7437,26 @@
       return { thumb: await new Promise(res => c.toBlob(b => res(b), 'image/jpeg', .82)), pages };
     } catch (e) { return { thumb: null, pages: null }; }
   }
-  // Photos and PDFs get a preview; anything else (Word, Excel…) is kept as a plain file you can share or download
+  // A picture from about a second into a video (null when this device can't play it)
+  async function videoThumb(blob) {
+    const v = document.createElement('video'), u = URL.createObjectURL(blob);
+    const on = ev => new Promise((ok, no) => { v.addEventListener(ev, ok, { once: true }); v.addEventListener('error', no, { once: true }); setTimeout(no, 8000); });
+    try {
+      v.muted = true; v.playsInline = true; v.preload = 'auto'; const ready = on('loadeddata'); v.src = u; await ready;
+      const at = on('seeked'); v.currentTime = Math.min(1, (isFinite(v.duration) ? v.duration : 1) / 3); await at;
+      return v.videoWidth ? { thumb: await canvasBlob(v, v.videoWidth, v.videoHeight, 800, .82), w: v.videoWidth, h: v.videoHeight } : null;
+    } catch (e) { return null; } finally { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(u); }
+  }
+  // Photos, videos and PDFs get a preview; anything else (Word, Excel…) is kept as a plain file you can share or download
   const isMedia = a => a.mime === 'application/pdf' || (/^image\//.test(a.mime) && !/heic|heif/i.test(a.mime));
+  // What the viewer can show: 'img', 'pdf', 'video', 'audio', 'doc' (Word), 'sheet' (Excel), 'csv', 'text', or '' for anything else (download only)
+  const kindOf = a => { const m = a.mime || '', x = fileExt(a).toLowerCase(), is = l => l.split(' ').includes(x);
+    return m === 'application/pdf' ? 'pdf' : isMedia(a) ? 'img' : /^image\//.test(m) ? '' : /^video\//.test(m) || is('mp4 m4v mov webm mkv ogv 3gp') ? 'video' : /^audio\//.test(m) || is('mp3 m4a wav ogg oga opus aac flac amr') ? 'audio'
+      : is('docx') ? 'doc' : is('xlsx xlsm') ? 'sheet' : is('csv tsv') ? 'csv' : /^text\//.test(m) || is('txt md log json xml yml yaml ini srt vtt') ? 'text' : ''; };
+  const hasPic = a => isMedia(a) || (!!a.thumb && kindOf(a) === 'video'); // has a preview picture
   const fileExt = a => ((a.name || '').match(/\.([a-z0-9]{1,5})$/i) || [, 'FILE'])[1].toUpperCase();
-  const fileKind = a => { const x = fileExt(a); return /^DOC|^RTF|^ODT|^PAGES/.test(x) ? 'word' : /^XL|^CSV|^ODS|^NUMBERS/.test(x) ? 'excel' : /^PPT|^ODP|^KEY/.test(x) ? 'ppt' : 'other'; };
-  const fileFace = (a, small) => '<span class="fface ' + fileKind(a) + (small ? ' small' : '') + '">' + I.note + '<b>' + esc(fileExt(a)) + '</b>' + (small ? '<em>' + esc(a.name) + '</em>' : '') + '</span>';
+  const fileKind = a => { const x = fileExt(a), k = kindOf(a); return k === 'video' || k === 'audio' ? k : /^DOC|^RTF|^ODT|^PAGES/.test(x) ? 'word' : /^XL|^CSV|^ODS|^NUMBERS/.test(x) ? 'excel' : /^PPT|^ODP|^KEY/.test(x) ? 'ppt' : 'other'; };
+  const fileFace = (a, small) => '<span class="fface ' + fileKind(a) + (small ? ' small' : '') + '">' + (I[{ video: 'film', audio: 'sound' }[kindOf(a)] || 'note']) + '<b>' + esc(fileExt(a)) + '</b>' + (small ? '<em>' + esc(a.name) + '</em>' : '') + '</span>';
   // Add photos/PDFs (or any other file) to any item (note, document, task, event). Large photos are resized to 2400px so they sync quickly.
   async function addFiles(n, files, quiet) {
     n = taskById(n.id) || n; if (DRAFT && n === DRAFT.t) DRAFT.dirty = true;
@@ -7454,6 +7469,8 @@
         let full = f, thumb = null;
         if (mime === 'application/pdf') {
           const r = await pdfThumb(f); thumb = r.thumb; if (r.pages) a.pages = r.pages;
+        } else if (kindOf(a) === 'video') {
+          a.ocr = true; const r = await videoThumb(f); if (r) { thumb = r.thumb; a.w = r.w; a.h = r.h; }
         } else if (!/^image\//.test(mime) || /heic|heif/i.test(mime)) {
           a.ocr = true; // a Word file, spreadsheet or anything else: kept as it is, no preview, not read for search
         } else {
@@ -7521,6 +7538,7 @@
     } catch (e) { }
   }
 
+  const playMark = a => kindOf(a) === 'video' ? '<span class="playmark" aria-hidden="true"></span>' : '';
   // ---- file tiles (used in notes, documents, tasks and events)
   function attGrid(t) {
     const all = t.attachments || []; if (!all.length) return '';
@@ -7529,7 +7547,7 @@
   }
   function tiles(t, atts, arch) {
     if (!atts.length) return '';
-    return '<div class="attgrid">' + atts.map(a => '<div class="attwrap' + (a.mime === 'application/pdf' ? ' pdf' : '') + (isMedia(a) ? '' : ' plain') + '"><button type="button" class="attopen" data-attopen="' + a.id + '" title="' + (isMedia(a) ? 'Open ' : 'Download ') + esc(a.name) + '">' + (isMedia(a) ? '<img alt="' + esc(a.name) + '" data-att="' + a.id + '" data-note="' + t.id + '" data-thumb="' + (isDoc(t) && a.mime !== 'application/pdf' ? '0' : '1') + '">' : fileFace(a)) + (a.mime === 'application/pdf' ? '<span class="pdftag">PDF' + (a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + '</button><span class="attname">' + esc(a.name) + '</span><span class="attbtns"><button type="button" class="attact" data-attarch="' + a.id + '" aria-label="' + (arch ? 'Bring back ' : 'Archive ') + esc(a.name) + '" title="' + (arch ? 'Bring back' : 'Archive (keep it, but out of the way)') + '">' + (arch ? I.restore : I.archive) + '</button><button type="button" class="attact" data-attdel="' + a.id + '" aria-label="Remove ' + esc(a.name) + '" title="Delete">' + I.x + '</button></span></div>').join('') + '</div>';
+    return '<div class="attgrid">' + atts.map(a => '<div class="attwrap' + (a.mime === 'application/pdf' ? ' pdf' : '') + (hasPic(a) ? '' : ' plain') + '"><button type="button" class="attopen" data-attopen="' + a.id + '" title="' + 'Open ' + esc(a.name) + '">' + (hasPic(a) ? '<img alt="' + esc(a.name) + '" data-att="' + a.id + '" data-note="' + t.id + '" data-thumb="' + (isDoc(t) && kindOf(a) === 'img' ? '0' : '1') + '">' : fileFace(a)) + playMark(a) + (a.mime === 'application/pdf' ? '<span class="pdftag">PDF' + (a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + '</button><span class="attname">' + esc(a.name) + '</span><span class="attbtns"><button type="button" class="attact" data-attarch="' + a.id + '" aria-label="' + (arch ? 'Bring back ' : 'Archive ') + esc(a.name) + '" title="' + (arch ? 'Bring back' : 'Archive (keep it, but out of the way)') + '">' + (arch ? I.restore : I.archive) + '</button><button type="button" class="attact" data-attdel="' + a.id + '" aria-label="Remove ' + esc(a.name) + '" title="Delete">' + I.x + '</button></span></div>').join('') + '</div>';
   }
   const dropZone = small => '<div class="ndrop' + (small ? ' small' : '') + '" data-ndropzone="1">' + I.image + '<span>Drop photos, PDFs or other files here, paste with Ctrl+V, or <button type="button" class="linkbtn" data-pickfiles="1">choose files</button></span></div>';
   // For the task and event panels
@@ -7811,23 +7829,33 @@
   const attHit = (t, q) => (t.attachments || []).some(a => (a.name + ' ' + (a.text || '')).toLowerCase().includes(q));
 
   // ---- cards
-  function collage(n) {
+  // Pictures (photos, PDF first pages, video stills) in rows, edge to edge, like Keep. Each one opens big by itself.
+  // open: inside the open note: all of them, with the archive and delete buttons
+  function collage(n, open) {
     const atts = (n.attachments || []).filter(a => !a.arch); if (!atts.length) return '';
     if (shut(n) && atts.some(a => a.enc)) return '<div class="nlocked">' + I.lock + '<span>' + atts.length + ' file' + (atts.length === 1 ? '' : 's') + '</span></div>';
-    const shown = atts.slice(0, 6), extra = atts.length - shown.length, k = shown.length;
-    const rows = { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3] }[k];
-    const whole = isDoc(n) && k === 1 && isMedia(atts[0]); // a single document picture: show the whole page, not a crop
-    const ar = a => !isMedia(a) ? (k === 1 ? 2.6 : 1.1) : whole && a.w && a.h ? a.w / a.h : a.mime === 'application/pdf' ? 0.78 : (a.w && a.h ? Math.min(2.2, Math.max(k === 1 ? 0.8 : 0.6, a.w / a.h)) : 1.33);
-    let i = 0, h = '<div class="ncollage' + (whole ? ' whole' : '') + '">';
+    const pics = atts.filter(hasPic); if (!pics.length) return '';
+    const shown = open ? pics : pics.slice(0, 6), extra = pics.length - shown.length, k = shown.length;
+    const rows = k > 6 ? Array.from({ length: Math.ceil(k / 3) }, (_, x) => Math.min(3, k - x * 3)) : { 1: [1], 2: [2], 3: [3], 4: [2, 2], 5: [3, 2], 6: [3, 3] }[k];
+    const whole = isDoc(n) && k === 1; // a single document picture: show the whole page, not a crop
+    const ar = a => { const pdf = kindOf(a) === 'pdf'; return pdf ? (whole ? 0.78 : k === 1 ? 1.2 : 0.9) : whole && a.w && a.h ? a.w / a.h : a.w && a.h ? Math.min(2.2, Math.max(k === 1 ? 0.7 : 0.6, a.w / a.h)) : 1.33; };
+    let i = 0, h = '<div class="ncollage' + (whole ? ' whole' : '') + (k === 1 ? ' one' : '') + '">';
     rows.forEach(r => {
       h += '<div class="nrow">';
       for (let c = 0; c < r; c++, i++) {
-        const a = shown[i], pdf = a.mime === 'application/pdf', last = i === k - 1 && extra > 0;
-        h += '<div class="ncell' + (pdf ? ' pdf' : '') + (isMedia(a) ? '' : ' plain') + '" style="flex:' + Math.round(ar(a) * 1000) + ' 1 0;aspect-ratio:' + ar(a).toFixed(3) + ';--ar:' + ar(a).toFixed(3) + '">' + (isMedia(a) ? '<img alt="" data-att="' + a.id + '" data-note="' + n.id + '" data-thumb="' + (isDoc(n) && !pdf ? '0' : '1') + '">' : fileFace(a, true)) + (pdf ? '<span class="pdftag">PDF</span>' : '') + (last ? '<span class="moreover">+' + extra + '</span>' : '') + '</div>';
+        const a = shown[i], kind = kindOf(a), last = i === k - 1 && extra > 0, full = kind === 'img' && (isDoc(n) || (open && k === 1));
+        h += '<div class="ncell' + (kind === 'pdf' ? ' pdf' : '') + '" data-cellopen="' + a.id + '" title="' + esc(a.name) + '"' + (open ? ' role="button" tabindex="0" aria-label="Open ' + esc(a.name) + '"' : '') + ' style="flex:' + Math.round(ar(a) * 1000) + ' 1 0;aspect-ratio:' + ar(a).toFixed(3) + ';--ar:' + ar(a).toFixed(3) + '"><img alt="" data-att="' + a.id + '" data-note="' + n.id + '" data-thumb="' + (full ? '0' : '1') + '">' + playMark(a) + (kind === 'pdf' ? '<span class="pdftag">PDF' + (open && a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + (last ? '<span class="moreover">+' + extra + '</span>' : '') + (open ? attBtns(a) : '') + '</div>';
       }
       h += '</div>';
     });
     return h + '</div>';
+  }
+  const attBtns = a => '<span class="attbtns"><button type="button" class="attact" data-attarch="' + a.id + '" aria-label="Archive ' + esc(a.name) + '" title="Archive">' + I.archive + '</button><button type="button" class="attact" data-attdel="' + a.id + '" aria-label="Delete ' + esc(a.name) + '" title="Delete">' + I.x + '</button></span>';
+  // Everything without a picture (sound, Word, Excel, text…): one line each, under the text
+  function fileRows(n, open) {
+    const xs = shut(n) ? [] : (n.attachments || []).filter(a => !a.arch && !hasPic(a)); if (!xs.length) return '';
+    const shown = open || xs.length <= 4 ? xs : xs.slice(0, 3);
+    return '<div class="nfiles">' + shown.map(a => '<div class="nfile" data-cellopen="' + a.id + '" title="' + esc(a.name) + '"' + (open ? ' role="button" tabindex="0"' : '') + '><span class="nfi ' + fileKind(a) + '">' + I[{ video: 'film', audio: 'sound' }[kindOf(a)] || 'note'] + '</span><span class="nfn">' + esc(a.name) + '</span>' + (open ? attBtns(a) : '') + '</div>').join('') + (shown.length < xs.length ? '<div class="nfmore">+ ' + (xs.length - shown.length) + ' more</div>' : '') + '</div>';
   }
 
   // ---- checkboxes and bullets inside a text note ("[ ] " / "[x] " / "• " at the start of a line)
@@ -7870,16 +7898,16 @@
           : n.kind === 'list' ? '<ul class="nlist">' + (xs => { const ls = showLvls(xs); return xs.slice(0, 8).map((i, k) => '<li style="--ind:' + ls[k] + '"><span class="box"></span><span>' + linkify(i.text) + '</span></li>').join(''); })(items.filter(i => !i.done)) + (items.filter(i => i.done).length ? '<li class="donecount">+ ' + items.filter(i => i.done).length + ' checked</li>' : '') + '</ul>'
             : (n.body ? (hasRich(n.body) ? richBody(n.body.split('\n').slice(0, 14).join('\n'), n.id) : '<div class="ntext">' + linkify(n.body.slice(0, 400), true) + '</div>') : '')) +
         (n.expires ? '<div class="expbadge ' + expInfo(n.expires).cls + '">' + esc(expInfo(n.expires).text) + '</div>' : '') + '</div>' : '') +
-      labelChips(raw) + cardTools(raw) +
+      fileRows(raw) + labelChips(raw) + cardTools(raw) +
       '<button type="button" class="npin" data-npin="' + n.id + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin') + '" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>';
   }
   function docCard(raw) {
     const d = E(raw), x = expInfo(d.expires), sel = ui.docSel && ui.docSel.has(d.id);
     return '<div class="ncard dcard' + (ui.selected === d.id ? ' sel' : '') + (sel ? ' picked' : '') + '" data-note="' + d.id + '" tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
-      ((d.attachments || []).some(a => !a.arch) ? collage(raw) : '<div class="dempty">' + I.idcard + '</div>') +
+      (collage(raw) || '<div class="dempty">' + I.idcard + '</div>') +
       '<div class="nbody"><div class="ntitle">' + (raw.locked ? '<span class="lockmini">' + I.lock + '</span>' : '') + linkify(noteTitle(raw)) + '</div>' +
       (d.holder ? '<div class="dholder">' + esc(d.holder) + '</div>' : '') +
-      (x ? '<div class="expbadge ' + x.cls + '">' + esc(x.text) + '</div>' : '') + '</div>' +
+      (x ? '<div class="expbadge ' + x.cls + '">' + esc(x.text) + '</div>' : '') + '</div>' + fileRows(raw) +
       (ui.docSel ? '<span class="dpick" aria-hidden="true">' + I.check + '</span>' : ((raw.attachments || []).some(x => !x.arch) ? '<button type="button" class="npin dshare ddown" data-ddown="' + d.id + '" aria-label="Download ' + esc(noteTitle(raw)) + '" title="Download">' + I.download + '</button>' : '') + '<button type="button" class="npin dshare" data-dshare="' + d.id + '" aria-label="Share ' + esc(noteTitle(raw)) + '" title="Share">' + I.share + '</button>') + '</div>';
   }
 
@@ -7969,14 +7997,14 @@
     // Keep-style: pictures on top, title, the note itself (always ready to type in), then one slim row of icons
     const plainText = !(hasRich(n.body) && ui.nRaw !== n.id); // ticked boxes in a text note: shown as boxes until you click to type
     return '<div class="d-scroll noteedit kedit" data-notepanel="' + n.id + '">' +
-      attGrid(n) +
+      collage(n, true) +
       '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Title" value="' + esc(n.title || '') + '" aria-label="Note title"><button type="button" class="iconbtn' + (n.pinned ? ' on' : '') + '" data-ndact="pin" title="' + (n.pinned ? 'Unpin' : 'Pin to top') + '" aria-label="' + (n.pinned ? 'Unpin' : 'Pin to top') + '">' + I.pin + '</button></div>' +
       (raw.locked ? '<div class="lockednote">' + I.lock + 'Locked · scrambled before it syncs</div>' : '') +
       (n.kind === 'list'
         ? '<div class="nitems">' + items.filter(i => !i.done).map(itemRow).join('') + '<input id="nNewItem" class="nitext add" placeholder="+ List item" aria-label="Add list item">' + (items.some(i => i.done) ? '<div class="nlabel">' + items.filter(i => i.done).length + ' checked</div>' + items.filter(i => i.done).map(itemRow).join('') : '') + '</div>'
         : (plainText ? '<textarea id="nBody" class="ctl nbody-in" placeholder="Take a note…" aria-label="Note">' + esc(n.body || '') + '</textarea>' : '<div class="nrich-wrap" data-nraw="1">' + richBody(n.body, n.id) + '</div><textarea id="nBody" class="ctl nbody-in" hidden aria-label="Note">' + esc(n.body || '') + '</textarea>')) +
       '<div class="links" id="dLinks">' + linksHtml({ title: n.title, notes: n.kind === 'list' ? items.map(i => i.text).join(' ') : n.body }) + '</div>' +
-      labelChips(raw) + noteExpLine(raw) +
+      fileRows(n, true) + attGrid(Object.assign({}, n, { attachments: (n.attachments || []).filter(a => a.arch) })) + labelChips(raw) + noteExpLine(raw) +
       '<div class="nedited">' + esc(nEdited(raw)) + '</div>' +
       '</div><div class="d-foot nfoot ktools">' +
       '<button type="button" class="iconbtn" data-nact="color" data-id="' + n.id + '" title="Background color" aria-label="Background color">' + I.palette + '</button>' +
@@ -8087,100 +8115,80 @@
   }
   async function copyText(s, msg) { try { await navigator.clipboard.writeText(s); toast(msg || 'Copied'); } catch (e) { toast('Couldn’t copy here'); } }
 
-  /* ---- PDFs in PdfCraft (Dec 2026): in the Windows program, with PdfCraft installed, a PDF opens there instead of in Tally's viewer
-     (Settings: PDFs open in), and each save there replaces the file here. The program keeps the copy PdfCraft works on
-     (desktop-app/src-tauri/src/pdf.rs); its meta says whose it is: { note, att: the file here now, orig: the file it started as }.
-     Locked PDFs stay in Tally: a copy for PdfCraft would sit unscrambled on the disk. */
-  const pc = { on: false, open: false, busy: false, bad: {} };
-  async function pcCheck() { if (!DESK || pc.on) return; try { pc.on = !!(await DESK.invoke('pdf_app')); } catch (e) { } if (pc.on) { pc.open = true; pcPoll(); } }
-  const pcCan = a => pc.on && !!a && a.mime === 'application/pdf' && !a.enc;
-  const pcWants = a => pcCan(a) && !a.arch && S.settings.pdfIn !== 'tally';
-  const pcCopies = async () => (await DESK.invoke('pdf_list')).map(([key, meta, stamp, changed]) => { let m = {}; try { m = JSON.parse(meta); } catch (e) { } return { key, m, stamp, changed }; });
-  async function pcOpen(n, a) {
-    toast('Opening ' + a.name + ' in PdfCraft…');
-    try {
-      const had = (await pcCopies()).find(c => c.m.note === n.id && c.m.att === a.id);
-      if (had) await DESK.invoke('pdf_open', { key: had.key, name: a.name, data: null, meta: '' });
-      else {
-        const b = await blobFor(a, false); if (!b) { toast('That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
-        await DESK.invoke('pdf_open', { key: uid(), name: a.name, data: await blob64(b), meta: JSON.stringify({ note: n.id, att: a.id, orig: a.id }) });
-      }
-      pc.open = true;
-    } catch (e) { toast('Couldn’t open it in PdfCraft: ' + String((e && e.message) || e).slice(0, 100)); openLightbox(n, a, true); }
-  }
-  async function pcPoll() {
-    if (!pc.on || !pc.open || pc.busy) return;
-    pc.busy = true;
-    try {
-      const all = await pcCopies(); pc.open = all.length > 0;
-      for (const c of all) if (c.changed && pc.bad[c.key] !== c.stamp) await pcTake(c);
-    } catch (e) { console.warn('PdfCraft', e); } finally { pc.busy = false; }
-  }
-  // One save from PdfCraft: a new file in the old one's place. The first one keeps the PDF as it was under Archived files
-  // (one earlier version per PDF); later saves of the same sitting replace each other.
-  async function pcTake(c) {
-    const got = await DESK.invoke('pdf_read', { key: c.key }), b = new Blob([got instanceof ArrayBuffer ? got : new Uint8Array(got)], { type: 'application/pdf' });
-    const live = () => S.tasks.find(t => t.id === c.m.note), was = n => n && (n.attachments || []).find(x => x.id === c.m.att);
-    const name = (was(live()) || {}).name || c.m.name || 'Document.pdf', skip = msg => { pc.bad[c.key] = c.stamp; toast(msg); };
-    let pages = null;
-    try { const doc = await (await loadPdf()).getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise; pages = doc.numPages; doc.destroy && doc.destroy(); }
-    catch (e) { if (!e || e.name !== 'PasswordException') return skip('What PdfCraft saved for ' + name + ' can’t be read, so Tally kept the version it had.'); } // a password you put on it is fine: no preview
-    const th = await pdfThumb(b), id = uid();
-    let n = live();
-    if (!n || b.size > 40 * 1048576) { // deleted meanwhile, or too big to keep
-      await DESK.invoke('pdf_seen', { key: c.key, stamp: c.stamp, meta: JSON.stringify(c.m) }); downloadBlob(b, name);
-      toast(name + (n ? ' is over 40 MB now, too big for Tally' : ' isn’t in Tally anymore') + ', so your edited version went to Downloads.'); return;
-    }
-    if (n.locked && !vault.key) return; // locked meanwhile: taken in once it's unlocked
-    const enc = async x => n.locked ? new Blob([await encBytes(new Uint8Array(await x.arrayBuffer()))]) : x;
-    await fput(id, await enc(b)); if (th.thumb) await fput(id + '_t', await enc(th.thumb));
-    n = live(); if (!n) return; // the next look sends it to Downloads
-    const old = was(n), a = { id, name, mime: 'application/pdf', size: b.size, line: (old && (old.line || old.id)) || id };
-    if (pages) a.pages = pages; if (th.thumb) a.thumb = true; if (n.locked) { a.enc = true; a.ocr = true; }
-    if (!old) n.attachments = (n.attachments || []).concat([a]); // that file was removed or replaced: yours is added next to what's there
-    else {
-      const first = c.m.att === c.m.orig, out = [];
-      n.attachments.forEach(x => {
-        if (x === old) { out.push(a); if (first) out.push(Object.assign({}, old, { arch: true, prevOf: a.line, name: name.replace(/\.pdf$/i, '') + ' (before ' + shortDate(todayISO()) + ' edit).pdf' })); }
-        else if (!(first && x.prevOf === a.line)) out.push(x);
-      });
-      n.attachments = out;
-    }
-    touchNote(n); undoKeep('task:' + n.id); save(); // like a change from another device: Undo leaves it alone, the earlier version is in Archived files
-    await DESK.invoke('pdf_seen', { key: c.key, stamp: c.stamp, meta: JSON.stringify({ note: n.id, att: id, orig: old ? c.m.orig : id, name }) });
-    const lb = $('#lightbox'); if (!lb.hidden && old && lb.dataset.att === old.id) openLightbox(n, a, true);
-    const f = document.activeElement, typing = f && f.closest('#detail') && f.matches('input, textarea, select, [contenteditable]');
-    refreshAfterRemote(); if (!typing) renderDetail(); // the tile you clicked still has the focus, which would leave the old file showing
-    toast(name + ' updated from PdfCraft');
-    await uploadPending(); setTimeout(runOcr, 3000);
-    if (old && c.m.att !== c.m.orig && a.up && syncReady() && !allItems().some(t => (t.attachments || []).some(x => x.id === old.id))) { // the save in between: nothing points to it, so it doesn't stay in your storage
-      fdel(old.id); fdel(old.id + '_t'); try { await sync.client.storage.from('attachments').remove([old.id, old.id + '_t'].map(k => sync.user.id + '/' + k)); } catch (e) { }
-    }
-  }
-
-  // ---- lightbox for photos and PDFs. here = true: Tally's own viewer, even when PDFs open in PdfCraft
-  async function openLightbox(n, a, here) {
+  /* ---- the viewer: any file, big, inside Tally. Photos, PDFs (drawn here, page by page), video, sound, Word, Excel, CSV and text.
+     A file it can't show gets its name and a Download button; nothing downloads by itself. */
+  const lbAtts = (n, a) => (n.attachments || []).filter(x => !!x.arch === !!(a && a.arch));
+  async function openLightbox(n, a) {
     if (!a) return;
-    if (!here && pcWants(a)) { pcOpen(n, a); return; }
-    if (!isMedia(a)) {
-      const b = await blobFor(a, false);
-      if (!b) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
-      downloadBlob(new File([b], a.name, { type: a.mime }), a.name); toast('Downloading ' + a.name); return;
-    }
-    const el = $('#lightbox'); const u = await urlFor(a, false);
-    if (!u) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
-    const atts = (n.attachments || []).filter(isMedia), i = atts.indexOf(a);
-    el.innerHTML = '<div class="lb-bar"><span class="lb-name" title="' + esc(a.name) + '">' + esc(isPaper(n) ? noteTitle(n) || a.name : a.name) + '</span>' + (atts.length > 1 ? '<button type="button" class="iconbtn" data-lb="' + ((i - 1 + atts.length) % atts.length) + '" aria-label="Previous">' + I.left + '</button><button type="button" class="iconbtn" data-lb="' + ((i + 1) % atts.length) + '" aria-label="Next">' + I.right + '</button>' : '') + (isPaper(n) ? '<button type="button" class="chipbtn" data-lbdetails="1" title="Name, number, expiry and notes">Details</button>' : '') + (pcCan(a) ? '<button type="button" class="chipbtn" data-lbpc="1">Edit in PdfCraft</button>' : '') + (a.mime !== 'application/pdf' || drawPdf ? '<span class="lb-zoom"><button type="button" class="iconbtn" data-lbz="out" aria-label="Zoom out" title="Zoom out (−)">' + I.zout + '</button><button type="button" class="lb-pct" data-lbz="fit" title="Fit to screen (0)">100%</button><button type="button" class="iconbtn" data-lbz="in" aria-label="Zoom in" title="Zoom in (+)">' + I.zin + '</button></span>' : '') + '<button type="button" class="iconbtn" data-lbshare="1" aria-label="Share" title="Share">' + I.share + '</button><button type="button" class="iconbtn" data-lbdown="1" aria-label="Download" title="Download">' + I.download + '</button><button type="button" class="iconbtn lb-x" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
-      (a.mime === 'application/pdf' && drawPdf ? '<div class="lb-body lb-pages"><div class="lb-load">Opening ' + esc(a.name) + '…</div></div>' :
-      '<div class="lb-body' + (a.mime === 'application/pdf' ? '' : ' zoomable') + '" data-lbclose="1">' + (a.mime === 'application/pdf' ? '<iframe src="' + u + '" title="' + esc(a.name) + '"></iframe>' : '<img src="' + u + '" alt="' + esc(a.name) + '" draggable="false">') + '</div>');
+    const el = $('#lightbox'), kind = kindOf(a), me = ++pdfShowing, b = await blobFor(a, false);
+    if (me !== pdfShowing) return; // another file was opened meanwhile
+    if (!b) { toast(a.enc && !vault.key ? 'Unlock first to open this file.' : 'That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
+    const u = kind === 'img' || kind === 'video' || kind === 'audio' ? await urlFor(a, false) : ''; if (me !== pdfShowing) return;
+    const atts = lbAtts(n, a), i = atts.indexOf(a), zoom = kind === 'img' || kind === 'pdf', here = !$('#detail').hidden && ui.selected === n.id;
+    const btn = (attr, icon, lab) => '<button type="button" class="iconbtn" ' + attr + ' aria-label="' + lab + '" title="' + lab + '">' + icon + '</button>';
+    el.innerHTML = '<div class="lb-bar"><span class="lb-name" title="' + esc(a.name) + '">' + esc(isPaper(n) && atts.length === 1 ? noteTitle(n) || a.name : a.name) + '</span><span class="lb-count" id="lbCount"></span>' +
+      (atts.length > 1 ? btn('data-lb="' + ((i - 1 + atts.length) % atts.length) + '"', I.left, 'Previous') + btn('data-lb="' + ((i + 1) % atts.length) + '"', I.right, 'Next') : '') +
+      (isPaper(n) && !here ? '<button type="button" class="chipbtn" data-lbdetails="1">' + (isDoc(n) ? 'Details' : 'Open note') + '</button>' : '') +
+      (zoom ? '<span class="lb-zoom">' + btn('data-lbz="out"', I.zout, 'Zoom out (−)') + '<button type="button" class="lb-pct" data-lbz="fit" title="Fit to screen (0)">100%</button>' + btn('data-lbz="in"', I.zin, 'Zoom in (+)') + '</span>' : '') +
+      btn('data-lbshare="1"', I.share, 'Share') + btn('data-lbdown="1"', I.download, 'Download') + '<button type="button" class="iconbtn lb-x" data-lbclose="1" aria-label="Close">' + I.x + '</button></div>' +
+      (kind === 'pdf' ? '<div class="lb-body lb-pages" tabindex="-1"><div class="lb-load">Opening ' + esc(a.name) + '…</div></div>'
+        : kind === 'img' ? '<div class="lb-body zoomable" data-lbclose="1"><img src="' + u + '" alt="' + esc(a.name) + '" draggable="false"></div>'
+          : kind === 'video' ? '<div class="lb-body" data-lbclose="1"><video src="' + u + '" controls autoplay playsinline></video></div>'
+            : kind === 'audio' ? '<div class="lb-body" data-lbclose="1"><div class="lb-none">' + I.sound + '<b>' + esc(a.name) + '</b><audio src="' + u + '" controls autoplay></audio></div></div>'
+              : '<div class="lb-body lb-scroll" data-lbclose="1" tabindex="-1"><div class="lb-load">Opening ' + esc(a.name) + '…</div></div>');
     el.hidden = false; el.dataset.note = n.id; el.dataset.att = a.id;
     lbz.reset(el);
-    if (a.mime === 'application/pdf' && drawPdf) showPdfPages(el, a);
+    const body = $('.lb-body', el), live = () => me === pdfShowing && !el.hidden && body.isConnected;
+    const none = why => { if (live()) { body.className = 'lb-body'; body.innerHTML = '<div class="lb-none">' + I.note + '<b>' + esc(a.name) + '</b><span>' + why + '</span><button type="button" class="chipbtn solid" data-lbdown="1">' + I.download + 'Download</button></div>'; } };
+    const av = $('video, audio', el); if (av) av.addEventListener('error', () => none('This ' + (kind === 'video' ? 'video' : 'recording') + ' can’t be played here.'));
+    if (kind === 'pdf') showPdfPages(el, b, me, none);
+    else if (kind === 'doc') showDoc(body, b, live, none);
+    else if (kind === 'sheet' || kind === 'csv') openSheet(body, a, b, live, none);
+    else if (kind === 'text') { const t = await b.text(); if (live()) { body.innerHTML = '<pre class="lb-paper lb-text"></pre>'; body.firstChild.textContent = t.slice(0, 1000000); body.focus(); } }
+    else if (!kind) none('Tally can’t show this kind of file.');
   }
-  // The phone app (and phone browsers) can't show a PDF inside the page, so it hung on a blank white sheet.
-  // There Tally draws the pages itself, one under the other, sharp enough to zoom.
-  const drawPdf = IN_APP || navigator.pdfViewerEnabled === false;
-  function closeLightbox() { $('#lightbox').hidden = true; pdfShowing++; lbz.dropPdf(); }
+  function closeLightbox() { const el = $('#lightbox'); el.hidden = true; el.innerHTML = ''; pdfShowing++; lbz.dropPdf(); } // emptied, so a video stops
+  // A Word document, laid out like the page. It sits in its own corner of the page (a shadow root), so its styles and Tally's don't mix
+  async function showDoc(body, b, live, none) {
+    try {
+      if (!window.JSZip) await loadScript('vendor/docx/jszip.min.js');
+      if (!window.docx) await loadScript('vendor/docx/docx-preview.min.js');
+      const host = document.createElement('div'), root = host.attachShadow({ mode: 'open' }), css = document.createElement('div'), page = document.createElement('div');
+      host.className = 'lb-paper lb-doc'; root.append(css, page);
+      await window.docx.renderAsync(b, page, css, { inWrapper: false, renderAltChunks: false, useBase64URL: true });
+      root.querySelectorAll('a[href]').forEach(x => { const h = x.getAttribute('href'); if (/^https?:|^mailto:/i.test(h)) { x.target = '_blank'; x.rel = 'noopener noreferrer'; } else x.removeAttribute('href'); });
+      // Word's bullets are letters of the Symbol and Wingdings fonts, which phones don't have: plain ones instead
+      root.querySelectorAll('style').forEach(x => { x.textContent = x.textContent.replace(/[^{}]*\{[^{}]*[\uf020-\uf0ff][^{}]*\}/g, m => m.replace(/[\uf020-\uf0ff]/g, c => ({ '\uf0a7': '▪', '\uf0fc': '✓', '\uf0d8': '➤' })[c] || '•').replace(/font-family:[^;}]*;?/g, '')); });
+      if (!live()) return;
+      const fix = document.createElement('style'); fix.textContent = ':host{color:#000;background:none} section.docx{background:#fff;margin:0 auto 14px;box-shadow:0 2px 10px rgba(0,0,0,.35);box-sizing:border-box}'; root.append(fix);
+      body.innerHTML = ''; body.append(host);
+      const w = Math.max(...[...root.querySelectorAll('section.docx')].map(x => x.offsetWidth), 1); if (w > body.clientWidth - 16) host.style.zoom = (body.clientWidth - 16) / w; // a phone: the whole width of the page
+      body.focus();
+    } catch (e) { none('This document couldn’t be opened here.'); }
+  }
+  // Excel and CSV: a plain table, with the sheets as tabs
+  const SHEET_MAX = 2000;
+  let sheetNow = null;
+  async function openSheet(body, a, b, live, none) {
+    try {
+      let book;
+      if (kindOf(a) === 'csv') { const t = await b.text(), rows = (/\.tsv$/i.test(a.name) || (!t.includes(',') && t.includes('\t')) ? t.split(/\r?\n/).map(l => l.split('\t')) : csvRows(t)).filter((x, i, xs) => i < xs.length - 1 || x.some(Boolean)); book = { sheets: [''], read: async () => ({ rows: rows.slice(0, SHEET_MAX), num: [], more: Math.max(0, rows.length - SHEET_MAX) }) }; }
+      else book = await window.TallySheet.open(b, SHEET_MAX);
+      if (!live()) return;
+      body.innerHTML = '<div class="lb-paper lb-sheet"><div class="lb-table"></div>' + (book.sheets.length > 1 ? '<div class="lb-tabs" role="tablist">' + book.sheets.map((x, i) => '<button type="button" role="tab" data-lbsheet="' + i + '">' + esc(x) + '</button>').join('') + '</div>' : '') + '</div>';
+      sheetNow = { book, body, live, none }; await showSheet(0);
+    } catch (e) { none('This spreadsheet couldn’t be opened here.'); }
+  }
+  async function showSheet(i) {
+    const c = sheetNow; if (!c || !c.live()) return;
+    c.body.querySelectorAll('[data-lbsheet]').forEach(x => x.setAttribute('aria-selected', String(+x.dataset.lbsheet === i)));
+    try {
+      c.i = i; const s = await c.book.read(i); if (!c.live() || c.i !== i) return;
+      const cols = s.rows.reduce((m, x) => Math.max(m, x.length), 0), box = $('.lb-table', c.body), nm = j => { let o = ''; for (j++; j > 0; j = Math.floor((j - 1) / 26)) o = String.fromCharCode(65 + (j - 1) % 26) + o; return o; };
+      box.innerHTML = cols ? '<table><thead><tr><th></th>' + Array.from({ length: cols }, (_, j) => '<th>' + nm(j) + '</th>').join('') + '</tr></thead><tbody>' + s.rows.map((x, k) => '<tr><th>' + (k + 1) + '</th>' + Array.from({ length: cols }, (_, j) => '<td' + (s.num[k] && s.num[k][j] ? ' class="r"' : '') + '>' + esc(x[j] || '') + '</td>').join('') + '</tr>').join('') + '</tbody></table>' + (s.more ? '<p class="lb-more">' + s.more.toLocaleString() + ' more rows. Download it to see them all.</p>' : '') : '<p class="lb-more">This sheet is empty.</p>';
+      box.scrollTop = box.scrollLeft = 0;
+    } catch (e) { c.none('This spreadsheet couldn’t be opened here.'); }
+  }
   /* ---- zooming in the viewer (Dec 2026): mouse wheel, pinch, double-click or double-tap, the + and − buttons, + − 0 keys.
      A photo is scaled and moved with a transform; drawn PDF pages are made wider in their scrolling box and drawn again sharper. */
   const lbz = {
@@ -8216,28 +8224,17 @@
       const br = box.getBoundingClientRect(); if (cx == null) { cx = br.left + br.width / 2; cy = br.top + br.height / 2; }
       const f = z / this.z, ox = box.scrollLeft + (cx - br.left), oy = box.scrollTop + (cy - br.top);
       this.z = z; box.classList.toggle('zoomed', z > 1);
-      box.querySelectorAll('canvas').forEach(c => { c.style.width = Math.round((parseFloat(c.dataset.w) || c.clientWidth) * z) + 'px'; });
+      box.querySelectorAll('.pg').forEach(pg => pgSize(pg));
       box.scrollLeft = ox * f - (cx - br.left); box.scrollTop = oy * f - (cy - br.top);
       this.label(); clearTimeout(this.sharpT); this.sharpT = setTimeout(() => this.sharpen(), 250);
     },
     step(dir, cx, cy) { const levels = [1, 1.5, 2, 3, 4, 6, 8]; const z = dir > 0 ? (levels.find(l => l > this.z + .01) || this.MAX) : ([...levels].reverse().find(l => l < this.z - .01) || 1); this.to(z, cx, cy); },
     toggle(cx, cy) { this.to(this.z > 1.01 ? 1 : 2.5, cx, cy); },
-    // drawn PDF pages: once zoomed, the pages on screen are drawn again with enough pixels to stay sharp
-    async sharpen() {
+    // PDF pages: once zoomed, the pages on screen are drawn again with enough pixels to stay sharp
+    sharpen() {
       const p = this.pdf, box = this.pages(); if (!p || !box || p.me !== pdfShowing) return;
-      const br = box.getBoundingClientRect(), cs = [...box.querySelectorAll('canvas')];
-      for (let i = 0; i < cs.length; i++) {
-        const c = cs[i], r = c.getBoundingClientRect(); if (r.bottom < br.top - 200 || r.top > br.bottom + 200) continue;
-        const want = Math.min(5000, Math.round(r.width * p.dpr)); if (want <= c.width * 1.15) continue;
-        try {
-          const page = await p.doc.getPage(i + 1); if (this.pdf !== p) return;
-          const vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: want / vp0.width });
-          const off = document.createElement('canvas'); off.width = Math.round(vp.width); off.height = Math.round(vp.height);
-          const g = off.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, off.width, off.height);
-          await page.render({ canvasContext: g, viewport: vp }).promise; if (this.pdf !== p) return;
-          c.width = off.width; c.height = off.height; c.getContext('2d').drawImage(off, 0, 0);
-        } catch (e) { return; }
-      }
+      const br = box.getBoundingClientRect();
+      box.querySelectorAll('.pg.on').forEach(pg => { const x = pg.getBoundingClientRect(); if (x.bottom > br.top - 200 && x.top < br.bottom + 200) drawPg(p, pg); });
     },
     bind() {
       const lb = $('#lightbox');
@@ -8250,7 +8247,8 @@
         if (img && e.target.closest('.lb-body')) { e.preventDefault(); this.to(this.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0018)), e.clientX, e.clientY); return; }
         if (box && (e.ctrlKey || e.metaKey) && e.target.closest('.lb-pages')) { e.preventDefault(); this.to(this.z * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.004)), e.clientX, e.clientY); }
       }, { passive: false });
-      lb.addEventListener('dblclick', e => { if (e.target.closest('.lb-body img, .lb-pages')) { e.preventDefault(); this.toggle(e.clientX, e.clientY); } });
+      // (on the words of a PDF, a double-click picks the word instead)
+      lb.addEventListener('dblclick', e => { if (e.target.closest('.lb-body img, .lb-pages') && !e.target.matches('.textLayer span')) { e.preventDefault(); this.toggle(e.clientX, e.clientY); } });
       // the photo: drag to move around, two fingers to pinch, double-tap
       lb.addEventListener('pointerdown', e => {
         const img = this.img(); if (!img || !e.target.closest('.lb-body.zoomable')) return;
@@ -8293,39 +8291,54 @@
       window.addEventListener('resize', () => { if (this.img()) this.apply(); });
     }
   };
-  // Opening a note or document shows its photo or PDF straight away, big: you open it to look at it.
+  // Opening a note or document shows its photo, PDF or other file straight away, big: you open it to look at it.
   // Details (name, number, expiry, notes) is one tap away in the viewer. A note with written text still opens as the note.
-  function firstMedia(raw) { return (raw.attachments || []).find(a => !a.arch && isMedia(a)); }
+  function firstMedia(raw) { const xs = (raw.attachments || []).filter(a => !a.arch); return xs.find(hasPic) || xs.find(kindOf); }
   function viewPaper(id) {
     const raw = taskById(id);
     if (raw && isPaper(raw) && !shut(raw) && firstMedia(raw)) {
       const n = E(raw), wrote = (n.body || '').trim() || (n.items || []).length;
-      if ((isDoc(raw) || !wrote) && pcWants(firstMedia(raw))) openNote(id); // the PDF opens in PdfCraft; its details show here
       if (isDoc(raw) || !wrote) { openLightbox(raw, firstMedia(raw)); return; }
     }
     openNote(id);
   }
   let pdfShowing = 0;
-  async function showPdfPages(el, a) {
-    const me = ++pdfShowing, box = $('.lb-pages', el), live = () => me === pdfShowing && !el.hidden && box.isConnected;
+  // One page's size on screen, at the zoom now. The words over it (to select and copy) follow the same scale
+  function pgSize(pg) { const w = (parseFloat(pg.dataset.w) || 300) * lbz.z; pg.style.width = Math.round(w) + 'px'; pg.style.setProperty('--total-scale-factor', w / (parseFloat(pg.dataset.pw) || 595)); }
+  async function drawPg(p, pg) {
+    const want = Math.min(5000, Math.round(pg.getBoundingClientRect().width * p.dpr)), had = pg.querySelector('canvas');
+    if (had && had.width * 1.15 >= want) return;
+    if (pg.busy) { pg.again = true; return; } pg.busy = true;
     try {
-      const b = await blobFor(a, false); if (!b) throw new Error('no file');
+      const page = await p.doc.getPage(Number(pg.dataset.n)), vp0 = page.getViewport({ scale: 1 });
+      if (lbz.pdf !== p) return;
+      pg.dataset.pw = vp0.width; pg.style.aspectRatio = vp0.width + ' / ' + vp0.height; pgSize(pg);
+      const c = document.createElement('canvas'), vp = page.getViewport({ scale: want / vp0.width }); c.width = Math.round(vp.width); c.height = Math.round(vp.height);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+      await page.render({ canvasContext: g, viewport: vp }).promise;
+      if (lbz.pdf !== p || !pg.classList.contains('on')) return;
+      const old = pg.querySelector('canvas'); if (old) old.replaceWith(c); else pg.prepend(c);
+      if (!pg.querySelector('.textLayer')) { const t = document.createElement('div'); t.className = 'textLayer'; pg.append(t); await new p.lib.TextLayer({ textContentSource: page.streamTextContent(), container: t, viewport: vp0 }).render(); }
+    } catch (e) { } finally { pg.busy = false; if (pg.again) { pg.again = false; if (pg.classList.contains('on') && lbz.pdf === p) drawPg(p, pg); } }
+  }
+  // Tally draws the pages itself on every device (the browser's own PDF viewer came up blank inside the app), and only the ones near the screen, so a long PDF opens as fast as a short one
+  async function showPdfPages(el, b, me, none) {
+    const box = $('.lb-pages', el), live = () => me === pdfShowing && !el.hidden && box.isConnected;
+    try {
       const lib = await loadPdf();
       const doc = await lib.getDocument({ data: new Uint8Array(await b.arrayBuffer()) }).promise;
       if (!live()) { doc.destroy && doc.destroy(); return; }
-      box.innerHTML = '';
-      const cssW = Math.min(1000, box.clientWidth - 8 || 360), dpr = Math.min(3, window.devicePixelRatio || 1);
-      for (let n = 1; n <= doc.numPages; n++) {
-        if (!live()) break;
-        const page = await doc.getPage(n), vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: cssW * dpr / vp0.width });
-        const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); c.style.width = Math.round(cssW * lbz.z) + 'px'; c.dataset.w = cssW;
-        c.setAttribute('aria-label', 'Page ' + n + ' of ' + doc.numPages);
-        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
-        box.appendChild(c);
-        await page.render({ canvasContext: g, viewport: vp }).promise;
-      }
-      if (live()) lbz.pdf = { doc, me, cssW, dpr }; else doc.destroy && doc.destroy();
-    } catch (e) { if (live()) box.innerHTML = '<div class="lb-load">Couldn’t show this PDF here. Use Download to open it in another app.</div>'; }
+      const vp = (await doc.getPage(1)).getViewport({ scale: 1 }); if (!live()) { doc.destroy && doc.destroy(); return; }
+      const cssW = Math.min(1000, box.clientWidth - 16 || 360), p = { doc, me, lib, cssW, dpr: Math.min(3, window.devicePixelRatio || 1) };
+      lbz.pdf = p;
+      box.innerHTML = Array.from({ length: doc.numPages }, (_, i) => '<div class="pg" data-n="' + (i + 1) + '" data-w="' + cssW + '" data-pw="' + vp.width + '" style="aspect-ratio:' + vp.width + ' / ' + vp.height + '" aria-label="Page ' + (i + 1) + ' of ' + doc.numPages + '"></div>').join('');
+      const pgs = [...box.children]; pgs.forEach(pgSize);
+      const io = new IntersectionObserver(es => es.forEach(x => { x.target.classList.toggle('on', x.isIntersecting); if (x.isIntersecting) drawPg(p, x.target); else x.target.replaceChildren(); }), { root: box, rootMargin: '1200px 0px' });
+      pgs.forEach(x => io.observe(x));
+      const cnt = $('#lbCount'), at = () => { const mid = box.getBoundingClientRect().top + box.clientHeight / 3; let k = 1; for (const x of pgs) { if (x.getBoundingClientRect().top > mid) break; k = +x.dataset.n; } cnt.textContent = k + ' / ' + pgs.length; };
+      if (pgs.length > 1) { at(); let raf = 0; box.addEventListener('scroll', () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(at); }, { passive: true }); }
+      box.focus();
+    } catch (e) { none(e && e.name === 'PasswordException' ? 'This PDF has a password. Download it to open it.' : 'This PDF couldn’t be opened here.'); }
   }
 
   // ---- Keep-style staggered columns: each card goes into the shortest column, in order
@@ -8695,8 +8708,11 @@
       if (e.target.closest('[data-smsfix]')) { openMsgSetup(); return; }
       const on = e.target.closest('[data-opennote]'); if (on) { viewPaper(on.dataset.opennote); return; }
       if (e.target.closest('a.nurl')) return; // a web link on a note card opens the link, not the note
-      const card = e.target.closest('.ncard[data-note]'); if (card) { cardClick(card.dataset.note); return; }
+      const card = e.target.closest('.ncard[data-note]'), co = card && !ui.docSel && e.target.closest('[data-cellopen]');
+      if (co) { const n = taskById(card.dataset.note), a = n && (n.attachments || []).find(x => x.id === co.dataset.cellopen); if (a) { openLightbox(n, a); return; } }
+      if (card) { cardClick(card.dataset.note); return; }
     });
+    det.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('[data-cellopen]')) { e.preventDefault(); e.target.click(); } });
     $('#viewActions').addEventListener('click', e => {
       const nv = e.target.closest('[data-nview]'); if (nv) { setView(nv.dataset.nview); return; }
       if (e.target.closest('[data-dselect]')) { ui.docSel = new Set(); ui.selected = null; render(); }
@@ -8706,7 +8722,8 @@
       const raw = selRaw(); if (!raw) return;
       const ao = e.target.closest('[data-attopen]'); if (ao) { openLightbox(raw, raw.attachments.find(a => a.id === ao.dataset.attopen)); return; }
       const ad = e.target.closest('[data-attdel]'); if (ad) { removeAttachment(raw, ad.dataset.attdel); return; }
-      const aa = e.target.closest('[data-attarch]'); if (aa) { snapshot(); const a = raw.attachments.find(x => x.id === aa.dataset.attarch); a.arch = !a.arch; if (!a.arch) delete a.arch; touchNote(raw); save(); if (raw.expAuto) autoExpiryScan(); render(); toast(a.arch ? 'File archived' : 'File brought back', true); return; }
+      const aa = e.target.closest('[data-attarch]'); if (aa) { snapshot(); const a = raw.attachments.find(x => x.id === aa.dataset.attarch); if (!a) return; a.arch = !a.arch; if (!a.arch) delete a.arch; touchNote(raw); save(); if (raw.expAuto) autoExpiryScan(); render(); toast(a.arch ? 'File archived' : 'File brought back', true); return; }
+      const co = e.target.closest('[data-cellopen]'); if (co) { openLightbox(raw, raw.attachments.find(a => a.id === co.dataset.cellopen)); return; }
       const sm = e.target.closest('[data-archsum]'); if (sm) { ui.showArchFiles = ui.showArchFiles === sm.dataset.archsum ? null : sm.dataset.archsum; }
       if (e.target.closest('[data-pickfiles]')) { pickFiles(raw); return; }
       if (e.target.closest('[data-vunlock]')) { needVault(); return; }
@@ -8893,15 +8910,16 @@
       e.preventDefault(); addFilesUI(n, files);
     });
     $('#lightbox').addEventListener('click', e => {
-      if (e.target.closest('[data-lbclose]') && !e.target.closest('img, iframe')) { closeLightbox(); return; }
+      if (e.target.closest('[data-lbclose]') && !e.target.closest('img, video, audio, .lb-paper, .lb-none')) { closeLightbox(); return; }
       const lbn = () => taskById($('#lightbox').dataset.note), lba = () => { const n = lbn(); return n && (n.attachments || []).find(x => x.id === $('#lightbox').dataset.att); };
       if (e.target.closest('[data-lbdetails]')) { const n = lbn(); closeLightbox(); if (n) openNote(n.id); return; }
-      if (e.target.closest('[data-lbpc]')) { const n = lbn(), a = lba(); closeLightbox(); if (a) pcOpen(n, a); return; }
       if (e.target.closest('[data-lbdown]')) { const a = lba(); if (a) blobFor(a, false).then(b => b ? downloadBlob(new File([b], a.name, { type: a.mime }), a.name) : toast('That file isn’t on this device yet'), () => toast('Couldn’t download it')); return; }
       if (e.target.closest('[data-lbshare]')) { const a = lba(); if (a) blobFor(a, false).then(b => b && shareItemsFiles([new File([b], a.name, { type: a.mime })], a.name)); return; }
-      const nx = e.target.closest('[data-lb]'); if (nx) { const n = taskById($('#lightbox').dataset.note); openLightbox(n, n.attachments.filter(isMedia)[Number(nx.dataset.lb)], true); }
+      const nx = e.target.closest('[data-lb]'); if (nx) { const n = taskById($('#lightbox').dataset.note); openLightbox(n, lbAtts(n, lba())[Number(nx.dataset.lb)]); }
+      const sh = e.target.closest('[data-lbsheet]'); if (sh) showSheet(Number(sh.dataset.lbsheet));
     });
-    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#lightbox').hidden) { e.stopPropagation(); closeLightbox(); } }, true);
+    document.addEventListener('keydown', e => { if ($('#lightbox').hidden) return; if (e.key === 'Escape') { e.stopPropagation(); closeLightbox(); return; }
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !e.ctrlKey && !e.altKey && !e.target.closest('video, audio') && lbz.z <= 1.01) { const b = document.querySelectorAll('#lightbox [data-lb]')[e.key === 'ArrowLeft' ? 0 : 1]; if (b) { e.preventDefault(); e.stopPropagation(); b.click(); } } }, true);
     $('#filePick').addEventListener('change', e => {
       const files = [...e.target.files]; e.target.value = ''; if (!files.length) return;
       let n = ui.pickFor ? taskById(ui.pickFor) : null;
@@ -13477,7 +13495,6 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  if (DESK) { setTimeout(pcCheck, 1500); setInterval(pcPoll, 4000); window.addEventListener('focus', () => { if (pc.on) pcPoll(); else pcCheck(); }); }
   bindMore(); bindPlaces(); bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
