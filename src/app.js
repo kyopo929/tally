@@ -733,6 +733,7 @@
     else { st.removeProperty('--font-display'); st.removeProperty('--font-body'); }
     st.setProperty('color-scheme', mode);
     phoneBars(mode);
+    const sw = $('#modeSw'); if (sw) { sw.hidden = !!th.mode; sw.setAttribute('aria-checked', mode === 'dark'); } // themes with only one look have nothing to switch
     if (th.skin) { loadSkinFonts(th); root.setAttribute('data-skin', th.skin); root.setAttribute('data-skin-mode', mode); } else { root.removeAttribute('data-skin'); root.removeAttribute('data-skin-mode'); }
     if (th.bold) root.setAttribute('data-bold', ''); else root.removeAttribute('data-bold');
     if (S.settings.themeAnim === false) root.setAttribute('data-calm', ''); else root.removeAttribute('data-calm'); // bold themes' small animations (skins.css) // shared bold look (thick lines, pills) in skins.css
@@ -3524,6 +3525,7 @@
     $('#qaPreview').addEventListener('click', e => { if (e.target.closest('[data-help]')) { openSheet(); return; } const b = e.target.closest('[data-ex]'); if (b) { $('#qa').value = b.dataset.ex; updatePreview(); $('#qa').focus(); } });
     $('#search').addEventListener('input', e => { ui.search = e.target.value.trim(); ui.selected = null; renderSide(); renderMain(); renderDetail(); });
     $('#search').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); e.target.value = ''; ui.search = ''; e.target.blur(); render(); } });
+    $('#modeSw').addEventListener('click', () => { S.settings.mode = resolvedMode() === 'dark' ? 'light' : 'dark'; save(); applyTheme(); if (ui.menu) renderMenu(); });
     $('#menuToggle').addEventListener('click', () => { document.querySelector('.app').classList.toggle('nav-open'); syncBack(); });
     $('#scrim').addEventListener('click', () => { document.querySelector('.app').classList.remove('nav-open'); syncBack(); });
     if (PHONE_MQ) { const onMq = () => render(); if (PHONE_MQ.addEventListener) PHONE_MQ.addEventListener('change', onMq); else if (PHONE_MQ.addListener) PHONE_MQ.addListener(onMq); }
