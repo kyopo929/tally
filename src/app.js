@@ -570,27 +570,28 @@
   Object.keys(THEME_FONTS).forEach(k => { const th = THEMES[k]; if (th) { th.ff = THEME_FONTS[k]; th.fonts = THEME_FONTS[k][2]; } });
   // WET themes (original site only): the company's identity guidelines as a corporate site. One skin ("wet" in skins.css); each scheme
   // brings its accent, the page header (hero, hero-ink) and the three blocks of the tricolor bar (w1-w3: the official four color sets).
-  // Univers, the official typeface, isn't free on the web: Archivo in its wide cut stands in. The logo isn't used (it must not be redrawn or typed).
-  const WET_FONT = 'family=Archivo:wdth,wght@100..125,200..800';
+  // Univers, the official typeface, isn't free on the web: Libre Franklin Light stands in for page titles, Archivo for the rest
+  // (skins.css uses the real one for titles on a computer that has it). The logo is never in the code: see wetLogo().
+  const WET_FONT = 'family=Archivo:wdth,wght@100..125,200..800&family=Libre+Franklin:wght@300;400';
   if ((((window.TALLY_CONFIG || {}).features) || []).length) Object.assign(THEMES, {
     wetred: { name: 'WET Red', note: 'The signature red on white', skin: 'wet', fonts: WET_FONT,
-      light: { bg: '#f1f3f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#d60028', 'accent-soft': '#fbe0e5', hover: '#f5f6f7', w1: '#e4002b', w2: '#e4002b', w3: '#231f20', hero: '#e4002b', 'hero-ink': '#ffffff' },
+      light: { bg: '#f1f3f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#d60028', 'accent-soft': '#fbe0e5', hover: '#f5f6f7', w1: '#e4002b', w2: '#e4002b', w3: '#231f20', logo: '#e4002b', hero: '#e4002b', 'hero-ink': '#ffffff' },
       dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ff5c74', 'accent-soft': '#451620', hover: '#25272a', 'on-accent': '#111213', w1: '#e4002b', w2: '#e4002b', w3: '#231f20', hero: '#c10025', 'hero-ink': '#ffffff' } },
     wetwater: { name: 'WET Water', note: 'Teal, blue and navy', skin: 'wet', fonts: WET_FONT,
-      light: { bg: '#eaf3f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#0d6f98', 'accent-soft': '#d8eded', hover: '#eef6f7', w1: '#07b0b5', w2: '#1087b5', w3: '#2a5293', hero: 'linear-gradient(100deg, #2a5293 12%, #1087b5 58%, #07b0b5)', 'hero-ink': '#ffffff' },
-      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#4cc3dc', 'accent-soft': '#12384a', hover: '#25272a', 'on-accent': '#111213', w1: '#07b0b5', w2: '#1087b5', w3: '#2a5293', hero: 'linear-gradient(100deg, #2a5293 12%, #1087b5 58%, #07b0b5)', 'hero-ink': '#ffffff' } },
+      light: { bg: '#eaf3f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#0d6f98', 'accent-soft': '#d8eded', hover: '#eef6f7', w1: '#07b0b5', w2: '#1087b5', w3: '#2a5293', hero: 'linear-gradient(90deg, #2a5293 12%, #1087b5 58%, #07b0b5)', 'hero-ink': '#ffffff' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#4cc3dc', 'accent-soft': '#12384a', hover: '#25272a', 'on-accent': '#111213', w1: '#07b0b5', w2: '#1087b5', w3: '#2a5293', hero: 'linear-gradient(90deg, #2a5293 12%, #1087b5 58%, #07b0b5)', 'hero-ink': '#ffffff' } },
     wetfire: { name: 'WET Fire', note: 'Orange to red', skin: 'wet', fonts: WET_FONT,
-      light: { bg: '#f6f2f0', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#cc2f2a', 'accent-soft': '#fde4da', hover: '#faf4f1', w1: '#f78f39', w2: '#ee6d3b', w3: '#e9433e', hero: 'linear-gradient(100deg, #d3342f 12%, #ee6d3b 58%, #f78f39)', 'hero-ink': '#ffffff' },
-      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ff7d5c', 'accent-soft': '#48211a', hover: '#25272a', 'on-accent': '#111213', w1: '#f78f39', w2: '#ee6d3b', w3: '#e9433e', hero: 'linear-gradient(100deg, #d3342f 12%, #ee6d3b 58%, #f78f39)', 'hero-ink': '#ffffff' } },
+      light: { bg: '#f6f2f0', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#cc2f2a', 'accent-soft': '#fde4da', hover: '#faf4f1', w1: '#f78f39', w2: '#ee6d3b', w3: '#e9433e', hero: 'linear-gradient(90deg, #d3342f 12%, #ee6d3b 58%, #f78f39)', 'hero-ink': '#ffffff' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ff7d5c', 'accent-soft': '#48211a', hover: '#25272a', 'on-accent': '#111213', w1: '#f78f39', w2: '#ee6d3b', w3: '#e9433e', hero: 'linear-gradient(90deg, #d3342f 12%, #ee6d3b 58%, #f78f39)', 'hero-ink': '#ffffff' } },
     wetsun: { name: 'WET Sun', note: 'Yellow to orange', skin: 'wet', fonts: WET_FONT,
-      light: { bg: '#f6f3ec', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#ad4a05', 'accent-soft': '#ffeccb', hover: '#fbf6ec', w1: '#ffc22f', w2: '#f9a348', w3: '#f58030', hero: 'linear-gradient(100deg, #f58030 12%, #f9a348 58%, #ffc22f)', 'hero-ink': '#231f20' },
-      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ffb347', 'accent-soft': '#443012', hover: '#25272a', 'on-accent': '#111213', w1: '#ffc22f', w2: '#f9a348', w3: '#f58030', hero: 'linear-gradient(100deg, #f58030 12%, #f9a348 58%, #ffc22f)', 'hero-ink': '#231f20' } },
+      light: { bg: '#f6f3ec', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#ad4a05', 'accent-soft': '#ffeccb', hover: '#fbf6ec', w1: '#ffc22f', w2: '#f9a348', w3: '#f58030', hero: 'linear-gradient(90deg, #f58030 12%, #f9a348 58%, #ffc22f)', 'hero-ink': '#231f20' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ffb347', 'accent-soft': '#443012', hover: '#25272a', 'on-accent': '#111213', w1: '#ffc22f', w2: '#f9a348', w3: '#f58030', hero: 'linear-gradient(90deg, #f58030 12%, #f9a348 58%, #ffc22f)', 'hero-ink': '#231f20' } },
     wetbloom: { name: 'WET Bloom', note: 'Crimson, magenta and purple', skin: 'wet', fonts: WET_FONT,
-      light: { bg: '#f5f1f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#c01f5b', 'accent-soft': '#fadfe8', hover: '#f9f3f6', w1: '#ef3f54', w2: '#da2e6a', w3: '#a85181', hero: 'linear-gradient(100deg, #8f3f6c 12%, #da2e6a 58%, #ef3f54)', 'hero-ink': '#ffffff' },
-      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ff7ba6', 'accent-soft': '#471c30', hover: '#25272a', 'on-accent': '#111213', w1: '#ef3f54', w2: '#da2e6a', w3: '#a85181', hero: 'linear-gradient(100deg, #8f3f6c 12%, #da2e6a 58%, #ef3f54)', 'hero-ink': '#ffffff' } },
+      light: { bg: '#f5f1f4', surface: '#ffffff', side: '#ffffff', ink: '#231f20', muted: '#62646a', line: '#dcdfe2', accent: '#c01f5b', 'accent-soft': '#fadfe8', hover: '#f9f3f6', w1: '#ef3f54', w2: '#da2e6a', w3: '#a85181', hero: 'linear-gradient(90deg, #8f3f6c 12%, #da2e6a 58%, #ef3f54)', 'hero-ink': '#ffffff' },
+      dark: { bg: '#111213', surface: '#1b1c1e', side: '#161718', ink: '#f2f2f3', muted: '#a2a4a9', line: '#303236', accent: '#ff7ba6', 'accent-soft': '#471c30', hover: '#25272a', 'on-accent': '#111213', w1: '#ef3f54', w2: '#da2e6a', w3: '#a85181', hero: 'linear-gradient(90deg, #8f3f6c 12%, #da2e6a 58%, #ef3f54)', 'hero-ink': '#ffffff' } },
     wetblack: { name: 'WET Black', note: 'Black with a red edge, like the business cards (always dark)', skin: 'wet', mode: 'dark', fonts: WET_FONT,
-      light: { bg: '#0c0c0d', surface: '#17171a', side: '#000000', ink: '#f5f5f5', muted: '#a0a2a7', line: '#2b2c30', accent: '#ff5063', 'accent-soft': '#3d121b', hover: '#25272a', 'on-accent': '#111213', w1: '#ffffff', w2: '#8d8f93', w3: '#e4002b', hero: 'linear-gradient(0deg, #e4002b 3px, #000000 3px)', 'hero-ink': '#ffffff' },
-      dark: { bg: '#0c0c0d', surface: '#17171a', side: '#000000', ink: '#f5f5f5', muted: '#a0a2a7', line: '#2b2c30', accent: '#ff5063', 'accent-soft': '#3d121b', hover: '#25272a', 'on-accent': '#111213', w1: '#ffffff', w2: '#8d8f93', w3: '#e4002b', hero: 'linear-gradient(0deg, #e4002b 3px, #000000 3px)', 'hero-ink': '#ffffff' } }
+      light: { bg: '#0c0c0d', surface: '#17171a', side: '#000000', ink: '#f5f5f5', muted: '#a0a2a7', line: '#2b2c30', accent: '#ff5063', 'accent-soft': '#3d121b', hover: '#25272a', 'on-accent': '#111213', w1: '#ffffff', w2: '#8d8f93', w3: '#e4002b', hero: '#000000', 'hero-edge': '#e4002b', 'hero-ink': '#ffffff' },
+      dark: { bg: '#0c0c0d', surface: '#17171a', side: '#000000', ink: '#f5f5f5', muted: '#a0a2a7', line: '#2b2c30', accent: '#ff5063', 'accent-soft': '#3d121b', hover: '#25272a', 'on-accent': '#111213', w1: '#ffffff', w2: '#8d8f93', w3: '#e4002b', hero: '#000000', 'hero-edge': '#e4002b', 'hero-ink': '#ffffff' } }
   });
   // How the theme picker in Settings groups them (any theme left out shows under "Other")
   const THEME_GROUPS = [
@@ -682,13 +683,49 @@
       const p = C.nativePromise('SystemBars', 'setStyle', { style: mode === 'dark' ? 'DARK' : 'LIGHT' }); if (p && p.catch) p.catch(() => { });
     } catch (e) { }
   }
+  /* The WET logo on the WET themes: a file you add once (Settings → Theme → WET). The repo is public, so it's only in your own synced data
+     (appcfg cfg.wetLogo = { data, w, h }): the file's exact shape as a see-through PNG. skins.css fills that shape with one of the
+     guidelines' own color versions, so one file does for every scheme: multicolor on light, white on dark. */
+  function wetLogo() {
+    const root = document.documentElement, it = S && S.tasks && THEMES.wetred && (THEMES[S.settings.theme] || {}).skin === 'wet' ? S.tasks.find(t => t.type === 'appcfg') : null, l = it && it.cfg && it.cfg.wetLogo;
+    const on = l && /^[A-Za-z0-9+/=]+$/.test(l.data || '') && l.w > 0 && l.h > 0 ? l.data : '';
+    if (wetLogo.on === on) return; wetLogo.on = on;
+    if (on) { root.style.setProperty('--wlogo', 'url("data:image/png;base64,' + on + '")'); root.style.setProperty('--wlogo-r', l.w + ' / ' + l.h); root.setAttribute('data-wlogo', ''); }
+    else { root.style.removeProperty('--wlogo'); root.style.removeProperty('--wlogo-r'); root.removeAttribute('data-wlogo'); }
+  }
+  const wetLogoRow = () => { const it = appCfgItem(), has = !!(it && it.cfg && it.cfg.wetLogo); return '<div class="row-btns" style="margin:4px 12px 10px"><button type="button" class="chipbtn" data-wlogo="add">' + (has ? 'Change WET logo' : 'Add WET logo') + '</button>' + (has ? '<button type="button" class="chipbtn" data-wlogo="del">Remove logo</button>' : '') + '</div>'; };
+  function wetLogoPick() {
+    const inp = wetLogoPick.inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; // not on the page: its click would count as one outside Settings and close it
+    inp.onchange = async () => {
+      const file = inp.files[0]; if (!file) return; let l;
+      try { l = wetLogoShape(await loadImage(file)); } catch (e) { toast('That picture couldn\u2019t be read'); return; }
+      if (!l) { toast('That doesn\u2019t look like the WET logo on its own'); return; }
+      const c = appCfgItem(true); c.cfg = Object.assign({}, c.cfg, { wetLogo: l }); save(); render();
+    };
+    inp.click();
+  }
+  // The logo's shape from any picture of it: its see-through parts, or (a JPEG) whatever differs from the background. Trimmed to its edges
+  function wetLogoShape(im) {
+    const c = document.createElement('canvas'), W = 1200, H = Math.max(1, Math.round(W * im.naturalHeight / im.naturalWidth)); if (H > 4000) return null; c.width = W; c.height = H;
+    const g = c.getContext('2d'); g.drawImage(im, 0, 0, W, H); const d = g.getImageData(0, 0, W, H), p = d.data; let clear = 0;
+    for (let i = 3; i < p.length; i += 4) if (p[i] < 128) clear++;
+    const solid = clear < W * H * .02, bg = [p[0], p[1], p[2]]; let x0 = W, y0 = H, x1 = -1, y1 = -1;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+      const a = solid ? Math.min(255, Math.max(0, Math.max(Math.abs(p[i] - bg[0]), Math.abs(p[i + 1] - bg[1]), Math.abs(p[i + 2] - bg[2])) - 12) * 2.2) : p[i + 3];
+      p[i] = p[i + 1] = p[i + 2] = 255; p[i + 3] = a; if (a > 60) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1; if (x1 < 0 || w / h < 3.3 || w / h > 4.5) return null; // the logo is 3.9 times as wide as it is tall
+    g.putImageData(d, 0, 0); const o = document.createElement('canvas'); o.width = 480; o.height = Math.round(480 * h / w);
+    const og = o.getContext('2d'); og.imageSmoothingQuality = 'high'; og.drawImage(c, x0, y0, w, h, 0, 0, o.width, o.height);
+    return { data: o.toDataURL('image/png').split(',')[1], w: o.width, h: o.height };
+  }
   function applyTheme() {
     if (THEME_MOVED[S.settings.theme]) S.settings.theme = THEME_MOVED[S.settings.theme];
     const th = THEMES[S.settings.theme] || THEMES.harbor, mode = resolvedMode();
     const vars = Object.assign({}, SEMANTIC[mode], themePal(th, mode)); // a theme may set its own on-accent
     const root = document.documentElement, st = root.style;
-    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop', 'pop', 'side-ink', 'side-muted', 'side-hover', 'side-line', 'side-cur', 'side-edge', 'w1', 'w2', 'w3', 'hero', 'hero-ink'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme
-    renderFx(th);
+    ['pop1', 'pop2', 'pop3', 'pop4', 'on-pop', 'pop', 'side-ink', 'side-muted', 'side-hover', 'side-line', 'side-cur', 'side-edge', 'w1', 'w2', 'w3', 'hero', 'hero-ink', 'hero-edge', 'logo'].forEach(k => st.removeProperty('--' + k)); // left over from a bold theme
+    renderFx(th); wetLogo();
     koSet(!!th.lang);
     for (const k in vars) st.setProperty('--' + k, vars[k]);
     // a theme without a skin of its own may still have its own fonts (THEME_FONTS)
@@ -2121,6 +2158,7 @@
     toast(i >= 0 ? VIEWS[v].title + ' is back under More' : VIEWS[v].title + ' pinned to the top');
   }
   function renderSide() {
+    wetLogo();
     let h = '<nav class="nav">';
     const overdue = open().filter(t => isLate(t) && !hidToday(t)).length;
     const navBtn = (v, pin) => {
@@ -3159,7 +3197,7 @@
         const list = keys.filter(k => THEMES[k]).map(k => [k, THEMES[k]]), on = open.has(gk), here = list.find(([k]) => k === cur);
         return '<button type="button" class="tgrp" data-tgrp="' + gk + '" aria-expanded="' + on + '">' + I.right + '<span class="tgrp-name">' + esc(label) + '</span>' +
           (here ? '<span class="tgrp-cur">' + esc(here[1].name) + '</span>' : '') + '<span class="tgrp-n">' + list.length + '</span></button>' +
-          (on ? '<div class="themes">' + list.map(opt).join('') + '</div>' : '');
+          (on ? '<div class="themes">' + list.map(opt).join('') + '</div>' + (gk === 'wet' ? wetLogoRow() : '') : '');
       };
       const grouped = new Set(THEME_GROUPS.flatMap(g => g[2])), rest = all.filter(([k]) => !grouped.has(k)).map(([k]) => k);
       h += '<div class="mlabel">Theme</div>' + THEME_GROUPS.concat(rest.length ? [['other', 'Other', rest]] : []).map(grp).join('') +
@@ -3610,6 +3648,7 @@
       const jm = e.target.closest('[data-jmonth]'); if (jm) { ui.calMonth = new Date(ui.menu.year || (ui.calMonth || new Date()).getFullYear(), Number(jm.dataset.jmonth), 1); ui.menu = null; renderMenu(); renderMain(); if (ui.awayPanel) renderDetail(); return; }
       const sg = e.target.closest('[data-sgrp]'); if (sg) { const g = sg.dataset.sgrp; if (!ui.setOpen.delete(g)) ui.setOpen.add(g); renderMenu(); return; }
       const tg = e.target.closest('[data-tgrp]'); if (tg) { const g = tg.dataset.tgrp; ui.themeOpen = (ui.themeOpen && ui.themeOpen.has(g)) ? new Set() : new Set([g]); renderMenu(); return; } // one group open at a time
+      const wl = e.target.closest('[data-wlogo]'); if (wl) { if (wl.dataset.wlogo === 'add') wetLogoPick(); else { const c = appCfgItem(); if (c) { c.cfg = Object.assign({}, c.cfg); delete c.cfg.wetLogo; save(); render(); } } return; }
       const tp = e.target.closest('[data-theme-pick]'); if (tp) { S.settings.theme = tp.dataset.themePick; save(); applyTheme(); renderMenu(); return; }
       const md = e.target.closest('[data-mode]'); if (md) { S.settings.mode = md.dataset.mode; save(); applyTheme(); renderMenu(); return; }
       const ma = e.target.closest('[data-mact]');
