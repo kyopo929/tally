@@ -2215,6 +2215,29 @@
     if (skipped) return '<div class="task done rep skiprow"><span class="check skipcheck">' + I.right + '</span><div class="tbody" data-open="' + t.id + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span class="skiplbl">Skipped</span><span>' + (c.due ? 'was due ' + esc(D.dueLabel(c.due)) : '') + '</span></div></div></div>';
     return '<div class="task done rep"><span class="check donecheck">' + I.check + '</span><div class="tbody" data-open="' + t.id + '" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span>' + I.repeat + 'Repeating' + (c.due ? ', was due ' + esc(D.dueLabel(c.due)) : '') + '</span>' + (l ? '<span><span class="dot" style="background:' + l.color + ';margin:0;width:8px;height:8px"></span>' + esc(l.name) + '</span>' : '') + '</div></div></div>';
   }
+  /* ---- Uncluttered pages (Dec 2026) ----
+     A page shows its numbers and lists. Everything used now and then is one click away, inside something:
+     moreMenu: a "More" button whose list holds the page's other buttons, with what the page's numbers mean as a note under them.
+     foldSec: a section that starts folded; opening or folding one is remembered on this device (keys start with "f-").
+     A NEW import, export, setting or explanation goes in one of these, not on the page. */
+  const mmItems = h => h.replace(/class="chipbtn(?: solid)?"/g, 'class="mm-item"');
+  const moreMenu = (key, items, note, label) => '<details class="mm" data-mm="' + key + '"' + (ui.mm === key ? ' open' : '') + '><summary class="chipbtn">' + (label || 'More') + I.chev + '</summary><div class="mm-pop">' + mmItems(items) + (note ? '<p class="mm-note">' + note + '</p>' : '') + '</div></details>';
+  const foldSec = (key, title, n, body, right, open) => { const shown = !!open || ui.showDone[key] === true; return '<div class="section foldsec"><div class="section-head"><button type="button" data-done-toggle="' + key + '" aria-expanded="' + shown + '">' + I.chev + title + (n === '' ? '' : ' <span class="n">' + n + '</span>') + '</button>' + (right ? '<span class="spacer"></span>' + right : '') + '</div>' + (shown ? body : '') + '</div>'; };
+  const FOLDS = 'tally.folds';
+  function foldsLoad() { try { Object.assign(ui.showDone, JSON.parse(localStorage.getItem(FOLDS) || '{}')); } catch (e) { } }
+  function foldsSave() { try { localStorage.setItem(FOLDS, JSON.stringify(Object.fromEntries(Object.entries(ui.showDone).filter(([k]) => k.startsWith('f-'))))); } catch (e) { } }
+  function bindMore() {
+    foldsLoad();
+    const shut = not => document.querySelectorAll('details.mm[open]').forEach(d => { if (d !== not) d.open = false; });
+    document.addEventListener('click', e => {
+      const dm = e.target.closest('[data-dmore]'); if (dm) { e.stopPropagation(); ui.dMore = ui.dMore === dm.dataset.dmore ? null : dm.dataset.dmore; renderDetail(); return; }
+      const m = e.target.closest('details.mm');
+      if (m && e.target.closest('summary')) { ui.mm = m.open ? null : m.dataset.mm; shut(m); return; }
+      if (m && (e.target.closest('[data-legend]') || !e.target.closest('button'))) return; // the calendar's show/hide switches and the notes keep it open
+      ui.mm = null; shut();
+    }, true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && document.querySelector('details.mm[open]')) { e.stopPropagation(); ui.mm = null; shut(); } }, true);
+  }
   function empty(title, body) { return '<div class="empty"><strong>' + esc(title) + '</strong>' + esc(body) + '</div>'; }
 
   /* ---------- right-hand column on wide screens (My Day, All tasks; Journal has its own) ----------
@@ -2297,7 +2320,7 @@
         + section('Follow up', sortTasks(o.filter(t => nudgeDue(t) && !hidToday(t))).concat(sortTasks(o.filter(t => resting(t) && !hidToday(t)))), { showList: true }); // due ones first, then the grayed ones you've already chased // after what's on for today: these are nudges to chase someone (Dec 2026)
       const in3 = D.toISO(D.addDays(new Date(), 3));
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
-      html += section('Suggestions: due in the next 3 days', sugg, { key: 'sugg', open: true, showList: true });
+      html += section('Suggestions: due in the next 3 days', sugg, { key: 'f-sugg', showList: true });
       html += section('Hidden for today', hidEv.concat(hid), { key: 'mdhid', showList: true, day: T });
       html = smsWarnMyDay() + html;
       html += msgSections('biz'); // Staff documents and insurance stay on their own pages (Add to tasks there puts one here when it's due); the Wishlist stays on its own page, not on My Day (Dec 2026)
@@ -2336,7 +2359,7 @@
         section('On them: no follow-up needed', them, Object.assign({ key: 'onthem' }, opt));
       if (!html) html = empty('All clear', '');
       const nTrash = viewCount('trash');
-      actions = isPhone() ? '' : '<button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>';
+      actions = isPhone() ? '' : moreMenu('all', '<button type="button" class="chipbtn" data-newlistmain="1">' + I.plus + 'New list</button><button type="button" class="chipbtn" data-view="done">' + I.done + 'Completed</button><button type="button" class="chipbtn" data-view="trash">' + I.trash + 'Recently deleted' + (nTrash ? ' (' + nTrash + ')' : '') + '</button>');
       const weekAgo = Date.now() - 7 * 86400000;
       html += section('Completed in the last 7 days', S.tasks.filter(t => t.done && taskInScope(t) && t.doneAt > weekAgo).sort((a, b) => b.doneAt - a.doneAt), { key: 'log', showList: multi });
     } else if (v === 'calendar') {
@@ -2550,8 +2573,8 @@
     const lg = (key, color, label, cls) => '<button type="button" class="lg' + (hide[key] ? ' off' : '') + '" data-legend="' + key + '" aria-pressed="' + !hide[key] + '" title="' + (hide[key] ? 'Show ' : 'Hide ') + label.toLowerCase() + '"><i' + (cls ? ' class="' + cls + '"' : ' style="background:' + color + '"') + '></i>' + label + '</button>';
     let h = '<div class="cal-bar"><button type="button" class="cal-title" data-menu="jump:" title="Jump to a month">' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m] + ' ' + y + I.chev + '</button>' +
       '<button type="button" class="iconbtn" data-cal="-1" aria-label="Previous month">' + I.left + '</button><button type="button" class="chipbtn" data-cal="0">Today</button><button type="button" class="iconbtn" data-cal="1" aria-label="Next month">' + I.right + '</button>' +
-      '<span class="cal-legend"><span class="lgs"><i style="background:' + tc('yearly') + '"></i>Yearly</span><span class="lgs"><i style="background:' + tc('event') + '"></i>Event</span>' +
-      lg('multi', tc('multi'), 'Multi-day') + lg('note', '', 'Day note', 'lg-note') + (Object.values(holSettings()).some(Boolean) ? lg('hol', tc('hol'), 'Holiday') : '') + (olOn() ? lg('outlook', tc('outlook'), 'Outlook') : '') + (VAC_ON && vacItems().some(v => (v.leaves || []).length) ? lg('vac', tc('vac'), 'Vacation') : '') + '<span class="lgs"><i class="lt"></i>Task</span></span></div>' +
+      '<span class="spacer"></span>' + moreMenu('cal', '<span class="cal-legend"><span class="lgs"><i style="background:' + tc('yearly') + '"></i>Yearly</span><span class="lgs"><i style="background:' + tc('event') + '"></i>Event</span>' +
+      lg('multi', tc('multi'), 'Multi-day') + lg('note', '', 'Day note', 'lg-note') + (Object.values(holSettings()).some(Boolean) ? lg('hol', tc('hol'), 'Holiday') : '') + (olOn() ? lg('outlook', tc('outlook'), 'Outlook') : '') + (VAC_ON && vacItems().some(v => (v.leaves || []).length) ? lg('vac', tc('vac'), 'Vacation') : '') + '<span class="lgs"><i class="lt"></i>Task</span></span>', '', Object.keys(hide).some(k => hide[k]) ? 'Show (some hidden)' : 'Show') + '</div>' +
       '<div class="calwrap"><div class="cal-head">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<div class="cal-dow">' + D.WD_LONG[(WS + i) % 7].slice(0, 3) + '</div>').join('') + '</div><div class="cal-weeks">';
     for (let w = 0; w < WEEKS; w++) {
       const ws = D.addDays(start, 7 * w), wsISO = D.toISO(ws), weISO = D.toISO(D.addDays(ws, 6));
@@ -2706,33 +2729,41 @@
       '<div class="presets">' + [['today', 'Today'], ['tomorrow', 'Tomorrow'], ['nextweek', 'Next week'], ['weekend', 'Weekend']].map(([k, n]) => '<button type="button" class="chipbtn' + (t.due && t.due === quickDate(k) ? ' on' : '') + '" data-qdate="' + k + '">' + n + '</button>').join('') + '</div>' +
       (t.due ? '<span class="hint">' + esc(D.dueLabel(t.due)) + (t.time ? ' at ' + D.fmtTime(t.time) : '') + ' · <button type="button" class="example" data-dact="cleardue">Clear date</button></span>' : '') +
       (t.recurBase && t.recur ? '<span class="hint">Snoozed from ' + esc(D.dueLabel(t.recurBase)) + '. After this one it goes back to its schedule.</span>' : '') + '</div>' +
-      '<div class="field"><span class="field-label">Snooze</span>' + snzBox('d', t) + '</div>' +
-      '<div class="field"><label for="dStart">Start date <span class="hint">(hidden from My Day until then)</span></label><input type="date" class="ctl" id="dStart" value="' + (t.start || '') + '">' +
-      '<div class="presets">' + [['tomorrow', 'Tomorrow'], ['nextweek', 'Next week'], ['weekend', 'Weekend']].map(([k, n]) => '<button type="button" class="chipbtn' + (t.start && t.start === quickDate(k) ? ' on' : '') + '" data-sdate="' + k + '">' + n + '</button>').join('') + (t.start ? '<button type="button" class="chipbtn" data-sdate="clear">No start date</button>' : '') + '</div></div>' +
-      waitingField(t) +
-      (isWaiting(t) && nudgeRem(t) ? '' : reminderField(t)) +
-      repeatField(t) +
-      '<div class="field"><label for="dList">List</label><select class="ctl" id="dList">' + groupsOpts + '</select></div>' +
-      (((listById(t.listId) || {}).sections || []).length ? '<div class="field"><label for="dSection">Heading</label><select class="ctl" id="dSection"><option value="">No heading</option>' + listById(t.listId).sections.map(x => '<option value="' + x.id + '"' + (t.sectionId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></div>' : '') +
-      '<div class="field"><label for="dNotes">Notes</label><textarea class="ctl" id="dNotes" placeholder="Add a note. Links you paste become clickable below.">' + esc(t.notes) + '</textarea><div class="links" id="dLinks">' + linksHtml(t) + '</div></div>' + attField(t) +
+      dFold(t, [
+      [false, '<div class="field"><span class="field-label">Snooze</span>' + snzBox('d', t) + '</div>'],
+      [t.start, '<div class="field"><label for="dStart">Start date <span class="hint">(hidden from My Day until then)</span></label><input type="date" class="ctl" id="dStart" value="' + (t.start || '') + '">' +
+      '<div class="presets">' + [['tomorrow', 'Tomorrow'], ['nextweek', 'Next week'], ['weekend', 'Weekend']].map(([k, n]) => '<button type="button" class="chipbtn' + (t.start && t.start === quickDate(k) ? ' on' : '') + '" data-sdate="' + k + '">' + n + '</button>').join('') + (t.start ? '<button type="button" class="chipbtn" data-sdate="clear">No start date</button>' : '') + '</div></div>'],
+      [isWaiting(t) || ui.waitForm === t.id, waitingField(t)],
+      [t.reminder, isWaiting(t) && nudgeRem(t) ? '' : reminderField(t)],
+      [t.recur, repeatField(t)],
+      [false, '<div class="field"><label for="dList">List</label><select class="ctl" id="dList">' + groupsOpts + '</select></div>' +
+      (((listById(t.listId) || {}).sections || []).length ? '<div class="field"><label for="dSection">Heading</label><select class="ctl" id="dSection"><option value="">No heading</option>' + listById(t.listId).sections.map(x => '<option value="' + x.id + '"' + (t.sectionId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></div>' : '')]]) +
+      '<div class="field"><label for="dNotes">Notes</label><textarea class="ctl" id="dNotes">' + esc(t.notes) + '</textarea><div class="links" id="dLinks">' + linksHtml(t) + '</div></div>' + attField(t) +
       '</div><div class="d-foot"><span>Created ' + esc(D.dueLabel(D.toISO(new Date(t.createdAt)))) + ' \u00b7 <button type="button" class="linkbtn" data-dact="toevent">Make it an event</button></span><span class="spacer"></span>' +
       (ui.confirmDelete ? '<span>Delete this task?</span><button type="button" class="danger-btn" data-dact="nodel">Keep</button><button type="button" class="danger-btn solid" data-dact="del">Delete</button>' : '<button type="button" class="danger-btn" data-dact="askdel">' + 'Delete' + '</button>') + '</div>';
     autosize($('#dTitle'));
   }
+  // Fields of the side panel, each [is it set?, html]. Folded: only the ones set, then "More options". Open: all of them, in order
+  function dFold(t, fs) {
+    const on = ui.dMore === t.id, btn = '<button type="button" class="dmore" data-dmore="' + esc(t.id) + '" aria-expanded="' + on + '">' + I.chev + 'More options</button>';
+    return on ? btn + fs.map(f => f[1]).join('') : fs.filter(f => f[0]).map(f => f[1]).join('') + btn;
+  }
   function eventDetail(t) {
     return '<div class="d-scroll">' +
       '<div class="d-title"><span class="evicon big" title="Event">' + I.star + '</span><textarea id="dTitle" rows="1" aria-label="Event title">' + esc(t.title) + '</textarea><button type="button" class="iconbtn" data-dact="close" aria-label="Close details">' + I.x + '</button></div>' +
-      '<div class="evnote">Event: shows on your calendar, no checkbox. <button type="button" class="linkbtn" data-dact="totask">Make it a task instead</button></div>' +
-      '<div class="field"><span class="field-label">' + (t.end ? 'Starts' : 'Date') + '</span><div class="row2"><input type="date" class="ctl" id="dDue" value="' + (t.due || '') + '" aria-label="Date"><input type="time" class="ctl" id="dTime" value="' + (t.time || '') + '" aria-label="Time (optional)"' + (t.end ? ' disabled title="Multi-day events are all-day"' : '') + '></div><span class="hint">' + (t.end ? 'Multi-day events are all-day.' : 'Leave the time empty for an all-day event.') + '</span></div>' +
-      '<div class="field"><label for="dEnd">Ends <span class="hint">(for multi-day events, like a vacation)</span></label><input type="date" class="ctl" id="dEnd" value="' + (t.end || '') + '" min="' + (t.due || '') + '"><span class="hint">' + (t.end ? (spanLen(t) + 1) + ' days. <button type="button" class="example" data-dact="noend">Make it one day</button>' : 'Leave empty for a one-day event.') + '</span></div>' +
-      '<div class="field"><span class="field-label">Color</span><div class="swatches">' + '<button type="button" class="swatch-btn auto' + (!t.color ? ' on' : '') + '" data-evcolor="" title="Automatic">Auto</button>' +
-      Object.entries(EVCOLORS).map(([k, c]) => '<button type="button" class="swatch-btn' + (t.color === k ? ' on' : '') + '" data-evcolor="' + k + '" style="background:' + c + '" aria-label="' + k + '" title="' + k[0].toUpperCase() + k.slice(1) + '"></button>').join('') + '</div><span class="hint">Auto uses your colors from Settings (yearly, multi-day, events).</span></div>' +
-      repeatField(t) +
-      (isYearly(t) ? '<div class="field"><label for="dSince">' + (BDAY_WORDS.test(t.title) ? 'Year born' : 'Since (year)') + ' <span class="hint">(optional)</span></label><input type="number" class="ctl" id="dSince" min="1900" max="' + new Date().getFullYear() + '" placeholder="e.g. 1985" value="' + (t.since || '') + '"><span class="hint">' + (ageLabel(t, t.due) ? 'Shows \u201c' + esc(ageLabel(t, t.due)) + '\u201d on ' + esc(D.dueLabel(t.due)) + '.' : 'Add it to see the age or number of years.') + '</span></div>' : '') +
+      '<div class="field"><span class="field-label">' + (t.end ? 'Starts' : 'Date') + '</span><div class="row2"><input type="date" class="ctl" id="dDue" value="' + (t.due || '') + '" aria-label="Date"><input type="time" class="ctl" id="dTime" value="' + (t.time || '') + '" aria-label="Time (optional)"' + (t.end ? ' disabled title="Multi-day events are all-day"' : '') + '></div></div>' +
+      dFold(t, [
+      [t.end, '<div class="field"><label for="dEnd">Last day <span class="hint">(multi-day events)</span></label><input type="date" class="ctl" id="dEnd" value="' + (t.end || '') + '" min="' + (t.due || '') + '">' + (t.end ? '<span class="hint">' + (spanLen(t) + 1) + ' days. <button type="button" class="example" data-dact="noend">Make it one day</button></span>' : '') + '</div>'],
+      [false, '<div class="field"><span class="field-label">Color</span><div class="swatches">' + '<button type="button" class="swatch-btn auto' + (!t.color ? ' on' : '') + '" data-evcolor="" title="Automatic">Auto</button>' +
+      Object.entries(EVCOLORS).map(([k, c]) => '<button type="button" class="swatch-btn' + (t.color === k ? ' on' : '') + '" data-evcolor="' + k + '" style="background:' + c + '" aria-label="' + k + '" title="' + k[0].toUpperCase() + k.slice(1) + '"></button>').join('') + '</div></div>'],
+      [t.recur, repeatField(t) +
+      (isYearly(t) ? '<div class="field"><label for="dSince">' + (BDAY_WORDS.test(t.title) ? 'Year born' : 'Since (year)') + ' <span class="hint">(optional)</span></label><input type="number" class="ctl" id="dSince" min="1900" max="' + new Date().getFullYear() + '" placeholder="e.g. 1985" value="' + (t.since || '') + '"><span class="hint">' + (ageLabel(t, t.due) ? 'Shows \u201c' + esc(ageLabel(t, t.due)) + '\u201d on ' + esc(D.dueLabel(t.due)) + '.' : 'Add it to see the age or number of years.') + '</span></div>' : '')],
+      [t.reminder, reminderField(t)],
+      [t.due && !t.holiday && evOff(t, t.recur ? evOccDay(t) : t.due), offField(t)]]) +
       (spanLen(t) && overlapsWith(t).length ? '<div class="evnote">Also away during this time: ' + overlapsWith(t).map(o => linkify(o.title) + ' (' + esc(D.dueLabel(o.due)) + ' \u2013 ' + esc(D.dueLabel(o.end)) + ')').join(', ') + '</div>' : '') +
-      reminderField(t) + offField(t) + meetField(t) +
-      '<div class="field"><label for="dNotes">Notes</label><textarea class="ctl" id="dNotes" placeholder="Add a note. Links you paste become clickable below.">' + esc(t.notes) + '</textarea><div class="links" id="dLinks">' + linksHtml(t) + '</div></div>' + attField(t) +
-      '</div><div class="d-foot"><span>Event</span><span class="spacer"></span><button type="button" class="danger-btn" data-dact="del">Delete</button></div>';
+      meetField(t) +
+      '<div class="field"><label for="dNotes">Notes</label><textarea class="ctl" id="dNotes">' + esc(t.notes) + '</textarea><div class="links" id="dLinks">' + linksHtml(t) + '</div></div>' + attField(t) +
+      '</div><div class="d-foot"><span>Event \u00b7 <button type="button" class="linkbtn" data-dact="totask">Make it a task</button></span><span class="spacer"></span><button type="button" class="danger-btn" data-dact="del">Delete</button></div>';
   }
   // Which day of this event the notes are for: the day it was opened from, else today if it's on today, else its date
   function evOccDay(t) {
@@ -2758,7 +2789,7 @@
     const day = evOccDay(t), m = S.tasks.find(x => isMeet(x) && x.evId === t.id && x.due === day), d = D.fromISO(day);
     const name = m ? mName(m) : t.title, more = S.tasks.filter(x => isMeet(x) && mName(x) && mName(x).toLowerCase() === (name || '').trim().toLowerCase()).length;
     return '<div class="field"><span class="field-label">Meeting notes</span><button type="button" class="toggle-row" data-dact="meetnotes" data-day="' + day + '">' + I.meet + (m ? 'Open meeting notes' : 'Take meeting notes') + ' for ' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + '</button>' +
-      (more > (m ? 1 : 0) ? '<button type="button" class="linkbtn" data-jlink="' + esc(name.trim()) + '">All ' + esc(name.trim()) + ' meetings (' + more + ')</button>' : '<span class="hint">Opens in the journal. Bullets, [ ] tasks and [[links]] work as usual.</span>') + '</div>';
+      (more > (m ? 1 : 0) ? '<button type="button" class="linkbtn" data-jlink="' + esc(name.trim()) + '">All ' + esc(name.trim()) + ' meetings (' + more + ')</button>' : '') + '</div>';
   }
   function openMeetNotes(t, day) {
     let m = S.tasks.find(x => isMeet(x) && x.evId === t.id && x.due === day);
@@ -3086,7 +3117,7 @@
       };
       const all = Object.entries(THEMES);
       // Themes in groups of like ones: all folded when Settings opens, and opening one group folds the others
-      if (!ui.menu.themesFolded) { ui.menu.themesFolded = true; ui.themeOpen = new Set(); } // every time Settings opens, all groups start folded
+      if (!ui.menu.themesFolded) { ui.menu.themesFolded = true; ui.themeOpen = new Set(); ui.setOpen = new Set(); } // every time Settings opens, all groups start folded
       const open = ui.themeOpen, cur = S.settings.theme;
       const grp = ([gk, label, keys]) => {
         const list = keys.filter(k => THEMES[k]).map(k => [k, THEMES[k]]), on = open.has(gk), here = list.find(([k]) => k === cur);
@@ -3106,17 +3137,21 @@
         (QUIET && !NATIVE_LN ? '' : NATIVE_LN ? '<div class="mlabel">Reminders</div><button type="button" data-mact="phonenotif">' + I.bell + esc(phoneNotifStatus()) + '</button>' + (lnState.perm === 'granted' && (!QUIET || phoneNotifOn()) ? (lnState.exact === 'denied' ? '<button type="button" data-mact="exactalarm">' + I.bell + 'They may come a few minutes late: allow exact times\u2026</button>' : '') + '<button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button><button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' : '') : '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>') +
-        (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this computer)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
+        '<div class="mlabel">Sound, lock and PDFs</div>' + (vaultItem() ? '<button type="button" data-mact="applock">' + I.lock + (appLockWanted() ? 'Passphrase when Tally opens: on (this computer)' : 'Passphrase when Tally opens: off (this device)') + '</button>' : '') +
         (pc.on ? '<button type="button" data-mact="pdfin">' + I.note + 'PDFs open in: ' + (S.settings.pdfIn === 'tally' ? 'Tally' : 'PdfCraft') + '</button>' : '') +
         '<button type="button" data-mact="donesound">' + I.check + (S.settings.doneSound === false ? 'Sound when a task is done: off' : 'Sound when a task is done: on') + '</button>' +
         '<div class="mlabel">Your data</div>' + (syncAvailable() ? (sync.user ? '<button type="button" data-mact="signout">' + I.x + 'Sign out of sync (' + esc(sync.user.email || '') + ')</button>' : '<button type="button" data-mact="signin">' + I.repeat + 'Turn on sync\u2026</button>') : '') +
+        '<button type="button" data-mact="backups">' + I.restore + 'Backups\u2026</button><button type="button" data-mact="restore">' + I.inbox + 'Restore from a backup\u2026</button>' +
+        '<div class="mlabel">Connections and imports</div>' +
         (syncAvailable() ? '<button type="button" data-mact="msgs">' + I.chat + 'Texts in My Day\u2026</button>' : '') +
         '<button type="button" data-mact="emailtasks">' + I.inbox + 'Turn emails into tasks\u2026</button>' +
         '<button type="button" data-mact="feed">' + I.cal + 'Show tasks in Outlook or Google\u2026</button>' +
         (CL_ON && syncAvailable() ? '<button type="button" data-mact="claude">' + I.chat + 'Connect Claude\u2026</button>' : '') +
         '<button type="button" data-mact="outlook">' + I.cal + (olOn() ? 'Outlook meetings: shown\u2026' : 'Show my Outlook meetings\u2026') + '</button>' +
         '<button type="button" data-mact="icsimport">' + I.cal + 'Import a calendar file (.ics)\u2026</button>' +
-        (newsHost() && !isPhone() ? '<button type="button" data-mact="sidebar">' + I.menu + 'Sidebar boxes (weather, stocks, clocks, news)\u2026</button>' : '') + '<button type="button" data-mact="pages">' + I.menu + 'Opening page & swiping\u2026</button><button type="button" data-mact="moregroups">' + I.menu + 'More groups\u2026</button><button type="button" data-mact="backups">' + I.restore + 'Backups\u2026</button><button type="button" data-mact="restore">' + I.inbox + 'Restore from a backup\u2026</button>';
+        '<div class="mlabel">Layout</div>' + (newsHost() && !isPhone() ? '<button type="button" data-mact="sidebar">' + I.menu + 'Sidebar boxes (weather, stocks, clocks, news)\u2026</button>' : '') + '<button type="button" data-mact="pages">' + I.menu + 'Opening page & swiping\u2026</button><button type="button" data-mact="moregroups">' + I.menu + 'More groups\u2026</button>';
+      // Each heading folds: all closed when Settings opens
+      h = h.split('<div class="mlabel">').slice(1).map((x, i) => { const at = x.indexOf('</div>'), name = x.slice(0, at), on = ui.setOpen.has(name); return '<button type="button" class="tgrp" data-sgrp="' + name + '" aria-expanded="' + on + '">' + I.right + '<span class="tgrp-name">' + name + '</span></button>' + (on ? '<div class="sgrp">' + x.slice(at + 6) + '</div>' : ''); }).join('');
     } else if (type === 'task') {
       const t = taskById(id); if (!t) { ui.menu = null; el.hidden = true; return; }
       const md = t.myDay === todayISO();
@@ -3537,6 +3572,7 @@
       const [type, id] = ui.menu.key.split(':');
       const jy = e.target.closest('[data-jyear]'); if (jy) { ui.menu.year = (ui.menu.year || (ui.calMonth || new Date()).getFullYear()) + Number(jy.dataset.jyear); renderMenu(); return; }
       const jm = e.target.closest('[data-jmonth]'); if (jm) { ui.calMonth = new Date(ui.menu.year || (ui.calMonth || new Date()).getFullYear(), Number(jm.dataset.jmonth), 1); ui.menu = null; renderMenu(); renderMain(); if (ui.awayPanel) renderDetail(); return; }
+      const sg = e.target.closest('[data-sgrp]'); if (sg) { const g = sg.dataset.sgrp; if (!ui.setOpen.delete(g)) ui.setOpen.add(g); renderMenu(); return; }
       const tg = e.target.closest('[data-tgrp]'); if (tg) { const g = tg.dataset.tgrp; ui.themeOpen = (ui.themeOpen && ui.themeOpen.has(g)) ? new Set() : new Set([g]); renderMenu(); return; } // one group open at a time
       const tp = e.target.closest('[data-theme-pick]'); if (tp) { S.settings.theme = tp.dataset.themePick; save(); applyTheme(); renderMenu(); return; }
       const md = e.target.closest('[data-mode]'); if (md) { S.settings.mode = md.dataset.mode; save(); applyTheme(); renderMenu(); return; }
@@ -3612,7 +3648,7 @@
     // main list
     const content = $('#content');
     content.addEventListener('click', e => {
-      const dt = e.target.closest('[data-done-toggle]'); if (dt) { const kk = dt.dataset.doneToggle; ui.showDone[kk] = dt.getAttribute('aria-expanded') !== 'true'; renderMain(); return; }
+      const dt = e.target.closest('[data-done-toggle]'); if (dt) { const kk = dt.dataset.doneToggle; ui.showDone[kk] = dt.getAttribute('aria-expanded') !== 'true'; if (kk.startsWith('f-')) foldsSave(); renderMain(); return; }
       const cal = e.target.closest('[data-cal]'); if (cal) { const n = Number(cal.dataset.cal); const b = ui.calMonth; ui.calMonth = n === 0 ? null : new Date(b.getFullYear(), b.getMonth() + n, 1); ui.calPick = null; renderMain(); updatePreview(); return; }
       const pk = e.target.closest('[data-pick]'); if (pk) { ui.calPick = pk.dataset.pick; const d = D.fromISO(ui.calPick); if (d.getMonth() !== ui.calMonth.getMonth()) ui.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderMain(); updatePreview(); return; }
       const lgb = e.target.closest('[data-legend]'); if (lgb) { const hd = S.settings.calHide = Object.assign({}, S.settings.calHide); hd[lgb.dataset.legend] = !hd[lgb.dataset.legend]; save(); renderMain(); return; }
@@ -5109,7 +5145,7 @@
     if (!cs.length) h += '<div class="ko-go"><p><b>No cards yet.</b> Start with a word pack below, paste a YouTube transcript, or add a word you didn’t catch in the boxes above.</p></div>';
     const nRev = cs.filter(c => { const k = c.ko || {}; return !k.known && !k.aside && k.back && k.s && k.s.reps; }).length;
     const revBtn = '';
-    if (cs.length && n) h += '<div class="ko-go"><button type="button" class="chipbtn solid big" data-kostart="1">Review ' + n + ' card' + (n === 1 ? '' : 's') + '</button>' + revBtn + '<span class="hint">About ' + Math.max(1, Math.round(n * 8 / 60)) + ' min' + (isPhone() ? '' : ' · Space shows the answer, 1 didn’t get it, 2 got it, K if you already know a new word, N for not now') + '</span></div>';
+    if (cs.length && n) h += '<div class="ko-go"><button type="button" class="chipbtn solid big" data-kostart="1">Review ' + n + ' card' + (n === 1 ? '' : 's') + '</button>' + revBtn + '<span class="hint">About ' + Math.max(1, Math.round(n * 8 / 60)) + ' min' + '' + '</span></div>';
     else if (cs.length) h += '<div class="ko-go"><p><b>All caught up for today.</b> ' + (td.freshAll ? td.freshAll + ' new card' + (td.freshAll === 1 ? '' : 's') + ' waiting, ' + cfg.newPerDay + ' a day. ' : '') + 'Add the words you didn’t catch tonight and they’ll show up tomorrow.</p>' + (td.freshAll ? '<button type="button" class="chipbtn" data-komore="1">Learn 10 more now</button>' : '') + revBtn + '</div>';
     const aside = cs.filter(c => (c.ko || {}).aside).length;
     const toSort = koSortList().length, blank = cs.filter(c => !(c.ko || {}).back && !(c.ko || {}).known).length;
@@ -5119,13 +5155,13 @@
     if (toSort || blank) h += '<div class="ko-tools">' +
       (toSort ? '<div class="ko-tool"><div><b>Quick sort</b><span>' + toSort.toLocaleString() + ' new word' + (toSort === 1 ? '' : 's') + ' you haven’t seen yet. Mark the ones you already know so reviews only hold real gaps. About 2 seconds a word.</span></div><button type="button" class="chipbtn solid" data-kosort="1">Sort words</button></div>' : '') +
       (blank ? '<div class="ko-tool"><div><b>' + blank + ' card' + (blank === 1 ? '' : 's') + ' without a meaning</b><span>Copy them, paste into a chat with Claude, then paste the answer back.</span></div><button type="button" class="chipbtn" data-komeancopy="1">Copy for Claude</button><button type="button" class="chipbtn" data-komeanpaste="1">Paste meanings</button></div>' : '') + '</div>';
-    h += '<div class="ko-opts">' + koVoiceHtml() + koFocusHtml(cfg) + '<label class="ko-chk">New cards a day <select class="ctl" data-kocfg="newPerDay">' + [5, 10, 15, 20, 30, 50].map(x => '<option' + (cfg.newPerDay === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><button type="button" class="linkbtn ko-reset" data-koreset-all="1">Reset progress…</button></div>';
-    if (koPacksLeft(have).length) h += '<div class="section-head">Word packs</div>' + koPackHtml(have);
-    h += '<div class="section-head">Your own words</div><div class="ko-tip"><p><b>From YouTube, for free:</b> under a video click <b>…more</b> → <b>Show transcript</b>, select it all and copy, then <button type="button" class="linkbtn" data-kotr="1">paste the transcript</button>. Tap the lines you didn’t understand and they become cards. Subtitle files (.srt, .vtt) work too.</p>' +
+    h += foldSec('f-koset', 'Review settings', '', '<div class="ko-opts">' + koVoiceHtml() + koFocusHtml(cfg) + '<label class="ko-chk">New cards a day <select class="ctl" data-kocfg="newPerDay">' + [5, 10, 15, 20, 30, 50].map(x => '<option' + (cfg.newPerDay === x ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></label><button type="button" class="linkbtn ko-reset" data-koreset-all="1">Reset progress…</button></div>');
+    if (koPacksLeft(have).length) h += foldSec('f-kopacks', 'Word packs', koPacksLeft(have).length, koPackHtml(have), '', !cs.length);
+    h += foldSec('f-koown', 'Add your own words', '', '<div class="ko-tip"><p><b>From YouTube, for free:</b> under a video click <b>…more</b> → <b>Show transcript</b>, select it all and copy, then <button type="button" class="linkbtn" data-kotr="1">paste the transcript</button>. Tap the lines you didn’t understand and they become cards. Subtitle files (.srt, .vtt) work too.</p>' +
       (isPhone() ? '' : '<div class="ko-bm"><p><b>From Netflix, one click:</b> drag this button to your bookmarks bar (Ctrl+Shift+B shows the bar): <a class="ko-bmbtn" href="' + esc(koBookmarklet()) + '" data-kobm="1" title="Drag me to your bookmarks bar">+ Tally</a> <button type="button" class="linkbtn" data-kobmcopy="1">or copy it</button></p>' +
       '<p class="hint">Watch with Korean subtitles on. When you hear something you didn’t catch, pause, press Esc to leave full screen and click <b>+ Tally</b>. Tally opens with the line and the show filled in. It works on YouTube too, and on any page if you select some text first. Browser only, not the Netflix app or a phone.</p></div>') +
       '<p><b>While watching anything:</b> fill in the boxes at the top. Only the Korean is needed, and Enter adds it. A word you already have gets a tally mark instead. From another page of Tally you can also type <code lang="ko">ko: 어차피 = anyway | 어차피 늦었으니까 천천히 가자 #Squid Game</code> in the main add box.</p>' +
-      '<div class="ko-row"><button type="button" class="chipbtn" data-kotr="1">Paste a transcript…</button><button type="button" class="chipbtn" data-kobulk="1">Paste a word list…</button><button type="button" class="chipbtn" data-kokindle="1">Kindle highlights…</button></div></div>';
+      '<div class="ko-row"><button type="button" class="chipbtn" data-kotr="1">Paste a transcript…</button><button type="button" class="chipbtn" data-kobulk="1">Paste a word list…</button><button type="button" class="chipbtn" data-kokindle="1">Kindle highlights…</button></div></div>');
     const recent = cs.filter(c => (c.ko || {}).src && !KO_PACKS.some(p => p.name === c.ko.src)).sort((a, b) => b.createdAt - a.createdAt).slice(0, 5);
     if (recent.length) h += '<div class="section-head">Recently added</div>' + koListHtml(recent, true);
     h += '</div>';
@@ -5855,6 +5891,18 @@
     const xs = pays().filter(x => ui.paySel.has(x.t.id)), t = payTotal(xs);
     return '<b>' + xs.length + ' selected</b> · ' + (t < 0 ? '+AED ' + money(-t) + ' in' : 'AED ' + money(t));
   }
+  // Right side of the Payments bar. With rows picked: copy them. Otherwise Copy new, and the rest under More
+  function payTools(tab) {
+    const copy = '<button type="button" class="chipbtn" data-paycopy="' + (ui.paySel.size ? 'sel' : tab) + '" title="Copies rows in your sheet’s columns: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes">Copy for Excel' + (ui.paySel.size ? ' (' + ui.paySel.size + ')' : '') + '</button>';
+    if (ui.paySel.size) return copy;
+    const set = !!payCfg().xlDone, n = set ? xlNew().length : 0, up = set && xlUpTo(), near = payNear().length;
+    return (tab === 'sheet' ? '<button type="button" class="chipbtn" data-paybottom="1" title="Jump to the bottom, where new entries go">↓ Bottom</button>' : '') +
+      '<button type="button" class="chipbtn" data-paycopynew="1" title="Only the paid rows your shared Excel doesn’t have yet, then the Pending rows">Copy new' + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>' +
+      moreMenu('pay', copy + (up ? '<button type="button" class="chipbtn" data-payxlupto="1" title="Change where your Excel is up to">Excel has up to ' + esc(xlDate(up)) + '</button>' : '') +
+        '<button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' +
+        (near ? '<button type="button" class="chipbtn" data-payspell="1">Similar names <span class="cnt">' + near + '</span></button>' : '') +
+        (tab === 'all' ? '<button type="button" class="chipbtn" data-paybottom="1">↓ Bottom</button>' : ''));
+  }
   function renderPayments() {
     const title = 'Payments';
     if (vault.key) { payAutoPaid(); payTidy(); }
@@ -5864,11 +5912,9 @@
     const tab = modQ('payments') ? 'all' : ui.payTab || 'all'; if (!ui.paySel) ui.paySel = new Set();
     const n = { topay: payFilter('topay', all).length, chase: payFilter('chase', all).length };
     let html = '<div class="ntabs ptabs" role="tablist">' + payTabs.map(([k, l]) => '<button type="button" role="tab" class="ntab" data-paytab="' + k + '" aria-selected="' + (tab === k) + '">' + l + (n[k] ? ' <span class="cnt">' + n[k] + '</span>' : '') + '</button>').join('') + '</div>';
-    const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button><button type="button" class="chipbtn" data-payimport="1">Import from sheet</button><button type="button" class="chipbtn" data-bankcheck="1">Check bank statement</button>' + (payNear().length ? '<button type="button" class="chipbtn" data-payspell="1">Similar names <span class="cnt">' + payNear().length + '</span></button>' : '') + (extra || '') + '<span class="spacer"></span>' +
+    const bar = extra => '<div class="paybar"><button type="button" class="chipbtn solid" data-paynew="1">' + I.plus + 'Payment</button>' + (extra || '') + '<span class="spacer"></span>' +
       (ui.paySel.size ? '<span class="psel">' + selTotal() + '</span><button type="button" class="chipbtn" data-paystatus="req">Mark pending</button><button type="button" class="danger-btn" data-paydelsel="1">Delete</button><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button>' : '') +
-      '<button type="button" class="chipbtn" data-paycopy="' + (ui.paySel.size ? 'sel' : tab) + '" title="Copies rows in your sheet’s columns: Date, Vendor/Customer, Check #, Project, Description, Deposit, Check, Balance, notes">Copy for Excel' + (ui.paySel.size ? ' (' + ui.paySel.size + ')' : '') + '</button>' +
-      (tab === 'all' || tab === 'sheet' ? '<button type="button" class="chipbtn" data-paybottom="1" title="Jump to the bottom, where new entries go">↓ Bottom</button>' : '') +
-      (ui.paySel.size ? '' : (() => { const set = !!payCfg().xlDone, n = set ? xlNew().length : 0, up = set && xlUpTo(); return '<button type="button" class="chipbtn" data-paycopynew="1" title="Only the paid rows your shared Excel doesn’t have yet, then the Pending rows">Copy new' + (n ? ' <span class="cnt">' + n + '</span>' : '') + '</button>' + (up ? '<button type="button" class="linkbtn xlupto" data-payxlupto="1" title="Change where your Excel is up to">Excel has up to ' + esc(xlDate(up)) + '</button>' : ''); })()) + '</div>';
+      payTools(tab) + '</div>';
     const selOnly = ui.paySel.size ? '<div class="paybar"><span class="psel">' + selTotal() + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-paystatus="paid">Mark paid</button><button type="button" class="chipbtn" data-paycopy="sel">Copy for Excel</button><button type="button" class="chipbtn" data-paysel-clear="1">Clear</button></div>' : '';
     html = '<div class="pstick">' + html + (tab === 'runs' || tab === 'pay' || tab === 'fc' || tab === 'spend' ? selOnly : bar()) + '</div>'; // frozen on top while you scroll
     if (SP_ON && (tab === 'all' || tab === 'topay' || tab === 'sheet')) html += creditsHtml();
@@ -6004,28 +6050,29 @@
       h += '<div class="pcards">' +
         pbox('payments', 'two', '<small>Every 2 weeks</small>' + usdAed(T.twoPay, rate) + '<em>' + T.two.length + ' people</em>') +
         pbox('payments', 'month', '<small>Per month</small>' + usdAed(twoYr / 12 + T.moPay, rate) + '<em>2-week staff ' + money0(twoYr / 12) + ' + month-end ' + money0(T.moPay) + '</em>') +
-        pbox('payments', 'year', '<small>Per year</small>' + usdAed(twoYr + moYr, rate, true) + '<em>2-week ' + money0(twoYr) + ' + month-end ' + money0(moYr) + '</em>') + '</div>' +
-        '<p class="hint pcenter">AED at ' + rate + ' to the dollar. Monthly and yearly are from salaries in the roster (26 paydays a year for 2-week staff).</p>';
+        pbox('payments', 'year', '<small>Per year</small>' + usdAed(twoYr + moYr, rate, true) + '<em>2-week ' + money0(twoYr) + ' + month-end ' + money0(moYr) + '</em>') + '</div>';
     }
     const nx = nextPayroll(all), today = new Date(), me = monthEndName(today);
     if (nx && !runs.some(r => r.name === nx.name)) h += '<div class="pnext"><div><b>Next payroll: ' + esc(nx.name) + '</b><span class="psub">Pay date about ' + esc(payDate(nx.date)) + (cfg.roster.length ? ' · AED ' + money(rosterRunTotal(cfg, nx.start, nx.end, '2w')) + ' from the roster' : ' · same people and amounts as ' + esc(nx.from)) + ', plus anything that didn’t go through</span></div><button type="button" class="chipbtn solid" data-paybasket="" data-kind="next">Set up basket</button></div>';
     if (T.mo.length && !runs.some(r => r.name === me)) h += '<div class="pnext"><div><b>Month-end: ' + esc(monthName(today)) + '</b><span class="psub">' + T.mo.map(r => esc(payName(r))).join(', ') + ' · AED ' + money(rosterRunTotal(cfg, new Date(today.getFullYear(), today.getMonth(), 1), lastOfMonth(today), 'mo')) + ' on ' + esc(payDate(D.toISO(lastOfMonth(today)))) + '</span></div><button type="button" class="chipbtn solid" data-paybasket="" data-kind="month">Set up basket</button></div>';
     // roster
-    h += '<div class="psec"><h3>Roster <span class="n">' + cfg.roster.length + '</span></h3><span class="hint">' + (cfg.rosterSort === 'custom' ? 'Your order' : 'A–Z') + ' · hold a person, then drag to move them</span><span class="spacer"></span>' + (cfg.rosterSort === 'custom' ? '<button type="button" class="chipbtn" data-rosteraz="1">Sort A–Z</button>' : '') + '<button type="button" class="chipbtn" data-payrosterimport="1">Import roster</button><button type="button" class="chipbtn" data-payroster="1">Edit roster</button></div>';
-    if (!cfg.roster.length) h += '<p class="hint pcenter">Copy your payroll list from Excel (Name to Housing Allowance) and click “Import roster”. Then Tally works out every payroll, month and year, and forecasts the next ones.</p>';
+    const rosterMenu = moreMenu('roster', '<button type="button" class="chipbtn" data-payroster="1">Edit roster</button><button type="button" class="chipbtn" data-payrosterimport="1">Import roster</button>' + (cfg.rosterSort === 'custom' ? '<button type="button" class="chipbtn" data-rosteraz="1">Sort A–Z</button>' : ''),
+      'AED at ' + rate + ' to the dollar. Monthly and yearly come from the salaries here, with 26 paydays a year for 2-week staff. “Differs” means the last payroll paid another amount than the roster; a raise mid-period does this too. Hold a person, then drag to move them.');
+    let ro = '';
+    if (!cfg.roster.length) ro += '<p class="hint pcenter">Copy your payroll list from Excel (Name to Housing Allowance) and click “Import roster”. Then Tally works out every payroll, month and year, and forecasts the next ones.</p>';
     else {
       const last = runs.find(r => r.two), lastPaid = {}; (last ? last.xs : []).forEach(x => { lastPaid[x.p.payee] = (lastPaid[x.p.payee] || 0) + x.p.amount; });
       const rows = rosterList(cfg);
-      h += '<div class="pscroll"><table class="ptable"><thead><tr><th>Name</th><th>Project</th><th>Sponsor</th><th>Start</th><th class="r">Yearly $</th><th class="r">Each pay AED</th><th class="r">Monthly AED</th><th class="r">Yearly AED</th><th>Last paid</th></tr></thead><tbody>' +
+      ro += '<div class="pscroll"><table class="ptable"><thead><tr><th>Name</th><th>Project</th><th>Sponsor</th><th>Start</th><th class="r">Yearly $</th><th class="r">Each pay AED</th><th class="r">Monthly AED</th><th class="r">Yearly AED</th><th>Last paid</th></tr></thead><tbody>' +
         rows.map(r => {
           const pp = perPay(r, rate), lp = lastFor(lastPaid, r), off = r.freq !== 'mo' && lp !== undefined && Math.abs(lp - pp) > 1 && salNow(r).on;
           return '<tr class="' + (r.active === false ? 'off' : '') + '" data-rosteropen="' + r.id + '" data-rdrag="' + esc(payName(r)) + '" title="Click for their salary story · hold the mouse button, then drag to move"><td><b>' + esc(r.name) + '</b>' + (r.freq === 'mo' ? '<span class="ptag">month-end</span>' : '') + (SAL.has(r) ? notOnTag(r) : '<span class="ptag dim" title="No salary history yet: click to add it">no history</span>') + '</td><td>' + esc(r.site || '') + '</td><td>' + esc(r.sponsor || '') + '</td><td>' + esc(r.start ? (sheetDate(r.start) ? payDate(sheetDate(r.start)) : r.start) : '') + '</td>' +
             '<td class="r">' + money0(annUSD(r)) + '</td><td class="r"><b>' + money(pp) + '</b></td><td class="r">' + money(annUSD(r) * rate / 12) + '</td><td class="r">' + money0(annUSD(r) * rate) + '</td>' +
             '<td>' + (r.freq === 'mo' ? '' : lp === undefined ? '<span class="psub">' + (last ? 'not in last payroll' : '') + '</span>' : '<span class="' + (off ? 'badtxt' : 'psub') + '">' + money(lp) + (off ? ' (differs)' : '') + '</span>') + '</td></tr>';
         }).join('') + '</tbody><tfoot><tr><td colspan="5">2-week staff (' + T.two.length + ')</td><td class="r"><b>' + money(T.twoPay) + '</b></td><td class="r">' + money(T.yrTwo * rate / 12) + '</td><td class="r">' + money0(T.yrTwo * rate) + '</td><td></td></tr>' +
-        (T.mo.length ? '<tr><td colspan="5">Month-end staff (' + T.mo.length + ')</td><td class="r"><b>' + money(T.moPay) + '</b></td><td class="r">' + money(T.moPay) + '</td><td class="r">' + money0(T.yrMo * rate) + '</td><td></td></tr>' : '') + '</tfoot></table></div>' +
-        '<p class="hint pcenter">Click a person for their salary story: pay over time, raises and what they were paid. “Differs” means the last payroll paid a different amount than the roster (a raise mid-period does this too).</p>';
+        (T.mo.length ? '<tr><td colspan="5">Month-end staff (' + T.mo.length + ')</td><td class="r"><b>' + money(T.moPay) + '</b></td><td class="r">' + money(T.moPay) + '</td><td class="r">' + money0(T.yrMo * rate) + '</td><td></td></tr>' : '') + '</tfoot></table></div>';
     }
+    h += foldSec('f-roster', 'Roster', cfg.roster.length, ro, rosterMenu, !cfg.roster.length);
     // history
     h += '<div class="psec"><h3>History <span class="n">' + runs.length + '</span></h3><span class="spacer"></span><button type="button" class="chipbtn" data-paybasket="" data-kind="blank">' + I.plus + 'Payroll from scratch</button></div>';
     const tw = runs.filter(r => r.two).slice(0, 12).reverse();
@@ -6491,7 +6538,7 @@
         (open ? '<tr class="phist"><td colspan="6"><div class="plist">' + xs.sort((a, b) => b.p.date.localeCompare(a.p.date)).slice(0, 60).map(x => payRow(x, { why: true })).join('') + '</div>' + (xs.length > 60 ? '<p class="hint">Showing the latest 60 of ' + xs.length + '.</p>' : '') + '</td></tr>' : ''); }).join('') +
       '</tbody><tfoot><tr><td>Total paid out</td><td class="r">' + money0(totOut) + '</td><td class="r">$' + money0(totOut / rate) + '</td><td class="r">100%</td><td class="r">' + money0(totOut / mlist.length) + '</td><td class="r">' + out.length + '</td></tr>' +
       '<tr><td>Money in</td><td class="r in">+' + money0(totIn) + '</td><td class="r">$' + money0(totIn / rate) + '</td><td></td><td class="r">' + money0(totIn / mlist.length) + '</td><td class="r">' + inn.length + '</td></tr></tfoot></table></div>' +
-      '<p class="hint pcenter">' + (by === 'cat' ? 'Categories are worked out from each payment (payroll, rent, insurance…). If one is wrong, open the payment and set its Category.' : 'Projects come from each payment’s Project.') + ' Click a row to see its payments. Payments that didn’t go through aren’t counted.</p>';
+      foldSec('f-spabout', 'About these numbers', '', '<p class="hint">' + (by === 'cat' ? 'Categories are worked out from each payment (payroll, rent, insurance…). If one is wrong, open the payment and set its Category.' : 'Projects come from each payment’s Project.') + ' Payments that didn’t go through aren’t counted.</p>', '');
     return h;
   }
   function spendControls(by, per) {
@@ -6512,14 +6559,13 @@
       rows.push({ ms, pay: sum('pay'), mo: sum('mo'), other: sum('other'), inn: sum('in'), net, end: run });
     }
     h += fcRegular() + fcCharts(rows, bal, rate);
-    h += '<div class="pscroll"><table class="ptable fc"><thead><tr><th>Month</th><th class="r">Payroll</th><th class="r">Month-end</th><th class="r">Other payments</th><th class="r">Money in</th><th class="r">Net</th><th class="r">' + (bal == null ? 'Running total' : 'Balance at month end') + '</th></tr></thead><tbody>' +
+    h += foldSec('f-fcmonths', 'Month by month', '', '<div class="pscroll"><table class="ptable fc"><thead><tr><th>Month</th><th class="r">Payroll</th><th class="r">Month-end</th><th class="r">Other payments</th><th class="r">Money in</th><th class="r">Net</th><th class="r">' + (bal == null ? 'Running total' : 'Balance at month end') + '</th></tr></thead><tbody>' +
       rows.map(r => '<tr><td>' + esc(monthName(r.ms)) + '</td><td class="r">' + money0(-r.pay) + '</td><td class="r">' + money0(-r.mo) + '</td><td class="r">' + money0(-r.other) + '</td><td class="r in">' + money0(r.inn) + '</td><td class="r' + (r.net < 0 ? ' neg' : '') + '">' + money0(r.net) + '</td><td class="r' + (r.end < 0 ? ' neg' : '') + '"><b>' + money0(r.end) + '</b><span class="psub">$' + money0(r.end / rate) + '</span></td></tr>').join('') + '</tbody></table></div>' +
-      '<p class="hint pcenter">Payroll uses the roster (new people at full 2-week pay). Payrolls and payments already in Pending are counted on their date instead.</p>';
+      '<p class="hint pcenter">Payroll uses the roster (new people at full 2-week pay). Payrolls and payments already in Pending are counted on their date instead.</p>');
     // repeating payments
     const rec = cfg.recurring.slice().sort((a, b) => (a.next || '').localeCompare(b.next || ''));
-    h += '<div class="psec"><h3>Repeating payments <span class="n">' + rec.length + '</span></h3><span class="spacer"></span><button type="button" class="chipbtn" data-recfind="1">Find them in my history</button><button type="button" class="chipbtn" data-recedit="1">Edit</button></div>';
-    h += rec.length ? '<div class="pscroll"><table class="ptable"><thead><tr><th>What</th><th>How often</th><th>Next</th><th class="r">AED</th></tr></thead><tbody>' + rec.map(r => '<tr><td>' + esc(r.name) + (r.until ? '<span class="psub">until ' + esc(payDate(r.until)) + '</span>' : '') + '</td><td>' + esc(EVERY_NAME[r.every] || '') + '</td><td>' + esc(payDate(r.next)) + '</td><td class="r' + (r.dir === 'in' ? ' in' : '') + '">' + (r.dir === 'in' ? '+' : '') + money(r.amount) + (r.from && r.amount2 ? '<span class="psub">' + money(r.amount2) + ' from ' + esc(payDate(r.from)) + '</span>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
-      : '<p class="hint pcenter">Add rents, allowances, insurance and money coming in. “Find them in my history” suggests the ones that repeat in your imported sheet.</p>';
+    h += foldSec('f-fcrec', 'Repeating payments', rec.length, '<div class="row-btns fold-acts"><button type="button" class="chipbtn" data-recfind="1">Find them in my history</button><button type="button" class="chipbtn" data-recedit="1">Edit</button></div>' + (rec.length ? '<div class="pscroll"><table class="ptable"><thead><tr><th>What</th><th>How often</th><th>Next</th><th class="r">AED</th></tr></thead><tbody>' + rec.map(r => '<tr><td>' + esc(r.name) + (r.until ? '<span class="psub">until ' + esc(payDate(r.until)) + '</span>' : '') + '</td><td>' + esc(EVERY_NAME[r.every] || '') + '</td><td>' + esc(payDate(r.next)) + '</td><td class="r' + (r.dir === 'in' ? ' in' : '') + '">' + (r.dir === 'in' ? '+' : '') + money(r.amount) + (r.from && r.amount2 ? '<span class="psub">' + money(r.amount2) + ' from ' + esc(payDate(r.from)) + '</span>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
+      : '<p class="hint pcenter">Add rents, allowances, insurance and money coming in. “Find them in my history” suggests the ones that repeat in your imported sheet.</p>'));
     // the next 8 weeks, item by item
     const soon = ev.filter(e => e.d <= D.addDays(today, 56)); let b2 = bal || 0;
     h += '<div class="psec"><h3>Next 8 weeks</h3></div>' + (soon.length ? '<div class="plist">' + soon.map(e => { b2 += e.amt; return '<div class="prow fcrow"><span class="pdate">' + esc(payDate(D.toISO(e.d))) + '</span><span class="pmain"><span class="pwho">' + esc(e.label) + '</span></span><span class="pamt' + (e.amt > 0 ? ' in' : '') + '">' + (e.amt > 0 ? '+' : '') + money(e.amt) + '</span><span class="pamt psub' + (b2 < 0 ? ' neg' : '') + '">' + (bal == null ? '' : money(b2)) + '</span></div>'; }).join('') + '</div>' : '<p class="hint pcenter">Nothing coming up.</p>');
@@ -7848,7 +7894,7 @@
   function renderDocs() {
     const ds = S.tasks.filter(n => isDoc(n) && !n.archived);
     let html = noteTabs() + expiredBanner() + soonBanner(ds) + '<div class="ncapture"><input id="dNew" placeholder="Add a document, e.g. Passport (Enter)" autocomplete="off" aria-label="Add a document"><button type="button" class="iconbtn" data-dnew="files" title="New document from photos or PDFs" aria-label="New document from photos or PDFs">' + I.image + '</button></div>' +
-      '<p class="hint ndrophint">Drop a scan or photo here to add a document. Click ' + I.share + ' on a card to send it by WhatsApp or email.</p>' + syncHint();
+      syncHint();
     if (ui.docSel) html += '<div class="selbar"><span>' + ui.docSel.size + ' selected</span><span class="spacer"></span><button type="button" class="chipbtn solid" data-dsharesel="1"' + (ui.docSel.size ? '' : ' disabled') + '>' + I.share + 'Share</button><button type="button" class="chipbtn" data-dselcancel="1">Cancel</button></div>';
     // one grid, A to Z: no groups by who it belongs to (the name still shows on the card)
     if (ds.length) html += '<div class="ngrid">' + ds.slice().sort((a, b) => noteTitle(a).localeCompare(noteTitle(b))).map(docCard).join('') + '</div>';
@@ -9150,8 +9196,8 @@
     const firstLine = iso => { const n = entriesFor(iso)[0]; if (!n) return ''; if (isMeet(n)) return mName(n) || 'Meeting'; const l = parseOutline(n.notes).find(x => x.text.trim()); return l ? plainLinks(l.text).replace(/^\[[ x]\]\s*/, '') : ''; };
     const side = '<aside class="jside">' + jMiniCal(ed) +
       '<button type="button" class="chipbtn jplan" data-jopen="' + tmr + '">' + I.plus + 'Plan tomorrow</button>' +
-      '<div class="jside-head">Coming up</div>' + (ahead.length ? '<div class="jahead">' + ahead.map(iso => { const d = D.fromISO(iso); return '<button type="button" class="jahead-row" data-jopen="' + iso + '"><b>' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</b><span>' + esc(firstLine(iso)) + '</span></button>'; }).join('') + '</div>' : '<p class="hint jside-none">Nothing planned yet. Pick a day above, or Plan tomorrow, and write in it the same way.</p>') +
-      '<p class="hint jside-none">Ctrl+O jumps to anything.</p>' + (railFits() && newsShown() ? railNews() : '') + '</aside>';
+      (ahead.length ? '<div class="jside-head">Coming up</div><div class="jahead">' + ahead.map(iso => { const d = D.fromISO(iso); return '<button type="button" class="jahead-row" data-jopen="' + iso + '"><b>' + D.WD_LONG[d.getDay()].slice(0, 3) + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</b><span>' + esc(firstLine(iso)) + '</span></button>'; }).join('') + '</div>' : '') +
+      '' + (railFits() && newsShown() ? railNews() : '') + '</aside>';
     const html = '<datalist id="meetNames">' + meetNames().map(x => '<option value="' + esc(x) + '">').join('') + '</datalist><div class="jlayout"><div class="jmain"><div class="jtop"><button type="button" class="chipbtn jtmr" data-jopen="' + tmr + '">' + I.plus + 'Tomorrow</button><label class="hint" for="jDate">Go to a day</label><input type="date" class="ctl" id="jDate" value="' + ed + '"></div>' +
       days.map(iso => jEntry(iso, iso === ed)).join('') + (more ? '<button type="button" class="chipbtn jmore" data-jmore="1">Show earlier days</button>' : '') + '</div>' + side + '</div>';
     return { title: 'Journal', sub: '', html, actions: '' };
@@ -9194,7 +9240,7 @@
     if (evs.length) body += section('Events', evs, {});
     if (tasks.length) body += section('Tasks', tasks, { showList: true });
     count += pages.length + papers.length + tasks.length + evs.length;
-    html += count ? '<div class="nlabel jmentions">Mentions</div>' + body : '<p class="hint jnone">No mentions yet. Write [[' + esc(name) + ']] in the journal, a note or a task and it shows up here.</p>';
+    html += count ? '<div class="nlabel jmentions">Mentions</div>' + body : '';
     return { title: name, sub: meets.length ? meets.length + ' meeting' + (meets.length === 1 ? '' : 's') : count + ' mention' + (count === 1 ? '' : 's'), html, actions: '<button type="button" class="chipbtn" data-jauto="' + esc(name) + '" title="When on, “' + esc(name) + '” written anywhere shows as a link without [[ ]]">Auto-link: ' + (pg && pg.noAuto ? 'off' : 'on') + '</button>' + '<button type="button" class="chipbtn" data-jback="1">' + I.left + 'Journal</button>' };
   }
   const pageRow = p => '<div class="task knote"><span class="evicon">' + I.journal + '</span><div class="tbody" data-jlink="' + esc(p.title) + '" role="button" tabindex="0"><div class="ttitle">' + esc(p.title) + '</div><div class="tmeta"><span>Page</span></div></div></div>';
@@ -9901,7 +9947,7 @@
   // More → Texts: every text still waiting, in one place, to decide what each one becomes
   function renderTexts() {
     const html = msgSections('all', true), old = renderOldMsgs();
-    return { title: 'Texts', sub: 'Make a task, add to spending, or clear', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old + renderIgnored() };
+    return { title: 'Texts', sub: '', actions: '', html: (html || empty('No texts waiting', 'New texts from your phone land here and in My Day until you deal with them.')) + old + renderIgnored() };
   }
   // A text → the Spending add row, filled in from the text (amount, shop, money in or out, date). Adding it clears the text.
   function msgToSpend(t) {
@@ -10420,8 +10466,8 @@
   function renderSpend() {
     const spq = modQ('spend'), ym = spMonth(), cfg = spCfg(), all = spItems().filter(t => !spq || [t.title, t.cat, t.via, t.bank, t.note, t.notes, String(t.amt)].join(' ').toLowerCase().includes(spq));
     if (boxOn('spend')) return spBox(boxOn('spend'), all.filter(spMine));
-    let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div><span class="sp-topbtns"><button type="button" class="chipbtn" data-spimport="1" title="Add a Bank of America card statement (CSV)">Import BofA statement</button><button type="button" class="chipbtn" data-spenbd="1" title="Add an Emirates NBD account statement (PDF)">Import Emirates NBD statement</button><button type="button" class="chipbtn" data-spcats="1">Edit categories</button></span></div>';
-    if (bofaLast()) html += '<p class="hint sp-last">' + esc(bofaLastText()) + '</p>';
+    let html = '<div class="sp-top"><div class="sp-nav"><button type="button" class="iconbtn" data-spm="-1" aria-label="Previous month">' + I.left + '</button><span>' + esc(spMonthName(ym)) + '</span><button type="button" class="iconbtn" data-spm="1" aria-label="Next month"' + (ym >= todayISO().slice(0, 7) ? ' disabled' : '') + '>' + I.right + '</button></div>' + moreMenu('spend', '<button type="button" class="chipbtn" data-spimport="1">Import BofA statement</button><button type="button" class="chipbtn" data-spenbd="1">Import Emirates NBD statement</button><button type="button" class="chipbtn" data-spcats="1">Edit categories</button>',
+      isPhone() ? '' : 'On the chart: click a bar to see that month, scroll to see more or fewer.') + '</div>';
     html += spAddHtml();
     // New cards and accounts from the bank: yours or work?
     const ask = [...new Set(all.filter(t => t.acct && !cfg.accts[t.acct]).map(t => t.acct))];
@@ -10500,7 +10546,7 @@
       const ttl = by === 'day' ? 'Each day, the last ' + N : by === 'week' ? 'Each week, the last ' + N : 'Each month, the last ' + N;
       const cut = cap ? buckets.filter((bk, i) => tots[i] > top) : [];
       const cutNote = cut.length ? (by === 'month' ? '' : ' · ') + cut.map(bk => bk.name).join(', ') + ' cut off at the top so the rest show' : '';
-      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + esc(cutNote) + (isPhone() ? '' : '<span class="sp-zoomhint">Click a bar to see that month\u2019s expenses · Scroll on the chart to see more or fewer ' + { day: 'days', week: 'weeks', month: 'months' }[by] + '</span>') + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
+      html += '<div class="fcdash spdash sp-dash"><div class="fccard"><div class="sp-charthead"><h4>' + esc(ttl) + ' (AED)</h4>' + seg + '</div>' + (inB.length ? legend + g + '<p class="hint sp-avg">' + (by === 'day' ? 'Average ' + esc(spMoney(avgB)) + ' a day' : by === 'week' ? 'Average ' + esc(spMoney(avgB)) + ' a week' : '') + esc(cutNote) + '</p>' : '<p class="hint">Nothing spent in this stretch yet.</p>') + '</div><div class="fctip" hidden></div></div>';
     }
     if (!xs.length) {
       html += '<div class="empty"><strong>Nothing for ' + esc(spMonthName(ym)) + ' yet</strong>Bank texts for your personal cards land here by themselves. For cash, fill in the boxes above.</div>';
@@ -10791,31 +10837,32 @@
     if (bx === 'live') return boxPage('insure', 'Covered', sec('Everyone', live.slice().sort((a, b) => a.title.localeCompare(b.title))));
     if (bx === 'cost') return boxPage('insure', 'Cost a year', sec('Highest first', live.slice().sort((a, b) => (Number(b.cost) || 0) - (Number(a.cost) || 0))));
     if (bx === 'due') return boxPage('insure', 'To renew', sec('Expired', bad) + sec('Expiring in the next ' + INS_DAYS + ' days', soon));
-    let h = '<div class="sp-addrow ins-addrow">' +
+    const adding = ui.insAdding || !insItems().length;
+    let h = (adding ? '<div class="sp-addrow ins-addrow">' +
       '<input class="ctl" id="iaName" placeholder="Name" autocomplete="off">' +
       '<input class="ctl" id="iaCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost a year (AED)">' +
       '<input class="ctl" id="iaExp" type="date" title="Expiry date">' +
-      '<button type="button" class="chipbtn solid" data-insadd="1">' + I.plus + 'Add</button></div>' +
-      '<div class="sp-top"><span class="hint">Expiry date and the yearly cost. Renewing keeps last year’s cost.</span><span><button type="button" class="chipbtn" data-inspaste="1">Paste a list</button> <button type="button" class="chipbtn" data-inscopy="1">' + I.copy + 'Copy for Excel</button></span></div>' +
+      '<button type="button" class="chipbtn solid" data-insadd="1">' + I.plus + 'Add</button></div>' : '') +
+      '<div class="sp-top"><span class="spacer"></span>' + moreMenu('insure', '<button type="button" class="chipbtn" data-insaddtog="1">' + I.plus + (adding ? 'Close the add boxes' : 'Add a person') + '</button><button type="button" class="chipbtn" data-inspaste="1">Paste a list</button><button type="button" class="chipbtn" data-inscopy="1">' + I.copy + 'Copy for Excel</button>', 'Renewing someone keeps last year’s cost.') + '</div>' +
       '<div class="pcards sp-pcards">' +
       pbox('insure', 'live', '<small>Covered</small><b>' + live.length + ' ' + (live.length === 1 ? 'person' : 'people') + '</b><em>right now</em>') +
       pbox('insure', 'cost', '<small>Cost a year</small><b>' + esc(insMoney(yearly)) + '</b><em>everyone covered now</em>') +
       pbox('insure', 'due', '<small>To renew</small><b>' + due.length + '</b><em>' + (bad.length ? bad.length + ' expired · ' : '') + 'next ' + INS_DAYS + ' days</em>') + '</div>';
     h += sec('Expired', bad) + sec('Expiring in the next ' + INS_DAYS + ' days', soon) + sec('Covered', ok);
-    if (years.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Cost by year (the year each policy started) · click a year</span></div><div class="ins-years">' + years.map(([y, v]) => {
+    if (years.length) h += foldSec('f-insyears', 'Cost by year', years.length, '<p class="hint">By the year each policy started.</p><div class="ins-years">' + years.map(([y, v]) => {
       const open = ui.insYear === y;
       return '<button type="button" class="ins-yr' + (open ? ' on' : '') + '" data-insyear="' + y + '" aria-expanded="' + open + '">' + I.chev + '<span>' + y + '</span><small>' + v.n + ' ' + (v.n === 1 ? 'policy' : 'policies') + '</small><b>' + esc(insMoney(v.cost)) + '</b></button>' +
         (open ? '<div class="ins-yrlist">' + v.rows.sort((a, b) => b.p.cost - a.p.cost).map(r => '<button type="button" data-insedit="' + esc(r.t.id) + '"><span>' + esc(r.t.title) + (r.t.left ? ' <em>(removed)</em>' : '') + '</span><small>' + esc(insDate(r.p.from)) + ' to ' + esc(insDate(r.p.exp)) + '</small>' + (insChg(r.pct) || '<span class="ins-chg"></span>') + '<b>' + esc(insMoney(r.p.cost)) + '</b></button>').join('') + '</div>' : '');
-    }).join('') + '</div></div>';
+    }).join('') + '</div>');
     if (gone.length && iq) { const shown = ui.showDone.insgone !== false; h += // removed people only turn up when you search (and in Cost by year, for the years they were covered)
       '<div class="section"><div class="section-head"><button type="button" data-done-toggle="insgone" aria-expanded="' + shown + '">' + I.chev + 'Removed <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(insRow).join('') : '') + '</div>'; }
     if (!insItems().length) h += empty('No one here yet', 'Add each person with their expiry date and yearly cost, or paste your list from Excel.');
-    return { title: 'Insurance', sub: 'Staff health insurance', actions: '', html: h };
+    return { title: 'Insurance', sub: '', actions: '', html: h };
   }
   function insAdd() {
     const name = $('#iaName').value.trim(), cost = toNum($('#iaCost').value), exp = $('#iaExp').value;
     if (!name) { $('#iaName').focus(); toast('Enter a name'); return; }
-    snapshot(); newTask({ type: 'ins', title: name, cost: cost > 0 ? cost : 0, exp: exp || '', hist: [] });
+    ui.insAdding = true; snapshot(); newTask({ type: 'ins', title: name, cost: cost > 0 ? cost : 0, exp: exp || '', hist: [] });
     save(); render(); toast('Added ' + name, true); setTimeout(() => { const a = $('#iaName'); if (a) a.focus(); }, 30);
   }
   function openInsEdit(id, renew) {
@@ -10981,7 +11028,7 @@
   const sdProjName = p => p ? p.top + (p.sub ? ' · ' + p.sub : '') : '';
   const sdProjOpts = (tree, cur) => tree.map(p => [[p.name, p.name]].concat(p.subs.map(n => [n, p.name + ' · ' + n]))).flat().map(([v, l]) => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
   // Everyone in live, by project (with its parts) or by company. Ticking people (ui.sdSel) moves them together
-  function sdGroups(live, q, whole) {
+  function sdGroups(live, q, whole, main) { // main: the Staff page itself, where Move people and Edit projects are under More
     const byName = (a, b) => a.title.localeCompare(b.title, undefined, { sensitivity: 'base' }), by = S.settings.sdBy === 'org' ? 'org' : 'proj', tree = sdTree(), sel = ui.sdSel;
     const list = xs => '<div class="ins-list">' + xs.slice().sort(byName).map(sdRow).join('') + '</div>', all = n => sel && n ? '<button type="button" class="sect-act" data-sdselall="1">Tick all ' + n + '</button>' : '';
     let gs;
@@ -10993,7 +11040,7 @@
     }
     return '<div class="sd-gbar' + (sel ? ' on' : '') + '"><div class="seg sp-by" role="group" aria-label="Group by">' + [['proj', 'By project'], ['org', 'By company']].map(([k, l]) => '<button type="button" data-sdby="' + k + '" aria-pressed="' + (by === k) + '">' + l + '</button>').join('') + '</div><span class="spacer"></span>' +
       (sel ? '<b>' + sel.size + ' ticked</b><select class="ctl" id="sdMove" aria-label="Move to project"' + (sel.size ? '' : ' disabled') + '><option value="">Move to…</option>' + sdProjOpts(tree) + '<option value="-">No project</option></select><button type="button" class="chipbtn solid" data-sdpick="0">Done</button>'
-        : '<button type="button" class="chipbtn" data-sdpick="1">Move people</button><button type="button" class="chipbtn" data-sdprojs="1">Edit projects</button>') + '</div>' +
+        : main ? '' : '<button type="button" class="chipbtn" data-sdpick="1">Move people</button>') + '</div>' +
       gs.map(g => {
         const shown = q ? true : ui.showDone[g.key] !== false;
         return '<div class="section"><div class="section-head"><button type="button" data-done-toggle="' + esc(g.key) + '" aria-expanded="' + shown + '">' + I.chev + esc(g.name) + ' <span class="n">' + g.xs.length + '</span></button>' + (shown && !g.subs.length ? all(g.xs.length) : '') + '</div>' +
@@ -11100,9 +11147,9 @@
         : '<select class="ctl" data-sdsnz="' + esc(t.id) + '" aria-label="Snooze ' + esc(t.title) + '"><option value="">Snooze</option><option value="7">1 week</option><option value="30">1 month</option><option value="90">3 months</option><option value="off">Stop showing these</option></select><button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '">Fill in</button>') + '</div>';
     const fold = (key, title, xs, snz, dflt) => { if (!xs.length) return ''; const shown = q ? true : ui.showDone[key] === undefined ? dflt : ui.showDone[key] === true; return '<div class="sdn-grp"><button type="button" class="sdn-head" data-sdfold="' + key + '" aria-expanded="' + shown + '">' + I.chev + title + ' <span class="n">' + xs.length + '</span></button>' + (shown ? xs.map(x => row(x, snz)).join('') : '') + '</div>'; };
     const orgs = [...new Set(on.map(([t]) => t.org || 'Other'))].sort((a, b) => a === 'WET' ? -1 : b === 'WET' ? 1 : a.localeCompare(b));
-    return '<div class="section"><div class="section-head">Missing info <span class="n">' + on.length + '</span></div><div class="sdn">' +
+    return foldSec('f-sdmiss', 'Missing info', on.length, '<div class="sdn">' +
       (blind ? '<div class="sdn-chips sdn-blind"><button type="button" class="chipbtn" data-sdunlock="1">' + I.lock + 'Unlock once to check the ID numbers too</button></div>' : '') +
-      orgs.map((o, i) => fold('sdmiss-' + o, esc(o), on.filter(([t]) => (t.org || 'Other') === o), false, i === 0)).join('') + fold('sdmiss-snz', 'Snoozed', off, true, false) + '</div></div>';
+      orgs.map((o, i) => fold('sdmiss-' + o, esc(o), on.filter(([t]) => (t.org || 'Other') === o), false, i === 0)).join('') + fold('sdmiss-snz', 'Snoozed', off, true, false) + '</div>', '', !!q);
   }
   function renderStaffDocs() {
     if (vault.key) sdItems().forEach(sdIds); // opened ahead, so the form knows every nationality in use
@@ -11118,17 +11165,19 @@
       '<label class="sd-lab">Visa/EID<input class="ctl" id="sdVisa" type="date" title="Visa / Emirates ID expiry"></label>' +
       '<label class="sd-lab">Passport<input class="ctl" id="sdPass" type="date" title="Passport expiry"></label>' +
       '<button type="button" class="chipbtn solid" data-sdadd="1">' + I.plus + 'Add</button></div>' : '') +
-      '<div class="sp-top"><span class="hint">One page per person: click a name. Tally keeps the dates; Documents opens their scans in SharePoint.</span><span class="sp-topbtns"><button type="button" class="chipbtn' + (adding ? '' : ' solid') + '" data-sdaddtog="1" aria-expanded="' + adding + '">' + (adding ? 'Close' : I.plus + 'Add person') + '</button> <button type="button" class="chipbtn" data-sdsteps="1">Visa steps</button> <button type="button" class="chipbtn" data-sdpaste="1">Paste a list</button> <button type="button" class="chipbtn" data-sdxls="1">' + I.copy + 'Copy for Excel</button></span></div>' +
+      '<div class="sp-top"><span class="spacer"></span>' + moreMenu('staff', '<button type="button" class="chipbtn" data-sdaddtog="1">' + I.plus + (adding ? 'Close the add boxes' : 'Add person') + '</button>' +
+        (live.length ? '<button type="button" class="chipbtn" data-sdpick="1">Move people</button><button type="button" class="chipbtn" data-sdprojs="1">Edit projects</button>' : '') +
+        '<button type="button" class="chipbtn" data-sdsteps="1">Visa steps</button><button type="button" class="chipbtn" data-sdpaste="1">Paste a list</button><button type="button" class="chipbtn" data-sdxls="1">' + I.copy + 'Copy for Excel</button>') + '</div>' +
       '<div class="pcards sp-pcards">' +
       pbox('staffdocs', 'people', '<small>People</small><b>' + live.length + '</b><em>' + orgs.map(o => live.filter(t => (t.org || 'Other') === o).length + ' ' + esc(o)).join(' · ') + '</em>') +
       pbox('staffdocs', 'visa', '<small>Visa/EID to renew</small><b>' + live.filter(sdVisaDue).length + '</b><em>next ' + SD_VISA_DAYS + ' days or no date</em>') +
       pbox('staffdocs', 'pass', '<small>Passports</small><b>' + live.filter(sdPassDue).length + '</b><em>under 6 months left</em>') + '</div>';
     h += sdAttention(live, q) + sdMissing(live, q);
     if (procs.length) h += '<div class="section"><div class="section-head">In progress <span class="n">' + procs.length + '</span></div><div class="sdn">' + procs.map(([t, p]) => sdProcRow(t, p)).join('') + '</div></div>';
-    if (live.length) h += sdGroups(live, q, true);
+    if (live.length) h += sdGroups(live, q, true, true);
     if (gone.length) { const shown = q ? true : ui.showDone.sdgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="sdgone" aria-expanded="' + shown + '">' + I.chev + 'Left the company <span class="n">' + gone.length + '</span></button></div>' + (shown ? '<div class="ins-list">' + gone.map(sdRow).join('') + '</div>' : '') + '</div>'; }
     if (!sdItems().length) h += empty('No one here yet', 'Add each person with their visa/Emirates ID and passport expiry, or paste your list.');
-    return { title: 'Staff', sub: 'One page per person: documents, insurance, vacation, pay', actions: '', html: h };
+    return { title: 'Staff', sub: '', actions: '', html: h };
   }
   function sdAdd() {
     const name = $('#sdName').value.trim(); if (!name) { $('#sdName').focus(); toast('Enter a name'); return; }
@@ -11432,15 +11481,15 @@
   function renderInvest() {
     const accts = ivAccts(), a = ivCur(), iv = ui.iv || { quotes: {} };
     let h = '<div class="sp-top"><span class="iv-tabs">' + (accts.length > 1 ? accts.map(x => '<button type="button" class="chipbtn' + (a && x.id === a.id ? ' solid' : '') + '" data-ivacct="' + esc(x.id) + '">' + esc(x.title) + '</button>').join('') : '') + '</span>' +
-      '<span class="sp-topbtns"><button type="button" class="chipbtn" data-ivimport="1" title="Read the Positions export from Schwab (CSV)">Import Schwab positions</button>' +
-      (a ? '<button type="button" class="chipbtn" data-ivrefresh="1"' + (iv.loading ? ' disabled' : '') + '>' + I.restore + (iv.loading ? 'Getting prices…' : 'Refresh prices') + '</button><button type="button" class="chipbtn" data-ivacctedit="1">' + I.edit + 'Account</button>' : '') + '</span></div>';
+      (a ? moreMenu('invest', '<button type="button" class="chipbtn" data-ivimport="1">Import Schwab positions</button><button type="button" class="chipbtn" data-ivrefresh="1"' + (iv.loading ? ' disabled' : '') + '>' + I.restore + (iv.loading ? 'Getting prices…' : 'Refresh prices') + '</button><button type="button" class="chipbtn" data-ivaddtog="1">' + I.plus + (ui.ivAdding ? 'Close the add boxes' : 'Add a holding') + '</button><button type="button" class="chipbtn" data-ivacctedit="1">' + I.edit + 'Account</button>',
+        (a.asOf ? 'Shares and cost basis from Schwab, ' + esc(ivDay(a.asOf)) + '. ' : '') + 'After you buy or sell, export Positions again and import it; it replaces this account’s holdings. Prices are public quotes, about 15 minutes behind. Gain/loss doesn’t include dividends you took as cash.<br><br>Value over time is what the shares you hold today were worth each day: past buys and sells aren’t in it. The S&amp;P 500 line starts at the same value. Neither counts dividends.')
+        : '<button type="button" class="chipbtn" data-ivimport="1">Import Schwab positions</button>') + '</div>';
     if (!a) {
       h += empty('No investments yet', 'In Schwab, open Accounts → Positions and click Export to download a CSV. Then click Import Schwab positions above. Tally reads the file; it never signs in to Schwab.');
       h += '<div class="row-btns" style="justify-content:center"><button type="button" class="chipbtn" data-ivnew="1">' + I.plus + 'Or type holdings in by hand</button></div>';
       return { title: 'Investments', sub: '', actions: '', html: h };
     }
     const v = IV.value(a.positions || [], iv.quotes, a.cash || 0);
-    const state = (v.rows.map(r => iv.quotes[r.sym]).find(Boolean) || {}).state;
     const ivRow = r => '<button type="button" class="sp-row iv-row" data-ivedit="' + esc(r.sym) + '"><span class="iv-sym">' + esc(r.sym) + '</span><span class="sp-what"><b>' + esc(r.desc || r.sym) + '</b><small>' + esc(ivQty(r.qty)) + ' share' + (r.qty === 1 ? '' : 's') + (r.price != null ? ' × ' + esc(ivMoney(r.price)) : '') + (r.weight != null ? ' · ' + r.weight.toFixed(1) + '%' : '') +
         (r.day != null ? ' · <span class="' + ivCls(r.day).trim() + '">today ' + esc(ivMoney(r.day, true)) + '</span>' : r.price == null ? ' · no price yet' : r.stale && iv.at ? ' · price from the file' : '') + '</small></span>' +
         '<span class="sp-amt iv-amt">' + esc(ivMoney(r.val)) + '<small class="' + ivCls(r.gain).trim() + '">' + (r.gain == null ? (r.val == null ? '' : 'no cost basis') : esc(ivMoney(r.gain, true)) + ' (' + esc(ivPct(r.gainPct)) + ')') + '</small></span></button>';
@@ -11458,9 +11507,7 @@
     h += '<div class="sp-day"><div class="sp-dayhead"><span>Holdings (' + rows.length + ')</span><span>Value · gain/loss</span></div>' +
       rows.map(ivRow).join('') +
       (v.cash ? '<div class="sp-row iv-row iv-cash"><span class="iv-sym">$</span><span class="sp-what"><b>Cash</b><small>Cash & money market</small></span><span class="sp-amt iv-amt">' + esc(ivMoney(v.cash)) + '</span></div>' : '') + '</div>';
-    h += '<div class="sp-addrow iv-addrow"><input class="ctl" id="ivSym" placeholder="Ticker" autocomplete="off" autocapitalize="characters"><input class="ctl" id="ivQty" type="number" inputmode="decimal" step="any" min="0" placeholder="Shares"><input class="ctl" id="ivCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost basis, total ($)"><button type="button" class="chipbtn solid" data-ivadd="1">' + I.plus + 'Add</button></div>';
-    h += '<p class="hint iv-foot">' + (a.asOf ? 'Shares and cost basis from Schwab, ' + esc(ivDay(a.asOf)) + '. ' : '') + 'After you buy or sell, export Positions again and import it; it replaces this account’s holdings. ' +
-      'Prices are public quotes, about 15 minutes behind' + (state ? ' (' + esc(state) + ')' : '') + '. Gain/loss doesn’t include dividends you took as cash.</p>';
+    if (ui.ivAdding || !v.rows.length) h += '<div class="sp-addrow iv-addrow"><input class="ctl" id="ivSym" placeholder="Ticker" autocomplete="off" autocapitalize="characters"><input class="ctl" id="ivQty" type="number" inputmode="decimal" step="any" min="0" placeholder="Shares"><input class="ctl" id="ivCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost basis, total ($)"><button type="button" class="chipbtn solid" data-ivadd="1">' + I.plus + 'Add</button></div>';
     if (!iv.at && !iv.loading) setTimeout(() => ivPrices(), 0);
     return { title: 'Investments', sub: a.title, actions: '', html: h };
   }
@@ -11498,24 +11545,23 @@
   function ivChartsHtml(a, v, rows) {
     const range = ui.ivRange || '1y';
     let h = '<div class="iv-card"><div class="iv-chead"><b>Value over time</b><span class="iv-ranges" role="group" aria-label="Time range">' + IV_RANGES.map(([k, l]) => '<button type="button" class="iv-rng" data-ivrange="' + k + '" aria-pressed="' + (k === range) + '">' + l + '</button>').join('') + '</span></div>' +
-      '<div id="ivChart" class="iv-chart" aria-label="Value over time"></div>' +
-      '<p class="iv-cap">What the shares you hold today were worth each day. Past buys and sells aren’t in it. The S&amp;P 500 line starts at the same value. Neither counts dividends.</p></div>';
+      '<div id="ivChart" class="iv-chart" aria-label="Value over time"></div></div>';
     const held = rows.filter(r => (r.val || 0) > 0), total = v.total || 1;
     // Allocation: one 100% bar, holdings biggest first in the fixed color order; past 7, the rest fold into Other
     let parts = held.slice(0, held.length > 8 ? 7 : 8).map((r, i) => ({ name: r.sym, val: r.val, c: i + 1 }));
     if (held.length > 8) parts.push({ name: 'Other', val: held.slice(7).reduce((x, r) => x + r.val, 0), c: 0 });
     if (v.cash > 0.005) parts.push({ name: 'Cash', val: v.cash, c: 0, cash: true });
     const pct = x => x / total * 100;
-    h += '<div class="iv-two"><div class="iv-card"><div class="iv-chead"><b>Allocation</b></div><div class="iv-alloc">' +
+    let two = '<div class="iv-two"><div class="iv-card"><div class="iv-chead"><b>Allocation</b></div><div class="iv-alloc">' +
       parts.map(p => '<span class="iv-seg" style="flex-basis:' + pct(p.val).toFixed(3) + '%;background:' + (p.c ? 'var(--iv-c' + p.c + ')' : 'var(--iv-other)') + '" title="' + esc(p.name + ': ' + ivMoney(p.val) + ' (' + pct(p.val).toFixed(1) + '%)') + '"></span>').join('') + '</div>' +
       '<div class="iv-legend">' + parts.map(p => '<div class="iv-leg"><i style="background:' + (p.c ? 'var(--iv-c' + p.c + ')' : 'var(--iv-other)') + '"></i><span>' + esc(p.name) + '</span><b>' + pct(p.val).toFixed(1) + '%</b><em>' + esc(ivMoney(p.val)) + '</em></div>').join('') + '</div></div>';
     // Gain/loss by holding: bars from a zero line, gains right (blue), losses left (red), each labeled with its sign
     const gl = rows.filter(r => r.gain != null).sort((x, y) => y.gain - x.gain), mx = Math.max(1, ...gl.map(r => Math.abs(r.gain)));
-    h += '<div class="iv-card"><div class="iv-chead"><b>Gain/loss by holding</b><span class="iv-sub">unrealized</span></div>' + (gl.length ? '<div class="iv-gl">' + gl.map(r => {
+    two += '<div class="iv-card"><div class="iv-chead"><b>Gain/loss by holding</b><span class="iv-sub">unrealized</span></div>' + (gl.length ? '<div class="iv-gl">' + gl.map(r => {
       const w = Math.abs(r.gain) / mx * 50, up = r.gain >= 0;
       return '<div class="iv-glrow" title="' + esc(r.sym + ': ' + ivMoney(r.gain, true) + ' (' + ivPct(r.gainPct) + ') on ' + ivMoney(r.cost) + ' cost') + '"><span class="iv-glsym">' + esc(r.sym) + '</span><span class="iv-gltrack"><span class="iv-glbar ' + (up ? 'up' : 'down') + '" style="' + (up ? 'left:50%' : 'right:50%') + ';width:' + w.toFixed(2) + '%"></span></span><span class="iv-glval">' + esc(ivMoney(r.gain, true)) + '<small>' + esc(ivPct(r.gainPct)) + '</small></span></div>';
     }).join('') + '</div>' : '<p class="hint">Add cost basis to see gain/loss.</p>') + '</div></div>';
-    return h;
+    return h + foldSec('f-ivtwo', 'Allocation and gain/loss charts', '', two);
   }
   // Draws the value chart at the box's real width (so the text stays readable on a phone), with a crosshair and tooltip
   function ivDraw() {
@@ -11666,6 +11712,7 @@
       if (e.target.closest('[data-ivhretry]')) { const iv = ui.iv || {}; iv.hist = {}; ivDraw(); return; }
       if (e.target.closest('[data-ivacctedit]')) { openIvAcct(); return; }
       if (e.target.closest('[data-ivadd]')) { ivAdd(); return; }
+      if (e.target.closest('[data-ivaddtog]')) { ui.ivAdding = !ui.ivAdding; renderMain(); const a = $('#ivSym'); if (ui.ivAdding && a) a.focus(); return; }
       if (e.target.closest('[data-ivnew]')) { ivEnsure(); save(); renderMain(); setTimeout(() => { const f = $('#ivSym'); if (f) f.focus(); }, 30); return; }
     });
     c.addEventListener('keydown', e => { if (ui.view === 'invest' && e.key === 'Enter' && e.target.closest('.iv-addrow')) { e.preventDefault(); ivAdd(); } });
@@ -11855,9 +11902,14 @@
     if (w.err) return { title: 'Wishlist', sub: '', actions, html: empty('Wishlist', w.err) + '<div class="row-btns" style="justify-content:center"><button type="button" class="chipbtn" data-wireload="1">' + I.restore + 'Try again</button></div>' };
     if (!w.loaded) return { title: 'Wishlist', sub: '', actions, html: '<p class="hint" style="padding:20px">Loading…</p>' };
     const cfg = w.cfg, run = cfg.lastRun || {}, every = wiGroups('shop'), gs = w.all ? every : every.filter(wiOnSale);
-    let h = '<div class="sp-top"><span class="wi-status">' + wiStatus(cfg, run) + '</span><span class="sp-topbtns">' +
+    const stat = wiStatus(cfg, run), loud = w.running || !run.at || !(run.ok + run.fail) || /wi-warn/.test(stat); // all well: when it was checked is under More
+    const mine = every.filter(g => !g.hidden), wt = Object.entries(WI.totals(wiFilter(gs, w.filter).map(g => ({ price: g.best ? g.best.price : null, usual: g.typical, cur: g.cur }))));
+    let h = '<div class="sp-top"><span class="wi-status">' + (loud ? stat : '') + '</span>' + moreMenu('wish',
       (DESK ? '<button type="button" class="chipbtn" data-wirun="1"' + (w.running ? ' disabled' : '') + '>' + I.restore + (w.running ? esc(w.prog || 'Checking…') : 'Check now') + '</button>' : '') +
-      '<button type="button" class="chipbtn' + (w.panel === 'settings' ? ' solid' : '') + '" data-wipanel="settings">' + I.gear + 'Settings</button></span></div>';
+      (mine.length ? '<button type="button" class="chipbtn" data-wiall="' + (w.all ? 0 : 1) + '">' + I.tag + (w.all ? 'Show only what’s on sale' : 'Show all ' + mine.length + ' items') + '</button>' : '') +
+      '<button type="button" class="chipbtn" data-wipanel="settings">' + I.gear + (w.panel === 'settings' ? 'Close settings' : 'Settings') + '</button>',
+      (loud ? '' : stat + '<br>') + wt.map(([c, t]) => t.n + ' item' + (t.n === 1 ? '' : 's') + ' here come to <b>' + esc(wiMoney(t.total, c)) + '</b>' + (t.save >= 1 ? ' (usually ' + esc(wiMoney(t.usual, c)) + ', so ' + esc(wiMoney(t.save, c)) + ' less right now)' : '')).join('<br>') +
+      (DESK ? '' : '<br>The Tally Windows app checks prices every hour.')) + '</div>';
     h += '<div class="sp-addrow wi-addrow"><input class="ctl" id="wiUrl" placeholder="Paste a product link from any store (or an Amazon wishlist link)" autocomplete="off" inputmode="url"><button type="button" class="chipbtn solid" data-wiadd="1">' + I.plus + 'Add</button></div>';
     if (w.panel === 'settings') h += wiSettingsHtml(cfg);
     if (!every.length) {
@@ -11876,11 +11928,6 @@
     const list = wiSort(wiFilter(gs, w.filter).filter(wm), w.sort);
     if (w.filter === 'na' && list.length) h += '<div class="row-btns"><button type="button" class="chipbtn" data-wicleanup="1">Hide the ones unavailable for 30+ days</button></div>';
     h += '<div class="wi-list">' + (list.length ? list.map(g => wiRowHtml(g, w.open === g.item)).join('') : '<p class="hint" style="padding:14px">' + (w.all ? 'Nothing in this view.' : 'Nothing on sale right now. You’ll get a Telegram message when something drops.') + '</p>') + '</div>';
-    const tot = Object.entries(WI.totals(list.map(g => ({ price: g.best ? g.best.price : null, usual: g.typical, cur: g.cur }))));
-    if (list.length > 1 && tot.length) h += '<p class="wi-total">' + tot.map(([c, t]) => t.n + ' item' + (t.n === 1 ? '' : 's') + ' come to <b>' + esc(wiMoney(t.total, c)) + '</b> at today’s prices' + (t.save >= 1 ? ' (usually ' + esc(wiMoney(t.usual, c)) + ', so ' + esc(wiMoney(t.save, c)) + ' less right now)' : '')).join(' · ') + '</p>';
-    const rest = every.filter(g => !g.hidden).length - every.filter(g => !g.hidden && wiOnSale(g)).length;
-    h += '<p class="hint wi-foot">' + (w.all ? 'Showing everything you’re watching. <button type="button" class="linkbtn" data-wiall="0">Show only what’s on sale</button>' : 'Only items on sale are shown' + (rest > 0 ? '; ' + rest + ' more are watched quietly for price drops. <button type="button" class="linkbtn" data-wiall="1">Show all</button>' : '.')) + '</p>';
-    if (!DESK) h += '<p class="hint wi-foot">Prices are checked every hour by the Tally Windows app on your computer (stores block servers). This page shows what it found.</p>';
     return { title: 'Wishlist', sub: '', actions, html: h };
   }
   /* ---- Steam (Personal → Steam): your Steam wishlist, only the games on sale unless you ask for all ---- */
@@ -11895,9 +11942,12 @@
     const q = modQ('steam'), match = g => !q || g.name.toLowerCase().includes(q);
     const sale = all.filter(onSale).sort((a, b) => (m(b).disc - m(a).disc) || a.name.localeCompare(b.name));
     const list = (w.stAll ? all.slice().sort((a, b) => (onSale(b) - onSale(a)) || (m(b).disc || 0) - (m(a).disc || 0) || a.name.localeCompare(b.name)) : sale).filter(match);
-    let h = '<div class="sp-top"><span class="wi-status">' + (w.running ? esc(w.prog || 'Checking…') : cfg.steam ? (st.err ? '<span class="wi-warn">Steam: ' + esc(st.err) + '</span>' : (st.count != null ? st.count + ' games on your Steam wishlist · ' : '') + (run.at ? 'checked ' + esc(wiAgo(run.at)) : 'not checked yet')) + (st.count === 0 ? ' · <span class="wi-warn">empty or private (Steam → Edit Profile → Privacy → Game details: Public)</span>' : '') : '') + '</span><span class="sp-topbtns">' +
+    const stat = w.running ? esc(w.prog || 'Checking…') : cfg.steam ? (st.err ? '<span class="wi-warn">Steam: ' + esc(st.err) + '</span>' : (st.count != null ? st.count + ' games on your Steam wishlist · ' : '') + (run.at ? 'checked ' + esc(wiAgo(run.at)) : 'not checked yet')) + (st.count === 0 ? ' · <span class="wi-warn">empty or private (Steam → Edit Profile → Privacy → Game details: Public)</span>' : '') : '';
+    const loud = w.running || !run.at || /wi-warn/.test(stat);
+    let h = '<div class="sp-top"><span class="wi-status">' + (loud ? stat : '') + '</span>' + moreMenu('steam',
       (DESK && cfg.steam ? '<button type="button" class="chipbtn" data-wirun="1"' + (w.running ? ' disabled' : '') + '>' + I.restore + 'Check now</button>' : '') +
-      '<button type="button" class="chipbtn' + (w.panel === 'steam' ? ' solid' : '') + '" data-wipanel="steam">' + I.gear + 'Settings</button></span></div>';
+      (all.length ? '<button type="button" class="chipbtn" data-wiall="' + (w.stAll ? 0 : 1) + '">' + I.tag + (w.stAll ? 'Show only games on sale' : 'Show all ' + all.length + ' games') + '</button>' : '') +
+      '<button type="button" class="chipbtn" data-wipanel="steam">' + I.gear + (w.panel === 'steam' ? 'Close settings' : 'Settings') + '</button>', loud ? '' : stat) + '</div>';
     if (w.panel === 'steam' || !cfg.steam) h += '<div class="iv-card wi-settings"><label class="field"><span class="field-label">Your Steam profile link (Steam → your name → Profile; the wishlist needs Privacy → Game details: Public)</span><input class="ctl" id="stProfile" value="' + esc(cfg.steam || '') + '" placeholder="https://steamcommunity.com/profiles/7656…" inputmode="url"></label><div class="row-btns"><button type="button" class="chipbtn solid" data-stsave="1">Save</button></div><p class="hint">Tally follows the wishlist by itself: games you add on Steam show up, and games you buy or remove disappear (with their price history). Sales reach you on Telegram.</p></div>';
     if (!cfg.steam) return { title: 'Steam', sub: '', actions: '', html: h };
     if (!all.length) return { title: 'Steam', sub: '', actions: '', html: h + empty('No games yet', 'They appear after the next check' + (DESK ? ' (or click Check now).' : ' from the Tally Windows app.')) };
@@ -11910,7 +11960,6 @@
         '<span class="st-price">' + (disc && normal ? '<s>' + esc(wiMoney(normal, g.cur)) + '</s>' : '') + '<b>' + (g.best ? esc(wiMoney(g.best.price, g.cur)) : '–') + '</b></span>' +
         '<span class="st-acts"><button type="button" class="chipbtn" data-stbuy="' + esc(g.item) + '" title="Remove it from Tally">Bought it</button></span></a>';
     }).join('') : '<p class="hint" style="padding:14px">' + (q ? 'No game matches “' + esc(ui.search) + '”.' : 'Nothing on sale right now. You’ll get a Telegram message when a sale starts.') + '</p>') + '</div>';
-    h += '<p class="hint wi-foot">' + (w.stAll ? 'Showing all ' + all.length + ' games. <button type="button" class="linkbtn" data-wiall="0">Show only games on sale</button>' : sale.length + ' of ' + all.length + ' games on sale. <button type="button" class="linkbtn" data-wiall="1">Show all games</button>') + '</p>';
     return { title: 'Steam', sub: '', actions: '', html: h };
   }
 
@@ -12306,6 +12355,7 @@
       if (ui.view !== 'insure') return;
       const yr = e.target.closest('[data-insyear]'); if (yr) { ui.insYear = ui.insYear === yr.dataset.insyear ? null : yr.dataset.insyear; renderMain(); return; }
       if (e.target.closest('[data-insadd]')) { insAdd(); return; }
+      if (e.target.closest('[data-insaddtog]')) { ui.insAdding = !ui.insAdding; renderMain(); const a = $('#iaName'); if (ui.insAdding && a) a.focus(); return; }
       if (e.target.closest('[data-inspaste]')) { openInsPaste(); return; }
       if (e.target.closest('[data-inscopy]')) {
         const rows = [['Name', 'Expiry', 'Cost a year (AED)', 'Note']].concat(insLive().sort((a, b) => (a.exp || '').localeCompare(b.exp || '')).map(t => [t.title, t.exp || '', t.cost || '', t.note || '']));
@@ -12389,8 +12439,7 @@
     if (bx === 'unused') return boxPage('vacation', 'Unused days', blk('Most first', esc(VA.fmtDays(total)) + ' days', live.slice().sort((a, b) => VA.balanceOn(b, T) - VA.balanceOn(a, T)).map(v => vacRow(v, T))));
     if (bx === 'away') return boxPage('vacation', 'Away today', blk('Away today', '', away.map(lrow)));
     if (bx === 'booked') return boxPage('vacation', 'Booked ahead', blk('Not taken yet', esc(VA.fmtDays(bk)) + ' days', all.filter(x => x.l.from > T && live.includes(x.v)).sort((a, b) => a.l.from.localeCompare(b.l.from)).map(lrow)));
-    let h = '<div class="sp-top"><span class="hint">22 days a year, added each month on their start-date day. Vacation counts Mon–Fri.</span><span class="sp-topbtns">' +
-      '<button type="button" class="chipbtn" data-vacimport="1">Import file</button> <button type="button" class="chipbtn" data-vaccopy="1">' + I.copy + 'Copy for Excel</button> <button type="button" class="chipbtn solid" data-vacadd="1">' + I.plus + 'Add a person</button></span></div>' +
+    let h = '<div class="sp-top"><span class="spacer"></span>' + moreMenu('vac', '<button type="button" class="chipbtn" data-vacadd="1">' + I.plus + 'Add a person</button><button type="button" class="chipbtn" data-vacimport="1">Import file</button><button type="button" class="chipbtn" data-vaccopy="1">' + I.copy + 'Copy for Excel</button>', '22 days a year, added each month on their start-date day. Vacation counts Mon–Fri.') + '</div>' +
       '<input type="file" id="vacFile" accept=".json,application/json" hidden>';
     if (vacItems().length) h += '<div class="pcards sp-pcards vac-4">' +
       pbox('vacation', 'people', '<small>People</small><b>' + live.length + '</b><em>' + (gone.length ? gone.length + ' left' : '&nbsp;') + '</em>') +
@@ -12398,11 +12447,11 @@
       pbox('vacation', 'away', '<small>Away today</small><b>' + away.length + '</b><em>' + (esc(away.map(x => x.v.title).join(', ')) || '&nbsp;') + '</em>') +
       pbox('vacation', 'booked', '<small>Booked ahead</small><b>' + esc(VA.fmtDays(bk)) + '</b><em>days not taken yet</em>') + '</div>';
     if (away.length || soon.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Away now and in the next 60 days</span></div>' + away.concat(soon).map(lrow).join('') + '</div>';
-    if (stale.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Not kept up in the old sheet (' + stale.length + ')</span></div><p class="hint vac-pad">Their days kept adding up since the sheet’s last row, but any vacation they took since isn’t in. Open one to add it, then <b>Mark as checked</b>.</p>' + stale.map(v => vacRow(v, T)).join('') + '</div>';
+    if (stale.length) h += foldSec('f-vacstale', 'Not kept up in the old sheet', stale.length, '<p class="hint vac-pad">Their days kept adding up since the sheet’s last row, but any vacation they took since isn’t in. Open one to add it, then <b>Mark as checked</b>.</p>' + stale.map(v => vacRow(v, T)).join(''));
     if (live.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Everyone (' + live.length + ')</span><span>' + esc(VA.fmtDays(total)) + ' days</span></div>' + live.map(v => vacRow(v, T)).join('') + '</div>';
     if (gone.length) { const shown = ui.showDone.vacgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="vacgone" aria-expanded="' + shown + '">' + I.chev + 'Left <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(v => vacRow(v, T)).join('') : '') + '</div>'; }
     if (!vacItems().length) h += empty('No one here yet', 'Import the file made from your vacation workbook, or add people one at a time with their start date.');
-    return { title: 'Vacation', sub: 'Start dates and unused days', actions: '', html: h };
+    return { title: 'Vacation', sub: '', actions: '', html: h };
   }
   function openVacAdd() {
     const el = $('#sheet');
@@ -12552,7 +12601,7 @@
     if (!P.length) {
       const h = '<div class="sp-top"><span class="hint">Add your crew and the rules once, then click Fill in.</span><span class="sp-topbtns"><button type="button" class="chipbtn" data-shpaste="1">Paste from Excel</button><button type="button" class="chipbtn solid" data-shpeople="1">' + I.plus + 'Add people</button></span></div>' +
         empty('No crew yet', 'Add people with the shifts they work and their days off, or paste a roster you already made in Excel (dates across, Day / Evening / Night / Flex / Off down the side).');
-      return { title: 'Shifts', sub: 'Crew roster', actions, html: h };
+      return { title: 'Shifts', sub: '', actions, html: h };
     }
     // Problems: 'must' rules broken (hard), 'try' rules broken (notes), and the exceptions you allowed
     const all0 = shIssues(c, T), iss = all0.filter(x => !x.allowed), hard = iss.filter(x => x.hard), allowed = all0.filter(x => x.allowed), byDay = {};
@@ -12563,24 +12612,23 @@
     let h = '<div class="sp-top sh-top"><span class="sh-range"><span class="seg sh-view" role="group" aria-label="Show">' + [['week', 'Week'], ['month', 'Month'], ['3m', '3 months']].map(([k, n]) => '<button type="button" data-shview="' + k + '" aria-pressed="' + (c.view === k) + '">' + n + '</button>').join('') + '</span>' +
       '<button type="button" class="iconbtn" data-shmove="-1" title="Earlier">' + I.left + '</button><button type="button" class="chipbtn" data-shtoday="1">Today</button><button type="button" class="iconbtn" data-shmove="1" title="Later">' + I.right + '</button><b>' + esc(title) + '</b>' +
       (c.view === 'week' ? '<select class="ctl sh-weeks" data-shweeks="1" aria-label="Weeks shown">' + [1, 2, 3, 4, 5, 6, 8, 12].map(n => '<option value="' + n + '"' + (n === c.weeks ? ' selected' : '') + '>' + n + ' week' + (n === 1 ? '' : 's') + '</option>').join('') + '</select>' : '') + '</span>' +
-      '<span class="sp-topbtns"><span class="sh-ur"><button type="button" class="iconbtn" data-shundo="1" title="Undo (Ctrl+Z)" aria-label="Undo"' + (canUndo() ? '' : ' disabled') + '>' + I.undo + '</button><button type="button" class="iconbtn" data-shredo="1" title="Redo (Ctrl+Y)" aria-label="Redo"' + (canRedo() ? '' : ' disabled') + '>' + I.redo + '</button></span><button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpattern="1" title="Each person’s normal week: Fill in sticks to it">Normal week</button><button type="button" class="chipbtn" data-shprint="1">' + I.print + 'Print</button>' +
-      '<span class="sh-morewrap"><button type="button" class="chipbtn" data-shmore="1" aria-expanded="' + !!ui.shMore + '">More' + I.chev + '</button>' + (ui.shMore ? '<span class="sh-morepop"><button type="button" data-shpaste="1">Paste from Excel</button><button type="button" data-shcopy="1">Copy for Excel</button><button type="button" data-shauto="1">Make all Auto…</button><button type="button" data-shclear="1">Clear what Fill in chose</button><button type="button" data-shfinal="1">Mark days final…</button></span>' : '') + '</span>' +
+      '<span class="sp-topbtns"><span class="sh-ur"><button type="button" class="iconbtn" data-shundo="1" title="Undo (Ctrl+Z)" aria-label="Undo"' + (canUndo() ? '' : ' disabled') + '>' + I.undo + '</button><button type="button" class="iconbtn" data-shredo="1" title="Redo (Ctrl+Y)" aria-label="Redo"' + (canRedo() ? '' : ' disabled') + '>' + I.redo + '</button></span>' + moreMenu('shifts', '<button type="button" class="chipbtn" data-shpeople="1">People &amp; rules</button><button type="button" class="chipbtn" data-shpattern="1" title="Each person’s normal week: Fill in sticks to it">Normal week</button><button type="button" class="chipbtn" data-shflex="1">' + (c.hideF ? 'Show Flex' : 'Hide Flex') + '</button><button type="button" class="chipbtn" data-shprint="1">Print</button>' +
+        '<button type="button" class="chipbtn" data-shpaste="1">Paste from Excel</button><button type="button" class="chipbtn" data-shcopy="1">Copy for Excel</button><button type="button" class="chipbtn" data-shauto="1">Make all Auto…</button><button type="button" class="chipbtn" data-shclear="1">Clear what Fill in chose</button><button type="button" class="chipbtn" data-shfinal="1">Mark days final…</button>',
+        'Click a day to change who works what. What you set yourself shows in <b>bold</b>, and Fill in works around it. Final weeks can’t be changed until you unlock them.') +
       '<button type="button" class="chipbtn solid" data-shfill="1" title="Fill every cell on Auto from today on, following the normal week and the rules">Fill in</button></span></div>';
-    h += '<p class="hint sh-hint"><span>Click a day to change who works what. Anything you set yourself is kept (shown in <b>bold</b>) and Fill in works around it. Weeks marked final (' + I.lock.replace('<svg', '<svg class="sh-lk"') + ') can’t be changed until you unlock them; the box below flags anything that breaks a rule.</span><button type="button" class="chipbtn sh-flextog" data-shflex="1" aria-pressed="' + !c.hideF + '" title="Show or hide who’s on Flex">' + (c.hideF ? 'Show Flex' : 'Hide Flex') + '</button></p>';
     const issLi = (x, allow) => '<li><button type="button" class="linkbtn" data-shday="' + x.d + '">' + esc(x.msg) + '</button>' +
       (allow ? '<button type="button" class="sh-allow" data-shok="' + esc(x.key) + '" title="It’s fine this time: stop counting this one">Allow</button>' : '<button type="button" class="sh-allow" data-shunok="' + esc(x.key) + '" title="Count it as a problem again">Undo</button>') + '</li>';
     if (hard.length) {
-      const all = ui.shAllIss, xs = all ? hard : hard.slice(0, 6);
-      h += '<div class="sh-issues"><b>' + hard.length + ' problem' + (hard.length === 1 ? '' : 's') + '</b><ul>' + xs.map(x => issLi(x, true)).join('') + '</ul>' +
-        (hard.length > 6 ? '<button type="button" class="linkbtn" data-shalliss="1">' + (all ? 'Show fewer' : 'Show all ' + hard.length) + '</button>' : '');
-    } else h += '<div class="sh-issues ok"><b>All good.</b> Every shift has someone and every rule set to Must is kept.';
+      const on = ui.showDone['f-shiss'] === true;
+      h += '<div class="sh-issues"><button type="button" class="sh-isshead" data-done-toggle="f-shiss" aria-expanded="' + on + '">' + I.chev + '<b>' + hard.length + ' problem' + (hard.length === 1 ? '' : 's') + '</b></button>' + (on ? '<ul>' + hard.map(x => issLi(x, true)).join('') + '</ul>' : '');
+    } else h += '<div class="sh-issues ok"><b>All good</b>';
     if (allowed.length) h += '<div class="sh-allowed"><button type="button" class="linkbtn" data-shshowok="1">' + allowed.length + ' exception' + (allowed.length === 1 ? '' : 's') + ' allowed' + (ui.shShowOk ? '' : ': show') + '</button>' + (ui.shShowOk ? '<ul>' + allowed.map(x => issLi(x, false)).join('') + '</ul>' : '') + '</div>';
     h += '</div>';
     if (c.view === 'week') h += shWeeks(c, ds, byDay, q);
     else ms.forEach(ym => { h += shMonth(c, ym, byDay, q, c.view === '3m'); });
     h += shDayList(c, c.view === 'week' ? ds : ds.filter(d => ms.includes(d.slice(0, 7))), byDay, q);
-    h += shSummary(c, ds);
-    return { title: 'Shifts', sub: 'Crew roster', actions, html: h };
+    h += foldSec('f-shsum', 'Days worked and owed', '', shSummary(c, ds));
+    return { title: 'Shifts', sub: '', actions, html: h };
   }
   // The problems the page lists: a month view counts whole weeks but only flags days in its month(s) (a week that runs
   // into the month still counts); days before today are history, so their gaps aren't listed (a week under way still is)
@@ -12925,7 +12973,7 @@
   function bindShifts() {
     $('#content').addEventListener('click', e => {
       if (ui.view !== 'shifts') return;
-      const b = e.target.closest('[data-shundo],[data-shredo],[data-shflex],[data-shpattern],[data-shpast],[data-shtoday],[data-shview],[data-shmore],[data-shprint],[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shfinwk],[data-shfinal],[data-shday]'); if (!b) return;
+      const b = e.target.closest('[data-shundo],[data-shredo],[data-shflex],[data-shpattern],[data-shpast],[data-shtoday],[data-shview],[data-shprint],[data-shok],[data-shunok],[data-shshowok],[data-shmove],[data-shfill],[data-shclear],[data-shauto],[data-shpeople],[data-shpaste],[data-shcopy],[data-shalliss],[data-shfinwk],[data-shfinal],[data-shday]'); if (!b) return;
       const d = b.dataset;
       if (d.shundo) { if (canUndo()) doUndo(); return; }
       if (d.shredo) { if (canRedo()) doRedo(); return; }
@@ -12940,26 +12988,24 @@
         else { const [y, m] = SH.months(c, T)[0].split('-').map(Number), k = y * 12 + m - 1 + Number(d.shmove) * (c.view === '3m' ? 3 : 1); c.from = Math.floor(k / 12) + '-' + String(k % 12 + 1).padStart(2, '0') + '-01'; }
         const it = shItem(true); it.cfg = c; it.updatedAt = Date.now(); save(); renderMain();
       }
-      else if (d.shmore) { ui.shMore = !ui.shMore; renderMain(); }
       else if (d.shpast) { ui.shPast = true; renderMain(); }
       else if (d.shpattern) openShPattern();
       else if (d.shflex) { const c = shCfg(); c.hideF = !c.hideF; const it = shItem(true); it.cfg = c; it.updatedAt = Date.now(); save(); renderMain(); }
       else if (d.shprint) openShPrint();
       else if (d.shfill) shFill();
-      else if (d.shclear) { ui.shMore = false; const c = shCfg(); SH.dates(c, todayISO()).filter(x => !SH.isFinal(c, x)).forEach(x => { const g = Object.assign({}, c.grid[x] || {}); Object.keys(g).forEach(id => { if (!(c.lock[x] || {})[id] && !SH.AWAY(g[id])) delete g[id]; }); c.grid[x] = g; }); shSave(c, 'Cleared what Fill in chose'); }
-      else if (d.shauto) { ui.shMore = false;
+      else if (d.shclear) { const c = shCfg(); SH.dates(c, todayISO()).filter(x => !SH.isFinal(c, x)).forEach(x => { const g = Object.assign({}, c.grid[x] || {}); Object.keys(g).forEach(id => { if (!(c.lock[x] || {})[id] && !SH.AWAY(g[id])) delete g[id]; }); c.grid[x] = g; }); shSave(c, 'Cleared what Fill in chose'); }
+      else if (d.shauto) { 
         const c = shCfg(), t = todayISO(), ds = SH.dates(c, t).filter(x => x >= t && !SH.isFinal(c, x)); if (!ds.length) { toast('Nothing to change: those days are final'); return; }
         if (!confirm('Let Fill in decide every cell from ' + SH.label(ds[0]) + ' to ' + SH.label(ds[ds.length - 1]) + '? PTO stays, and days before today and final days aren’t touched. Nothing changes until you click Fill in.')) return;
         ds.forEach(x => { const l = Object.assign({}, c.lock[x] || {}); Object.keys(l).forEach(id => { if (!SH.AWAY((c.grid[x] || {})[id])) delete l[id]; }); c.lock[x] = l; });
         shSave(c, 'Everything from ' + SH.label(ds[0]) + ' is on Auto. Click Fill in.');
       }
       else if (d.shpeople) openShPeople();
-      else if (d.shpaste) { ui.shMore = false; openShPaste(); }
-      else if (d.shalliss) { ui.shAllIss = !ui.shAllIss; renderMain(); }
-      else if (d.shcopy) { ui.shMore = false; renderMain(); const t = SH.toTSV(shCfg(), todayISO()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied: paste into Excel'), () => toast('Couldn’t copy')); }
+      else if (d.shpaste) { openShPaste(); }
+      else if (d.shcopy) { renderMain(); const t = SH.toTSV(shCfg(), todayISO()); (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied: paste into Excel'), () => toast('Couldn’t copy')); }
       else if (d.shfinwk) { const c = shCfg(), wk = Array.from({ length: 7 }, (_, i) => SH.addDays(d.shfinwk, i)), fin = wk.every(x => c.final[x]);
         wk.forEach(x => { if (fin) delete c.final[x]; else c.final[x] = true; }); shSave(c, fin ? 'Unlocked the week of ' + SH.label(wk[0]) : 'Week of ' + SH.label(wk[0]) + ' is final'); }
-      else if (d.shfinal) { ui.shMore = false; renderMain(); openShFinal(); }
+      else if (d.shfinal) { renderMain(); openShFinal(); }
       else if (d.shday) openShDay(d.shday);
     });
     $('#content').addEventListener('change', e => {
@@ -13355,7 +13401,7 @@
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
   if (DESK) { setTimeout(pcCheck, 1500); setInterval(pcPoll, 4000); window.addEventListener('focus', () => { if (pc.on) pcPoll(); else pcCheck(); }); }
-  bindPlaces(); bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMore(); bindPlaces(); bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }
