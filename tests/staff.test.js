@@ -61,4 +61,12 @@ ok('projects', () => {
   assert.ok(S.editProjects([d, { was: '', name: 'downtown dubai', up: null }], T).err); assert.ok(S.editProjects([{ name: ' ' }], T).err);
 });
 ok('a date in digits, either order', () => { assert.strictEqual(S.digits('2027-01-05', 'dmy'), '05/01/2027'); assert.strictEqual(S.digits('2027-01-05', 'mdy'), '01/05/2027'); assert.strictEqual(S.digits('', 'dmy'), ''); });
+ok('legal names', () => {
+  assert.strictEqual(S.fullName({ given: ' amy  jane', sur: 'Tester' }), 'AMY JANE TESTER'); assert.strictEqual(S.fullName({ given: 'Bo' }), 'BO'); assert.strictEqual(S.fullName({}), '');
+  const r = S.parse('Name\tGiven names\tSurname\nAmy\tAmy Jane\tTester\nBo\tBO\t'); assert.deepStrictEqual(r.rows, [{ name: 'Amy', org: '', given: 'AMY JANE', sur: 'TESTER' }, { name: 'Bo', org: '', given: 'BO' }]);
+  assert.strictEqual(S.parse('Given names\tSurname\nAmy Jane\tTester').rows[0].name, 'AMY JANE TESTER'); assert.strictEqual(S.parse('First name\tLast name\nAmy\tTester').rows[0].given, undefined);
+  assert.strictEqual(S.goesBy({ title: 'Amy', given: 'AMY JANE', sur: 'TESTER' }), 'Amy'); assert.strictEqual(S.goesBy({ title: 'Amy Tester', given: 'AMY', sur: 'TESTER' }), ''); assert.strictEqual(S.goesBy({ title: 'Amy' }), '');
+  const A = [{ title: 'Mo', given: 'AMY JANE', sur: 'TESTER' }, { title: 'Bo' }]; assert.strictEqual(S.match({ name: 'Amy Jane Tester' }, A), A[0]);
+  assert.deepStrictEqual(S.missing({ org: 'DULSCO', legal: false }), ['legal']);
+});
 console.log('staff: ' + n + ' passed');
