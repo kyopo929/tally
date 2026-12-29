@@ -14,6 +14,14 @@ const cases = [
   ['Car registration mar 12 every year', { title: 'Car registration', due: '2027-03-12', recur: 'Every year' }],
   ['Long walk every weekend', { title: 'Long walk', recur: 'Every weekend' }],
   ['Submit form 12/5', { title: 'Submit form', due: '2026-12-05' }],
+  ['930pm SMPTE test', { title: 'SMPTE test', time: '21:30' }], // no colon
+  ['Gym tomorrow 1015 am', { title: 'Gym', due: '2026-11-24', time: '10:15' }],
+  ['Show at 115pm', { title: 'Show', time: '13:15' }],
+  ['Call 9.30pm', { title: 'Call', time: '21:30' }],
+  ['Lunch 12pm', { title: 'Lunch', time: '12:00' }],
+  ['Order 930 bolts', { title: 'Order 930 bolts', time: null }],
+  ['Fix 975pm sign', { title: 'Fix 975pm sign' }],
+  ['Pay fee tomorrow remind 730am', { title: 'Pay fee', reminder: '2026-11-24T07:30' }],
   ['Dentist dec 5 3pm', { title: 'Dentist', due: '2026-12-05', time: '15:00' }],
   ['Team review next week', { title: 'Team review', due: '2026-11-30' }],
   ['Buy ink @errands tomorrow', { title: 'Buy ink @errands', due: '2026-11-24' }], // tags removed: @ stays in the title

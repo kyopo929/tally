@@ -9096,7 +9096,7 @@
   const isMeetName = name => S.tasks.some(t => isMeet(t) && mName(t).toLowerCase() === (name || '').trim().toLowerCase());
   // "8pm Ops sync", "Ops sync 8pm", "Ops sync at 2:30pm", "14:00 Ops sync" → name + time
   function splitMeetTime(n, inp) {
-    const T = '(noon|(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)|(\\d{1,2}):(\\d{2}))';
+    const T = '(noon|(\\d{1,2})(?:[:.]?(\\d{2}))?\\s*(am|pm)|(\\d{1,2}):(\\d{2}))';
     const m = n.meet.match(new RegExp('^(?:at\\s+|@\\s*)?' + T + '\\s+', 'i')) || n.meet.match(new RegExp('\\s+(?:at\\s+|@\\s*)?' + T + '$', 'i')); if (!m) return;
     let h, mi = 0;
     if (/^noon$/i.test(m[1])) h = 12; else if (m[4]) { h = +m[2] % 12 + (/pm/i.test(m[4]) ? 12 : 0); mi = +(m[3] || 0); } else { h = +m[5]; mi = +m[6]; }
@@ -9212,7 +9212,7 @@
     return p;
   }
   // A top-level journal line that starts with a time ("1pm Show") or says "every …" is put on the calendar as an event
-  const START_TIME = /^\s*(?:at\s+)?(?:noon|\d{1,2}(?::\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2})\b/i;
+  const START_TIME = /^\s*(?:at\s+)?(?:noon|\d{1,2}(?:[:.]?\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2})\b/i;
   function isEvLine(n, l) {
     if (!n || !isNote(n) || isMeet(n) || !n.due || l.task || l.lvl !== 0 || !l.text.trim()) return false;
     const txt = plainLinks(l.text);

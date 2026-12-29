@@ -62,7 +62,7 @@
       if (s && e && !m[3] && m[6] && s.h * 60 + s.mi > e.h * 60 + e.mi) s = hm(m[1], m[2], /^p/i.test(m[6]) ? 'a' : 'p'); // "11 to 1 PM"
       add(m, s && e ? s : null);
     }
-    for (const m of text.matchAll(new RegExp(N + '\\s*' + AP, 'gi'))) add(m, hm(m[1], m[2], m[3]));
+    for (const m of text.matchAll(new RegExp(N.replace('[:.]', '[:.]?') + '\\s*' + AP, 'gi'))) add(m, hm(m[1], m[2], m[3]));
     // No am/pm: 11:00, 14:30:00. "3:30" is the afternoon, "03:30" is as written
     for (const m of text.matchAll(/(?<![\d:.\/\-])(\d{1,2}):(\d{2})(?::\d{2})?(?![\d:])/g)) { const t = hm(m[1], m[2]); if (t && m[1].length === 1 && t.h >= 1 && t.h <= 6) t.h += 12; add(m, t); }
     for (const m of text.matchAll(/\b(?:at|time:?)\s+(\d{1,2})\.(\d{2})(?![\d.])/gi)) add(m, hm(m[1], m[2]));
