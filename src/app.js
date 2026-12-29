@@ -11004,7 +11004,7 @@
     };
   }
   /* ---------- Staff (More → Work; original site only, api/_cfg.js features 'staffdocs') ----------
-     One item per person, type:'sdoc', the one record for them (Dec 2026): { title: name, org: 'WET'|'DULSCO', job, site (project),
+     One item per person, type:'sdoc', the one record for them (Dec 2026): { title: name, given and sur: their legal name as the passport prints it, org: 'WET'|'DULSCO', job, site (project),
      start: 'YYYY-MM-DD', visa: visa AND Emirates ID expiry (always the same day), eid: only while the two dates differ, which is a mistake to fix,
      phone, idHas: which of the locked details are filled in (so gaps show without the passphrase), missSnz: missing info hidden until that date, missOff: gaps you said to stop showing, pass: passport expiry, ids: the locked numbers (sdIds), docs: link to their folder of scans (SharePoint),
      note, left: last working day once they've gone, leftWhy }.
@@ -11193,7 +11193,7 @@
   function sdGaps(t) {
     const no = t.ids ? t.idHas || (sdIds(t) ? SF.NUMS.filter(k => sdIds(t)[k]) : null) : [], n = k => no && no.includes(k), known = !PAY_ON || !!vault.key, ro = sdRoster(t);
     const opt = (v, more) => v || more ? true : known ? false : null; // payroll may know it, but it's locked
-    const x = { org: t.org, start: opt(sdStart(t)), job: !!t.job, site: opt(t.site, ro && ro.site), pass: !!t.pass, docs: !!t.docs, phone: !!SF.phone(t.phone),
+    const x = { org: t.org, legal: !!SF.fullName(t), start: opt(sdStart(t)), job: !!t.job, site: opt(t.site, ro && ro.site), pass: !!t.pass, docs: !!t.docs, phone: !!SF.phone(t.phone),
       passNo: no ? n('pass') : null, eidNo: no ? n('eid') : null, visaNo: no ? n('visa') : null, nat: no ? n('nat') : null, dob: no ? n('dob') : null };
     return SF.missing(x).filter(k => !(t.missOff || []).includes(k));
   }
@@ -11212,7 +11212,7 @@
   }
   function renderStaffDocs() {
     if (vault.key) sdItems().forEach(sdIds); // opened ahead, so the form knows every nationality in use
-    const q = modQ('staffdocs'), tree0 = sdTree(), m = t => !q || [t.title, t.org, t.note, t.job, sdProjName(SF.place(t.site, tree0))].join(' ').toLowerCase().includes(q);
+    const q = modQ('staffdocs'), tree0 = sdTree(), m = t => !q || [t.title, SF.fullName(t), t.org, t.note, t.job, sdProjName(SF.place(t.site, tree0))].join(' ').toLowerCase().includes(q);
     const live = sdLive().filter(m), gone = sdItems().filter(t => t.left && m(t)).sort((a, b) => b.left.localeCompare(a.left));
     if (boxOn('staffdocs')) return sdBox(boxOn('staffdocs'), live, q);
     const orgs = [...new Set(live.map(t => t.org || 'Other'))].sort((a, b) => a === 'WET' ? -1 : b === 'WET' ? 1 : a.localeCompare(b));
@@ -11264,6 +11264,8 @@
     const el = $('#sheet'), tree = sdTree();
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="sdTitle"><div class="sheet-head"><h2 id="sdTitle">' + esc(t.title) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       '<div class="field"><label for="seName">Name</label><input class="ctl" id="seName" value="' + esc(t.title) + '"></div>' +
+      '<div class="row2"><div class="field"><label for="seGiven">Given names in passport</label><input class="ctl sd-caps" id="seGiven" value="' + esc(t.given || '') + '" autocomplete="off" spellcheck="false"></div>' +
+      '<div class="field"><label for="seSur">Surname in passport</label><input class="ctl sd-caps" id="seSur" value="' + esc(t.sur || '') + '" autocomplete="off" spellcheck="false"></div></div>' +
       '<div class="row2"><div class="field"><label for="seOrg">Company</label><select class="ctl" id="seOrg">' + [...new Set(['WET', 'DULSCO', t.org || 'WET'])].map(o => '<option' + (o === (t.org || 'WET') ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label for="seStart">Start date</label><input class="ctl" id="seStart" type="date" value="' + esc(sdStart(t)) + '"></div></div>' +
       '<div class="row2"><div class="field"><label for="seJob">Job</label><input class="ctl" id="seJob" value="' + esc(t.job || '') + '" placeholder="Technician"></div>' +
@@ -11286,7 +11288,7 @@
       if ($('#seIdPass') && ids0) { snapshot(); await sdIdsSet(t, Object.assign({}, ids0, { pass: $('#seIdPass').value, visa: $('#seIdVisa').value, eid: idNo, nat: $('#seIdNat').value === '*' ? SF.nat($('#seIdNatO').value) : $('#seIdNat').value, dob: $('#seIdDob').value })); }
       const docs = $('#seDocs').value.trim();
       if (docs && !/^https?:\/\//i.test(docs)) { toast('The link should start with https://'); $('#seDocs').focus(); return; }
-      snapshot(); Object.assign(t, { title: name, org: $('#seOrg').value, start: $('#seStart').value || '', job: $('#seJob').value.trim(), site: $('#seSite').value === '*' ? $('#seSiteO').value.trim() : $('#seSite').value, visa: visa || eidExp, eid: visa && eidExp && eidExp !== visa ? eidExp : '', pass: $('#sePass').value || '', phone: SF.phone($('#sePhone').value), docs, note: $('#seNote').value.trim() });
+      snapshot(); Object.assign(t, { title: name, given: SF.legal($('#seGiven').value), sur: SF.legal($('#seSur').value), org: $('#seOrg').value, start: $('#seStart').value || '', job: $('#seJob').value.trim(), site: $('#seSite').value === '*' ? $('#seSiteO').value.trim() : $('#seSite').value, visa: visa || eidExp, eid: visa && eidExp && eidExp !== visa ? eidExp : '', pass: $('#sePass').value || '', phone: SF.phone($('#sePhone').value), docs, note: $('#seNote').value.trim() });
       delete t.eidWait; delete t.email; // no longer kept
       if (t.left && $('#seLeft') && $('#seLeft').value) t.left = $('#seLeft').value;
       closeSheet(); save(); render(); toast('Saved', true);
@@ -11398,7 +11400,7 @@
         const t = t0 || newTask({ type: 'sdoc', title: x.name, org: x.org || 'WET', visa: '', pass: '', docs: '', note: '' }); let ch = !t0;
         const set = (k, val) => { if (val && val !== t[k] && (over || !t[k])) { t[k] = val; ch = true; return true; } return false; };
         const visaWas = t.visa; set('visa', x.visaExp || x.eidExp); if (t.visa !== visaWas) { if (x.visaExp && x.eidExp && x.visaExp !== x.eidExp) t.eid = x.eidExp; else delete t.eid; }
-        set('pass', x.passExp); ['docs', 'note', 'start', 'job', 'site'].forEach(k => set(k, x[k])); if (!SF.phone(t.phone)) t.phone = ''; set('phone', SF.phone(x.phone)); // one Excel cut short gives way to the real one
+        set('pass', x.passExp); ['given', 'sur', 'docs', 'note', 'start', 'job', 'site'].forEach(k => set(k, x[k])); if (!SF.phone(t.phone)) t.phone = ''; set('phone', SF.phone(x.phone)); // one Excel cut short gives way to the real one
         const l = locked.get(x); if (l) { t.ids = l.s; t.idHas = SF.NUMS.filter(k => l.v[k]); sdIdPlain[t.id] = { s: l.s, v: l.v }; ch = true; }
         if (ch) filled++;
       });
@@ -11437,7 +11439,7 @@
       if (e.target.closest('[data-sdsteps]')) { openSdSteps(); return; }
       if (e.target.closest('[data-sdpaste]')) { openSdPaste(); return; }
       if (e.target.closest('[data-sdxls]')) {
-        const tr = sdTree(), rows = [['Name', 'Company', 'Job', 'Project', 'Start', 'Visa/EID expiry', 'Passport expiry', 'Documents', 'Note']].concat(sdLive().sort((a, b) => (a.org || '').localeCompare(b.org || '') || a.title.localeCompare(b.title)).map(t => [t.title, t.org || '', t.job || '', sdProjName(SF.place(sdSite(t), tr)), t.start || '', t.visa || '', t.pass || '', t.docs || '', t.note || '']));
+        const tr = sdTree(), rows = [['Name', 'Given names', 'Surname', 'Company', 'Job', 'Project', 'Start', 'Visa/EID expiry', 'Passport expiry', 'Documents', 'Note']].concat(sdLive().sort((a, b) => (a.org || '').localeCompare(b.org || '') || a.title.localeCompare(b.title)).map(t => [t.title, t.given || '', t.sur || '', t.org || '', t.job || '', sdProjName(SF.place(sdSite(t), tr)), t.start || '', t.visa || '', t.pass || '', t.docs || '', t.note || '']));
         const txt = rows.map(r => r.join('\t')).join('\n');
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(() => toast('Copied ' + (rows.length - 1) + ' rows: paste into Excel'), () => toast('Couldn’t copy'));
       }
@@ -11476,6 +11478,7 @@
     const day = iso => '<button type="button" class="sd-no sd-day" data-sdday="' + esc(iso) + '" title="Copy">' + esc(sdDate(iso)) + '</button>'; // a date: click copies it
     const dc = (iso, due) => { if (!iso) return ['No date', 'bad']; const n = sdDays(iso); return [day(iso) + (!t.left && (due || n < 0) ? '<em>' + esc(sdIn(n)) + '</em>' : ''), t.left ? '' : n < 0 ? 'bad' : due ? 'soon' : '']; };
     const copy = no => '<button type="button" class="sd-no" data-sdcopy="' + esc(no) + '" title="Copy">' + esc(no) + '</button>';
+    const name = (lab, s, by) => cell(lab, s && '<button type="button" class="sd-no sd-day" data-sdcopy="' + esc(s) + '" title="Copy">' + esc(s) + '</button>' + (by ? '<em>goes by ' + esc(by) + '</em>' : '')); // airlines ask for the two parts separately
     const lock = '<button type="button" class="sd-no sd-locked" data-sdunlock="1">' + I.lock + 'Locked</button>';
     // an ID cell: the number (click copies it) over the expiry
     const idCell = (lab, no, d) => '<div class="sd-cell sd-idcell' + (d[1] ? ' ' + d[1] : '') + '"><small>' + lab + '</small>' + (no ? copy(no) : locked ? lock : '<span class="sd-none">No number</span>') + '<b>' + (/^No date/.test(d[0]) ? '' : '<span class="sd-exp">Expires </span>') + d[0] + '</b></div>';
@@ -11492,6 +11495,7 @@
     const html = '<div class="sd-infohead"><button type="button" class="chipbtn" data-sdback="' + esc(t.id) + '">' + I.left + 'Their page</button><span class="spacer"></span>' + sdDocsLink(t) +
       '<button type="button" class="chipbtn" data-sdform="' + esc(t.id) + '" title="Name, numbers and dates as text, for a form or an email">' + I.copy + 'Copy details</button><button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '">' + I.edit + 'Edit</button></div>' +
       sdLeftBadge(t) + sdAlerts(t) +
+      sect('Name in passport', name('Full name', SF.fullName(t), SF.goesBy(t)) + (t.given && t.sur ? name('Given names', t.given) + name('Surname', t.sur) : '')) +
       sect('Documents', idCell('Passport', v.pass, dc(t.pass, sdPassDue(t))) + idCell('Visa', v.visa, vd) + idCell('Emirates ID', v.eid, ed)) +
       sect('Personal', cell('Mobile', SF.phone(t.phone) ? '<a class="sd-a" href="tel:' + esc(SF.phone(t.phone).replace(/[^\d+]/g, '')) + '">' + esc(SF.phone(t.phone)) + '</a>' + (wa.length > 8 ? ' <a class="sd-a" href="https://wa.me/' + wa + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') : '') +
         cell('Nationality', esc(SF.nat(v.nat))) + cell('Date of birth', v.dob ? day(v.dob) + '<em>' + age + ' years old</em>' : '')) +
@@ -11512,7 +11516,7 @@
   async function sdCopyForm(t) {
     if (t.ids && !(await needVault())) return;
     let v = {}; try { v = t.ids ? JSON.parse(await decStr(t.ids)) : {}; } catch (e) { toast('Couldn’t open the ID numbers'); return; }
-    const L = [['Name', t.title], ['Nationality', SF.nat(v.nat)], ['Date of birth', sdDate(v.dob)], ['Passport', v.pass], ['Passport expiry', sdDate(t.pass)], ['Emirates ID', v.eid], ['Visa file / UID', v.visa], ['Visa and Emirates ID expiry', sdMis(t) ? '' : sdDate(t.visa)], ['Mobile', SF.phone(t.phone)], ['Job', t.job]].filter(x => x[1]);
+    const L = [['Name', SF.fullName(t) || t.title], ['Nationality', SF.nat(v.nat)], ['Date of birth', sdDate(v.dob)], ['Passport', v.pass], ['Passport expiry', sdDate(t.pass)], ['Emirates ID', v.eid], ['Visa file / UID', v.visa], ['Visa and Emirates ID expiry', sdMis(t) ? '' : sdDate(t.visa)], ['Mobile', SF.phone(t.phone)], ['Job', t.job]].filter(x => x[1]);
     try { await navigator.clipboard.writeText(L.map(x => x[0] + ': ' + x[1]).join('\n')); toast('Copied ' + t.title + '’s details'); } catch (e) { toast('Couldn’t copy'); }
   }
   /* ---------- Investments (personal; original site only, api/_cfg.js features 'invest') ----------

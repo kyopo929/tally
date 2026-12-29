@@ -18,8 +18,10 @@
     if (has(/nationality|citizenship/)) return 'nat';
     if (has(/birth|\bdob\b/)) return 'dob';
     if (has(/mobile|phone|cell|whatsapp/)) return 'phone';
-        if (has(/first name|given name/)) return 'first';
-    if (has(/last name|surname|family name/)) return 'last';
+    if (has(/given name/)) return 'given'; // as printed in the passport
+    if (has(/surname/)) return 'sur';
+    if (has(/first name/)) return 'first';
+    if (has(/last name|family name/)) return 'last';
     if (has(/^(name|full name|title|employee|employee name|staff|staff name|worker|worker name)$/)) return 'name';
     if (has(/start date|hire|hired|joined|joining/)) return 'start';
     if (has(/^(company|employer|org)$/)) return 'org';
@@ -40,6 +42,11 @@
     else return '';
     const t = new Date(Date.UTC(y, mo - 1, d)); return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? y + '-' + pad(mo) + '-' + pad(d) : '';
   }
+  // Names as the passport prints them: capitals, single spaces. The full name is given names first, then the surname (some passports have only one of the two)
+  const legal = s => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase();
+  const fullName = t => [t.given, t.sur].map(legal).filter(Boolean).join(' ');
+  // The everyday name, when the passport says something else ('' when they're the same)
+  const goesBy = t => { const f = fullName(t); return f && letters(f) !== letters(t.title) ? t.title : ''; };
   // 2027-01-28 in digits: 'dmy' 28/01/2027, 'mdy' 01/28/2027
   function digits(iso, order) { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ''); return !m ? '' : (order === 'mdy' ? [m[2], m[3], m[1]] : [m[3], m[2], m[1]]).join('/'); }
   // 784199012345671 or 784 1990 1234567 1 → 784-1990-1234567-1; '' if it isn't one
@@ -66,7 +73,7 @@
   /* → { rows: [{ name, org, ...fields }], bad: ['Name: what couldn't be read'], header: true if a header row was found } */
   function parse(text) {
     // The headings may sit under a title line or two (SharePoint and Excel exports)
-    const heads = r => { const c = r.map(column); return c.filter(Boolean).length >= 2 && (c.includes('name') || c.includes('first')); };
+    const heads = r => { const c = r.map(column); return c.filter(Boolean).length >= 2 && (c.includes('name') || c.includes('first') || c.includes('given')); };
     const cut = t => { const i = t.slice(0, 6).findIndex(heads); return i > 0 ? t.slice(i) : t; };
     let t = cut(table(String(text || '').replace(/^\ufeff/, ''))); const out = [], bad = []; if (!t.length) return { rows: out, bad, header: false };
     if (!heads(t[0])) { const c = cut(table(String(text).replace(/^\ufeff/, ''), ',')); if (c.length && heads(c[0])) t = c; }
@@ -77,7 +84,8 @@
       t.slice(1).forEach(r => {
         const x = { name: '', org: '' };
         cols.forEach((k, i) => { if (k && r[i] && !x[k]) x[k] = r[i]; });
-        x.name = x.name || [x.first, x.last].filter(Boolean).join(' '); delete x.first; delete x.last; if (!x.name) return;
+        ['given', 'sur'].forEach(k => { if (x[k]) x[k] = legal(x[k]); });
+        x.name = x.name || [x.first || x.given, x.last || x.sur].filter(Boolean).join(' '); delete x.first; delete x.last; if (!x.name) return;
         DATES.forEach(k => { if (x[k]) { const d = /^[2-6]\d{4}(\.\d+)?$/.test(x[k]) ? new Date(Date.UTC(1899, 11, 30) + Math.floor(x[k]) * 864e5).toISOString().slice(0, 10) : date(x[k], dayFirst); // Excel keeps dates as day numbers
           if (!d) bad.push(x.name + ': date ' + x[k]); if (d) x[k] = d; else delete x[k]; } });
         if (x.eid) { const e = eid(x.eid); if (!e) bad.push(x.name + ': the Emirates ID number isn’t 15 digits starting with 784'); if (e) x.eid = e; else delete x.eid; }
@@ -116,7 +124,7 @@
   const words = s => String(s || '').toLowerCase().split(/[\s_-]+/).map(letters).filter(w => w.length >= 3);
   function match(row, people) {
     const xs = people.filter(p => !row.org || (p.org || 'WET') === row.org), k = letters(row.name), W = words(row.name);
-    const steps = [p => k && letters(p.title) === k,
+    const steps = [p => k && letters(p.title) === k, p => k && letters(fullName(p)) === k,
       p => { const P = words(p.title); return (W.length === 1 && P.includes(W[0])) || (P.length === 1 && W.includes(P[0])); },
       p => { const P = words(p.title); return W.filter(w => P.includes(w)).length >= 2; }];
     for (const f of steps) { const m = xs.filter(f); if (m.length === 1) return m[0]; if (m.length > 1) return null; }
@@ -133,10 +141,10 @@
   const NAT_AS = { bangladeshi: 0, bgd: 0, egyptian: 1, egy: 1, indian: 2, ind: 2, nepali: 3, nepalese: 3, npl: 3, pakistani: 4, pak: 4, filipino: 5, filipina: 5, philippine: 5, philipines: 5, phillipines: 5, philipine: 5, phl: 5, korean: 6, 'south korean': 6, korea: 6, kor: 6, 'republic of korea': 6, 'sri lankan': 7, srilanka: 7, srilankan: 7, lka: 7, american: 8, usa: 8, us: 8, 'united states of america': 8 };
   function nat(c) { const s = String(c || '').trim().replace(/\s+/g, ' '), k = s.toLowerCase().replace(/\./g, ''), i = NATS.findIndex(n => n.toLowerCase() === k); return i >= 0 ? NATS[i] : k in NAT_AS ? NATS[NAT_AS[k]] : /^k(h)?aza(k|kh)h?stan$/.test(k) ? 'Kazakhstan' : s; }
   const natList = used => [...new Set(NATS.concat((used || []).map(nat).filter(Boolean)))].sort((a, b) => a.localeCompare(b));
-  /* What's missing for a person. x: { org, start, job, site, visaNo, pass, passNo, eidNo, nat, dob, phone, docs }, each true, false or null (can't tell while locked).
+  /* What's missing for a person. x: { org, legal, start, job, site, visaNo, pass, passNo, eidNo, nat, dob, phone, docs }, each true, false or null (can't tell while locked).
      For DULSCO's people only their documents matter. */
-  const NEED = { passNo: 'passport number', pass: 'passport expiry', eidNo: 'Emirates ID number', docs: 'documents link', visaNo: 'visa / UID', start: 'start date', job: 'job', site: 'project', phone: 'mobile', nat: 'nationality', dob: 'date of birth' };
-  const NEED_DOCS = ['passNo', 'pass', 'eidNo', 'docs'];
+  const NEED = { legal: 'legal name', passNo: 'passport number', pass: 'passport expiry', eidNo: 'Emirates ID number', docs: 'documents link', visaNo: 'visa / UID', start: 'start date', job: 'job', site: 'project', phone: 'mobile', nat: 'nationality', dob: 'date of birth' };
+  const NEED_DOCS = ['legal', 'passNo', 'pass', 'eidNo', 'docs'];
   const missing = x => (x.org === 'DULSCO' ? NEED_DOCS : Object.keys(NEED)).filter(k => x[k] === false);
   /* Projects: [{ name, subs: [names] }], one level of parts (Downtown → TDF, BK, Opera). A person keeps only the name of their project or
      part (site: 'TDF'), so moving a part to another project moves its people along. */
@@ -166,6 +174,6 @@
     (before || []).forEach(p => { moved[p.name] = now(p.name) || ''; (p.subs || []).forEach(n => { moved[n] = now(n) || moved[p.name]; }); });
     return { tree, moved };
   }
-  const api = { PROJ0, place, projects, editProjects, phone, nat, natList, NEED, missing, parse, match, date, digits, eid, column, mismatch, NUMS };
+  const api = { PROJ0, place, projects, editProjects, phone, nat, natList, NEED, missing, parse, match, date, digits, legal, fullName, goesBy, eid, column, mismatch, NUMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyStaff = api;
 })(typeof window !== 'undefined' ? window : globalThis);
