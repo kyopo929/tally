@@ -9846,7 +9846,7 @@
   }
   function openRename(name) {
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // a line being typed is saved first
-    name = linkCanon(name); const { rows, o, locked } = renameRows(name), el = $('#sheet'), off = new Set(), touched = new Set();
+    name = linkCanon(name); const { rows, o, locked } = renameRows(name), el = $('#sheet'), off = new Set(), touched = new Set(), same = o.names.length > 1 ? '' : name; // also written as just the first name: keeping this name writes it out in full everywhere
     const show = r => { let out = '', last = 0; const s = r.text; if (r.page) return esc(s); const hs = RN.find(s, o), from = hs.length && hs[0].at > 70 ? hs[0].at - 40 : 0; last = from; hs.forEach(h => { out += esc(s.slice(last, h.at)) + '<mark>' + esc(s.slice(h.at, h.at + h.len).replace(/^\[\[|\]\]$/g, '')) + '</mark>'; last = h.at + h.len; }); return (from ? '\u2026' : '') + unbr(out + esc(s.slice(last, last + 120))); };
     el.innerHTML = '<div class="sheet narrow rnsheet" role="dialog" aria-modal="true" aria-labelledby="rnTitle"><div class="sheet-head"><h2 id="rnTitle">Rename ' + esc(name) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
       '<div class="field"><label for="rnTo">New name</label><input class="ctl" id="rnTo" value="' + esc(name) + '" maxlength="80" autocomplete="off" spellcheck="false"></div>' +
@@ -9854,17 +9854,17 @@
       '<p class="rn-note" id="rnNote"></p><div class="row-btns"><button type="button" class="chipbtn solid" id="rnGo">Rename</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
     el.hidden = false; const inp = $('#rnTo'), boxes = [...el.querySelectorAll('[data-rn]')];
     const draw = () => {
-      const c = RN.check(inp.value, name), to = c.to || '';
+      const c = RN.check(inp.value, same), to = c.to || '';
       rows.forEach((r, i) => { if (!touched.has(i)) { if (!r.page && RN.doubt(r.text, to, o)) off.add(i); else off.delete(i); } boxes[i].checked = !off.has(i); }); // "Manuel Torres" starts unticked: probably somebody else
       const n = rows.length - off.size, all = $('#rnAll'); if (all) { all.checked = n === rows.length; all.indeterminate = n > 0 && n < rows.length; $('#rnN').textContent = n + ' of ' + rows.length + (rows.length === 1 ? ' place' : ' places'); }
       const ex = to && to.toLowerCase() !== name.toLowerCase() && pageFor(to), notes = [(c.err || '').trim(), ex ? 'There\u2019s already a page for ' + ex.title + '. The two will be joined.' : '', locked ? locked + ' locked note' + (locked === 1 ? '' : 's') + ' can\u2019t be checked. Unlock Notes first to include ' + (locked === 1 ? 'it' : 'them') + '.' : '', sdCard(name) ? 'Staff keeps the name it has there.' : ''].filter(Boolean);
       $('#rnNote').textContent = notes.join(' '); $('#rnNote').hidden = !notes.length; $('#rnGo').disabled = !to || !n;
     };
     const go = () => {
-      const to = RN.check(inp.value, name).to, pick = rows.filter((r, i) => !off.has(i)); if (!to || !pick.length) return;
+      const to = RN.check(inp.value, same).to, pick = rows.filter((r, i) => !off.has(i)); if (!to || !pick.length) return;
       snapshot(); pick.filter(r => !r.page).concat(pick.filter(r => r.page)).forEach(r => r.go(to)); // pages last: joining two moves their lines
       closeSheet(); if (ui.view === 'jlink') ui.jlink = to; save(); render();
-      toast(name + ' is now ' + to + ' in ' + pick.length + (pick.length === 1 ? ' place' : ' places'), true);
+      toast((to === name ? 'Written as ' : name + ' is now ') + to + ' in ' + pick.length + (pick.length === 1 ? ' place' : ' places'), true);
     };
     inp.oninput = draw; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; $('#rnGo').onclick = go;
     if ($('#rnAll')) $('#rnAll').onchange = e => { rows.forEach((r, i) => { touched.add(i); if (e.target.checked) off.delete(i); else off.add(i); }); draw(); };
