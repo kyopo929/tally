@@ -26,12 +26,16 @@ ok('a CSV file, headings under a title line, commas and line breaks in cells', (
   assert.deepStrictEqual(r.rows[0], { name: 'Tester, Amy', org: '', pass: 'N1234567', eid: '784-1990-1234567-1', note: 'one two' });
 });
 ok('Excel day numbers and long numbers', () => { const r = S.parse('Name\tVisa Expiry\tEID\nAmy\t46415\t7.84199012345671E+14'); assert.strictEqual(r.rows[0].visaExp, '2027-01-28'); assert.strictEqual(r.rows[0].eid, '784-1990-1234567-1'); });
-ok('mobile numbers get their 0 back', () => { assert.strictEqual(S.phone('501234567'), '050 123 4567'); assert.strictEqual(S.phone('+971 50 123 4567'), '050 123 4567'); assert.strictEqual(S.phone('+1 213 555 0100'), '+1 213 555 0100'); });
+ok('phone numbers all look the same', () => {
+  for (const x of ['501234567', '0501234567', '050 123 4567', '+971 50 123 4567', '00971501234567', '971-50-1234567', '+971 (0)50 123 4567']) assert.strictEqual(S.phone(x), '+971501234567', x);
+  assert.strictEqual(S.phone('04 123 4567'), '+97141234567'); assert.strictEqual(S.phone('+1 (213) 555-0100'), '+12135550100'); assert.strictEqual(S.phone('001 213 555 0100'), '+12135550100');
+  assert.strictEqual(S.phone('919876543210'), '+919876543210'); assert.strictEqual(S.phone('555 0100'), '555 0100'); assert.strictEqual(S.phone(''), '');
+});
 ok('missing info: all of it for WET, documents only for DULSCO, unknown is not missing', () => {
   const x = { passNo: false, pass: true, eidNo: null, docs: true, visaNo: true, start: false, job: true, site: true, phone: true, nat: true, dob: true };
   assert.deepStrictEqual(S.missing(Object.assign({ org: 'WET' }, x)), ['passNo', 'start']); assert.deepStrictEqual(S.missing(Object.assign({ org: 'DULSCO' }, x)), ['passNo']);
 });
-ok('a number Excel cut short is blank, a full one is read', () => { assert.strictEqual(S.phone('9.71553E+11'), ''); assert.strictEqual(S.phone('9.71501234567E+11'), '050 123 4567'); });
+ok('a number Excel cut short is blank, a full one is read', () => { assert.strictEqual(S.phone('9.71553E+11'), ''); assert.strictEqual(S.phone('9.71501234567E+11'), '+971501234567'); });
 ok('nationality', () => {
   assert.strictEqual(S.nat('INDIAN'), 'India'); assert.strictEqual(S.nat(' philippines '), 'Philippines'); assert.strictEqual(S.nat('U.S.A.'), 'United States'); assert.strictEqual(S.nat('Atlantis'), 'Atlantis');
   const l = S.natList(['Indian', 'Atlantis']); assert.ok(l.includes('Atlantis') && l.filter(x => x === 'India').length === 1);
@@ -69,4 +73,5 @@ ok('legal names', () => {
   const A = [{ title: 'Mo', given: 'AMY JANE', sur: 'TESTER' }, { title: 'Bo' }]; assert.strictEqual(S.match({ name: 'Amy Jane Tester' }, A), A[0]);
   assert.deepStrictEqual(S.missing({ org: 'DULSCO', legal: false }), ['legal']);
 });
+ok('same name in the passport', () => { assert.deepStrictEqual(S.sameName('Amy  Jane Tester'), { given: 'AMY JANE', sur: 'TESTER' }); assert.deepStrictEqual(S.sameName('Bo'), { given: 'BO', sur: '' }); });
 console.log('staff: ' + n + ' passed');

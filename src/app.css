@@ -2546,7 +2546,6 @@ a.sd-docs { text-decoration: none; }
 .sd-leftbadge { color: #b3261e; color: light-dark(#b3261e, #f19a92); font-weight: 600; }
 .sd-cell:not([data-view]) { cursor: default; } .sd-cell:not([data-view]):hover { background: none; }
 .sd-cell b { overflow-wrap: anywhere; }
-.sd-a { color: var(--accent); }
 .sd-wait { display: flex; align-items: center; gap: 8px; margin: 4px 0 10px; cursor: pointer; }
 .sd-mis { color: #b3261e; color: light-dark(#b3261e, #f19a92); font-weight: 600; margin: 0 0 8px; }
 .sd-prev { font-size: 13px; margin: 6px 0; display: grid; gap: 4px; }

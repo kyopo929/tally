@@ -267,7 +267,7 @@ function noteList(notes, showWhere) {
 function noteThread(kind, id) {
   const notes = kind === 'line' ? lineNotes(id) : partNotes(id);
   return `<div class="thread" data-thread="${kind}:${id}"><div class="thread-list">${noteList(notes)}</div>
-    <div class="note-add"><textarea placeholder="Add a note: who you chased, what was agreed, what went wrong…" rows="2"></textarea><button class="btn small primary" data-act="addNote" data-kind="${kind}" data-id="${id}">Add note</button></div></div>`;
+    <div class="note-add"><textarea placeholder="Add a note" rows="2"></textarea><button class="btn small primary" data-act="addNote" data-kind="${kind}" data-id="${id}">Add note</button></div></div>`;
 }
 function refreshThreads() {
   $$('[data-thread]').forEach(el => { const [k, id] = el.dataset.thread.split(':'); $('.thread-list', el).innerHTML = noteList(k === 'line' ? lineNotes(id) : partNotes(id)); });
@@ -849,9 +849,9 @@ function newPartSheet(number = '', description = '') {
 }
 
 const orderFields = [
-  { k: 'title', label: 'Order name', required: true, full: true, placeholder: 'e.g. 2027 Q1/Q2 Mechanical' },
-  { k: 'po_number', label: 'PO number', placeholder: 'e.g. PO1000001' }, { k: 'po_date', label: 'PO date', type: 'date' },
-  { k: 'wet_so', label: 'WET SO number (shipping’s order)', placeholder: 'e.g. 7570' }, { k: 'expected_date', label: 'Expected by (whole order)', type: 'date' },
+  { k: 'title', label: 'Order name', required: true, full: true },
+  { k: 'po_number', label: 'PO number' }, { k: 'po_date', label: 'PO date', type: 'date' },
+  { k: 'wet_so', label: 'WET SO number (shipping’s order)' }, { k: 'expected_date', label: 'Expected by (whole order)', type: 'date' },
   { k: 'quote_ref', label: 'Quote ref' }, { k: 'quote_sent', label: 'Quote sent', type: 'date' },
   { k: 'client', label: 'Client' },
   { k: 'notes', label: 'Notes', type: 'textarea', full: true },
@@ -859,7 +859,7 @@ const orderFields = [
 ];
 const orderOptions = (blank = '— none —') => [['', blank], ...[...db.orders].sort((a, b) => String(b.po_date).localeCompare(String(a.po_date))).map(o => [o.id, `${o.po_number || '(no PO)'} · ${o.title}`])];
 const deliveryFields = () => [
-  { k: 'dn_number', label: 'Delivery note number', required: true, placeholder: 'e.g. SO20001' }, { k: 'order_id', label: 'For order', type: 'select', options: orderOptions() },
+  { k: 'dn_number', label: 'Delivery note number', required: true }, { k: 'order_id', label: 'For order', type: 'select', options: orderOptions() },
   { k: 'ship_date', label: 'Ship date', type: 'date' }, { k: 'received_date', label: 'Received date', type: 'date' },
   { k: 'tracking', label: 'Tracking number', full: true }, { k: 'notes', label: 'Notes', type: 'textarea', full: true },
 ];
@@ -871,7 +871,7 @@ const invoiceFields = () => [
   { k: 'paid', label: 'Paid', type: 'check' }, { k: 'notes', label: 'Notes', type: 'textarea', full: true },
 ];
 const docFields = () => [
-  { k: 'name', label: 'Name', required: true, full: true }, { k: 'url', label: 'Link (copy from SharePoint/OneDrive: Share → Copy link)', full: true, placeholder: 'https://…' },
+  { k: 'name', label: 'Name', required: true, full: true }, { k: 'url', label: 'Link (copy from SharePoint/OneDrive: Share → Copy link)', full: true },
   { k: 'doc_type', label: 'Type', type: 'select', options: ['PO', 'Quote', 'Delivery note', 'Invoice', 'Photo', 'Other'] },
   { k: 'order_id', label: 'Order', type: 'select', options: orderOptions() }, { k: 'delivery_id', label: 'Delivery', type: 'select', options: deliveryOptions() },
 ];
@@ -1036,7 +1036,7 @@ function pasteLinesSheet(orderId) {
   openSheet({
     title: 'Paste lines', wide: true,
     body: `<p>One line per row: <b>part number</b> then <b>quantity</b>. Copying two columns from Excel or the PO works. Add <code>urgent</code> anywhere on a row to flag it. New numbers can be created with the text after the quantity as the description.</p>
-      <div class="form"><label class="full">Lines<textarea id="pasteBox" style="min-height:180px;font-family:ui-monospace,Consolas,monospace" placeholder="10-00001  500  urgent&#10;10-00002  50&#10;1167  3000"></textarea></label></div><div id="pastePreview"></div><div class="err" id="sheetErr"></div>`,
+      <div class="form"><label class="full">Lines<textarea id="pasteBox" style="min-height:180px;font-family:ui-monospace,Consolas,monospace" placeholder=""></textarea></label></div><div id="pastePreview"></div><div class="err" id="sheetErr"></div>`,
     foot: `<span class="spacer"></span><button class="btn" data-close>Cancel</button><button class="btn primary" id="pasteGo" disabled>Add lines</button>`,
     onMount: el => {
       let parsed = [];

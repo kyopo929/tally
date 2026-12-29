@@ -314,7 +314,7 @@
     'Close': '닫기', 'Save': '저장', 'Cancel': '취소', 'Done': '완료', 'Add': '추가', 'Rename': '이름 바꾸기', 'Move to': '이동', 'Restore': '복원', 'Delete forever': '영구 삭제',
     'Moved to Recently deleted': '최근 삭제로 옮김', 'Marked as not done': '완료를 취소했어요', 'Note saved': '메모 저장됨', 'Copied': '복사됨', 'Ignored': '무시함', 'Grouped': '묶음',
     'Hidden from My Day until tomorrow, reminders too': '내일까지 나의 하루와 알림에서 숨김', 'Now a task': '할 일로 바꿈', 'Every day': '매일', 'Every week': '매주', 'Every month': '매월', 'Every year': '매년', 'Every weekday': '평일마다',
-    'What happened? [ ] = task': '무슨 일이 있었나요? [ ] = 할 일', 'Meeting': '회의', 'Link': '링크', 'New entry': '새 항목', 'Payments': '지출 관리', 'Spending': '지출', 'Insurance': '보험',
+    'What happened?': '무슨 일이 있었나요?', 'Meeting': '회의', 'Link': '링크', 'New entry': '새 항목', 'Payments': '지출 관리', 'Spending': '지출', 'Insurance': '보험',
     'Investments': '투자', 'Wishlist': '위시리스트', 'Texts': '문자', 'Shifts': '근무표', 'Vacation': '휴가', 'Vacations': '휴가',
     // public holidays come from the holiday service in English
     'New Year\u2019s Day': '새해 첫날', 'New Year\'s Day': '새해 첫날', 'Christmas Day': '성탄절', 'Eid Al Etihad (National Day)': 'UAE 국경일', 'Commemoration Day': 'UAE 현충일',
@@ -1915,19 +1915,19 @@
     const num = (id, val, max) => '<select class="ctl sbnum" id="' + id + '">' + Array.from({ length: max }, (_, k) => '<option' + (k + 1 === val ? ' selected' : '') + '>' + (k + 1) + '</option>').join('') + '</select>';
     const clocks = c.clocks.slice().sort((a, b) => tzOffset(a.tz) - tzOffset(b.tz));
     return '<div class="sheet narrow sbsheet" role="dialog" aria-modal="true" aria-labelledby="sbTitle"><div class="sheet-head"><h2 id="sbTitle">Sidebar boxes</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
-      '<div class="field"><span class="field-label">Show and order</span><p class="hint" style="margin:0 0 6px">Shown at the bottom of the sidebar on computers. Tick a box to show it.</p><div class="pglist">' +
+      '<div class="field"><span class="field-label">Show and order</span><div class="pglist">' +
       c.order.map((v, k) => '<div class="pgrow' + (c.off.has(v) ? ' off' : '') + '"><label class="chk"><input type="checkbox" data-sbon="' + v + '"' + (c.off.has(v) ? '' : ' checked') + '> ' + esc(SIDE_NAME[v]) + '</label><span class="spacer"></span>' + arrows('sbmove', k, c.order.length, SIDE_NAME[v]) + '</div>').join('') + '</div></div>' +
       '<div class="field"><span class="field-label">Your city (weather, prayer times, local news)</span><div class="pglist"><div class="pgrow"><b>' + esc(c.wx.guess ? 'Not chosen yet' : c.wx.label) + '</b></div></div>' + cityBox('wx', 'Change city: start typing, e.g. London') +
       '<div class="seg" role="group" aria-label="Temperature" style="margin-top:8px">' + [['C', '°C'], ['F', '°F']].map(([k, n]) => '<button type="button" data-sbunit="' + k + '" aria-pressed="' + (c.unit === k) + '">' + n + '</button>').join('') + '</div></div>' +
       '<div class="field"><span class="field-label">Clocks (up to 4, shown earliest to latest)</span><div class="pglist">' + (clocks.length ? clocks.map(k => '<div class="pgrow"><b>' + esc(k.name) + '</b><span class="hint" style="margin:0 0 0 8px">' + t12(zoneNow(k.tz).h + ':' + zoneNow(k.tz).m) + '</span><span class="spacer"></span><button type="button" class="iconbtn" data-clkdel="' + esc(k.tz + '|' + k.name) + '" aria-label="Remove ' + esc(k.name) + '">' + I.x + '</button></div>').join('') : '<p class="hint" style="margin:4px 0">No clocks yet.</p>') + '</div>' +
-      (c.clocks.length < 4 ? cityBox('clk', 'Add a city: start typing, e.g. London') : '') + '</div>' +
+      (c.clocks.length < 4 ? cityBox('clk', 'Add a city') : '') + '</div>' +
       '<div class="field"><span class="field-label">Stocks</span><div class="pglist">' + (c.syms.length ? c.syms.map((s, k) => '<div class="pgrow"><b>' + esc(s) + '</b><span class="spacer"></span>' + arrows('stmove', k, c.syms.length, s) + '<button type="button" class="iconbtn" data-stdel="' + k + '" aria-label="Remove ' + esc(s) + '">' + I.x + '</button></div>').join('') : '<p class="hint" style="margin:4px 0">No stocks yet.</p>') + '</div>' +
-      '<form class="stock-form" id="stockAdd" style="margin-top:8px"><input id="stockSym" class="ctl" placeholder="Add a symbol, e.g. AAPL" autocomplete="off" aria-label="Stock symbol"><button type="submit" class="chipbtn">Add</button></form></div>' +
+      '<form class="stock-form" id="stockAdd" style="margin-top:8px"><input id="stockSym" class="ctl" placeholder="Add a symbol" autocomplete="off" aria-label="Stock symbol"><button type="submit" class="chipbtn">Add</button></form></div>' +
       '<div class="field"><span class="field-label">Prayer times to show</span><div class="praychk">' + PRAYERS.map(([k, n]) => '<label class="chk"><input type="checkbox" data-sbpray="' + k + '"' + (c.prayers.includes(k) ? ' checked' : '') + '> ' + n + '</label>').join('') + '</div></div>' +
       '<div class="field"><span class="field-label">How many stories</span><div class="sbnums"><label>Top stories ' + num('sbTop', c.nTop, 15) + '</label><label>Local news ' + num('sbDubai', c.nDubai, 10) + '</label></div></div>' +
       '<div class="field"><span class="field-label">Top stories from</span><select class="ctl" id="sbEd">' + Object.entries(EDITIONS).map(([k, n]) => '<option value="' + k + '"' + (c.ed === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></div>' +
       (lsGet(HIDE_KEY, []).length ? '<button type="button" class="linkbtn" data-sbunhide="1">Show the ' + lsGet(HIDE_KEY, []).length + ' hidden news stories again</button>' : '') +
-      '<p class="hint">These settings sync to your other computers.</p></div></div>';
+      '</div></div>';
   }
   function openSideSheet() { const el = $('#sheet'); el.innerHTML = sideSheetHtml(); el.hidden = false; }
   function bindSide() {
@@ -2057,7 +2057,7 @@
     const avail = new Set([].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
     const draw = () => {
       el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="sheet-head"><h2 id="mgTitle">More groups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body mg">' +
-        '<p class="hint" style="margin-top:0">Name your groups and put pages where you want them. You can also drag pages between groups in the sidebar.</p>' +
+        '' +
         gs.map(([name, vs], gi) => '<div class="mg-grp"><div class="mg-head"><input class="ctl" data-mgname="' + gi + '" value="' + esc(name) + '" aria-label="Group name">' +
           '<button type="button" class="iconbtn" data-mgup="' + gi + '" title="Move group up"' + (gi ? '' : ' disabled') + '>↑</button><button type="button" class="iconbtn" data-mgdown="' + gi + '" title="Move group down"' + (gi < gs.length - 1 ? '' : ' disabled') + '>↓</button>' +
           (gs.length > 1 ? '<button type="button" class="iconbtn" data-mgdel="' + gi + '" title="Remove group (its pages move to the one above)">' + I.trash + '</button>' : '') + '</div>' +
@@ -2478,7 +2478,7 @@
         if (loose.length) html += section('No heading', sorter(loose), { reorder: sort === 'default', sectionId: '' });
         secs.forEach(sc => html += headingSection(sc, sorter(ts.filter(t => t.sectionId === sc.id)), sort === 'default'));
       }
-      if (ui.hEdit === 'new') html += '<div class="section"><input class="nav-input" id="hEdit" placeholder="Heading name, e.g. Before the trip" aria-label="New heading name"></div>';
+      if (ui.hEdit === 'new') html += '<div class="section"><input class="nav-input" id="hEdit" placeholder="Heading name" aria-label="New heading name"></div>';
       actions = '<label class="sortpick"><span>Sort</span><select class="ctl" id="listSort" aria-label="Sort this list">' + [['default', 'My order'], ['due', 'Due date'], ['alpha', 'Name'], ['created', 'Newest first']].map(([k, n]) => '<option value="' + k + '"' + (sort === k ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
         '<button type="button" class="chipbtn" data-hadd="1">' + I.plus + 'Add heading</button>';
       const done = S.tasks.filter(t => t.done && t.listId === l.id).sort((a, b) => b.doneAt - a.doneAt);
@@ -2503,7 +2503,7 @@
     document.body.classList.toggle('ononi', (v === 'wish' || v === 'steam') && !gSearch());
     const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
     const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || BK_ON && v === 'bk' || SD_ON && (v === 'staffdocs' || v === 'staffinfo') || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
-    if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? (isPhone() ? 'Add spending: 45 lunch' : 'Add spending: 45 lunch, 120 carrefour card, +500 gift') : onKo ? (isPhone() ? 'Add a Korean card' : 'Add a card: 어차피 = anyway | the line you heard #show') : (isPhone() ? 'Add a task' : 'Add a task'); updatePreview(); }
+    if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? 'Add spending' : onKo ? 'Add a Korean card' : 'Add a task'; updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); }
     placeSeen();
@@ -2676,8 +2676,8 @@
     const d = D.fromISO(iso);
     return '<div class="d-scroll">' +
       '<div class="d-title"><span class="evicon big" style="color:' + tc('note') + '">' + I.note + '</span><div class="daytitle">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
-      '<div class="field"><span class="field-label">Journal</span>' + jEntry(iso, true) + '<span class="hint">Saved as you type. A line that starts with a time (1pm Lunch) or says \u201cevery week\u201d also goes on the calendar.</span></div>' +
-      '<label class="toggle-row dayadd">' + I.star + '<input id="dayEv" class="dayev-in" autocomplete="off" placeholder="Add an event on this day, e.g. Dinner 7pm" aria-label="Add an event on this day"></label>' +
+      '<div class="field"><span class="field-label">Journal</span>' + jEntry(iso, true) + '</div>' +
+      '<label class="toggle-row dayadd">' + I.star + '<input id="dayEv" class="dayev-in" autocomplete="off" placeholder="Add an event on this day" aria-label="Add an event on this day"></label>' +
       ((di.singles.length || di.spans.length) ? '<div class="field"><span class="field-label">Events</span><div class="tasks">' + di.spans.map(sp => eventRow(sp.t, { occ: sp.s })).join('') + di.singles.map(t => eventRow(t, { occ: iso })).join('') + '</div></div>' : '') +
       (tasks.length ? '<div class="field"><span class="field-label">Tasks due' + (iso < T ? '' : '') + '</span><div class="tasks">' + tasks.map(t => taskRow(t)).join('') + '</div></div>' : '') +
       '</div>';
@@ -2765,7 +2765,7 @@
       [false, '<div class="field"><span class="field-label">Color</span><div class="swatches">' + '<button type="button" class="swatch-btn auto' + (!t.color ? ' on' : '') + '" data-evcolor="" title="Automatic">Auto</button>' +
       Object.entries(EVCOLORS).map(([k, c]) => '<button type="button" class="swatch-btn' + (t.color === k ? ' on' : '') + '" data-evcolor="' + k + '" style="background:' + c + '" aria-label="' + k + '" title="' + k[0].toUpperCase() + k.slice(1) + '"></button>').join('') + '</div></div>'],
       [t.recur, repeatField(t) +
-      (isYearly(t) ? '<div class="field"><label for="dSince">' + (BDAY_WORDS.test(t.title) ? 'Year born' : 'Since (year)') + ' <span class="hint">(optional)</span></label><input type="number" class="ctl" id="dSince" min="1900" max="' + new Date().getFullYear() + '" placeholder="e.g. 1985" value="' + (t.since || '') + '"><span class="hint">' + (ageLabel(t, t.due) ? 'Shows \u201c' + esc(ageLabel(t, t.due)) + '\u201d on ' + esc(D.dueLabel(t.due)) + '.' : 'Add it to see the age or number of years.') + '</span></div>' : '')],
+      (isYearly(t) ? '<div class="field"><label for="dSince">' + (BDAY_WORDS.test(t.title) ? 'Year born' : 'Since (year)') + ' <span class="hint">(optional)</span></label><input type="number" class="ctl" id="dSince" min="1900" max="' + new Date().getFullYear() + '" value="' + (t.since || '') + '"><span class="hint">' + (ageLabel(t, t.due) ? 'Shows \u201c' + esc(ageLabel(t, t.due)) + '\u201d on ' + esc(D.dueLabel(t.due)) + '.' : '') + '</span></div>' : '')],
       [t.reminder || (SX_ON && t.wake), reminderField(t)],
       [t.due && !t.holiday && evOff(t, t.recur ? evOccDay(t) : t.due), offField(t)]]) +
       (spanLen(t) && overlapsWith(t).length ? '<div class="evnote">Also away during this time: ' + overlapsWith(t).map(o => linkify(o.title) + ' (' + esc(D.dueLabel(o.due)) + ' \u2013 ' + esc(D.dueLabel(o.end)) + ')').join(', ') + '</div>' : '') +
@@ -3237,7 +3237,7 @@
   function setQaEvent(on, day) {
     ui.qaEvent = !!on; ui.qaDate = on ? (day || null) : null;
     const b = $('#qaMode'); b.setAttribute('aria-pressed', String(ui.qaEvent));
-    $('#qa').placeholder = ui.qaEvent ? 'Add an event' + (ui.qaDate ? ' on ' + D.dueLabel(ui.qaDate) : '') + (isPhone() ? '' : ', e.g. Dinner with Sam 7pm') : (isPhone() ? 'Add a task' : 'Add a task');
+    $('#qa').placeholder = ui.qaEvent ? 'Add an event' + (ui.qaDate ? ' on ' + D.dueLabel(ui.qaDate) : '') : 'Add a task';
     updatePreview(); if (DRAFT) draftFromBar(); $('#qa').focus();
   }
   // Editing the title of an existing task or event: dates, times, repeats, reminders (and #lists, start dates for tasks)
@@ -4540,7 +4540,7 @@
       '<div class="field"><label for="siEmail">Email</label><input class="ctl" type="email" id="siEmail" autocomplete="email" placeholder="you@example.com"></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="siSend">Email me a sign-in link</button><span class="hint" id="siMsg"></span></div>' +
       '<div id="siStep2" hidden><div class="steps-note"><b>Next:</b><ol><li>Open the email from Supabase and click <b>Sign in</b>.</li><li>A Tally tab opens in your browser. Answer the question it asks, then close that tab.</li><li>Come back to this window. It signs in by itself within a few seconds.</li></ol></div>' +
-      '<button type="button" class="linkbtn" id="siHaveCode">In the Android app, or got a code? Paste it here</button><div id="siCodeBox" hidden><div class="field"><label for="siCode">Sign-in link or code</label><input class="ctl" id="siCode" autocomplete="one-time-code" placeholder="Paste the Sign in link (touch and hold it → Copy link address)"></div>' +
+      '<button type="button" class="linkbtn" id="siHaveCode">In the Android app, or got a code? Paste it here</button><div id="siCodeBox" hidden><div class="field"><label for="siCode">Sign-in link or code</label><input class="ctl" id="siCode" autocomplete="one-time-code" placeholder="Paste the Sign in link"></div>' +
       '<div style="display:flex;gap:8px;align-items:center;margin-top:10px"><button type="button" class="chipbtn solid" id="siVerify">Sign in</button><span class="hint" id="siMsg2"></span></div></div></div>' + (builtLabel() ? '<p class="hint applock-built">' + esc(builtLabel()) + '</p>' : '') + '</div></div>';
     el.hidden = false; $('#siEmail').focus();
     const send = async () => {
@@ -4952,7 +4952,7 @@
     const own = Object.keys(by).filter(s => !names.has(s)).reduce((a, s) => { const b = by[s]; Object.keys(b).forEach(k => a[k] = (a[k] || 0) + b[k]); return a; }, {});
     const bar = b => { const w = x => (x / b.all * 100).toFixed(2) + '%'; return '<div class="ko-pbar" title="' + b.known + ' known · ' + b.learning + ' learning · ' + b.fresh + ' new' + (b.aside ? ' · ' + b.aside + ' set aside' : '') + '"><i class="k" style="width:' + w(b.known) + '"></i><i class="l" style="width:' + w(b.learning) + '"></i></div>'; };
     const nums = b => '<span class="ko-pnums"><b>' + b.known.toLocaleString() + '</b> known · <b>' + b.learning.toLocaleString() + '</b> learning · <b>' + b.fresh.toLocaleString() + '</b> new' + (b.aside ? ' · ' + b.aside + ' set aside' : '') + '</span>';
-    let h = '<p class="hint ko-phint">Each card remembers which pack it came from. Pick a pack for <b>New cards from</b> to learn it next; reviews of everything you’ve learned carry on either way.</p>';
+    let h = '';
     h += '<div class="section-head">Your packs <span class="n">' + added.length + '</span></div><div class="ko-plist">' + added.map(p => {
       const b = by[p.name], on = cfg.focus === p.name;
       return '<div class="ko-prow' + (on ? ' on' : '') + '"><div class="ko-pmain"><div class="ko-ptitle"><b>' + esc(p.name) + '</b><span>' + b.all.toLocaleString() + ' cards</span>' + (on ? '<em>New cards come from here</em>' : '') + '</div><span class="ko-pabout">' + esc(p.about) + '</span>' + bar(b) + nums(b) + '</div>' +
@@ -5258,7 +5258,7 @@
     }
     if (!compact && ui.ko.only === 'aside') xs = xs.filter(c => (c.ko || {}).aside);
     const next = k => k.known ? 'Known' : k.aside ? 'Set aside' : !k.s || !k.s.due ? 'New' : k.s.due <= T ? 'Due now' : K.diffDays(k.s.due, T) === 1 ? 'Tomorrow' : 'In ' + K.ivlLabel(K.diffDays(k.s.due, T));
-    let h = compact ? '' : '<input class="ctl ko-find" id="koFind" placeholder="Filter cards: Korean, meaning, sentence or pack" value="' + esc(ui.ko.find || '') + '" aria-label="Filter cards">';
+    let h = compact ? '' : '<input class="ctl ko-find" id="koFind" placeholder="Filter cards" value="' + esc(ui.ko.find || '') + '" aria-label="Filter cards">';
     if (!compact && ui.ko.only === 'aside') h += '<div class="section-head">Set aside <button type="button" class="sect-act" data-kotab="cards">Show all cards</button>' + (xs.length ? '<button type="button" class="sect-act" data-koasideall="1">Bring all back</button>' : '') + '</div>';
     if (!xs.length) return h + (compact ? '' : empty(cs.length ? 'No matches' : 'No cards yet', ''));
     const more = !compact && xs.length > ui.doneLimit ? xs.length - ui.doneLimit : 0;
@@ -5266,7 +5266,7 @@
       const k = c.ko || {};
       return '<div class="task ko-item' + (k.known || k.aside ? ' known' : '') + '"><div class="tbody" data-koedit="' + c.id + '" role="button" tabindex="0"><div class="ttitle"><span lang="ko">' + esc(c.title) + '</span>' + (k.back ? ' <span class="ko-dim">· ' + esc(k.back) + '</span>' : '') + '</div><div class="tmeta">' + (k.ex ? '<span lang="ko">' + esc(trunc(k.ex, 60)) + '</span>' : '') + (k.src ? '<span>' + I.tag + esc(k.src) + '</span>' : '') + '<span>' + next(k) + '</span>' + (k.rev ? '<span>Both ways</span>' : '') + (k.hits ? '<span>Heard ' + k.hits + '×</span>' : '') + '</div></div>' +
         (k.aside ? '<button type="button" class="chipbtn ko-backbtn" data-koback="' + c.id + '">Bring back</button>' : '') + '<button type="button" class="iconbtn" data-kosay="' + esc(c.title) + '" aria-label="Say it" title="Say it">' + I.ko + '</button></div>';
-    }).join('') + '</div>' + (more ? '<p class="hint">' + more + ' more. Type in the filter to find one.</p>' : '');
+    }).join('') + '</div>' + (more ? '<p class="hint">' + more + ' more</p>' : '');
     return h;
   }
   /* ---- adding and editing ---- */
@@ -5289,7 +5289,7 @@
   }
   function koPreview(v) {
     const p = K.parseLine(v);
-    if (!p) return '<span class="hint">Type the Korean, then = meaning | the sentence #where</span>';
+    if (!p) return '';
     const have = koByFront(p.front);
     return '<span class="tok list" style="background:transparent;padding-left:0" lang="ko">' + esc(trunc(p.front, 40)) + '</span>' + (p.back ? '<span class="tok">' + esc(trunc(p.back, 40)) + '</span>' : '') + (p.ex ? '<span class="tok list" lang="ko">' + esc(trunc(p.ex, 40)) + '</span>' : '') + (p.src ? '<span class="tok tag">' + I.tag + esc(p.src) + '</span>' : '') + '' + (have ? '<span class="hint">Already a card</span>' : '') + '';
   }
@@ -5297,8 +5297,8 @@
     const c = id && taskById(id), k = (c && c.ko) || pre || {};
     const f = (lbl, key, val, ph, lang) => '<label class="field"><span class="field-label">' + lbl + '</span><input class="ctl" id="ko_' + key + '" value="' + esc(val || '') + '" placeholder="' + esc(ph) + '"' + (lang ? ' lang="ko"' : '') + '></label>';
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="koTitle"><div class="sheet-head"><h2 id="koTitle">' + (c ? 'Edit card' : 'New Korean card') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body ko-form">' +
-      f('Korean', 'front', c ? c.title : pre && pre.front, 'e.g. 어차피', true) + f('Meaning', 'back', k.back, 'e.g. anyway, in any case') + '<p class="hint" id="ko_look" style="margin:-6px 0 6px"></p>' + f('The line you heard (optional)', 'ex', k.ex, 'e.g. 어차피 늦었으니까 천천히 가자', true) + (k.exEn ? '<p class="hint" style="margin:-6px 0 6px">' + esc(k.exEn) + '</p>' : '') + f('Where (optional)', 'src', k.src, 'e.g. Squid Game ep 2, a YouTube vlog') +
-      '<label class="field"><span class="field-label">Note (optional)</span><textarea class="ctl" id="ko_note" rows="2" placeholder="How it’s used, a nuance, a related word">' + esc(k.note || '') + '</textarea></label>' +
+      f('Korean', 'front', c ? c.title : pre && pre.front, '', true) + f('Meaning', 'back', k.back, '') + '<p class="hint" id="ko_look" style="margin:-6px 0 6px"></p>' + f('The line you heard (optional)', 'ex', k.ex, '', true) + (k.exEn ? '<p class="hint" style="margin:-6px 0 6px">' + esc(k.exEn) + '</p>' : '') + f('Where (optional)', 'src', k.src, '') +
+      '<label class="field"><span class="field-label">Note (optional)</span><textarea class="ctl" id="ko_note" rows="2">' + esc(k.note || '') + '</textarea></label>' +
       '<input type="checkbox" id="ko_rev" hidden' + (k.rev ? ' checked' : '') + '>' +
       '<label class="ko-chk"><input type="checkbox" id="ko_known"' + (k.known ? ' checked' : '') + '> I know this <span class="hint">never comes up in reviews</span></label>' +
       (c ? koChips(c, true) : '') + (c ? '<p class="hint">' + (k.s && k.s.due ? 'Next review: ' + esc(D.dueLabel(k.s.due)) + ' · reviewed ' + (k.s.reps || 0) + '× · forgot ' + (k.s.lapses || 0) + '×' : 'Not reviewed yet') + '</p>' : '') +
@@ -5316,7 +5316,7 @@
   function koBulkForm() {
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="kbTitle"><div class="sheet-head"><h2 id="kbTitle">Paste a word list</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body ko-form">' +
       '<p>One word or phrase per line. Each line works like the add box: <code lang="ko">하필 = of all days | 왜 하필 오늘이야 #Netflix</code>. Columns copied from a spreadsheet or exported from Anki also work (Korean, meaning, sentence, separated by tabs).</p>' +
-      '<textarea class="ctl" id="koBulk" rows="10" lang="ko" placeholder="어쩐지 = no wonder&#10;괜히 = for no reason&#10;막상"></textarea><p class="hint" id="koBulkMsg"></p>' +
+      '<textarea class="ctl" id="koBulk" rows="10" lang="ko"></textarea><p class="hint" id="koBulkMsg"></p>' +
       '<div class="ko-row"><span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-kobulkgo="1">Add cards</button></div></div></div>';
     $('#sheet').hidden = false; $('#koBulk').focus();
   }
@@ -5327,16 +5327,16 @@
     $('#sheet').innerHTML = head +
       '<p><b>1.</b> In the book, highlight the phrases you want (press and hold, or drag over them).</p>' +
       '<p><b>2.</b> On a computer, open <a href="https://read.amazon.com/notebook" target="_blank" rel="noopener noreferrer">read.amazon.com/notebook</a>, pick the book, click in the highlights, press <b>Ctrl+A</b> then <b>Ctrl+C</b>, and paste below. A Kindle app’s emailed notebook (Export notebook) or a Kindle’s <i>My Clippings.txt</i> works too.</p>' +
-      '<p class="hint">Amazon lets you export only part of a book (often about 10%), so pick the phrases you’ll really use. Pages and romanization are left out.</p>' +
-      '<label class="field"><span class="field-label">Book</span><input class="ctl" id="kkSrc" placeholder="Filled in from the highlights if it can"></label>' +
-      '<textarea class="ctl" id="kkText" rows="9" lang="ko" placeholder="Yellow highlight | Location: 312&#10;Thank you. 감사합니다. gam-sa-ham-ni-da"></textarea>' +
+      '' +
+      '<label class="field"><span class="field-label">Book</span><input class="ctl" id="kkSrc"></label>' +
+      '<textarea class="ctl" id="kkText" rows="9" lang="ko"></textarea>' +
       '<div class="ko-row"><label class="chipbtn ko-file">Choose a file<input type="file" id="kkFile" accept=".txt,.html,.htm,.csv,text/plain,text/html" hidden></label><span class="hint" id="kkMsg"></span><span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-kkread="1">Read them</button></div></div></div>';
     $('#sheet').hidden = false; $('#kkText').focus();
     const read = text => {
       const r = K.parseKindle(text);
       if (!r.lines.length) { $('#kkMsg').textContent = 'No Korean found in that. Paste the highlights themselves.'; return; }
       const src = $('#kkSrc').value.trim() || r.book || 'Kindle';
-      $('#sheet').innerHTML = head + '<p class="hint">' + r.lines.length + ' phrase' + (r.lines.length === 1 ? '' : 's') + '. Fix anything that came out wrong: Korean on the left, meaning after the =. Ones without a meaning can get one later (Copy for Claude).</p>' +
+      $('#sheet').innerHTML = head + '<p class="hint">' + r.lines.length + ' phrase' + (r.lines.length === 1 ? '' : 's') + '</p>' +
         '<label class="field"><span class="field-label">Book</span><input class="ctl" id="kkSrc2" value="' + esc(src) + '"></label>' +
         '<textarea class="ctl" id="kkLines" rows="12" lang="ko">' + esc(r.lines.join('\n')) + '</textarea><p class="hint" id="kkMsg2"></p>' +
         '<div class="ko-row"><button type="button" class="chipbtn" data-kokindle="1">Back</button><span class="spacer"></span><button type="button" class="chipbtn solid" id="kkAdd">Add cards</button></div></div></div>';
@@ -5355,13 +5355,13 @@
     const head = '<div class="sheet narrow ko-trsheet" role="dialog" aria-modal="true" aria-labelledby="ktTitle"><div class="sheet-head"><h2 id="ktTitle">' + (tr.lines ? 'Tap the lines you didn’t catch' : 'Paste a transcript') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body ko-form">';
     if (!tr.lines) {
       $('#sheet').innerHTML = head + '<p><b>YouTube:</b> under the video click <b>…more</b>, then <b>Show transcript</b>. Pick Korean if there’s a choice, select all of it and copy. Auto-generated captions work too. <b>Subtitle file:</b> choose an .srt or .vtt file.</p>' +
-        '<label class="field"><span class="field-label">Where it’s from</span><input class="ctl" id="ktSrc" value="' + esc(tr.src) + '" placeholder="e.g. 피식대학 ep 12, a cooking vlog"></label>' +
-        '<textarea class="ctl" id="ktText" rows="9" lang="ko" placeholder="0:01&#10;야 너 진짜 왜 그래?&#10;0:03&#10;아니 그게 아니라…">' + esc(tr.text) + '</textarea>' +
+        '<label class="field"><span class="field-label">Where it’s from</span><input class="ctl" id="ktSrc" value="' + esc(tr.src) + '"></label>' +
+        '<textarea class="ctl" id="ktText" rows="9" lang="ko">' + esc(tr.text) + '</textarea>' +
         '<div class="ko-row"><label class="chipbtn ko-file">Choose a subtitle file<input type="file" id="ktFile" accept=".srt,.vtt,.txt,text/plain" hidden></label><span class="hint" id="ktMsg"></span><span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-ktgo="1">Show the lines</button></div></div></div>';
       $('#sheet').hidden = false; $('#ktText').focus(); return;
     }
     const have = new Set(koCards().map(c => koKey(c.title)));
-    $('#sheet').innerHTML = head + '<p class="hint">' + tr.lines.length + ' lines. Each one you tap becomes a card, with the line as the Korean. Add meanings later, when you review or in Cards.</p><div class="ko-lines">' +
+    $('#sheet').innerHTML = head + '<p class="hint">' + tr.lines.length + ' lines</p><div class="ko-lines">' +
       tr.lines.map((l, i) => { const got = have.has(koKey(l)); return '<button type="button" class="ko-line" data-ktline="' + i + '" aria-pressed="' + tr.sel.has(i) + '"' + (got ? ' disabled title="Already a card"' : '') + ' lang="ko">' + esc(l) + (got ? ' <span class="hint">card</span>' : '') + '</button>'; }).join('') + '</div>' +
       '<div class="ko-row ko-trfoot"><button type="button" class="chipbtn" data-ktback="1">Back</button><span class="spacer"></span><span class="hint">' + tr.sel.size + ' picked</span><button type="button" class="chipbtn solid" data-ktmake="1"' + (tr.sel.size ? '' : ' disabled') + '>Make ' + (tr.sel.size || '') + ' card' + (tr.sel.size === 1 ? '' : 's') + '</button></div></div></div>';
     $('#sheet').hidden = false;
@@ -5524,7 +5524,7 @@
   function koMeanForm() {
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="kmTitle"><div class="sheet-head"><h2 id="kmTitle">Paste meanings</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body ko-form">' +
       '<p>Paste Claude’s answer: one card per line, <code lang="ko">Korean = meaning</code>. Each meaning goes on the card with the same Korean; a note after <code>|</code> goes in the card’s note.</p>' +
-      '<textarea class="ctl" id="kmText" rows="10" lang="ko" placeholder="야 너 진짜 왜 그래? = Hey, what’s wrong with you, seriously?"></textarea><p class="hint" id="kmMsg"></p>' +
+      '<textarea class="ctl" id="kmText" rows="10" lang="ko"></textarea><p class="hint" id="kmMsg"></p>' +
       '<div class="ko-row"><span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="chipbtn solid" data-komeango="1">Add meanings</button></div></div></div>';
     $('#sheet').hidden = false; $('#kmText').focus();
   }
@@ -5548,7 +5548,7 @@
   function koResetForm() {
     const n = koCards().length;
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="krTitle"><div class="sheet-head"><h2 id="krTitle">Reset your progress?</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body ko-form">' +
-      '<p>All ' + n.toLocaleString() + ' cards go back to new: review history, “I know this” and quick-sort marks, and your streak are cleared. The cards themselves, their meanings and tally marks stay.</p><p class="hint">You can undo it right after, from the message that appears.</p>' +
+      '<p>All ' + n.toLocaleString() + ' cards go back to new: review history, “I know this” and quick-sort marks, and your streak are cleared. The cards themselves, their meanings and tally marks stay.</p>' +
       '<div class="ko-row"><span class="spacer"></span><button type="button" class="chipbtn" data-close="1">Cancel</button><button type="button" class="danger-btn solid" data-koresetgo="1">Reset progress</button></div></div></div>';
     $('#sheet').hidden = false;
   }
@@ -5973,7 +5973,7 @@
     else if (tab === 'spend') html += renderSpending(all);
     else {
       let xs = payFilter(tab, all);
-      if (tab === 'all') { html += '<input class="ctl pfind" id="payFind" placeholder="Filter by name, project, description or amount, or a date like 2026-11" value="' + esc(ui.payFind || '') + '" aria-label="Filter payments">'; xs = payFind(xs); }
+      if (tab === 'all') { html += '<input class="ctl pfind" id="payFind" placeholder="Filter" value="' + esc(ui.payFind || '') + '" aria-label="Filter payments">'; xs = payFind(xs); }
       const lim = tab === 'all' ? (ui.payLimit || 200) : Infinity;
       if (tab === 'topay') { // group a payroll's lines into one row
         const runs = new Map(), loose = []; xs.forEach(x => { if (x.p.run) { if (!runs.has(x.p.run)) runs.set(x.p.run, []); runs.get(x.p.run).push(x); } else loose.push(x); });
@@ -6014,7 +6014,7 @@
       h += '<div class="pmgroup pyear">' + head('y:' + y, y + ' (archived)', rs, 'yr') + (op.has('y:' + y) ? '<div class="pmyear">' + monthsHtml + '</div>' : '') + '</div>';
     });
     ui.payShown = shown;
-    return (shown.length ? '<div class="pselall"><label><input type="checkbox" data-payselall="1"' + (shown.every(id => ui.paySel.has(id)) ? ' checked' : '') + '> Select all ' + shown.length + ' shown</label><span class="spacer"></span><button type="button" class="linkbtn" data-paymonth="all">Open all months</button> · <button type="button" class="linkbtn" data-paymonth="none">Fold all</button></div>' : '<div class="pselall"><span class="hint">Click a month to see its payments.</span></div>') +
+    return (shown.length ? '<div class="pselall"><label><input type="checkbox" data-payselall="1"' + (shown.every(id => ui.paySel.has(id)) ? ' checked' : '') + '> Select all ' + shown.length + ' shown</label><span class="spacer"></span><button type="button" class="linkbtn" data-paymonth="all">Open all months</button> · <button type="button" class="linkbtn" data-paymonth="none">Fold all</button></div>' : '<div class="pselall"></div>') +
       '<div class="pmonths">' + h + '</div><div class="ptotal">' + xs.length + ' payment' + (xs.length === 1 ? '' : 's') + ' · net out AED ' + money(payTotal(xs)) + '</div>';
   }
 
@@ -6054,13 +6054,13 @@
     const foldBar = mks.length > 1 ? '<div class="pselall sfold"><button type="button" class="linkbtn" data-sheetmonth="all">Open all months</button> · <button type="button" class="linkbtn" data-sheetmonth="none">Fold all</button></div>' : '';
     const yearBar = years.length > 1 ? '<div class="syears"><span class="hint">Year</span>' + years.map(y => '<button type="button" class="chipbtn' + (y === yr && !q ? ' solid' : '') + '" data-sheetyear="' + y + '">' + y + (y === yNow ? '' : ' · archived') + '</button>').join('') + (q ? '<span class="hint">Filtering every year</span>' : '') + '</div>' : '';
     const head = '<thead><tr><th>Date</th><th>Vendor/Customer</th><th>Paid by</th><th>Project</th><th>Description/Invoice #</th><th class="r">Deposit</th><th class="r">Check</th><th class="r">Balance</th><th>Notes</th><th>Status</th><th></th></tr></thead>';
-    let h = '<input class="ctl pfind" id="payFind" placeholder="Filter by name, project, description or amount, or a date like 2026-11" value="' + esc(ui.payFind || '') + '" aria-label="Filter payments">' +
+    let h = '<input class="ctl pfind" id="payFind" placeholder="Filter" value="' + esc(ui.payFind || '') + '" aria-label="Filter payments">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
       yearBar + foldBar +
       (fp.length > shown.length ? '<div class="more-wrap"><button type="button" class="chipbtn" data-sheetmore="1">Show ' + Math.min(300, fp.length - shown.length) + ' older rows</button></div>' : '') +
       '<div class="pscroll sheetwrap"><table class="btable sheet">' + head + '<tbody>' + (!q && openBal != null && fp.length === shown.length ? '<tr class="sopenbal"><td colspan="7">' + (cur ? 'Brought forward from ' + (+yr - 1) : 'Opening balance ' + yr) + '</td><td class="r sbal">' + money(openBal) + '</td><td colspan="3"></td></tr>' : '') + paidRows + '</tbody>' +
       (fo.length ? '<tbody class="sopen"><tr><td colspan="11" class="ssec">Scheduled and pending (' + fo.length + ') · balance shows what’s left after each · drag pending rows to reorder</td></tr>' + fo.map(x => sheetRowHtml(x, bal.get(x.t.id), true)).join('') + '</tbody>' : '') + '</table></div>' +
-      '<div class="paybar"><button type="button" class="chipbtn" data-sadd="paid">' + I.plus + 'Row (paid)</button><button type="button" class="chipbtn" data-sadd="req">' + I.plus + 'Row (pending)</button><span class="spacer"></span><span class="hint">' + (cfg.balance == null ? 'Enter your bank balance in the Forecast tab to fill the Balance column.' : 'Balance ends at your bank balance of ' + money(cfg.balance) + ' (entered ' + esc(payDate(cfg.balanceDate)) + '). Enter moves down, like Excel.') + '</span></div>';
+      '<div class="paybar"><button type="button" class="chipbtn" data-sadd="paid">' + I.plus + 'Row (paid)</button><button type="button" class="chipbtn" data-sadd="req">' + I.plus + 'Row (pending)</button><span class="spacer"></span><span class="hint">' + (cfg.balance == null ? 'Enter your bank balance in the Forecast tab to fill the Balance column.' : 'Balance ends at your bank balance of ' + money(cfg.balance) + ' (entered ' + esc(payDate(cfg.balanceDate)) + ')') + '</span></div>';
     return h;
   }
   const sheetShow = p => { if (isPaid(p) && p.date) (ui.sheetM || (ui.sheetM = {}))[p.date.slice(0, 7)] = true; }; // a row that's new in a month: open it, so the row doesn't vanish
@@ -6220,11 +6220,11 @@
     ui.basket = { edit: b.edit || null, kind };
     $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="bkTitle"><div class="sheet-head"><h2 id="bkTitle">' + (b.edit ? 'Edit payroll' : kind === 'month' ? 'Month-end payroll' : 'Payroll basket') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
-      '<div class="pgrid"><div class="field"><label for="bk_name">' + (kind === 'month' ? 'Name' : 'Pay period') + '</label><input class="ctl" id="bk_name" value="' + esc(b.name) + '" placeholder="Nov 8 to Nov 21" autocomplete="off"' + (b.edit ? ' readonly' : '') + '></div><div class="field"><label for="bk_date">Pay date</label><input class="ctl" type="date" id="bk_date" value="' + esc(b.date) + '"></div></div>' +
-      (kind === 'next' ? '<p class="hint">Amounts come from the roster. Yellow notes need a look. Untick anyone not being paid. Add a line for an expense or a missed payment, and say what it’s for in Note.</p>' : '') +
+      '<div class="pgrid"><div class="field"><label for="bk_name">' + (kind === 'month' ? 'Name' : 'Pay period') + '</label><input class="ctl" id="bk_name" value="' + esc(b.name) + '" autocomplete="off"' + (b.edit ? ' readonly' : '') + '></div><div class="field"><label for="bk_date">Pay date</label><input class="ctl" type="date" id="bk_date" value="' + esc(b.date) + '"></div></div>' +
+      (kind === 'next' ? '' : '') +
       '<div class="pscroll"><table class="btable"><thead><tr><th></th><th></th><th>Name</th><th>Project</th><th class="r">Amount AED</th><th>Note (leave empty for regular pay)</th><th></th><th></th></tr></thead><tbody id="bkRows">' + b.rows.map(basketRowHtml).join('') + '</tbody></table></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn" data-badd="1">' + I.plus + 'Add line</button><button type="button" class="chipbtn" data-bpaste="1">Paste from Excel</button><span class="spacer"></span><b id="bkSum"></b></div>' +
-      '<div id="bkPaste" hidden><textarea class="ctl" id="bk_paste" rows="5" placeholder="Copy rows from your sheet (Date to notes) or Name, Project, Amount lines, and paste here"></textarea><div class="pform-acts"><button type="button" class="chipbtn" data-bpasteadd="1">Add these lines</button></div></div>' +
+      '<div id="bkPaste" hidden><textarea class="ctl" id="bk_paste" rows="5" placeholder="Paste rows here"></textarea><div class="pform-acts"><button type="button" class="chipbtn" data-bpasteadd="1">Add these lines</button></div></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-bsave="sched" title="Set up at the bank to go out on the pay date: marked Paid on that day">Schedule for pay date</button><button type="button" class="chipbtn" data-bsave="req">' + (b.edit ? 'Save as pending' : 'Add to Pending') + '</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="bkMsg"></span></div></div></div>';
     $('#sheet').hidden = false; basketSum();
   }
@@ -6321,7 +6321,7 @@
     const cfg = payCfg();
     $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="roTitle"><div class="sheet-head"><h2 id="roTitle">Roster</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
       '<datalist id="pfSites">' + siteList().map(s => '<option value="' + esc(s) + '">').join('') + '</datalist>' +
-      '<p class="hint">Salaries are yearly in US dollars, like your sheet. For someone paid a fixed amount in dirhams, type it like <b>4000 AED/mo</b>. A salary or housing change goes into the person’s salary history: you’ll be asked from which date. Untick someone who has left.</p><div id="roConf"></div>' +
+      '<p class="hint">Yearly US dollars, or <b>4000 AED/mo</b> for a fixed amount in dirhams.</p><div id="roConf"></div>' +
       '<div class="pscroll"><table class="btable"><thead><tr><th></th>' + ROSTER_COLS.map(([k, l]) => '<th' + (k === 'usd' || k === 'housing' ? ' class="r"' : '') + '>' + l + '</th>').join('') + '<th class="r">Each pay AED</th><th></th></tr></thead><tbody id="roRows">' + rosterList(cfg).map(rosterRowHtml).join('') + '</tbody></table></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn" data-radd="1">' + I.plus + 'Add person</button><span class="spacer"></span><label class="hint">Dirhams per dollar <input class="ctl rate" id="ro_rate" value="' + (cfg.rate || 3.67) + '" inputmode="decimal"></label></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-rsave="1">Save roster</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="spacer"></span><b id="roSum"></b></div></div></div>';
@@ -6387,7 +6387,7 @@
         : '<p class="hint pcenter">' + (left ? 'Left on ' + esc(payDate(left.date)) + ': not being paid.' : 'Not started yet.') + '</p>') +
       (next ? '<p class="stnext">Coming up: <b>' + esc(SAL.KIND_NAME[next.kind]) + ' ' + esc(next.kind === 'left' ? 'after ' + payDate(next.date) : 'on ' + payDate(next.date)) + '</b>' + (next.kind === 'left' ? '' : ' → $' + money0((Number(next.usd) || 0) + (Number(next.housing) || 0)) + ' a year') + '</p>' : '') +
       storyChart(r) +
-      '<h3 class="sth">Salary history</h3><p class="hint">' + (hs.length ? 'Each line counts from its date until the next one. A date in the middle of a pay period is split by days in that payroll. “Left” is the last day worked.' : 'No history yet. Set the first line to their <b>start date and starting salary</b>, then add a line for each raise. Leave the date empty if you don’t know when it started.') + ' Amounts are yearly US dollars.</p>' +
+      '<h3 class="sth">Salary history</h3><p class="hint">' + (hs.length ? '' : 'No history yet. ') + 'Yearly US dollars</p>' +
       '<div class="pscroll"><table class="btable sttable"><thead><tr><th></th><th>From</th><th>What</th><th class="r">Salary $</th><th class="r">Housing $</th><th class="r">Total $</th><th class="r">Change</th><th>Note</th><th></th></tr></thead><tbody id="stRows">' + rows.map(storyRowHtml).join('') + '</tbody></table></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn" data-hadd="1">' + I.plus + 'Add line</button><span class="spacer"></span><button type="button" class="chipbtn solid" data-hsave="1">Save history</button><button type="button" class="chipbtn" data-close="1">Close</button></div><p class="hint" id="stMsg"></p>' +
       '<h3 class="sth">Recent payments</h3>' + (pays_.length ? '<div class="stpays">' + pays_.map(x => '<span>' + esc(payDate(x.p.date) || 'Pending') + ' · ' + esc(x.p.what || '') + ' · <b>' + money(x.p.amount) + '</b></span>').join('') + '</div>' : '<p class="psub">No payments to ' + esc(r.name) + ' yet.</p>') +
@@ -6586,7 +6586,7 @@
         (open ? '<tr class="phist"><td colspan="6"><div class="plist">' + xs.sort((a, b) => b.p.date.localeCompare(a.p.date)).slice(0, 60).map(x => payRow(x, { why: true })).join('') + '</div>' + (xs.length > 60 ? '<p class="hint">Showing the latest 60 of ' + xs.length + '.</p>' : '') + '</td></tr>' : ''); }).join('') +
       '</tbody><tfoot><tr><td>Total paid out</td><td class="r">' + money0(totOut) + '</td><td class="r">$' + money0(totOut / rate) + '</td><td class="r">100%</td><td class="r">' + money0(totOut / mlist.length) + '</td><td class="r">' + out.length + '</td></tr>' +
       '<tr><td>Money in</td><td class="r in">+' + money0(totIn) + '</td><td class="r">$' + money0(totIn / rate) + '</td><td></td><td class="r">' + money0(totIn / mlist.length) + '</td><td class="r">' + inn.length + '</td></tr></tfoot></table></div>' +
-      foldSec('f-spabout', 'About these numbers', '', '<p class="hint">' + (by === 'cat' ? 'Categories are worked out from each payment (payroll, rent, insurance…). If one is wrong, open the payment and set its Category.' : 'Projects come from each payment’s Project.') + ' Payments that didn’t go through aren’t counted.</p>', '');
+      foldSec('f-spabout', 'About these numbers', '', '<p class="hint">' + 'Payments that didn’t go through aren’t counted.</p>', '');
     return h;
   }
   function spendControls(by, per) {
@@ -6598,7 +6598,7 @@
     const cfg = payCfg(), rate = cfg.rate || 3.67, months = ui.fcMonths || 12, ev = forecastEvents(all, months), today = D.startOfDay(new Date());
     const after = cfg.balance == null ? [] : all.filter(x => isPaid(x.p) && x.p.date && x.p.date > (cfg.balanceDate || todayISO())); // paid since the balance was entered
     const bal = cfg.balance == null ? null : Number(cfg.balance) + after.reduce((s, x) => s + netOf(x.p), 0);
-    let h = '<div class="pbal"><label for="fcBal">Bank balance today (AED)</label><input class="ctl r" id="fcBal" inputmode="decimal" value="' + (cfg.balance == null ? '' : money(cfg.balance)) + '" placeholder="e.g. 218,713.45"><span class="hint">' + (cfg.balanceDate ? 'Entered ' + esc(payDate(cfg.balanceDate)) + (after.length ? ' · now about AED ' + money(bal) + ' after ' + after.length + ' payment' + (after.length === 1 ? '' : 's') + ' since' : '') : 'Type it from the bank or your sheet, then press Enter') + '</span><span class="spacer"></span><select class="ctl" id="fcMonths" aria-label="How far ahead">' + [3, 6, 12, 24].map(m => '<option value="' + m + '"' + (m === months ? ' selected' : '') + '>Next ' + m + ' months</option>').join('') + '</select></div>';
+    let h = '<div class="pbal"><label for="fcBal">Bank balance today (AED)</label><input class="ctl r" id="fcBal" inputmode="decimal" value="' + (cfg.balance == null ? '' : money(cfg.balance)) + '"><span class="hint">' + (cfg.balanceDate ? 'Entered ' + esc(payDate(cfg.balanceDate)) + (after.length ? ' · now about AED ' + money(bal) + ' after ' + after.length + ' payment' + (after.length === 1 ? '' : 's') + ' since' : '') : '') + '</span><span class="spacer"></span><select class="ctl" id="fcMonths" aria-label="How far ahead">' + [3, 6, 12, 24].map(m => '<option value="' + m + '"' + (m === months ? ' selected' : '') + '>Next ' + m + ' months</option>').join('') + '</select></div>';
     // month by month
     const rows = []; let run = bal || 0;
     for (let m = 0; m < months; m++) {
@@ -6609,7 +6609,7 @@
     h += fcRegular() + fcCharts(rows, bal, rate);
     h += foldSec('f-fcmonths', 'Month by month', '', '<div class="pscroll"><table class="ptable fc"><thead><tr><th>Month</th><th class="r">Payroll</th><th class="r">Month-end</th><th class="r">Other payments</th><th class="r">Money in</th><th class="r">Net</th><th class="r">' + (bal == null ? 'Running total' : 'Balance at month end') + '</th></tr></thead><tbody>' +
       rows.map(r => '<tr><td>' + esc(monthName(r.ms)) + '</td><td class="r">' + money0(-r.pay) + '</td><td class="r">' + money0(-r.mo) + '</td><td class="r">' + money0(-r.other) + '</td><td class="r in">' + money0(r.inn) + '</td><td class="r' + (r.net < 0 ? ' neg' : '') + '">' + money0(r.net) + '</td><td class="r' + (r.end < 0 ? ' neg' : '') + '"><b>' + money0(r.end) + '</b><span class="psub">$' + money0(r.end / rate) + '</span></td></tr>').join('') + '</tbody></table></div>' +
-      '<p class="hint pcenter">Payroll uses the roster (new people at full 2-week pay). Payrolls and payments already in Pending are counted on their date instead.</p>');
+      '');
     // repeating payments
     const rec = cfg.recurring.slice().sort((a, b) => (a.next || '').localeCompare(b.next || ''));
     h += foldSec('f-fcrec', 'Repeating payments', rec.length, '<div class="row-btns fold-acts"><button type="button" class="chipbtn" data-recfind="1">Find them in my history</button><button type="button" class="chipbtn" data-recedit="1">Edit</button></div>' + (rec.length ? '<div class="pscroll"><table class="ptable"><thead><tr><th>What</th><th>How often</th><th>Next</th><th class="r">AED</th></tr></thead><tbody>' + rec.map(r => '<tr><td>' + esc(r.name) + (r.until ? '<span class="psub">until ' + esc(payDate(r.until)) + '</span>' : '') + '</td><td>' + esc(EVERY_NAME[r.every] || '') + '</td><td>' + esc(payDate(r.next)) + '</td><td class="r' + (r.dir === 'in' ? ' in' : '') + '">' + (r.dir === 'in' ? '+' : '') + money(r.amount) + (r.from && r.amount2 ? '<span class="psub">' + money(r.amount2) + ' from ' + esc(payDate(r.from)) + '</span>' : '') + '</td></tr>').join('') + '</tbody></table></div>'
@@ -6620,7 +6620,7 @@
     return h;
   }
   function recRowHtml(r) {
-    return '<tr data-rid="' + (r.id || uid()) + '"' + (r.src ? ' data-src="' + esc(r.src) + '"' : '') + '><td><input class="ctl c-name" value="' + esc(r.name || '') + '" placeholder="e.g. Quarterly rent" aria-label="What"></td>' +
+    return '<tr data-rid="' + (r.id || uid()) + '"' + (r.src ? ' data-src="' + esc(r.src) + '"' : '') + '><td><input class="ctl c-name" value="' + esc(r.name || '') + '" aria-label="What"></td>' +
       '<td><select class="ctl c-dir" aria-label="In or out"><option value="out"' + (r.dir !== 'in' ? ' selected' : '') + '>Out</option><option value="in"' + (r.dir === 'in' ? ' selected' : '') + '>In</option></select></td>' +
       '<td><input class="ctl c-amt r" value="' + (r.amount ? money(r.amount) : '') + '" inputmode="decimal" aria-label="Amount AED"></td>' +
       '<td><select class="ctl c-every" aria-label="How often">' + EVERY.map(([k, l]) => '<option value="' + k + '"' + ((r.every || 'mo') === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></td>' +
@@ -6631,7 +6631,7 @@
   function openRecurring(add) {
     const rs = payCfg().recurring.concat(add || []);
     $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="reTitle"><div class="sheet-head"><h2 id="reTitle">Repeating payments</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
-      '<p class="hint">Payroll comes from the roster, so don’t add it here. Add rents, allowances, insurance, fees, and money that comes in regularly. Leave Until empty if it keeps going. If the amount changes at a renewal, put the date in <b>Changes on</b> and the new amount next to it: the forecast uses the old amount before that date and the new one after.</p>' +
+      '' +
       '<div class="pscroll"><table class="btable"><thead><tr><th>What</th><th>In / out</th><th class="r">Amount AED</th><th>How often</th><th>Next date</th><th>Until</th><th>Changes on</th><th class="r">New amount</th><th></th></tr></thead><tbody id="reRows">' + (rs.length ? rs : [{}]).map(recRowHtml).join('') + '</tbody></table></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn" data-cadd="1">' + I.plus + 'Add line</button></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-csave="1">Save</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="reMsg"></span></div></div></div>';
@@ -6664,7 +6664,7 @@
   function openRecFind() {
     const fs = findRecurring(); ui.recFound = fs;
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="rfTitle"><div class="sheet-head"><h2 id="rfTitle">Repeating payments in your history</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body prform">' +
-      (fs.length ? '<p class="hint">Tick the ones that will keep happening. The ones you leave unticked won’t be suggested again. You can change amounts and dates on the next screen.</p><div class="plist">' + fs.map((f, i) => '<label class="prow fcrow"><input type="checkbox" class="pchk" data-rf="' + i + '"><span class="pmain"><span class="pwho">' + esc(f.name) + '</span><span class="psub">' + esc(EVERY_NAME[f.every]) + ' · seen ' + f.seen + ' times, last ' + esc(payDate(f.last)) + ' · next ' + esc(payDate(f.next)) + '</span></span><span class="pamt' + (f.dir === 'in' ? ' in' : '') + '">' + (f.dir === 'in' ? '+' : '') + money(f.amount) + '</span></label>').join('') + '</div>' : '<p>Nothing repeats steadily in your history yet. Import more of your sheet, or add them by hand.</p>') +
+      (fs.length ? '<div class="plist">' + fs.map((f, i) => '<label class="prow fcrow"><input type="checkbox" class="pchk" data-rf="' + i + '"><span class="pmain"><span class="pwho">' + esc(f.name) + '</span><span class="psub">' + esc(EVERY_NAME[f.every]) + ' · seen ' + f.seen + ' times, last ' + esc(payDate(f.last)) + ' · next ' + esc(payDate(f.next)) + '</span></span><span class="pamt' + (f.dir === 'in' ? ' in' : '') + '">' + (f.dir === 'in' ? '+' : '') + money(f.amount) + '</span></label>').join('') + '</div>' : '<p>Nothing repeats steadily in your history yet. Import more of your sheet, or add them by hand.</p>') +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-rfgo="1"' + (fs.length ? '' : ' disabled') + '>Next</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
     $('#sheet').hidden = false;
   }
@@ -6796,9 +6796,9 @@
   function openBankCheck() {
     $('#sheet').innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="bcTitle"><div class="sheet-head"><h2 id="bcTitle">Check a bank statement</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body bform">' +
       '<ol class="howto"><li>In your online banking, download the account statement as <b>Excel</b>.</li><li>Choose the file below, or open it, copy the rows and paste them in the box.</li></ol>' +
-      '<p class="hint">The statement is read here on this device. Nothing from it is kept unless you click a button below to add or update a payment.</p>' +
+      '' +
       '<div class="pform-acts"><label class="chipbtn solid bcfile">Choose statement file<input type="file" id="bc_file" accept=".xlsx,.csv,.txt" hidden></label><span class="hint" id="bcMsg"></span></div>' +
-      '<details><summary class="hint">Or paste the rows</summary><textarea class="ctl" id="bc_rows" rows="6" placeholder="Transaction Date, Value Date, Narration, Transaction Reference, Debit, Credit, Running Balance"></textarea><div class="pform-acts"><button type="button" class="chipbtn" data-bcpaste="1">Check</button></div></details>' +
+      '<details><summary class="hint">Or paste the rows</summary><textarea class="ctl" id="bc_rows" rows="6"></textarea><div class="pform-acts"><button type="button" class="chipbtn" data-bcpaste="1">Check</button></div></details>' +
       '<div id="bcOut"></div></div></div>';
     $('#sheet').hidden = false;
   }
@@ -6809,11 +6809,11 @@
     let h = '<div class="bcsum"><b>' + esc(payDate(st.from)) + ' – ' + esc(payDate(st.to)) + '</b> · ' + st.tx.length + ' bank lines · <span class="ok">' + nMatch + ' matched</span>' + (r.basket.length ? ' (' + r.basket.length + ' basket' + (r.basket.length === 1 ? '' : 's') + ')' : '') + ' · ' + (r.bankOnly.length ? '<span class="bad">' + r.bankOnly.length + ' not in Tally</span>' : 'nothing missing') + ' · ' + (r.tallyOnly.length ? '<span class="bad">' + r.tallyOnly.length + ' in Tally but not at the bank</span>' : 'nothing extra') + '</div>';
     if (st.bal != null) h += '<div class="pnext"><div><b>Bank balance: AED ' + money(st.bal) + '</b><span class="psub">From the statement, ' + esc(payDate(st.balDate || st.to)) + (cfg.balance != null ? ' · Tally has AED ' + money(cfg.balance) + ' entered ' + esc(payDate(cfg.balanceDate)) : '') + '</span></div>' + (cfg.balance != null && same2(cfg.balance, st.bal) && cfg.balanceDate === (st.balDate || st.to) ? '<span class="hint">Already in use</span>' : '<button type="button" class="chipbtn solid" data-bcbal="1">Use as bank balance</button>') + '</div>';
     if (r.toPaid.length) h += '<h3>Left the bank but still pending in Tally</h3><div class="plist">' + r.toPaid.map((m, i) => '<div class="prow bcrow">' + line(m.t) + '<button type="button" class="chipbtn" data-bcpaid="' + i + '">Mark ' + (m.xs.length > 1 ? m.xs.length + ' paid' : 'paid') + '</button></div>').join('') + '</div>';
-    if (r.partial && r.partial.length) h += '<h3>First batch of a payroll?</h3><p class="hint">Smaller than the payroll it sits next to. When the bank’s second batch arrives and the two add up, it matches by itself.</p><div class="plist">' + r.partial.map(q => '<div class="prow bcrow">' + line(q.t) + '<span class="hint">Payroll ' + esc(q.run) + ': AED ' + money(q.tot) + ' in all, AED ' + money(r2(q.tot - q.t.out)) + ' to go</span></div>').join('') + '</div>';
+    if (r.partial && r.partial.length) h += '<h3>First batch of a payroll?</h3><div class="plist">' + r.partial.map(q => '<div class="prow bcrow">' + line(q.t) + '<span class="hint">Payroll ' + esc(q.run) + ': AED ' + money(q.tot) + ' in all, AED ' + money(r2(q.tot - q.t.out)) + ' to go</span></div>').join('') + '</div>';
     if (r.bankOnly.length > 1) h += '<div class="pform-acts" style="justify-content:flex-end"><button type="button" class="chipbtn solid" data-bcaddall="1">Add all ' + r.bankOnly.length + ' to Tally</button></div>';
     if (r.bankOnly.length) h += '<h3>At the bank, not in Tally</h3>' + '<div class="plist">' + r.bankOnly.map((t, i) => '<div class="prow bcrow">' + line(t) + '<button type="button" class="chipbtn" data-bcadd="' + i + '">Add to Tally</button>' + '</div>').join('') + '</div>';
     if (badFees.length) h += '<h3>Bank fees that don’t match</h3><div class="plist">' + badFees.map((f, i) => '<div class="prow bcrow"><span class="pdate">' + esc(payDate(f.d)) + '</span><span class="pmain"><span class="pwho">Bank charged ' + money(f.amt) + '</span><span class="psub">Tally has ' + money(f.have || 0) + ' that day</span></span><span class="pamt">' + money(r2(f.amt - (f.have || 0))) + '</span><button type="button" class="chipbtn" data-bcfee="' + i + '">Add the difference</button></div>').join('') + '</div>';
-    if (r.tallyOnly.length) h += '<h3>Paid in Tally, not on this statement</h3><p class="hint">It may still be on its way, or it didn’t go through. Open it to check.</p><div class="plist">' + r.tallyOnly.map(x => payRow(x, { why: true })).join('') + '</div>';
+    if (r.tallyOnly.length) h += '<h3>Paid in Tally, not on this statement</h3><div class="plist">' + r.tallyOnly.map(x => payRow(x, { why: true })).join('') + '</div>';
     h += '<details class="bcok"><summary class="hint">Matched (' + nMatch + ')</summary><div class="plist">' + r.single.map(m => '<div class="prow bcrow">' + line(m.t) + '<span class="hint">' + esc(m.x.p.payee || m.x.p.what || '') + (m.x.p.date && m.x.p.date !== m.t.date ? ' · Tally date ' + esc(payDate(m.x.p.date)) : '') + '</span></div>').join('') + r.basket.map(m => '<div class="prow bcrow">' + line(m.t) + '<span class="hint">' + (m.batch ? 'Batch ' + m.batch + (m.of ? ' (' + m.xs.length + ' of ' + m.of + ' people)' : ' of 2') + ' · ' : '') + m.xs.length + ' payments' + (m.xs[0] && m.xs[0].p.run ? ' · payroll ' + esc(m.xs[0].p.run) : '') + '</span></div>').join('') + '</div></details>';
     ui.bankRes = r; el.innerHTML = h;
   }
@@ -6947,7 +6947,7 @@
       inp('site', 'Project', 'list="pfSites" autocomplete="off"') + f('how', 'Paid by', '<div class="pf-how"><select class="ctl" id="pf_how">' + opt(hows, esc(how)) + '</select><input class="ctl" id="pf_check" value="' + esc(how === 'check' && /\d/.test(p.check) ? p.check : '') + '" placeholder="Check number" aria-label="Check number" autocomplete="off"' + (how === 'check' ? '' : ' hidden') + '></div>') + '</div>' +
       inp('what', 'Description / Invoice #', 'autocomplete="off"') +
       '<div class="pgrid">' + f('status', 'Status', '<select class="ctl" id="pf_status">' + opt(PAY_ST, p.status === 'ok' ? 'req' : p.status) + '</select>') +
-      f('cat', 'Category', '<select class="ctl" id="pf_cat">' + opt([['-', NOCAT]].concat(payCats().map(c => [c, c]), [['+new', '+ New category…']]), '-') + '</select><span class="hint" id="pfCatHint" hidden>Tally’s guess. Change it if it’s wrong.</span><div class="row" id="pfCatNew" hidden style="gap:8px;margin-top:6px"><input class="ctl" id="pf_catname" placeholder="New category, e.g. Office supplies" autocomplete="off"><button type="button" class="chipbtn solid" id="pfCatAdd">Add</button></div>') + '</div>' +
+      f('cat', 'Category', '<select class="ctl" id="pf_cat">' + opt([['-', NOCAT]].concat(payCats().map(c => [c, c]), [['+new', '+ New category…']]), '-') + '</select><span class="hint" id="pfCatHint" hidden>Tally’s guess. Change it if it’s wrong.</span><div class="row" id="pfCatNew" hidden style="gap:8px;margin-top:6px"><input class="ctl" id="pf_catname" placeholder="New category" autocomplete="off"><button type="button" class="chipbtn solid" id="pfCatAdd">Add</button></div>') + '</div>' +
       f('note', 'Notes (copied to the sheet)', '<textarea class="ctl" id="pf_note" rows="2">' + esc(p.note || '') + '</textarea>') +
       (p.run ? '<p class="hint">Part of payroll ' + esc(p.run) + '.</p>' : '') +
       '<div class="pform-acts"><button type="button" class="chipbtn solid" data-paysave="1">Save</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="pfMsg"></span><span class="spacer"></span>' + (raw ? '<button type="button" class="danger-btn" data-paydel="' + raw.id + '">Delete</button>' : '') + '</div></div></div>';
@@ -7093,7 +7093,7 @@
   function openImport() {
     $('#sheet').innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="piTitle"><div class="sheet-head"><h2 id="piTitle">Import from your sheet</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body prform">' +
       '<ol class="howto"><li>In Excel, select rows from the <b>Date</b> column across to the <b>notes</b> column (A to I).</li><li>Press <b>Ctrl+C</b>.</li><li>Click the box below and press <b>Ctrl+V</b>.</li></ol>' +
-      '<p class="hint">Rows marked Pending or Due come in as Pending. Rows dated after today come in as Scheduled; everything else comes in as already paid. Rows already in Tally are skipped, so pasting the same rows twice is safe. That includes a payment dated a few days differently, and bank fees written as several lines in one place and one in the other. You see the new rows and can untick any before they’re added. The data is scrambled on this device before it syncs.</p>' +
+      '' +
       '<div class="field"><label for="pi_rows">Rows from the sheet</label><textarea class="ctl" id="pi_rows" rows="10"></textarea></div>' +
       '<div class="hint" id="piSum"></div><div class="pform-acts"><button type="button" class="chipbtn solid" data-payimportgo="1">Import</button><button type="button" class="chipbtn" data-close="1">Cancel</button><span class="hint" id="piMsg"></span></div></div></div>';
     $('#sheet').hidden = false; setTimeout(() => $('#pi_rows') && $('#pi_rows').focus(), 30);
@@ -7102,7 +7102,7 @@
     const el = $('#piSum'); if (!el) return;
     const rows = parseSheetRows($('#pi_rows').value), fresh = importFresh(rows);
     const runs = new Set(fresh.filter(r => r.run).map(r => r.run)).size, tp = fresh.filter(r => r.status === 'req').length, bad = fresh.filter(r => r.failed && !r.redone).length;
-    const list = fresh.length ? '<p class="hint" style="margin-top:8px">Untick anything Tally already has under a different name or date.</p><div class="plist impl">' + fresh.slice(0, 400).map((r, i) => '<label class="prow"><input type="checkbox" class="pchk" data-imp="' + i + '" checked><span class="pdate">' + esc(r.date ? payDate(r.date) : 'Pending') + '</span><span class="pmain"><span class="pwho">' + esc(r.payee || r.what || '') + '</span><span class="psub">' + esc([r.payee ? r.what : '', r.site].filter(Boolean).join(' · ')) + '</span></span><span class="pamt' + (r.dir === 'in' ? ' in' : '') + '">' + (r.dir === 'in' ? '+' : '') + money(r.amount) + '</span></label>').join('') + '</div>' : '';
+    const list = fresh.length ? '<div class="plist impl">' + fresh.slice(0, 400).map((r, i) => '<label class="prow"><input type="checkbox" class="pchk" data-imp="' + i + '" checked><span class="pdate">' + esc(r.date ? payDate(r.date) : 'Pending') + '</span><span class="pmain"><span class="pwho">' + esc(r.payee || r.what || '') + '</span><span class="psub">' + esc([r.payee ? r.what : '', r.site].filter(Boolean).join(' · ')) + '</span></span><span class="pamt' + (r.dir === 'in' ? ' in' : '') + '">' + (r.dir === 'in' ? '+' : '') + money(r.amount) + '</span></label>').join('') + '</div>' : '';
     el.innerHTML = rows.length ? list + '<b>' + fresh.length + ' to import</b>' + (rows.length > fresh.length ? ' (' + (rows.length - fresh.length) + ' already in Tally)' : '') + ' · ' + runs + ' payroll' + (runs === 1 ? '' : 's') + ' · ' + tp + ' pending' + (bad ? ' · ' + bad + ' didn’t go through' : '') + (rows.skipped ? ' · ' + rows.skipped + ' skipped (forecast rows, or no date above them)' : '') + (rows.rounding ? ' · ' + rows.rounding + ' rounding rows left out' : '') + ' · out AED ' + money(fresh.filter(r => r.dir === 'out').reduce((s, r) => s + r.amount, 0)) + ', in AED ' + money(fresh.filter(r => r.dir === 'in').reduce((s, r) => s + r.amount, 0)) : '';
   }
   async function saveImport() {
@@ -7319,7 +7319,7 @@
       }
       if (t.closest('[data-bseen]')) { const b = t.closest('[data-bseen]'), k = b.dataset.bseen, per = k.split('|')[0] + '|', td = b.closest('td'); td.textContent = ''; td.classList.remove('warn'); setPayCfg({ basketSeen: (payCfg().basketSeen || []).filter(x => x.startsWith(per) && x !== k).concat(k) }); return; }
       if (t.closest('[data-brm]')) { t.closest('tr').remove(); basketSum(); return; }
-      if (t.closest('[data-badj]')) { const tr = t.closest('tr'); tr.insertAdjacentHTML('afterend', basketRowHtml({ on: true, payee: $('.b-payee', tr).value, site: $('.b-site', tr).value, amount: '', what: '', info: 'Adjustment' }, 0)); const nr = tr.nextElementSibling; nr.classList.add('badj'); $('.b-what', nr).placeholder = 'what it’s for, e.g. expense report'; $('.b-amt', nr).focus(); basketSum(); return; }
+      if (t.closest('[data-badj]')) { const tr = t.closest('tr'); tr.insertAdjacentHTML('afterend', basketRowHtml({ on: true, payee: $('.b-payee', tr).value, site: $('.b-site', tr).value, amount: '', what: '', info: 'Adjustment' }, 0)); const nr = tr.nextElementSibling; nr.classList.add('badj'); $('.b-what', nr).placeholder = 'what it’s for'; $('.b-amt', nr).focus(); basketSum(); return; }
       if (t.closest('[data-bpaste]')) { $('#bkPaste').hidden = !$('#bkPaste').hidden; if (!$('#bkPaste').hidden) $('#bk_paste').focus(); return; }
       if (t.closest('[data-bpasteadd]')) { const txt = $('#bk_paste').value, rs = parseRunLines(txt), tb = $('#bkRows'); rs.forEach(r => tb.insertAdjacentHTML('beforeend', basketRowHtml(Object.assign({ on: true, info: '' }, r), tb.children.length))); if (!$('#bk_name').value) { const first = (txt.split(/\r?\n/).find(l => l.split('\t').length >= 7) || '').split('\t'); const pt = periodText(first[4] || ''); if (pt) $('#bk_name').value = pt; const d = sheetDate(first[0] || ''); if (d) $('#bk_date').value = d; } $('#bk_paste').value = ''; $('#bkPaste').hidden = true; basketSum(); toast(rs.length + ' lines added'); return; }
       if (t.closest('[data-rosterimportgo]')) return rosterImportSave();
@@ -7598,7 +7598,7 @@
   function expField(t) {
     const x = expInfo(t.expires);
     return '<div class="field expfield"><label for="nExp">Expiry date</label><div class="row2"><input type="date" class="ctl" id="nExp" value="' + (t.expires || '') + '">' + (t.expires ? '<button type="button" class="chipbtn" data-ndact="clearexp">Clear</button>' : '') + '</div>' +
-      (x ? '<span class="hint exphint ' + x.cls + '">' + esc(x.text) + (t.expAuto ? ' \u00b7 found in the photo, change it if it\u2019s wrong' : '') + '</span>' + renewRow(t) : '<span class="hint">Optional. You’ll get reminders before it expires, and it shows on the calendar.</span>') + '</div>';
+      (x ? '<span class="hint exphint ' + x.cls + '">' + esc(x.text) + (t.expAuto ? ' \u00b7 found in the photo, change it if it\u2019s wrong' : '') + '</span>' + renewRow(t) : '') + '</div>';
   }
 
   // ---- spotting expiry dates in photo text and notes (passports, Emirates ID, visas, licenses, car registration)
@@ -7901,7 +7901,7 @@
     // Hundreds of notes: the newest 60 first (building every card made the page slow to open); the rest on Show all
     const list = pinned.length && rest.length ? rest : ns, cut = list.length > NOTES_FIRST + 20 && ui.notesAll !== ui.view;
     html += '<div class="ngrid">' + (cut ? list.slice(0, NOTES_FIRST) : list).map(n => isDoc(n) ? docCard(n) : noteCard(n)).join('') + '</div>';
-    if (cut) html += '<div class="nmore"><button type="button" class="chipbtn" data-nall="1">Show all ' + list.length.toLocaleString() + (pinned.length && rest.length ? ' others' : ' notes') + '</button><span class="hint">Search finds every note either way.</span></div>';
+    if (cut) html += '<div class="nmore"><button type="button" class="chipbtn" data-nall="1">Show all ' + list.length.toLocaleString() + (pinned.length && rest.length ? ' others' : ' notes') + '</button></div>';
     if (!arch) html = expiredBanner() + html;
     if (!ns.length) html += empty(arch ? 'Nothing archived' : 'No notes yet', '');
     const actions = '';
@@ -7941,7 +7941,7 @@
   }
   function renderDocs() {
     const ds = S.tasks.filter(n => isDoc(n) && !n.archived);
-    let html = noteTabs() + expiredBanner() + soonBanner(ds) + '<div class="ncapture"><input id="dNew" placeholder="Add a document, e.g. Passport (Enter)" autocomplete="off" aria-label="Add a document"><button type="button" class="iconbtn" data-dnew="files" title="New document from photos or PDFs" aria-label="New document from photos or PDFs">' + I.image + '</button></div>' +
+    let html = noteTabs() + expiredBanner() + soonBanner(ds) + '<div class="ncapture"><input id="dNew" placeholder="Add a document" autocomplete="off" aria-label="Add a document"><button type="button" class="iconbtn" data-dnew="files" title="New document from photos or PDFs" aria-label="New document from photos or PDFs">' + I.image + '</button></div>' +
       syncHint();
     if (ui.docSel) html += '<div class="selbar"><span>' + ui.docSel.size + ' selected</span><span class="spacer"></span><button type="button" class="chipbtn solid" data-dsharesel="1"' + (ui.docSel.size ? '' : ' disabled') + '>' + I.share + 'Share</button><button type="button" class="chipbtn" data-dselcancel="1">Cancel</button></div>';
     // one grid, A to Z: no groups by who it belongs to (the name still shows on the card)
@@ -7992,14 +7992,14 @@
     const d = E(raw), hasFiles = (d.attachments || []).some(a => !a.arch), hasImg = (d.attachments || []).some(a => !a.arch && /^image\//.test(a.mime));
     const holders = [...new Set(S.tasks.filter(isDoc).map(x => (x.holder || '').trim()).filter(Boolean))];
     return '<div class="d-scroll noteedit docedit" data-notepanel="' + d.id + '">' +
-      '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Document name, e.g. Passport" value="' + esc(d.title || '') + '" aria-label="Document name"><button type="button" class="iconbtn" data-ndact="close" aria-label="Close">' + I.x + '</button></div>' +
+      '<div class="d-title"><input id="nTitle" class="ntitle-in" placeholder="Document name" value="' + esc(d.title || '') + '" aria-label="Document name"><button type="button" class="iconbtn" data-ndact="close" aria-label="Close">' + I.x + '</button></div>' +
       (raw.locked ? '<div class="lockednote">' + I.lock + 'Locked · scrambled before it syncs</div>' : '') +
       '<div class="sharebar"><button type="button" class="chipbtn solid" data-dact2="share"' + (hasFiles ? '' : ' disabled') + '>' + I.share + 'Share</button><button type="button" class="chipbtn" data-dact2="copy"' + (hasImg ? '' : ' disabled') + ' title="Copy the picture, then paste it into WhatsApp or an email">' + I.copy + 'Copy picture</button><button type="button" class="chipbtn" data-dact2="download"' + (hasFiles ? '' : ' disabled') + '>' + I.download + 'Download</button><button type="button" class="chipbtn" data-dact2="details" title="Copy the name, number and expiry as text">' + I.copy + 'Copy details</button></div>' +
       attGrid(d) + dropZone() +
-      '<div class="field"><label for="dHolder">Belongs to</label><input class="ctl" id="dHolder" list="dHolders" placeholder="Leave empty if it’s yours" value="' + esc(d.holder || '') + '"><datalist id="dHolders">' + holders.map(h => '<option value="' + esc(h) + '">').join('') + '</datalist></div>' +
-      '<div class="field"><label for="dNumber">Number</label><div class="row2"><input class="ctl" id="dNumber" placeholder="e.g. 784-1990-1234567-1" value="' + esc(d.number || '') + '" autocomplete="off"><button type="button" class="chipbtn" data-dact2="copynum"' + (d.number ? '' : ' disabled') + '>Copy</button></div></div>' +
+      '<div class="field"><label for="dHolder">Belongs to</label><input class="ctl" id="dHolder" list="dHolders" value="' + esc(d.holder || '') + '"><datalist id="dHolders">' + holders.map(h => '<option value="' + esc(h) + '">').join('') + '</datalist></div>' +
+      '<div class="field"><label for="dNumber">Number</label><div class="row2"><input class="ctl" id="dNumber" value="' + esc(d.number || '') + '" autocomplete="off"><button type="button" class="chipbtn" data-dact2="copynum"' + (d.number ? '' : ' disabled') + '>Copy</button></div></div>' +
       expField(d) +
-      '<div class="field"><label for="nBody">Notes</label>' + noteTools() + '<textarea id="nBody" class="ctl" placeholder="Issue date, where to renew, anything else">' + esc(d.body || '') + '</textarea></div>' +
+      '<div class="field"><label for="nBody">Notes</label>' + noteTools() + '<textarea id="nBody" class="ctl">' + esc(d.body || '') + '</textarea></div>' +
       '</div><div class="d-foot nfoot"><button type="button" class="chipbtn" data-ndact="archive">' + I.archive + (d.archived ? 'Unarchive' : 'Archive') + '</button><button type="button" class="chipbtn" data-ndact="lock">' + I.lock + (raw.locked ? 'Unlock' : 'Lock') + '</button><button type="button" class="chipbtn" data-ndact="move">Move to Notes</button><span class="spacer"></span><button type="button" class="danger-btn" data-ndact="del">Delete</button></div>';
   }
   function newNote(o) { return newTask(Object.assign({ type: 'note', title: '', body: '', kind: 'text', listId: 'inbox', attachments: [], editedAt: Date.now() }, o)); }
@@ -8564,8 +8564,8 @@
       ? (dir ? '<p>Every week Tally saves a backup file, with your photos and PDFs, to the folder <b>' + esc(dir.name) + '</b>. The last ' + LB.KEEP + ' are kept (about 3 months).' + (last ? ' Last one: ' + esc(fmtLong(D.toISO(new Date(last)))) + '.' : '') + '</p><p class="hint">If Chrome asks whether Tally may save to the folder, choose <b>Allow on every visit</b> so it happens on its own.</p><div class="row" style="gap:8px;flex-wrap:wrap"><button type="button" class="chipbtn solid" id="lbNow">Back up now</button><button type="button" class="chipbtn" id="lbPick">Change folder</button></div>'
         : '<p>Pick a folder (for example a new <b>Tally backups</b> folder in Documents, or in OneDrive). Tally then saves a backup file there every week, photos and PDFs included, and keeps the last ' + LB.KEEP + ' (about 3 months).</p><button type="button" class="chipbtn solid" id="lbPick">Choose a folder…</button>')
       : '<p>Download a backup file (photos and PDFs included). It goes to your Downloads.</p><button type="button" class="chipbtn solid" id="lbDown">Download backup</button>') +
-      '<p class="hint" style="margin-top:10px">To restore one: Settings → Restore from a backup → Choose the backup file.</p>' +
-      '<h3>Test a backup</h3><p class="hint">Opens a backup without changing anything and checks it could really be restored.</p><div id="bkLocal"></div>' +
+      '' +
+      '<h3>Test a backup</h3><div id="bkLocal"></div>' +
       '<div class="row-btns"><button type="button" class="chipbtn" id="bkTestFile">Test a backup file…</button></div><div id="bkTest"></div>';
     const fillLocal = () => localBackupFiles().then(fs => { const box = $('#bkLocal'); if (!box || !fs || !fs.length) return; ui.bkLocal = fs; box.innerHTML = '<div class="bklist">' + fs.slice(0, 4).map((f, i) => '<div class="bkrow"><span>' + esc(fmtLong(f.name.match(LB.RX)[1])) + ' <span class="hint">' + Math.max(1, Math.round(f.size / 1048576 * 10) / 10) + ' MB</span></span><button type="button" class="chipbtn" data-bktestlocal="' + i + '">Test</button></div>').join('') + '</div>'; });
     if (!syncReady()) { el.innerHTML = head + local + '<h3>Online</h3><p>Online backups need sync. Turn on sync to also get a weekly copy in your private storage.</p></div></div>'; el.hidden = false; fillLocal(); return; }
@@ -9201,7 +9201,7 @@
   function meetHead(n, editing) {
     if (!n || !isMeet(n)) return '';
     const time = n.time ? '<span class="jmeet-time">' + D.fmtTime(n.time) + '</span>' : '';
-    if (editing) return '<div class="jmeet">' + I.meet + '<textarea class="jmeet-in" rows="1" data-jmeetname="' + n.id + '" placeholder="Meeting name and time, e.g. Ops sync 10am" autocomplete="off" spellcheck="false" aria-label="Meeting name">' + esc(n.meet) + '</textarea>' +
+    if (editing) return '<div class="jmeet">' + I.meet + '<textarea class="jmeet-in" rows="1" data-jmeetname="' + n.id + '" placeholder="Meeting name and time" autocomplete="off" spellcheck="false" aria-label="Meeting name">' + esc(n.meet) + '</textarea>' +
       '<label class="jmeet-clock' + (n.time ? ' on' : '') + '" title="Meeting time">' + I.clock + '<input type="time" class="jmeet-tin" data-jmeettime="' + n.id + '" value="' + (n.time || '') + '" aria-label="Meeting time"></label>' +
       (mName(n) ? '<button type="button" class="jlink jmeet-all" data-jlink="' + esc(mName(n)) + '" title="Every ' + esc(mName(n)) + ' meeting">All</button>' : '') + '</div>';
     return '<div class="jmeet">' + I.meet + time + (mName(n) ? '<button type="button" class="jlink" data-jlink="' + esc(mName(n)) + '">' + esc(mName(n)) + '</button>' : '<span>Meeting</span>') + '</div>';
@@ -9214,7 +9214,7 @@
     const links = [...new Set([].concat(...es.map(n => linksIn((n.meet || '') + '\n' + n.notes))))];
     return '<div class="jentry' + (editing ? ' editing' : '') + '" data-jiso="' + iso + '"><div class="jhead"><button type="button" class="jdate" data-jedit="' + iso + '">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</button>' + (!editing && es.some(n => !isMeet(n) && parseOutline(n.notes).filter(l => l.lvl === 0 && l.text.trim()).length > 1) ? '<button type="button" class="chipbtn jsplit-h" data-jsplitday="' + iso + '" title="Each top-level bullet becomes its own entry">Split into entries</button>' : '') + (iso === T ? '<span class="jtoday">Today</span>' : iso > T ? '<span class="jtoday jfuture">' + (D.diffDays(d, D.fromISO(T)) === 1 ? 'Tomorrow' : 'In ' + D.diffDays(d, D.fromISO(T)) + ' days') + '</span>' : '') + '</div>' +
       items.map(({ id, n }, k) => '<div class="jitem' + (n && isMeet(n) ? ' ismeet' : '') + (k === items.length - 1 ? ' jlast' : '') + '" data-jid="' + id + '">' + meetHead(n, editing) +
-        (editing ? '<button type="button" class="jcam" data-jphoto="' + id + '" title="Add a photo to this entry" aria-label="Add a photo to this entry">' + I.image + '</button>' + (n ? '<button type="button" class="jcam jdel" data-jdel="' + id + '" title="Delete this entry" aria-label="Delete this entry">' + I.trash + '</button>' : '') + olEditor(id, iso, n && n.notes ? parseOutline(n.notes) : [{ lvl: 0, text: '' }], n && isMeet(n) ? 'Notes, decisions, [ ] to-dos, [[people]]' : k === 0 && !es.length ? 'What happened? [ ] = task' : 'New entry')
+        (editing ? '<button type="button" class="jcam" data-jphoto="' + id + '" title="Add a photo to this entry" aria-label="Add a photo to this entry">' + I.image + '</button>' + (n ? '<button type="button" class="jcam jdel" data-jdel="' + id + '" title="Delete this entry" aria-label="Delete this entry">' + I.trash + '</button>' : '') + olEditor(id, iso, n && n.notes ? parseOutline(n.notes) : [{ lvl: 0, text: '' }], n && isMeet(n) ? 'Notes, decisions, [ ] to-dos, [[people]]' : k === 0 && !es.length ? 'What happened?' : 'New entry')
           : (n.notes ? '<div class="jbody" data-jedit="' + iso + '">' + olView(n) + '</div>' : isMeet(n) ? '<div class="jbody hint" data-jedit="' + iso + '">No notes yet</div>' : '')) +
         (n ? attGrid(n) : '') + '</div>').join('') +
       (editing ? tools(iso, { split: Math.max(0, ...es.map(n => isMeet(n) ? 0 : parseOutline(n.notes).filter(l => l.lvl === 0 && l.text.trim()).length)) }) : '') +
@@ -9553,7 +9553,7 @@
       if (q) { hideSuggest(); return; }
       // Nothing linked yet: say how it works instead of showing nothing
       let h = $('#jsug'); if (!h) { h = document.createElement('div'); h.id = 'jsug'; h.className = 'jsug'; h.setAttribute('role', 'listbox'); document.body.appendChild(h); }
-      sug = null; h.innerHTML = '<div class="jsug-i jsug-hint">' + I.link + 'Type a name to link it, e.g. [[Ahmed]]</div>';
+      sug = null; h.innerHTML = '<div class="jsug-i jsug-hint">' + I.link + 'Type a name to link it</div>';
       const r0 = inp.getBoundingClientRect(); h.style.left = Math.max(8, Math.min(r0.left, window.innerWidth - 260)) + 'px';
       const below0 = window.innerHeight - r0.bottom > 220; h.style.top = below0 ? (r0.bottom + 4) + 'px' : 'auto'; h.style.bottom = below0 ? 'auto' : (window.innerHeight - r0.top + 4) + 'px';
       h.hidden = false; return;
@@ -9630,7 +9630,7 @@
   function openJump() {
     let el = $('#jump');
     if (!el) { el = document.createElement('div'); el.id = 'jump'; el.className = 'sheet-bg'; document.body.appendChild(el); }
-    el.innerHTML = '<div class="jumpbox" role="dialog" aria-label="Jump to"><input id="jumpIn" class="ctl" placeholder="Jump to a day, person, note, document or task…" autocomplete="off"><div id="jumpList" class="jumplist"></div><div class="jsug-hint">↑↓ to choose, Enter to open, Esc to close</div></div>';
+    el.innerHTML = '<div class="jumpbox" role="dialog" aria-label="Jump to"><input id="jumpIn" class="ctl" placeholder="Jump to…" autocomplete="off"><div id="jumpList" class="jumplist"></div></div>';
     el.hidden = false; ui.jump = { sel: -1, items: [] }; drawJump(''); // nothing picked until you type or use the arrows
     setTimeout(() => $('#jumpIn').focus(), 20);
   }
@@ -9659,7 +9659,7 @@
   function drawJump(q) {
     if (!ui.jump) return;
     ui.jump.items = jumpItems(q); ui.jump.sel = Math.min(ui.jump.sel, Math.max(0, ui.jump.items.length - 1));
-    $('#jumpList').innerHTML = ui.jump.items.length ? ui.jump.items.map((x, k) => '<button type="button" class="jsug-i' + (k === ui.jump.sel ? ' on' : '') + '" data-jumpi="' + k + '">' + x.icon + '<span>' + esc(x.label) + '</span>' + (x.sub ? '<span class="hint">' + esc(x.sub) + '</span>' : '') + '</button>').join('') : '<p class="hint" style="padding:8px 10px">Nothing matches. Try a name, a note title, or a date like “nov 20”.</p>';
+    $('#jumpList').innerHTML = ui.jump.items.length ? ui.jump.items.map((x, k) => '<button type="button" class="jsug-i' + (k === ui.jump.sel ? ' on' : '') + '" data-jumpi="' + k + '">' + x.icon + '<span>' + esc(x.label) + '</span>' + (x.sub ? '<span class="hint">' + esc(x.sub) + '</span>' : '') + '</button>').join('') : '<p class="hint" style="padding:8px 10px">Nothing matches.</p>';
   }
   function goJump(k) { const it = ui.jump && ui.jump.items[k]; closeJump(); if (it) it.go(); }
 
@@ -9915,7 +9915,7 @@
   // Who and when to nudge; the same form starts waiting, or passes it on to the next person
   function waitFormHtml(label, btn, defDays) {
     const names = linkNames().slice(0, 40);
-    return '<div class="field waitform"><label for="wWho">' + label + '</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who? e.g. Axl" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + (d === defDays ? ' selected' : '') + '>' + (d === 1 ? 'Follow up tomorrow, then daily' : d ? 'Follow up in ' + n : 'Don’t nudge me: it’s on them') + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
+    return '<div class="field waitform"><label for="wWho">' + label + '</label><div class="row2"><input class="ctl" id="wWho" list="wNames" placeholder="Who?" autocomplete="off"><select class="ctl" id="wDays" aria-label="Remind me to follow up after">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + (d === defDays ? ' selected' : '') + '>' + (d === 1 ? 'Follow up tomorrow, then daily' : d ? 'Follow up in ' + n : 'Don’t nudge me: it’s on them') + '</option>').join('') + '</select></div><datalist id="wNames">' + names.map(x => '<option value="' + esc(x) + '">').join('') + '</datalist>' +
       '<div class="row-btns"><button type="button" class="chipbtn solid" data-wait="set">' + btn + '</button><button type="button" class="chipbtn" data-wait="cancel">Cancel</button></div></div>';
   }
   // When you followed up: "Dec 3, Dec 10, today" (older ones from before Dec 2026 only have the last date)
@@ -9950,7 +9950,7 @@
     }
     const w = t.waiting;
     return '<div class="field waitbox' + (nudgeDue(t) ? ' due' : '') + '"><span class="field-label">' + I.clock + 'Waiting on <button type="button" class="jlink" data-jlink="' + esc(w.who) + '">' + esc(w.who) + '</button> since ' + esc(shortDate(w.since)) + '</span>' +
-      '<div class="hint">' + (!w.every ? 'No nudges: it’s on them. It sits folded under <b>On them</b> at the bottom of All tasks until they get back to you.' : nudgeDue(t) ? 'Time to follow up.' : 'Next nudge ' + esc(D.dueLabel(w.nudge)) + '.') + (w.count ? ' Followed up ' + w.count + ' time' + (w.count === 1 ? '' : 's') + (followLog(w) ? ': ' + esc(followLog(w)) : '') + '.' : '') + '</div>' +
+      '<div class="hint">' + (!w.every ? 'No nudges.' : nudgeDue(t) ? 'Time to follow up.' : 'Next nudge ' + esc(D.dueLabel(w.nudge)) + '.') + (w.count ? ' Followed up ' + w.count + ' time' + (w.count === 1 ? '' : 's') + (followLog(w) ? ': ' + esc(followLog(w)) : '') + '.' : '') + '</div>' +
       (ui.waitForm === t.id ? waitFormHtml('They got back to you. Now waiting on', 'Switch', w.every || 0) :
       '<div class="row-btns"><button type="button" class="chipbtn' + (nudgeDue(t) ? ' solid' : '') + '" data-wait="nudged">Followed up</button><select class="ctl" id="wEvery" aria-label="Nudge every">' + WAIT_OPTS.map(([d, n]) => '<option value="' + d + '"' + ((w.every || 0) === d ? ' selected' : '') + '>' + (d ? 'Nudge every ' + n : 'No nudges: on them') + '</option>').join('') + '</select>' +
       '<button type="button" class="chipbtn" data-wait="open" title="' + esc(w.who) + ' got back to you and now it’s on someone else: switch who you’re waiting on (the task keeps who it waited on before)">Now waiting on someone else…</button>' +
@@ -10416,11 +10416,11 @@
     const draw = () => {
       const list = spCats(), un = n('Uncategorized');
       el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="scTitle"><div class="sheet-head"><h2 id="scTitle">Categories</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
-        '<p class="hint" style="margin-top:0">Rename by typing over a name. Bank texts follow your names. Anything Tally can’t place goes in <b>Uncategorized</b> for you to sort.</p>' +
+        '' +
         '<div class="sc-list">' + list.map((c, i) => '<div class="sc-row" data-sc="' + i + '"><input class="ctl sc-name" value="' + esc(c) + '" aria-label="Category name"><span class="hint">' + (n(c) || '') + '</span>' +
           (ui.scDel === c ? '<span class="sc-del">' + (n(c) ? 'Move ' + n(c) + ' to <select class="ctl sc-to">' + list.filter(x => x !== c).concat(['Uncategorized']).map(x => '<option>' + esc(x) + '</option>').join('') + '</select>' : '') + '<button type="button" class="chipbtn danger" data-scgo="' + i + '">Remove</button><button type="button" class="linkbtn" data-scno="1">Cancel</button></span>'
             : '<button type="button" class="iconbtn" data-scdel="' + i + '" aria-label="Remove ' + esc(c) + '" title="Remove">' + I.trash + '</button>') + '</div>').join('') + '</div>' +
-        (un ? '<p class="hint">' + un + ' expense' + (un === 1 ? ' is' : 's are') + ' Uncategorized. Open one in Spending to give it a category.</p>' : '') +
+        (un ? '<p class="hint">' + un + ' expense' + (un === 1 ? ' is' : 's are') + ' Uncategorized</p>' : '') +
         '<div class="sc-add"><input class="ctl" id="scNew" placeholder="New category" autocomplete="off"><button type="button" class="chipbtn solid" id="scAdd">' + I.plus + 'Add</button></div></div></div>';
       el.hidden = false;
       $('#scAdd').onclick = add; $('#scNew').onkeydown = e => { if (e.key === 'Enter') add(); };
@@ -10628,7 +10628,7 @@
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="spTitle"><div class="sheet-head"><h2 id="spTitle">' + (t ? 'Edit' : 'Add spending') + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       '<div class="field"><label for="spKind">Type</label><select class="ctl" id="spKind"><option value="out"' + (x.kind !== 'in' ? ' selected' : '') + '>Spent</option><option value="in"' + (x.kind === 'in' ? ' selected' : '') + '>Credit (refund, money back)</option></select></div>' +
       '<div class="field"><label for="spAmt">Amount</label><div style="display:flex;gap:8px"><select class="ctl" id="spCur" style="width:auto">' + ['AED', 'USD'].concat(['AED', 'USD'].includes(x.cur) ? [] : [x.cur]).map(c => '<option' + (c === x.cur ? ' selected' : '') + '>' + c + '</option>').join('') + '</select><input class="ctl" id="spAmt" data-money inputmode="decimal" autocomplete="off" value="' + esc(commas(x.amt)) + '"></div></div>' +
-      '<div class="field"><label for="spWhat">What or where</label><input class="ctl" id="spWhat" value="' + esc(x.title) + '" placeholder="Lunch, Carrefour…"></div>' +
+      '<div class="field"><label for="spWhat">What or where</label><input class="ctl" id="spWhat" value="' + esc(x.title) + '"></div>' +
       '<div class="field"><label for="spCatSel">Category</label><select class="ctl" id="spCatSel">' + spCats().concat(spCats().includes(x.cat) ? [] : [x.cat || 'Uncategorized']).map(c => '<option' + (c === x.cat ? ' selected' : '') + '>' + esc(c) + '</option>').join('') + '</select>' + (t && t.key ? '<span class="hint">Changing it also sorts future ' + (t.bofaRef || t.enbdRef ? 'statement lines' : 'texts') + ' from ' + esc(x.title) + '.</span>' : '') + '</div>' +
       '<div class="field"><label for="spDay">Date</label><input class="ctl" id="spDay" type="date" value="' + esc(x.day) + '"></div>' +
       '<div class="field"><label for="spVia">Paid with</label><input class="ctl" id="spVia" list="spVias" value="' + esc(x.via || '') + '"><datalist id="spVias">' + vias.map(v => '<option value="' + esc(v) + '">').join('') + '</datalist></div>' +
@@ -10689,9 +10689,9 @@
       const last = bofaLastText();
       el.innerHTML = head + (last ? '<p style="margin-top:0"><b>' + esc(last) + '</b></p>' : '') + '<p class="hint" style="margin-top:0">In Bank of America online banking, open the card, click <b>Download</b> and pick <b>Microsoft Excel (CSV)</b>. Choose the file here, drop it on this box, or open it in Notepad and paste it all.</p>' +
         '<div class="field"><input type="file" id="biFile" accept=".csv,text/csv,text/plain"></div>' +
-        '<textarea class="ctl" id="biText" rows="8" placeholder="Posted Date,Reference Number,Payee,Address,Amount…" style="font:12px ui-monospace,Consolas,monospace"></textarea>' +
+        '<textarea class="ctl" id="biText" rows="8" style="font:12px ui-monospace,Consolas,monospace"></textarea>' +
         (msg ? '<p class="hint" style="color:var(--danger)">' + esc(msg) + '</p>' : '') +
-        '<p class="hint">Lines you’ve already imported are skipped, and so are ones you typed in yourself as BofA Visa. Card payments aren’t counted as spending.</p>' +
+        '' +
         '<div class="row-btns"><button type="button" class="chipbtn solid" id="biGo">Check it</button></div></div></div>';
       el.hidden = false;
       const go = text => { plan = bofaPlan(text); if (!plan) return ask('That doesn’t look like a BofA card CSV. It should start with “Posted Date,Reference Number,Payee”.'); if (!plan.rows.length && plan.to) { bofaMark(plan.to); save(); renderMain(); } show(); };
@@ -10783,7 +10783,7 @@
         : '<p class="hint" style="margin-top:0">In Emirates NBD online banking or the app, open the account, pick the dates under <b>Statement</b> and download it as <b>PDF</b>. Choose the file here or drop it on this box.</p>' +
           '<label class="ei-drop" id="eiDrop"><input type="file" id="eiFile" accept=".pdf,application/pdf"><span>Choose or drop the PDF</span></label>' +
           (msg ? '<p class="hint" style="color:var(--danger)">' + esc(msg) + '</p>' : '') +
-          '<p class="hint">The PDF is read here on this device and not kept. Lines already in Spending, from a bank text or typed in by you, are flagged and left unticked. Money coming in isn’t counted.</p></div></div>');
+          '</div></div>');
       el.hidden = false;
       if (pw) {
         $('#eiOpen').onclick = () => go(file, $('#eiPw').value); $('#eiPw').onkeydown = e => { if (e.key === 'Enter') go(file, $('#eiPw').value); };
@@ -10936,7 +10936,7 @@
       : '<div class="field"><label for="inName">Name</label><input class="ctl" id="inName" value="' + esc(t.title) + '"></div>' +
         '<div class="field"><label for="inExp">Expiry date</label><input class="ctl" id="inExp" type="date" value="' + esc(t.exp || '') + '"></div>' +
         '<div class="field"><label for="inCost">Cost a year (AED)</label><input class="ctl" id="inCost" data-money inputmode="decimal" autocomplete="off" value="' + esc(commas(t.cost || '')) + '"></div>' +
-        '<div class="field"><label for="inNote">Note</label><input class="ctl" id="inNote" value="' + esc(t.note || '') + '" placeholder="Policy number, insurer…"></div>' +
+        '<div class="field"><label for="inNote">Note</label><input class="ctl" id="inNote" value="' + esc(t.note || '') + '"></div>' +
         (per.length ? '<div class="field"><label>Cost by year</label><div class="ins-hist">' + per.map((p, i) => '<div><span>' + esc(insDate(p.from)) + ' to ' + esc(insDate(p.exp)) + (p.now ? ' <em>(now)</em>' : '') + '</span>' + (per[i + 1] ? insChg(insPct(p.cost, per[i + 1].cost)) : '') + '<b>' + esc(insMoney(p.cost)) + '</b></div>').join('') +
           (per.length > 1 ? '<div class="ins-histtot"><span>Total, ' + per.length + ' years</span><b>' + esc(insMoney(paid)) + '</b></div>' : '') + '</div>' +
           '<button type="button" class="linkbtn" id="inAddYear">Add an earlier year</button><div id="inYearRow" hidden class="ins-yearrow"><input class="ctl" id="inYExp" type="date" title="That year’s expiry date"><input class="ctl" id="inYCost" data-money inputmode="decimal" autocomplete="off" placeholder="Cost (AED)"><button type="button" class="chipbtn" id="inYSave">Add</button></div></div>' : '') +
@@ -10990,8 +10990,8 @@
   function openInsPaste() {
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="ipTitle"><div class="sheet-head"><h2 id="ipTitle">Paste a list</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-      '<p class="hint">Copy the rows in Excel (name, expiry date, yearly cost) and paste them here. Dates like 02/24/27 are read as month/day/year. A name that’s already here is updated.</p>' +
-      '<textarea class="ctl" id="ipText" rows="10" placeholder="Sadique Shaikh&#9;02/01/27&#9;7626.22"></textarea><div id="ipPrev" class="hint"></div>' +
+      '<p class="hint">Name, expiry date (month/day/year), yearly cost</p>' +
+      '<textarea class="ctl" id="ipText" rows="10"></textarea><div id="ipPrev" class="hint"></div>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="ipGo" disabled>Add</button></div></div></div>';
     el.hidden = false; setTimeout(() => $('#ipText').focus(), 30);
     const prev = () => { const r = insParse($('#ipText').value), have = new Set(insItems().map(t => t.title.toLowerCase())), upd = r.filter(x => have.has(x.name.toLowerCase())).length; $('#ipGo').disabled = !r.length; $('#ipPrev').textContent = r.length ? r.length + ' ' + (r.length === 1 ? 'person' : 'people') + (upd ? ' (' + upd + ' already here, will be updated)' : '') + (r.some(x => !x.exp) ? ' · ' + r.filter(x => !x.exp).length + ' without a date' : '') : ''; };
@@ -11197,11 +11197,12 @@
       passNo: no ? n('pass') : null, eidNo: no ? n('eid') : null, visaNo: no ? n('visa') : null, nat: no ? n('nat') : null, dob: no ? n('dob') : null };
     return SF.missing(x).filter(k => !(t.missOff || []).includes(k));
   }
+  const sdSameBtn = (t, cls) => '<button type="button" class="' + (cls || 'chipbtn') + '" data-sdsame="' + esc(t.id) + '" title="Their passport says ' + esc(t.title) + ' too">Same name in passport</button>';
   function sdMissing(live, q) {
     const T = todayISO(), byN = (a, b) => a[1].length - b[1].length || a[0].title.localeCompare(b[0].title);
     const all = live.map(t => [t, sdGaps(t)]).filter(x => x[1].length), on = all.filter(([t]) => !(t.missSnz > T)).sort(byN), off = all.filter(([t]) => t.missSnz > T).sort((a, b) => a[0].missSnz.localeCompare(b[0].missSnz));
     const blind = !vault.key && live.some(t => t.ids && !t.idHas); if (!all.length && !blind) return '';
-    const row = ([t, g], snz) => '<div class="sdn-row sdn-miss">' + sdWho(t) + '<span class="sdn-what">' + esc(g.map(k => SF.NEED[k]).join(', ')) + '</span>' +
+    const row = ([t, g], snz) => '<div class="sdn-row sdn-miss">' + sdWho(t) + '<span class="sdn-what">' + esc(g.map(k => SF.NEED[k]).join(', ')) + (g.includes('legal') ? '<br>' + sdSameBtn(t, 'linkbtn') : '') + '</span>' +
       (snz ? '<span class="sdn-when">until ' + esc(sdDate(t.missSnz)) + '</span><button type="button" class="chipbtn" data-sdunsnz="' + esc(t.id) + '">Show again</button>'
         : '<select class="ctl" data-sdsnz="' + esc(t.id) + '" aria-label="Snooze ' + esc(t.title) + '"><option value="">Snooze</option><option value="7">1 week</option><option value="30">1 month</option><option value="90">3 months</option><option value="off">Stop showing these</option></select><button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '">Fill in</button>') + '</div>';
     const fold = (key, title, xs, snz, dflt) => { if (!xs.length) return ''; const shown = q ? true : ui.showDone[key] === undefined ? dflt : ui.showDone[key] === true; return '<div class="sdn-grp"><button type="button" class="sdn-head" data-sdfold="' + key + '" aria-expanded="' + shown + '">' + I.chev + title + ' <span class="n">' + xs.length + '</span></button>' + (shown ? xs.map(x => row(x, snz)).join('') : '') + '</div>'; };
@@ -11268,11 +11269,11 @@
       '<div class="field"><label for="seSur">Surname in passport</label><input class="ctl sd-caps" id="seSur" value="' + esc(t.sur || '') + '" autocomplete="off" spellcheck="false"></div></div>' +
       '<div class="row2"><div class="field"><label for="seOrg">Company</label><select class="ctl" id="seOrg">' + [...new Set(['WET', 'DULSCO', t.org || 'WET'])].map(o => '<option' + (o === (t.org || 'WET') ? ' selected' : '') + '>' + esc(o) + '</option>').join('') + '</select></div>' +
       '<div class="field"><label for="seStart">Start date</label><input class="ctl" id="seStart" type="date" value="' + esc(sdStart(t)) + '"></div></div>' +
-      '<div class="row2"><div class="field"><label for="seJob">Job</label><input class="ctl" id="seJob" value="' + esc(t.job || '') + '" placeholder="Technician"></div>' +
+      '<div class="row2"><div class="field"><label for="seJob">Job</label><input class="ctl" id="seJob" value="' + esc(t.job || '') + '"></div>' +
       '<div class="field"><label for="seSite">Project</label><select class="ctl" id="seSite"><option value=""></option>' + sdProjOpts(tree, (SF.place(sdSite(t), tree) || {}).leaf) + '<option value="*">New project…</option></select><input class="ctl" id="seSiteO" aria-label="New project" placeholder="Project" autocomplete="off" hidden></div></div>' +
       sdIdFields(t) +
-      '<div class="field"><label for="seDocs">Link to their documents</label><input class="ctl" id="seDocs" type="url" value="' + esc(t.docs || '') + '" placeholder="https://… (their SharePoint folder)"></div>' +
-      '<div class="field"><label for="seNote">Note</label><input class="ctl" id="seNote" value="' + esc(t.note || '') + '" placeholder="Renewal in progress, waiting on DULSCO…"></div>' +
+      '<div class="field"><label for="seDocs">Link to their documents</label><input class="ctl" id="seDocs" type="url" value="' + esc(t.docs || '') + '"></div>' +
+      '<div class="field"><label for="seNote">Note</label><input class="ctl" id="seNote" value="' + esc(t.note || '') + '"></div>' +
       (t.left ? '<div class="field"><label for="seLeft">Last working day</label><input class="ctl" id="seLeft" type="date" value="' + esc(t.left) + '"></div>' : '') +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="seSave">Save</button>' + sdDocsLink(t, 'Open documents') +
       '<span class="spacer"></span><button type="button" class="linkbtn" id="seDel" title="For a mistake or a duplicate. Someone who left goes under Leaving… instead.">Delete</button><button type="button" class="chipbtn" id="seLeave">' + (t.left ? 'Back at the company' : 'Leaving…') + '</button></div></div></div>';
@@ -11341,7 +11342,7 @@
   function openSdSteps() {
     const el = $('#sheet');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="ssTitle"><div class="sheet-head"><h2 id="ssTitle">Visa steps</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-      '<p class="hint">One step a line. Starting one makes a task with these steps, also shown on that person’s page.</p>' +
+      '' +
       Object.keys(SD_KIND).map(k => '<div class="field"><label for="ss_' + k + '">' + SD_KIND[k] + '</label><textarea class="ctl" id="ss_' + k + '" rows="' + (sdSteps(k).length + 1) + '">' + esc(sdSteps(k).join('\n')) + '</textarea></div>').join('') +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="ssSave">Save</button><button type="button" class="linkbtn" id="ssReset">Back to the usual steps</button></div></div></div>';
     el.hidden = false;
@@ -11409,11 +11410,12 @@
   }
   function bindStaffDocs() {
     $('#content').addEventListener('click', e => {
-      if (e.target.closest('a.sd-docs, a.sd-a')) return; // the link opens their scans, or calls / writes to them
+      if (e.target.closest('a.sd-docs')) return; // the link opens their scans
       const inf = e.target.closest('[data-sdinfo]'); if (inf) { ui.sdInfo = inf.dataset.sdinfo; ui.selected = null; ui.dayPanel = null; setView('staffinfo'); return; }
       const bk = e.target.closest('[data-sdback]'); if (bk) { const t = taskById(bk.dataset.sdback); if (t) { ui.sdPick = t.id; openLink(t.title); } return; }
       const cf = e.target.closest('[data-sdform]'); if (cf) { const t = taskById(cf.dataset.sdform); if (t) sdCopyForm(t); return; }
       const cp = e.target.closest('[data-sdcopy]'); if (cp) { try { navigator.clipboard.writeText(cp.dataset.sdcopy).then(() => toast('Copied ' + cp.dataset.sdcopy), () => toast('Couldn’t copy')); } catch (er) { } return; }
+      const sm = e.target.closest('[data-sdsame]'); if (sm) { const t = taskById(sm.dataset.sdsame); if (!t) return; snapshot(); Object.assign(t, SF.sameName(t.title)); save(); render(); toast(t.sur ? 'Given names: ' + t.given + ' · Surname: ' + t.sur : 'Name in passport: ' + t.given, true); return; }
       const dy = e.target.closest('[data-sdday]'); if (dy) { sdCopyDay(dy.dataset.sdday); return; }
       if (e.target.closest('[data-sdunlock]')) { needVault().then(ok => { if (ok) render(); }); return; }
       const sv = e.target.closest('.sd-cells [data-view]'); if (sv) { setView(sv.dataset.view); return; } // a person's card: Visa → Staff, Insurance, Vacation, Payments
@@ -11485,7 +11487,6 @@
     const vd = dc(t.visa, sdVisaDue(t)), ed = t.eid ? dc(t.eid, true) : vd;
     if (sdMis(t)) { vd[1] = 'bad'; ed[1] = 'bad'; }
     const age = v.dob ? Math.floor((Date.now() - D.fromISO(v.dob)) / 864e5 / 365.25) : 0;
-    const wa = SF.phone(t.phone).replace(/\D/g, '').replace(/^00/, '').replace(/^0(5\d{8})$/, '971$1'); // 050 123 4567 → 971501234567
     let vacTxt = ''; if (vac && window.TallyVacation) { try { vacTxt = (Math.round(window.TallyVacation.balanceOn(vac, t.left || todayISO()) * 10) / 10) + ' days'; } catch (e) { } }
     let pay = ''; if (ro) { try { pay = 'AED ' + money(perPay(ro, payCfg().rate)) + (ro.freq === 'mo' ? ' a month' : ' every 2 weeks'); } catch (e) { } }
     const i = ins ? (ins.left ? ['Removed', ''] : ins.exp ? dc(ins.exp, insDue(ins)) : ['No date', '']) : null;
@@ -11495,9 +11496,9 @@
     const html = '<div class="sd-infohead"><button type="button" class="chipbtn" data-sdback="' + esc(t.id) + '">' + I.left + 'Their page</button><span class="spacer"></span>' + sdDocsLink(t) +
       '<button type="button" class="chipbtn" data-sdform="' + esc(t.id) + '" title="Name, numbers and dates as text, for a form or an email">' + I.copy + 'Copy details</button><button type="button" class="chipbtn" data-sdedit="' + esc(t.id) + '">' + I.edit + 'Edit</button></div>' +
       sdLeftBadge(t) + sdAlerts(t) +
-      sect('Name in passport', name('Full name', SF.fullName(t), SF.goesBy(t)) + (t.given && t.sur ? name('Given names', t.given) + name('Surname', t.sur) : '')) +
+      sect('Name in passport', !SF.fullName(t) ? '<div class="sd-cell">' + sdSameBtn(t) + '</div>' : name('Full name', SF.fullName(t), SF.goesBy(t)) + (t.given && t.sur ? name('Given names', t.given) + name('Surname', t.sur) : '')) +
       sect('Documents', idCell('Passport', v.pass, dc(t.pass, sdPassDue(t))) + idCell('Visa', v.visa, vd) + idCell('Emirates ID', v.eid, ed)) +
-      sect('Personal', cell('Mobile', SF.phone(t.phone) ? '<a class="sd-a" href="tel:' + esc(SF.phone(t.phone).replace(/[^\d+]/g, '')) + '">' + esc(SF.phone(t.phone)) + '</a>' + (wa.length > 8 ? ' <a class="sd-a" href="https://wa.me/' + wa + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') : '') +
+      sect('Personal', name('Mobile', SF.phone(t.phone)) +
         cell('Nationality', esc(SF.nat(v.nat))) + cell('Date of birth', v.dob ? day(v.dob) + '<em>' + age + ' years old</em>' : '')) +
       sect('Work', cell('Job', esc(t.job || '')) + cell('Project', sdSite(t) ? (t.left ? esc(sdSite(t)) : (p => '<button type="button" class="linkbtn" data-box="' + esc('staffdocs|proj:' + p.top) + '">' + esc(sdProjName(p)) + '</button>')(SF.place(sdSite(t), sdTree()))) : '') + cell('Sponsor', esc((ro && ro.sponsor) || '')) + cell('Started', start ? day(start) + '<em>' + served + '</em>' : '') +
         (i ? cell('Insurance', i[0], i[1], 'insure') : '') + cell(t.left ? 'Vacation left on last day' : 'Vacation left', esc(vacTxt), '', 'vacation') + cell('Pay', esc(pay), '', 'payments') + cell('Note', esc(t.note || ''))) +
@@ -11701,7 +11702,7 @@
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="ivTitle"><div class="sheet-head"><h2 id="ivTitle">' + esc(sym) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       (p.desc ? '<p class="hint" style="margin-top:0">' + esc(p.desc) + '</p>' : '') +
       '<div class="field"><label for="ieQty">Shares</label><input class="ctl" id="ieQty" type="number" inputmode="decimal" step="any" min="0" value="' + esc(p.qty) + '"></div>' +
-      '<div class="field"><label for="ieCost">Cost basis, total ($)</label><input class="ctl" id="ieCost" data-money inputmode="decimal" autocomplete="off" value="' + esc(p.cost != null ? commas(p.cost) : '') + '"><span class="hint">What you paid for all the shares together. Schwab shows it on the Positions page.</span></div>' +
+      '<div class="field"><label for="ieCost">Cost basis, total ($)</label><input class="ctl" id="ieCost" data-money inputmode="decimal" autocomplete="off" value="' + esc(p.cost != null ? commas(p.cost) : '') + '"></div>' +
       '<p class="hint"><a href="https://finance.yahoo.com/quote/' + encodeURIComponent(sym) + '" target="_blank" rel="noopener noreferrer">' + esc(sym) + ' on Yahoo Finance</a></p>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="ieSave">Save</button><button type="button" class="chipbtn danger" id="ieDel">Remove</button></div></div></div>';
     el.hidden = false; setTimeout(() => $('#ieQty').focus(), 30);
@@ -11737,7 +11738,7 @@
     const ask = msg => {
       el.innerHTML = head + '<p class="hint" style="margin-top:0">On schwab.com, open <b>Accounts → Positions</b> and click <b>Export</b> (top right) to download a CSV. Choose the file here, drop it on this box, or open it in Notepad and paste it all.</p>' +
         '<div class="field"><input type="file" id="iiFile" accept=".csv,text/csv,text/plain"></div>' +
-        '<textarea class="ctl" id="iiText" rows="8" placeholder="&quot;Positions for account …&quot;" style="font:12px ui-monospace,Consolas,monospace"></textarea>' +
+        '<textarea class="ctl" id="iiText" rows="8" style="font:12px ui-monospace,Consolas,monospace"></textarea>' +
         (msg ? '<p class="hint" style="color:var(--danger)">' + esc(msg) + '</p>' : '') +
         '<div class="row-btns"><button type="button" class="chipbtn solid" id="iiGo">Check it</button></div></div></div>';
       el.hidden = false;
@@ -11984,7 +11985,7 @@
       '<button type="button" class="chipbtn" data-wipanel="settings">' + I.gear + (w.panel === 'settings' ? 'Close settings' : 'Settings') + '</button>',
       (loud ? '' : stat + '<br>') + wt.map(([c, t]) => t.n + ' item' + (t.n === 1 ? '' : 's') + ' here come to <b>' + esc(wiMoney(t.total, c)) + '</b>' + (t.save >= 1 ? ' (usually ' + esc(wiMoney(t.usual, c)) + ', so ' + esc(wiMoney(t.save, c)) + ' less right now)' : '')).join('<br>') +
       (DESK ? '' : '<br>The Tally Windows app checks prices every hour.')) + '</div>';
-    h += '<div class="sp-addrow wi-addrow"><input class="ctl" id="wiUrl" placeholder="Paste a product link from any store (or an Amazon wishlist link)" autocomplete="off" inputmode="url"><button type="button" class="chipbtn solid" data-wiadd="1">' + I.plus + 'Add</button></div>';
+    h += '<div class="sp-addrow wi-addrow"><input class="ctl" id="wiUrl" placeholder="Paste a product link" autocomplete="off" inputmode="url"><button type="button" class="chipbtn solid" data-wiadd="1">' + I.plus + 'Add</button></div>';
     if (w.panel === 'settings') h += wiSettingsHtml(cfg);
     if (!every.length) {
       h += empty('Nothing here yet', 'Add your Amazon wishlist link in Settings (or import the old price watcher’s history there), or paste a product link above.');
@@ -12022,7 +12023,7 @@
       (DESK && cfg.steam ? '<button type="button" class="chipbtn" data-wirun="1"' + (w.running ? ' disabled' : '') + '>' + I.restore + 'Check now</button>' : '') +
       (all.length ? '<button type="button" class="chipbtn" data-wiall="' + (w.stAll ? 0 : 1) + '">' + I.tag + (w.stAll ? 'Show only games on sale' : 'Show all ' + all.length + ' games') + '</button>' : '') +
       '<button type="button" class="chipbtn" data-wipanel="steam">' + I.gear + (w.panel === 'steam' ? 'Close settings' : 'Settings') + '</button>', loud ? '' : stat) + '</div>';
-    if (w.panel === 'steam' || !cfg.steam) h += '<div class="iv-card wi-settings"><label class="field"><span class="field-label">Your Steam profile link (Steam → your name → Profile; the wishlist needs Privacy → Game details: Public)</span><input class="ctl" id="stProfile" value="' + esc(cfg.steam || '') + '" placeholder="https://steamcommunity.com/profiles/7656…" inputmode="url"></label><div class="row-btns"><button type="button" class="chipbtn solid" data-stsave="1">Save</button></div><p class="hint">Tally follows the wishlist by itself: games you add on Steam show up, and games you buy or remove disappear (with their price history). Sales reach you on Telegram.</p></div>';
+    if (w.panel === 'steam' || !cfg.steam) h += '<div class="iv-card wi-settings"><label class="field"><span class="field-label">Your Steam profile link (Steam → your name → Profile; the wishlist needs Privacy → Game details: Public)</span><input class="ctl" id="stProfile" value="' + esc(cfg.steam || '') + '" placeholder="https://steamcommunity.com/profiles/7656…" inputmode="url"></label><div class="row-btns"><button type="button" class="chipbtn solid" data-stsave="1">Save</button></div></div>';
     if (!cfg.steam) return { title: 'Steam', sub: '', actions: '', html: h };
     if (!all.length) return { title: 'Steam', sub: '', actions: '', html: h + empty('No games yet', 'They appear after the next check' + (DESK ? ' (or click Check now).' : ' from the Tally Windows app.')) };
     h += '<div class="wi-list st-list">' + (list.length ? list.map(g => {
@@ -12033,7 +12034,7 @@
         (disc ? '<span class="st-disc">−' + disc + '%</span>' : '<span></span>') +
         '<span class="st-price">' + (disc && normal ? '<s>' + esc(wiMoney(normal, g.cur)) + '</s>' : '') + '<b>' + (g.best ? esc(wiMoney(g.best.price, g.cur)) : '–') + '</b></span>' +
         '<span class="st-acts"><button type="button" class="chipbtn" data-stbuy="' + esc(g.item) + '" title="Remove it from Tally">Bought it</button></span></a>';
-    }).join('') : '<p class="hint" style="padding:14px">' + (q ? 'No game matches “' + esc(ui.search) + '”.' : 'Nothing on sale right now. You’ll get a Telegram message when a sale starts.') + '</p>') + '</div>';
+    }).join('') : '<p class="hint" style="padding:14px">' + (q ? 'No game matches “' + esc(ui.search) + '”.' : 'Nothing on sale right now.') + '</p>') + '</div>';
     return { title: 'Steam', sub: '', actions: '', html: h };
   }
 
@@ -12090,12 +12091,12 @@
       return '<div class="wi-link"><span class="wi-store">' + esc(l.store || '') + (lm.src === 'list' ? ' <small>wishlist</small>' : '') + '</span><span class="wi-lp">' + (l.price != null && l.in_stock !== false ? esc(wiMoney(l.price, l.currency || cur)) : 'Unavailable') + '<small>' + (l.err ? '<span class="wi-warn">' + esc(l.err) + '</span> · ' : '') + 'checked ' + esc(wiAgo(l.checked_at ? Date.parse(l.checked_at) : 0)) + '</small></span>' +
         '<a class="chipbtn" href="' + esc(l.url) + '" target="_blank" rel="noopener" data-chrome="1">Open</a>' + (g.links.length > 1 ? '<button type="button" class="chipbtn" data-wisplit="' + esc(l.id) + '" title="Make this its own item">Split</button>' : '') +
         (lm.src === 'manual' ? '<button type="button" class="chipbtn" data-wirm="' + esc(l.id) + '">Remove</button>' : '') + '</div>';
-    }).join('') + '<div class="sp-addrow"><input class="ctl wi-morelink" placeholder="Same thing at another store? Paste its link" autocomplete="off" inputmode="url"><button type="button" class="chipbtn" data-wiaddlink="1">' + I.plus + 'Add store</button></div></div>';
-    h += '<div class="wi-fields"><label class="field"><span class="field-label">Tell me when it’s at or under (' + esc(cur) + ')</span><input class="ctl" data-money inputmode="decimal" autocomplete="off" data-wif="target" value="' + (m.target != null ? esc(commas(m.target)) : '') + '" placeholder="e.g. ' + (g.low != null ? Math.floor(g.low) : 100) + '"></label>' +
-      '<label class="field"><span class="field-label">Discount codes</span><input class="ctl" data-wif="codes" value="' + esc((m.codes || []).join(', ')) + '" placeholder="SAVE10, WELCOME15"></label>' +
+    }).join('') + '<div class="sp-addrow"><input class="ctl wi-morelink" placeholder="Paste a link from another store" autocomplete="off" inputmode="url"><button type="button" class="chipbtn" data-wiaddlink="1">' + I.plus + 'Add store</button></div></div>';
+    h += '<div class="wi-fields"><label class="field"><span class="field-label">Tell me when it’s at or under (' + esc(cur) + ')</span><input class="ctl" data-money inputmode="decimal" autocomplete="off" data-wif="target" value="' + (m.target != null ? esc(commas(m.target)) : '') + '"></label>' +
+      '<label class="field"><span class="field-label">Discount codes</span><input class="ctl" data-wif="codes" value="' + esc((m.codes || []).join(', ')) + '"></label>' +
       '<label class="field"><span class="field-label">How much you want it</span><select class="ctl" data-wif="prio"><option value="">—</option>' + Object.entries(WI.PRIORITY).map(([k, l]) => '<option value="' + k + '"' + (m.prio === k ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
       '<label class="field"><span class="field-label">Name in Tally</span><input class="ctl" data-wif="name" value="' + esc(m.name || '') + '" placeholder="' + esc(g.head.name || '') + '"></label>' +
-      '<label class="field wi-notes"><span class="field-label">Notes</span><textarea class="ctl" rows="2" data-wif="notes" placeholder="Size, color, which model…">' + esc(m.notes || '') + '</textarea></label></div>';
+      '<label class="field wi-notes"><span class="field-label">Notes</span><textarea class="ctl" rows="2" data-wif="notes">' + esc(m.notes || '') + '</textarea></label></div>';
     const others = wiGroups().filter(x => x.item !== g.item && !x.hidden).sort((a, b) => a.name.localeCompare(b.name));
     h += '<div class="row-btns wi-acts"><select class="ctl" data-wimerge="1"><option value="">Group with…</option>' + others.map(x => '<option value="' + esc(x.item) + '">' + esc(x.name.slice(0, 70)) + '</option>').join('') + '</select>' +
       '<button type="button" class="chipbtn solid" data-wibuy="1">' + I.check + 'Bought it</button>' +
@@ -12111,8 +12112,8 @@
       '<label class="field"><span class="field-label">Telegram chat ID</span><input class="ctl" id="wiTgChat" value="' + esc(t.chat || '') + '" inputmode="numeric"></label></div>' +
       '<div class="wi-two"><label class="field"><span class="field-label">Alert when the price drops at least (%)</span><input class="ctl" type="number" min="0" step="0.5" id="wiMinPct" value="' + r.minPct + '"></label>' +
       '<label class="field"><span class="field-label">…and at least (AED)</span><input class="ctl" data-money inputmode="decimal" autocomplete="off" id="wiMinAmt" value="' + commas(r.minAmt) + '"></label></div>' +
-      '<p class="hint" style="margin-top:-4px">You’re also told when something beats its lowest price, reaches your target, or comes back in stock. A price that bounces up and down is only reported again if it goes lower.</p>' +
-      '<label class="field"><span class="field-label">Store-wide discount codes (one per line: store code note)</span><textarea class="ctl" rows="2" id="wiStoreCodes" placeholder="noon.com SAVE10 10% off electronics">' + esc(Object.entries(sc).map(([s, cs]) => cs.map(c => s + ' ' + c).join('\n')).filter(Boolean).join('\n')) + '</textarea></label>' +
+      '' +
+      '<label class="field"><span class="field-label">Store-wide discount codes (one per line: store code note)</span><textarea class="ctl" rows="2" id="wiStoreCodes">' + esc(Object.entries(sc).map(([s, cs]) => cs.map(c => s + ' ' + c).join('\n')).filter(Boolean).join('\n')) + '</textarea></label>' +
       '<div class="row-btns"><button type="button" class="chipbtn solid" data-wisave="1">Save settings</button><button type="button" class="chipbtn" data-witest="1">Send a test alert</button>' +
       '<button type="button" class="chipbtn" data-wiimport="1">Import old price watcher history</button></div>' +
       '<p class="hint">Checks run every hour from the Tally Windows app on ' + (cfg.runner && cfg.runner.dev === wiDev ? 'this computer' : 'your computer') + '. Keep it running (it sits in the tray).' + (cfg.runner && cfg.runner.dev !== wiDev && DESK ? ' Another computer is doing the checks; this one takes over if that one stops for 3 hours.' : '') + '</p></div>';
@@ -12522,7 +12523,7 @@
       pbox('vacation', 'away', '<small>Away today</small><b>' + away.length + '</b><em>' + (esc(away.map(x => x.v.title).join(', ')) || '&nbsp;') + '</em>') +
       pbox('vacation', 'booked', '<small>Booked ahead</small><b>' + esc(VA.fmtDays(bk)) + '</b><em>days not taken yet</em>') + '</div>';
     if (away.length || soon.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Away now and in the next 60 days</span></div>' + away.concat(soon).map(lrow).join('') + '</div>';
-    if (stale.length) h += foldSec('f-vacstale', 'Not kept up in the old sheet', stale.length, '<p class="hint vac-pad">Their days kept adding up since the sheet’s last row, but any vacation they took since isn’t in. Open one to add it, then <b>Mark as checked</b>.</p>' + stale.map(v => vacRow(v, T)).join(''));
+    if (stale.length) h += foldSec('f-vacstale', 'Not kept up in the old sheet', stale.length, '<p class="hint vac-pad">Vacation taken since the sheet’s last row isn’t in.</p>' + stale.map(v => vacRow(v, T)).join(''));
     if (live.length) h += '<div class="sp-day"><div class="sp-dayhead"><span>Everyone (' + live.length + ')</span><span>' + esc(VA.fmtDays(total)) + ' days</span></div>' + live.map(v => vacRow(v, T)).join('') + '</div>';
     if (gone.length) { const shown = ui.showDone.vacgone === true; h += '<div class="section"><div class="section-head"><button type="button" data-done-toggle="vacgone" aria-expanded="' + shown + '">' + I.chev + 'Left <span class="n">' + gone.length + '</span></button></div>' + (shown ? gone.map(v => vacRow(v, T)).join('') : '') + '</div>'; }
     if (!vacItems().length) h += empty('No one here yet', 'Import the file made from your vacation workbook, or add people one at a time with their start date.');
@@ -12533,8 +12534,8 @@
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="vaTitle"><div class="sheet-head"><h2 id="vaTitle">Add a person</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       '<div class="field"><label for="vaName">Name</label><input class="ctl" id="vaName" autocomplete="off"></div>' +
       '<div class="field"><label for="vaHired">Start date</label><input class="ctl" id="vaHired" type="date"></div>' +
-      '<div class="field"><label for="vaBal">Unused days they already have</label><input class="ctl" id="vaBal" type="number" step="0.01" value="0"><small class="hint">On the start date for someone new (0), or what they have on the date below.</small></div>' +
-      '<div class="field"><label for="vaOn">…as of</label><input class="ctl" id="vaOn" type="date"><small class="hint">Leave empty to use the start date.</small></div>' +
+      '<div class="field"><label for="vaBal">Unused days they already have</label><input class="ctl" id="vaBal" type="number" step="0.01" value="0"></div>' +
+      '<div class="field"><label for="vaOn">…as of</label><input class="ctl" id="vaOn" type="date"></div>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="vaSave">Add</button></div></div></div>';
     el.hidden = false; setTimeout(() => $('#vaName').focus(), 30);
     $('#vaSave').onclick = () => {
@@ -12560,9 +12561,9 @@
       '<h3 class="vac-h3">' + (ed ? 'Change this vacation' : 'Add a vacation') + '</h3>' +
       '<div class="vac-addrow"><label>From<input class="ctl" type="date" id="vlFrom" value="' + esc(ed ? ed.from : '') + '"></label><label>To<input class="ctl" type="date" id="vlTo" value="' + esc(ed ? ed.to || ed.from : '') + '"></label>' +
       '<label>Days<input class="ctl vac-days" type="number" step="0.5" min="0" id="vlDays" value="' + esc(ed && ed.days !== undefined && ed.days !== '' ? ed.days : '') + '" placeholder="' + esc(ed ? VA.workdays(ed.from, ed.to) : '') + '"></label>' +
-      '<label class="vac-note">Note<input class="ctl" id="vlNote" value="' + esc(ed ? ed.note || '' : '') + '" placeholder="Emergency, Korea…"></label>' +
+      '<label class="vac-note">Note<input class="ctl" id="vlNote" value="' + esc(ed ? ed.note || '' : '') + '"></label>' +
       '<button type="button" class="chipbtn solid" id="vlSave">' + (ed ? 'Save' : I.plus + 'Add') + '</button>' + (ed ? '<button type="button" class="chipbtn" id="vlCancel">Cancel</button><button type="button" class="chipbtn danger" id="vlDel">Remove</button>' : '') + '</div>' +
-      '<p class="hint" id="vlHint">Days are counted Mon–Fri; type a number to use that instead.</p>' +
+      '<p class="hint" id="vlHint"></p>' +
       '<h3 class="vac-h3">Since the old sheet</h3><div class="vac-tblwrap"><table class="vac-tbl"><thead><tr><th>Date</th><th>What</th><th class="num">Days</th><th class="num">Unused</th></tr></thead><tbody>' +
       leaves.filter(l => l.from > T).map(l => '<tr class="vac-booked" data-vacleave="' + esc(l.id) + '" title="Click to change"><td>' + esc(vacD(l.from)) + '</td><td>Booked: ' + esc(vacRange(l)) + (l.note ? ' · ' + esc(l.note) : '') + '</td><td class="num">−' + esc(VA.fmtDays(VA.leaveDays(l))) + '</td><td class="num"></td></tr>').join('') +
       L.slice().reverse().map(r => {
@@ -12577,7 +12578,7 @@
       '<div class="field"><label for="vpName">Name</label><input class="ctl" id="vpName" value="' + esc(v.title) + '"></div>' +
       '<div class="field"><label for="vpHired">Start date</label><input class="ctl" id="vpHired" type="date" value="' + esc(v.hired || '') + '"></div>' +
       '<div class="field"><label for="vpRate">Vacation days a year</label><input class="ctl" id="vpRate" type="number" min="0" max="60" step="0.5" value="' + esc(v.rate || 22) + '"></div>' +
-      (sh ? '<div class="field"><label for="vpShift">On the shift roster as</label><select class="ctl" id="vpShift"><option value="">Not on the roster</option>' + sh.people.map(p => '<option value="' + esc(p.id) + '"' + (v.shiftId === p.id ? ' selected' : '') + '>' + esc(p.name || '?') + '</option>').join('') + '</select><small class="hint">Their vacations show as Vacation in Shifts.</small></div>' : '') +
+      (sh ? '<div class="field"><label for="vpShift">On the shift roster as</label><select class="ctl" id="vpShift"><option value="">Not on the roster</option>' + sh.people.map(p => '<option value="' + esc(p.id) + '"' + (v.shiftId === p.id ? ' selected' : '') + '>' + esc(p.name || '?') + '</option>').join('') + '</select></div>' : '') +
       '<div class="field"><label for="vpNote">Note</label><input class="ctl" id="vpNote" value="' + esc(v.note || '') + '"></div>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="vpSave">Save</button>' +
       (v.left ? '<button type="button" class="chipbtn" id="vpBack">Put back</button><button type="button" class="chipbtn danger" id="vpDel">Delete for good</button>'
@@ -12586,7 +12587,7 @@
     el.hidden = false;
     const onVal = () => { const d = $('#vpOn').value; $('#vpOnVal').textContent = VA.isISO(d) ? VA.fmtDays(VA.balanceOn(v, d)) + ' days' + (d > T ? ' (counts booked vacation)' : '') : ''; };
     onVal(); $('#vpOn').oninput = onVal;
-    const days = () => { const f = $('#vlFrom').value, t = $('#vlTo').value; $('#vlDays').placeholder = f ? VA.workdays(f, t || f) : ''; $('#vlHint').textContent = f ? VA.workdays(f, t || f) + ' days Mon–Fri' + (VA.workdays(f, t || f) ? '' : ' (pick the dates)') + '; type a number to use that instead.' : 'Days are counted Mon–Fri; type a number to use that instead.'; };
+    const days = () => { const f = $('#vlFrom').value, t = $('#vlTo').value; $('#vlDays').placeholder = f ? VA.workdays(f, t || f) : ''; $('#vlHint').textContent = f ? VA.workdays(f, t || f) + ' days Mon–Fri' + (VA.workdays(f, t || f) ? '' : ' (pick the dates)') : ''; };
     $('#vlFrom').oninput = () => { if (!$('#vlTo').value || $('#vlTo').value < $('#vlFrom').value) $('#vlTo').value = $('#vlFrom').value; days(); }; $('#vlTo').oninput = days;
     const after = msg => { vacSync(); save(); render(); toast(msg, true); };
     $('#vlSave').onclick = () => {
@@ -12834,7 +12835,7 @@
       '<div class="field"><label>Layout</label><div class="seg" role="group"><button type="button" data-prl="week" aria-pressed="' + (lay === 'week') + '">By shift (like Excel)</button><button type="button" data-prl="cal" aria-pressed="' + (lay === 'cal') + '">Calendar</button></div></div>' +
       '<label class="sh-keep"><input type="checkbox" id="shpNotes"' + (ui.shPrNotes ? ' checked' : '') + '>Include notes and problems</label>' +
       '<label class="sh-keep"><input type="checkbox" id="shpDraft"' + (ui.shPrDraft ? ' checked' : '') + '>Mark it DRAFT</label>' +
-      '<p class="hint">Only the dates you pick, landscape, shrunk to fit one page when it can.</p>' +
+      '' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shpGo">' + I.print + 'Print</button></div></div></div>';
     el.hidden = false;
     el.querySelectorAll('[data-prl]').forEach(b => { b.onclick = () => { lay = b.dataset.prl; el.querySelectorAll('[data-prl]').forEach(x => x.setAttribute('aria-pressed', x === b)); }; });
@@ -12861,7 +12862,7 @@
     const f0 = c.view === 'week' ? SH.dates(c, T)[0] : ms[0] + '-01', t0 = c.view === 'week' ? SH.dates(c, T).slice(-1)[0] : SH.monthEnd(ms[ms.length - 1]);
     const fins = Object.keys(c.final).sort();
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shfTitle"><div class="sheet-head"><h2 id="shfTitle">Final days</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-      '<p class="hint" style="margin-top:0">Final days can’t be changed by accident: Fill in, Paste from Excel, Clear and Make all Auto skip them, and the day opens read-only. Unlock them any time to make a change (a sick day, say).</p>' +
+      '' +
       '<div class="pgrid"><div class="field"><label for="shfFrom">From</label><input class="ctl" type="date" id="shfFrom" value="' + f0 + '"></div><div class="field"><label for="shfTo">To</label><input class="ctl" type="date" id="shfTo" value="' + t0 + '"></div></div>' +
       '<p class="hint">' + (fins.length ? fins.length + ' day' + (fins.length === 1 ? ' is' : 's are') + ' final now, ' + esc(SH.label(fins[0])) + ' to ' + esc(SH.label(fins[fins.length - 1])) + '.' : 'No days are final yet.') + '</p>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shfLock">' + I.lock + 'Mark final</button><button type="button" class="chipbtn" id="shfOpen">Unlock</button></div></div></div>';
@@ -12879,10 +12880,10 @@
       SH_ROWS.map(([k]) => '<option value="' + k + '"' + (cur === k ? ' selected' : '') + '>' + esc(shShift(c, k)) + (k === 'PTO' && bal[p.id] ? ' (' + ((bal[p.id].comp[d.slice(0, 7)] || 0) - (SH.at(c, c.grid, d, p.id) === 'PTO' ? 1 : 0)) + ' of ' + (Number(c.rules.compPerMonth) || 0) + ' taken this month)' : '') + ((k === 'D' || k === 'E' || k === 'N' || k === 'F') && !SH.lvl(p, k) ? ' (not usually)' : '') + '</option>').join('');
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shdTitle"><div class="sheet-head"><h2 id="shdTitle">' + esc(SH.label(d)) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       (dayIss.length ? '<div class="sh-dayiss">' + dayIss.map(x => '<div class="' + (x.hard ? 'hard' : '') + '">' + esc(x.msg) + (x.allowed ? ' (allowed)' : '') + '</div>').join('') + '</div>' : '') +
-      '<div class="field"><label for="shdLbl">Label</label><input class="ctl" id="shdLbl" value="' + esc(o.label || '') + '" placeholder="Rehearsal night, show night…"></div>' +
-      '<div class="field"><label>People needed</label><div class="sh-needs">' + c.shifts.map(s => '<label>' + esc(s.name) + '<input class="ctl" type="number" min="0" max="9" data-shneed="' + s.code + '" value="' + SH.need(c, d, s.code) + '"></label>').join('') + '</div><p class="hint">Night is 0 unless you set it. Set Night to 1 on a rehearsal night.</p></div>' +
+      '<div class="field"><label for="shdLbl">Label</label><input class="ctl" id="shdLbl" value="' + esc(o.label || '') + '"></div>' +
+      '<div class="field"><label>People needed</label><div class="sh-needs">' + c.shifts.map(s => '<label>' + esc(s.name) + '<input class="ctl" type="number" min="0" max="9" data-shneed="' + s.code + '" value="' + SH.need(c, d, s.code) + '"></label>').join('') + '</div></div>' +
       '<div class="field"><label>Who works <button type="button" class="linkbtn" id="shdAuto">All Auto</button></label><div class="sh-who">' + c.people.map(p => { const mine = (c.lock[d] || {})[p.id] || SH.AWAY(SH.at(c, c.grid, d, p.id)); return '<label><span>' + esc(p.name) + '</span><select class="ctl" data-shwho="' + esc(p.id) + '">' + opts(p, mine ? SH.at(c, c.grid, d, p.id) : 'auto') + '</select></label>'; }).join('') + '</div></div>' +
-      '<div class="field"><label for="shdNote">Note</label><input class="ctl" id="shdNote" value="' + esc(o.note || '') + '" placeholder="Shown under the day"></div>' +
+      '<div class="field"><label for="shdNote">Note</label><input class="ctl" id="shdNote" value="' + esc(o.note || '') + '"></div>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shdSave">Save</button><button type="button" class="chipbtn" id="shdFill" title="Save, then fill in every cell on Auto">Save and fill in</button></div></div></div>';
     el.hidden = false;
     if (SH.isFinal(c, d)) { // read-only until unlocked
@@ -12914,7 +12915,7 @@
     const wk0 = SH.toWeekStart(c, ds.find(d => d >= T) || ds[0]);
     const draw = () => {
       el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="shnTitle"><div class="sheet-head"><h2 id="shnTitle">Normal week</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
-        '<p class="hint" style="margin-top:0">Each person’s usual week. Fill in follows it every week and only changes a day when it has to (a vacation, a comp day, a night that’s needed, a rule). — means no preference that day.</p>' +
+        '' +
         '<div class="sh-wrap"><table class="sh-pat"><thead><tr><th></th>' + wd.map(k => '<th>' + SH.WD[k] + '</th>').join('') + '<th>Days</th></tr></thead><tbody>' +
         c.people.map(p => { const r = pat[p.id] || [], n = wd.filter(k => r[k] && r[k] !== 'off').length, want = Number(p.days) || c.week.days;
           return '<tr><th>' + esc(p.name) + '</th>' + wd.map(k => '<td><select class="ctl" data-pat="' + esc(p.id) + '" data-wd="' + k + '">' + CH.map(([v, t]) => '<option value="' + v + '"' + ((r[k] || '') === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></td>').join('') +
@@ -12942,7 +12943,7 @@
     const LV = [[2, 'First choice'], [1, 'If needed'], [0, 'Never']];
     const draw = () => {
       el.innerHTML = '<div class="sheet wide sh-psheet" role="dialog" aria-modal="true" aria-labelledby="shpTitle"><div class="sheet-head"><h2 id="shpTitle">People &amp; rules</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form sh-people">' +
-        '<p class="hint" style="margin-top:0">For each shift: <b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered. <b>Keep</b>: never move their weekend. Days off: <b>Weekend</b> (their usual days off), <b>Comp day</b> (' + (Number(c.rules.compPerMonth) || 0) + ' a month, theirs to take or not), <b>Vacation</b> (add it here) and <b>Sick</b> (put it on the day afterwards).</p>' +
+        '<details class="hint" style="margin-top:0"><summary>What these mean</summary><b>First choice</b> people get it whenever they’re working; <b>If needed</b> only when a first-choice person is off. <b>Flex</b> means in as needed, no fixed hours: where extra people go when every shift is covered. <b>Keep</b>: never move their weekend. Days off: <b>Weekend</b> (their usual days off), <b>Comp day</b> (' + (Number(c.rules.compPerMonth) || 0) + ' a month, theirs to take or not), <b>Vacation</b> (add it here) and <b>Sick</b> (put it on the day afterwards).</details>' +
         // one row per person (alphabetical), so a long crew stays a short list; Time off opens under its row
         '<div class="sh-wrap"><table class="sh-ptab"><thead><tr><th>Name</th><th title="Days a week">Days</th>' + c.shifts.concat([{ code: 'F', name: 'Flex' }]).map(s => '<th>' + esc(s.name) + '</th>').join('') +
           '<th>Weekend</th><th title="Always keep their weekend">Keep</th><th>Comp, ' + esc(MNs[Number(T0.slice(5, 7)) - 1]) + '</th><th title="Extra days worked, not yet taken back">Owed</th><th>Vacation</th><th></th></tr></thead><tbody>' +
@@ -12955,16 +12956,16 @@
           '<td class="sh-compc" data-l="Days off owed" title="Extra days worked, not yet taken back">' + ((bal[p.id] || {}).owed || '–') + '</td>' +
           '<td data-l="Vacation"><button type="button" class="linkbtn" data-awayopen="' + i + '">' + ((p.away || []).length ? (p.away || []).map(x => SH.label(x.from).slice(4) + (x.to && x.to !== x.from ? '–' + SH.label(x.to).slice(4) : '')).join(', ') : 'Add') + '</button></td>' +
           '<td><button type="button" class="iconbtn" data-ppdel="' + i + '" title="Remove ' + esc(p.name || 'this person') + '">' + I.trash + '</button></td></tr>' +
-          (openAway === i ? '<tr class="sh-awaytr"><td colspan="' + (c.shifts.length + 9) + '"><div class="sh-away"><span>' + esc(p.name || 'This person') + '’s vacations: every working day from–to is Vacation; their weekend stays their weekend.' + (VAC_ON ? ' Vacations from the Vacation page are listed here; time off you add here is added there too.' : '') + '</span>' + (p.away || []).map((a, k) => a.vid ? '<div class="sh-awayrow sh-awayvac"><span>' + esc(SH.label(a.from) + (a.to && a.to !== a.from ? ' – ' + SH.label(a.to) : '')) + (a.note ? ' · ' + esc(a.note) : '') + '</span><button type="button" class="linkbtn" data-vacsheet="' + esc(a.vid) + '">Change in Vacation</button></div>' : '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" placeholder="Vacation, leave…" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
+          (openAway === i ? '<tr class="sh-awaytr"><td colspan="' + (c.shifts.length + 9) + '"><div class="sh-away"><span>' + esc(p.name || 'This person') + '’s vacations: every working day from–to is Vacation; their weekend stays their weekend.' + (VAC_ON ? ' Vacations from the Vacation page are listed here; time off you add here is added there too.' : '') + '</span>' + (p.away || []).map((a, k) => a.vid ? '<div class="sh-awayrow sh-awayvac"><span>' + esc(SH.label(a.from) + (a.to && a.to !== a.from ? ' – ' + SH.label(a.to) : '')) + (a.note ? ' · ' + esc(a.note) : '') + '</span><button type="button" class="linkbtn" data-vacsheet="' + esc(a.vid) + '">Change in Vacation</button></div>' : '<div class="sh-awayrow"><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="from" value="' + esc(a.from || '') + '" aria-label="From"><span>to</span><input class="ctl" type="date" data-pp="' + i + '" data-away="' + k + '" data-ak="to" value="' + esc(a.to || '') + '" aria-label="To"><input class="ctl" data-pp="' + i + '" data-away="' + k + '" data-ak="note" value="' + esc(a.note || '') + '" aria-label="Note"><button type="button" class="iconbtn" data-awaydel="' + i + ':' + k + '" title="Remove this time off">' + I.x + '</button></div>').join('') +
             '<button type="button" class="linkbtn" data-awayadd="' + i + '">' + I.plus + 'Add time off</button></div></td></tr>' : '')).join('') + '</tbody></table></div>' +
         '<button type="button" class="chipbtn" data-ppadd="1">' + I.plus + 'Add a person</button>' +
-        '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" placeholder="05:00–14:00" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label><label>Show <select class="ctl" data-sh="' + s.code + '" data-k="show"><option value="always"' + (s.show !== 'auto' ? ' selected' : '') + '>Always</option><option value="auto"' + (s.show === 'auto' ? ' selected' : '') + '>Only when needed</option></select></label></div>').join('') + '</div>' +
+        '<h3 class="sh-h3">Shifts</h3><div class="sh-shifts">' + c.shifts.map(s => '<div><input class="ctl" data-sh="' + s.code + '" data-k="name" value="' + esc(s.name) + '" aria-label="Shift name"><input class="ctl" data-sh="' + s.code + '" data-k="time" value="' + esc(s.time || '') + '" aria-label="Hours"><label>Needed every day <input class="ctl" type="number" min="0" max="9" data-sh="' + s.code + '" data-k="need" value="' + (Number(s.need) || 0) + '"></label><label>Show <select class="ctl" data-sh="' + s.code + '" data-k="show"><option value="always"' + (s.show !== 'auto' ? ' selected' : '') + '>Always</option><option value="auto"' + (s.show === 'auto' ? ' selected' : '') + '>Only when needed</option></select></label></div>').join('') + '</div>' +
         '<h3 class="sh-h3">Rules</h3><div class="sh-rules"><label>Days a week <input class="ctl" type="number" min="1" max="7" id="shDays" value="' + c.week.days + '"></label><label>Weeks start on <select class="ctl" id="shStart">' + SH.WD.map((n, i) => '<option value="' + i + '"' + (i === c.week.start ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>' +
         '</div><div class="sh-rulelist">' + SH.RULES.map(([k, t]) => '<label><span>' + esc(k === 'week' ? 'Everyone works their days a week (' + SH.WD[c.week.start] + '–' + SH.WD[(c.week.start + 6) % 7] + ')' : t) + (k === 'row' ? ' <input class="ctl" type="number" min="1" max="14" id="shMaxRow" value="' + (Number(c.rules.maxRow) || 6) + '" aria-label="Most days in a row">' : '') + '</span><select class="ctl" data-shrule="' + k + '">' +
           [['must', 'Must'], ['try', 'Try to'], ['off', 'Ignore']].map(([v, n]) => '<option value="' + v + '"' + (c.rules[k] === v ? ' selected' : '') + '>' + n + '</option>').join('') + '</select></label>').join('') + '</div>' +
         '<div class="sh-rules sh-compr"><label>Comp days a month <input class="ctl" type="number" min="0" max="9" id="shCompPer" value="' + (Number(c.rules.compPerMonth) || 0) + '"></label></div>' +
         '<label class="sh-keep sh-compr"><input type="checkbox" id="shComp"' + (c.rules.comp !== false ? ' checked' : '') + '>Someone can work an extra day in a week: they’re owed that day off and take it in a later week (a short week only counts as a problem if they’re not owed a day)</label>' +
-        '<p class="hint"><b>Must</b>: shown as a problem if broken. <b>Try to</b>: Fill in avoids it, but it’s only a note. <b>Ignore</b>: not checked. A shift with nobody on it is always a problem. To make one exception, click <b>Allow</b> next to the problem. Comp days, vacation and sick days count as working days.</p>' +
+        '<details class="hint"><summary>What these mean</summary><b>Must</b>: shown as a problem if broken. <b>Try to</b>: Fill in avoids it, but it’s only a note. <b>Ignore</b>: not checked. A shift with nobody on it is always a problem. To make one exception, click <b>Allow</b> next to the problem. Comp days, vacation and sick days count as working days.</details>' +
         '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shpSave">Save</button></div></div></div>';
       el.hidden = false;
     };
@@ -13003,7 +13004,7 @@
     el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="shxTitle"><div class="sheet-head"><h2 id="shxTitle">Paste from Excel</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form">' +
       '<p class="hint">Select the roster in Excel, from the row of dates down to the last row (Day, Evening, Night, Flex, Off, PTO), copy it and paste here. Several weeks at once is fine. Names are added as people; the cells are kept as you set them.</p>' +
       '<label class="field"><span class="field-label">Year of the first date</span><input class="ctl" id="shxYear" type="number" value="' + yr + '" style="width:110px"></label>' +
-      '<textarea class="ctl" id="shxText" rows="10" placeholder="&#9;Sun 13 Dec&#9;Mon 14 Dec&#9;…&#10;Day 05:00–14:00&#9;Jino&#9;Bruno&#9;…"></textarea><div id="shxPrev" class="hint"></div>' +
+      '<textarea class="ctl" id="shxText" rows="10"></textarea><div id="shxPrev" class="hint"></div>' +
       '<div class="row-btns" style="margin-top:12px"><button type="button" class="chipbtn solid" id="shxGo" disabled>Add</button></div></div></div>';
     el.hidden = false; setTimeout(() => $('#shxText').focus(), 30);
     const parse = () => SH.parsePaste($('#shxText').value, Number($('#shxYear').value) || yr);
@@ -13170,12 +13171,12 @@
     return '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="pgTitle"><div class="sheet-head"><h2 id="pgTitle">Opening page & swiping</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
       '<div class="field"><label for="pgStart">Tally opens on</label><select class="ctl" id="pgStart">' + PAGE_DEFS.map(([v, n]) => '<option value="' + v + '"' + (v === st ? ' selected' : '') + '>' + n + '</option>').join('') +
         (moreAvail().length ? '<optgroup label="More">' + moreAvail().map(v => '<option value="' + v + '"' + (v === st ? ' selected' : '') + '>' + esc(startName(v)) + '</option>').join('') + '</optgroup>' : '') + '</select></div>' +
-      '<div class="field"><span class="field-label">Swipe order</span><p class="hint" style="margin:0 0 6px">Swipe left for the next page, right for the one before. Untick a page to skip it when swiping.</p><div class="pglist">' +
+      '<div class="field"><span class="field-label">Swipe order</span><div class="pglist">' +
       order.map((v, k) => '<div class="pgrow' + (off.has(v) ? ' off' : '') + (v === st ? ' start' : '') + '"><label class="chk"><input type="checkbox" data-pgon="' + v + '"' + (off.has(v) ? '' : ' checked') + '> ' + PAGE_NAME[v] + (v === st ? ' <span class="pgtag">Opens here</span>' : '') + '</label><span class="spacer"></span>' +
         '<button type="button" class="iconbtn" data-pgmove="' + v + ':-1"' + (k === 0 ? ' disabled' : '') + ' aria-label="Move ' + PAGE_NAME[v] + ' up">' + I.chev + '</button><button type="button" class="iconbtn down" data-pgmove="' + v + ':1"' + (k === order.length - 1 ? ' disabled' : '') + ' aria-label="Move ' + PAGE_NAME[v] + ' down">' + I.chev + '</button></div>').join('') + '</div></div>' +
       '<div class="pgpreview">' + (i < 0 ? (PAGE_NAME[st] ? 'Your opening page is skipped when swiping' : 'Your opening page isn’t one of the swipe pages') + ', so swiping starts from whichever included page you are on.'
         : 'From <b>' + startName(st) + '</b>: swipe right → <b>' + (left ? PAGE_NAME[left] : 'nothing') + '</b>, swipe left → <b>' + (right ? PAGE_NAME[right] : 'nothing') + '</b>.') + '</div>' +
-      '<p class="hint">These settings are just for this device, so your phone and computer can differ.</p><button type="button" class="linkbtn" data-pgreset="1">Back to the standard order</button></div></div>';
+      '<button type="button" class="linkbtn" data-pgreset="1">Back to the standard order</button></div></div>';
   }
   function openPages() { const el = $('#sheet'); el.innerHTML = pagesSheetHtml(); el.hidden = false; }
   function bindPages() {
