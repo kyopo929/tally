@@ -6206,7 +6206,7 @@
       '<div class="row-btns"><button type="button" class="chipbtn" data-psq="1">Latest</button><button type="button" class="chipbtn" data-psq="3">Last 3 months</button><button type="button" class="chipbtn" data-psq="6">Last 6 months</button></div>' +
       '<div class="ps-runs" id="psRuns"></div><details class="ps-det" id="psOne"><summary>Deduction</summary>' + two(f('off', 'Amount (AED)', '', '<input class="ctl" id="ps_off" data-money inputmode="decimal" autocomplete="off">'), f('why', 'What for')) + '</details>' +
       f('loc', 'Work location', me.loc || site) + '<details class="ps-det"' + (me.bank || me.iban ? ' open' : '') + '><summary>Bank details</summary>' + f('bank', 'Bank', me.bank) + f('iban', 'IBAN', me.iban) + '</details>' +
-      '<details class="ps-det"' + (co.company ? '' : ' open') + '><summary>Company</summary>' + f('company', 'Company name', co.company) + f('address', 'Address', '', '<textarea class="ctl" id="ps_address" rows="2">' + esc(co.address || '') + '</textarea>') + '<div class="field"><span class="field-label">Logo</span><div class="ps-logo" id="psLogo"></div><input type="file" id="psLogoPick" accept="image/*" hidden></div></details>' +
+      (co.company && co.logo ? '<button type="button" class="linkbtn" id="psCo">Company and logo</button>' : '') + '<details class="ps-det" id="psCoBox"' + (co.company && co.logo ? ' hidden' : ' open') + '><summary>Company</summary>' + f('company', 'Company name', co.company) + f('address', 'Address', '', '<textarea class="ctl" id="ps_address" rows="2">' + esc(co.address || '') + '</textarea>') + '<div class="field"><span class="field-label">Logo</span><div class="ps-logo" id="psLogo"></div><input type="file" id="psLogoPick" accept="image/*" hidden></div></details>' +
       '</div><div class="ps-side"><div class="row-btns"><button type="button" class="chipbtn solid" id="psDown">' + I.download + 'Download</button><button type="button" class="chipbtn" id="psShare">' + I.share + 'Share</button><span class="hint" id="psMsg"></span></div><div class="ps-prev" id="psPrev"></div></div></div></div>';
     el.hidden = false;
     const v = k => $('#ps_' + k).value.trim(), live = () => !el.hidden && !!$('#psPrev') && box.isConnected, box = $('#psPrev');
@@ -6249,9 +6249,10 @@
       try { const im = await loadImage(x), k = Math.min(1, 700 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); st.logo = { data: c.toDataURL('image/jpeg', .92).split(',')[1], w: c.width, h: c.height }; } catch (er) { toast('That picture couldn’t be read'); return; }
       keep(); logoBox(); later();
     };
-    const need = () => { if (v('company')) return true; toast('Add the company name first'); $('#ps_company').closest('details').open = true; $('#ps_company').focus(); return false; };
+    const need = () => { if (v('company')) return true; toast('Add the company name first'); if ($('#psCo')) $('#psCo').hidden = true; $('#psCoBox').hidden = false; $('#psCoBox').open = true; $('#ps_company').focus(); return false; };
     $('#psDown').onclick = () => { if (!need()) return; const x = file(); keep(); downloadBlob(x, x.name); };
     $('#psShare').onclick = () => { if (!need()) return; const x = file(); keep(); shareItemsFiles([x], x.name.replace(/\.pdf$/, '')); };
+    if ($('#psCo')) $('#psCo').onclick = () => { $('#psCo').hidden = true; $('#psCoBox').hidden = false; $('#psCoBox').open = true; }; // the same for everyone: out of the way once it's filled in
     logoBox(); list();
   }
 
