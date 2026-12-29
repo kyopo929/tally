@@ -6176,8 +6176,9 @@
   /* ---- Payslips: a PDF for someone who asks, from payrolls already paid (src/payslip.js draws it) ----
      Paid amounts come from Payments, the basic/housing split from their salary, legal name and job from Staff. Everyone is salaried, so no working days or leave on it.
      Housing and deductions only show when there are some.
-     Typed once and kept locked in paycfg.slip: { company, address, logo: { data, w, h } (a small JPEG), people: { name: { uid, dept, bank, acct, iban } } } */
-  const PS = window.TallyPayslip, PS_CO = ['company', 'address'], PS_ME = ['uid', 'dept', 'bank', 'acct', 'iban'];
+     Typed once and kept locked in paycfg.slip: { company, address, logo: { data, w, h } (a small JPEG), people: { name: { loc (only when it isn't their project), bank, iban } } } */
+  const PS = window.TallyPayslip, PS_CO = ['company', 'address'], PS_ME = ['loc', 'bank', 'iban'];
+  const PS_LOC = { TDF: 'The Dubai Fountain', BK: 'Burj Khalifa', Opera: 'Dubai Opera' }; // written out for someone outside
   const slipDates = run => { const m = /^([A-Za-z]{3,9})\.? (\d{4}) month-end/i.exec(run.name), i = m ? monIx(m[1]) : -1; if (i >= 0) return { start: new Date(+m[2], i, 1), end: new Date(+m[2], i + 1, 0) }; return periodDates(run.name, run.date); };
   const monLong = d => d.toLocaleDateString('en-US', { month: 'long' });
   // "April 28 to May 11, 2024"
@@ -6193,17 +6194,18 @@
   }
   async function openPayslip(id) {
     if (!(await needVault())) return;
-    const r = payCfg().roster.find(x => x.id === id); if (!r) return;
+    const r = payCfg().roster.find(x => x.id === id); if (!r || sdNoSlip(r)) return;
     const runs = slipRuns(r), who = SD_ON ? pickName(sdWet(sdItems()), r.name, ...akas(r)) : null, el = $('#sheet');
     if (!runs.length) { toast('No paid payrolls for ' + r.name + ' yet'); return; }
     const saved = () => payCfg().slip || {}, mineOf = c => { const ps = c.people || {}, k = [r.name].concat(akas(r)).map(normName).find(k => ps[k]); return k ? ps[k] : {}; };
     const co = saved(), me = mineOf(co), full = (who && SF.fullName(who)) || r.name;
+    const at = SF.place((who && who.site) || r.site, sdTree()), site = at ? PS_LOC[at.leaf] || at.leaf : (who && who.site) || r.site || '';
     const st = { on: new Set([0]), extra: new Set(), logo: co.logo || null };
     const f = (k, lab, v, x) => '<div class="field"><label for="ps_' + k + '">' + lab + '</label>' + (x || '<input class="ctl" id="ps_' + k + '" value="' + esc(v || '') + '" autocomplete="off" spellcheck="false">') + '</div>', two = (...x) => '<div class="row2">' + x.join('') + '</div>';
     el.innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="psTitle"><div class="sheet-head"><h2 id="psTitle">Payslip · ' + esc(r.name) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form pslip"><div>' +
       '<div class="row-btns"><button type="button" class="chipbtn" data-psq="1">Latest</button><button type="button" class="chipbtn" data-psq="3">Last 3 months</button><button type="button" class="chipbtn" data-psq="6">Last 6 months</button></div>' +
       '<div class="ps-runs" id="psRuns"></div><details class="ps-det" id="psOne"><summary>Deduction</summary>' + two(f('off', 'Amount (AED)', '', '<input class="ctl" id="ps_off" data-money inputmode="decimal" autocomplete="off">'), f('why', 'What for')) + '</details>' +
-      '<details class="ps-det"' + (PS_ME.some(k => me[k]) ? '' : ' open') + '><summary>' + esc(r.name) + '</summary>' + two(f('uid', 'Employee no.', me.uid), f('dept', 'Department', me.dept)) + two(f('bank', 'Bank', me.bank), f('acct', 'Account no.', me.acct)) + f('iban', 'IBAN', me.iban) + '</details>' +
+      f('loc', 'Work location', me.loc || site) + '<details class="ps-det"' + (me.bank || me.iban ? ' open' : '') + '><summary>Bank details</summary>' + f('bank', 'Bank', me.bank) + f('iban', 'IBAN', me.iban) + '</details>' +
       '<details class="ps-det"' + (co.company ? '' : ' open') + '><summary>Company</summary>' + f('company', 'Company name', co.company) + f('address', 'Address', '', '<textarea class="ctl" id="ps_address" rows="2">' + esc(co.address || '') + '</textarea>') + '<div class="field"><span class="field-label">Logo</span><div class="ps-logo" id="psLogo"></div><input type="file" id="psLogoPick" accept="image/*" hidden></div></details>' +
       '</div><div class="ps-side"><div class="row-btns"><button type="button" class="chipbtn solid" id="psDown">' + I.download + 'Download</button><button type="button" class="chipbtn" id="psShare">' + I.share + 'Share</button><span class="hint" id="psMsg"></span></div><div class="ps-prev" id="psPrev"></div></div></div></div>';
     el.hidden = false;
@@ -6231,7 +6233,7 @@
       $('#psDown').disabled = $('#psShare').disabled = !st.on.size; later();
     };
     const keep = async () => { // what you typed is remembered for next time
-      const c = saved(), k = normName(r.name), mine = {}; PS_ME.forEach(x => { if (v(x)) mine[x] = v(x); }); const next = Object.assign({}, c, { people: Object.assign({}, c.people, { [k]: mine }) }); PS_CO.forEach(x => { next[x] = v(x); }); if (st.logo) next.logo = st.logo; else delete next.logo;
+      const c = saved(), k = normName(r.name), mine = {}; PS_ME.forEach(x => { if (v(x) && !(x === 'loc' && v(x) === site)) mine[x] = v(x); }); const next = Object.assign({}, c, { people: Object.assign({}, c.people, { [k]: mine }) }); PS_CO.forEach(x => { next[x] = v(x); }); if (st.logo) next.logo = st.logo; else delete next.logo;
       if (JSON.stringify(next) !== JSON.stringify(c)) await setPayCfg({ slip: next });
     };
     $('#psRuns').addEventListener('change', e => { const a = e.target.dataset.psrun, b = e.target.dataset.psextra, [set, i] = a !== undefined ? [st.on, +a] : [st.extra, +b]; if (e.target.checked) set.add(i); else set.delete(i); if (a !== undefined) list(); else later(); });
@@ -6471,7 +6473,7 @@
       '<h3 class="sth">Salary history</h3><p class="hint">' + (hs.length ? '' : 'No history yet. ') + 'Yearly US dollars</p>' +
       '<div class="pscroll"><table class="btable sttable"><thead><tr><th></th><th>From</th><th>What</th><th class="r">Salary $</th><th class="r">Housing $</th><th class="r">Total $</th><th class="r">Change</th><th>Note</th><th></th></tr></thead><tbody id="stRows">' + rows.map(storyRowHtml).join('') + '</tbody></table></div>' +
       '<div class="pform-acts"><button type="button" class="chipbtn" data-hadd="1">' + I.plus + 'Add line</button><span class="spacer"></span><button type="button" class="chipbtn solid" data-hsave="1">Save history</button><button type="button" class="chipbtn" data-close="1">Close</button></div><p class="hint" id="stMsg"></p>' +
-      '<div class="psec"><h3 class="sth">Recent payments</h3><span class="spacer"></span>' + (pays_.length ? '<button type="button" class="chipbtn" data-payslip="' + r.id + '">' + I.pay + 'Payslip</button>' : '') + '</div>' + (pays_.length ? '<div class="stpays">' + pays_.map(x => '<span>' + esc(payDate(x.p.date) || 'Pending') + ' · ' + esc(x.p.what || '') + ' · <b>' + money(x.p.amount) + '</b></span>').join('') + '</div>' : '<p class="psub">No payments to ' + esc(r.name) + ' yet.</p>') +
+      '<div class="psec"><h3 class="sth">Recent payments</h3><span class="spacer"></span>' + (pays_.length && !sdNoSlip(r) ? '<button type="button" class="chipbtn" data-payslip="' + r.id + '">' + I.pay + 'Payslip</button>' : '') + '</div>' + (pays_.length ? '<div class="stpays">' + pays_.map(x => '<span>' + esc(payDate(x.p.date) || 'Pending') + ' · ' + esc(x.p.what || '') + ' · <b>' + money(x.p.amount) + '</b></span>').join('') + '</div>' : '<p class="psub">No payments to ' + esc(r.name) + ' yet.</p>') +
       '</div></div>';
     $('#sheet').hidden = false; storyCalc();
   }
@@ -11167,6 +11169,9 @@
   // Insurance, Vacation and payroll are WET's, so a DULSCO person never takes them (even with the same name as someone at WET)
   const sdIns = t => INS_ON && t.org !== 'DULSCO' ? pickName(S.tasks.filter(isIns), t.title) : null;
   const sdVac = t => VAC_ON && t.org !== 'DULSCO' ? pickName(S.tasks.filter(isVac), t.title) : null;
+  // Someone from DULSCO on the month-end payroll: what WET sends them isn't a salary (DULSCO pays that), so they get no payslip.
+  // Only by their exact name, and never when someone at WET fits
+  const sdNoSlip = r => SD_ON && !pickName(sdWet(sdItems()), r.name, ...akas(r)) && [r.name, ...akas(r)].some(n => sdItems().some(t => t.org === 'DULSCO' && normName(t.title) === normName(n)));
   function sdRoster(t) {
     if (!PAY_ON || !vault.key || t.org === 'DULSCO') return null;
     try { const rs = payCfg().roster.map(r => ({ title: r.name, r })), alias = payCfg().roster.flatMap(r => akas(r).map(a => ({ title: a, r }))); const m = pickName(rs, t.title) || pickName(alias, t.title); return m ? m.r : null; } catch (e) { return null; }

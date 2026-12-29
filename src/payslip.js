@@ -1,5 +1,5 @@
 /* Payslips: a salary slip as a PDF, one A4 page per pay period. Pure functions, no DOM and no library (the page is in src/app.js, openPayslip).
-   A slip: { company, address, period, uid, name, job, dept, bank, acct, iban, paid,
+   A slip: { company, address, period, name, job, loc (work location), bank, iban, paid,
    basic, housing, extra: [[what, amount]], off (taken off the pay), why, start }. Amounts in dirhams.
    logo (pdf's third argument): { data: base64 of a JPEG in color, w, h }.
    No names, addresses or bank details belong in this file: they're typed once in Tally and kept locked with Payments. */
@@ -43,9 +43,9 @@
     y -= 16; text(M, y, 'Salary Slip', 13, { b: 1, a: 'c' }); y -= 16; text(M, y, 'For ' + s.period, 10.5, { a: 'c', max: 490 }); y -= 20;
     const boxTop = y;
     head('Employee Information');
-    const info = [['Name', s.name], ['Designation', s.job], ['Employee No.', s.uid], ['Department', s.dept], ['Start date', s.start], ['Paid on', s.paid]].filter(x => x[1]);
+    const info = [['Name', s.name], ['Designation', s.job], ['Work location', s.loc], ['Start date', s.start], ['Paid on', s.paid]].filter(x => x[1]);
     for (let i = 0; i < info.length; i += 2) row(info[i], info[i + 1]);
-    const bank = [['Bank', s.bank], ['Account No.', s.acct], ['IBAN', s.iban]].filter(x => x[1]);
+    const bank = [['Bank', s.bank], ['IBAN', s.iban]].filter(x => x[1]);
     if (bank.length) { head('Salary Transferred To'); for (let i = 0; i < bank.length; i += 2) row(bank[i], bank[i + 1]); }
     // Only what applies: no housing line for someone without it, no deductions unless there are some
     const cut = x => x.length > 26 ? x.slice(0, 25) + '...' : x, h = r2(s.housing), off = deducted(s);
