@@ -1,0 +1,5 @@
+const assert = require('assert'), X = require('../src/sheet.js'); let n = 0; const ok = (name, f) => { f(); n++; };
+ok('dates always say month, day and year', () => { assert.strictEqual(X.show('46415', 'mm/dd/yyyy'), 'Jan 28, 2027'); assert.strictEqual(X.show('46415', 'd-mmm'), 'Jan 28, 2027'); assert.strictEqual(X.show('46415.5', 'm/d/yyyy h:mm'), 'Jan 28, 2027 12:00 PM'); assert.strictEqual(X.show('0.375', 'h:mm'), '9:00 AM'); assert.strictEqual(X.show('1.5', '[h]:mm:ss'), '36:00'); });
+ok('money and percentages', () => { assert.strictEqual(X.show('27500', '#,##0.00'), '27,500.00'); assert.strictEqual(X.show('27500', '"AED" #,##0'), '27,500'); assert.strictEqual(X.show('0.125', '0.0%'), '12.5%'); assert.strictEqual(X.show('-4', '#,##0;[Red]-#,##0'), '-4'); });
+ok('plain numbers and text', () => { assert.strictEqual(X.show('0.30000000000000004', 'General'), '0.3'); assert.strictEqual(X.show('12', ''), '12'); assert.strictEqual(X.show('', '0'), ''); assert.ok(!X.isDate('[Red]0.00')); assert.ok(!X.isDate('"days" 0')); });
+console.log('sheet: ' + n + ' passed');

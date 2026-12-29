@@ -31,11 +31,6 @@
     "allow-win-full",
     "allow-win-close",
     "allow-win-zoom",
-    "allow-pdf-app",
-    "allow-pdf-open",
-    "allow-pdf-list",
-    "allow-pdf-read",
-    "allow-pdf-seen",
     "core:window:allow-start-dragging",
     "core:window:allow-internal-toggle-maximize"
   ]
