@@ -2014,3 +2014,5 @@ html.deskframe[data-skin="wet"] .brand { height: 88px; padding-top: 9px; }
 @media (max-width: 760px) { html.deskframe[data-skin="wet"] .winbar { background: var(--hero); } }
 :root[data-skin="wet"] .modesw { border-color: transparent; }
 :root[data-skin="retro"][data-skin-mode="light"] .modesw { color: #444; }
+:root[data-skin="wet"] .head:has([data-jrename]) { flex-wrap: wrap; }
+@media (min-width: 761px) { :root[data-skin="wet"] .head:has([data-jrename]) { flex-wrap: nowrap; } }

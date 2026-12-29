@@ -2700,3 +2700,13 @@ a.sd-docs { text-decoration: none; }
 .ps-prev { margin-top: 10px; display: grid; gap: 12px; max-height: 68vh; overflow: auto; padding: 2px; color: var(--muted); }
 .ps-prev canvas { width: 100%; height: auto; background: #fff; border: 1px solid var(--line); border-radius: 4px; }
 @media (max-width: 760px) { .pslip { grid-template-columns: minmax(0, 1fr); } .ps-side { position: static; } .ps-prev { max-height: none; } }
+/* Rename a name everywhere */
+.rnsheet .rn-list { max-height: min(46vh, 420px); margin-top: 6px; }
+.rnsheet .rn-list .ps-run { align-items: flex-start; } .rnsheet .ps-run input { flex: none; margin-top: 2px; }
+.rnsheet .rn-all { padding: 6px 12px 0; margin-top: 10px; color: var(--muted); }
+.rnsheet .ps-run span { overflow-wrap: anywhere; } .rnsheet mark { background: var(--accent-soft); color: inherit; font-weight: 600; border-radius: 3px; padding: 0 2px; }
+.rnsheet .rn-note { margin: 8px 0 0; font-size: 13px; }
+@media (max-width: 600px) { /* a name's page: its buttons go under the name, so the name has room */
+  :root .head:has([data-jrename]) { flex-wrap: wrap; } :root .head:has([data-jrename]) h1 { flex: 1; } :root .head:has([data-jrename]) .spacer { display: none; }
+  .view-actions:has([data-jrename]) { order: 9; flex: 0 0 100%; padding: 2px 0 6px 6px; }
+}
