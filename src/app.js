@@ -6176,8 +6176,8 @@
   /* ---- Payslips: a PDF for someone who asks, from payrolls already paid (src/payslip.js draws it) ----
      Paid amounts come from Payments, the basic/housing split from their salary, legal name and job from Staff. Everyone is salaried, so no working days or leave on it.
      Housing and deductions only show when there are some.
-     Typed once and kept locked in paycfg.slip: { company, address, prep, prepTitle, appr, apprTitle, people: { name: { uid, dept, bank, acct, iban } } } */
-  const PS = window.TallyPayslip, PS_CO = ['company', 'address', 'prep', 'prepTitle', 'appr', 'apprTitle'], PS_ME = ['uid', 'dept', 'bank', 'acct', 'iban'];
+     Typed once and kept locked in paycfg.slip: { company, address, logo: { data, w, h } (a small JPEG), people: { name: { uid, dept, bank, acct, iban } } } */
+  const PS = window.TallyPayslip, PS_CO = ['company', 'address'], PS_ME = ['uid', 'dept', 'bank', 'acct', 'iban'];
   const slipDates = run => { const m = /^([A-Za-z]{3,9})\.? (\d{4}) month-end/i.exec(run.name), i = m ? monIx(m[1]) : -1; if (i >= 0) return { start: new Date(+m[2], i, 1), end: new Date(+m[2], i + 1, 0) }; return periodDates(run.name, run.date); };
   const monLong = d => d.toLocaleDateString('en-US', { month: 'long' });
   // "April 28 to May 11, 2024"
@@ -6198,28 +6198,28 @@
     if (!runs.length) { toast('No paid payrolls for ' + r.name + ' yet'); return; }
     const saved = () => payCfg().slip || {}, mineOf = c => { const ps = c.people || {}, k = [r.name].concat(akas(r)).map(normName).find(k => ps[k]); return k ? ps[k] : {}; };
     const co = saved(), me = mineOf(co), full = (who && SF.fullName(who)) || r.name;
-    const st = { on: new Set([0]), extra: new Set() };
+    const st = { on: new Set([0]), extra: new Set(), logo: co.logo || null };
     const f = (k, lab, v, x) => '<div class="field"><label for="ps_' + k + '">' + lab + '</label>' + (x || '<input class="ctl" id="ps_' + k + '" value="' + esc(v || '') + '" autocomplete="off" spellcheck="false">') + '</div>', two = (...x) => '<div class="row2">' + x.join('') + '</div>';
     el.innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="psTitle"><div class="sheet-head"><h2 id="psTitle">Payslip · ' + esc(r.name) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form pslip"><div>' +
       '<div class="row-btns"><button type="button" class="chipbtn" data-psq="1">Latest</button><button type="button" class="chipbtn" data-psq="3">Last 3 months</button><button type="button" class="chipbtn" data-psq="6">Last 6 months</button></div>' +
       '<div class="ps-runs" id="psRuns"></div><details class="ps-det" id="psOne"><summary>Deduction</summary>' + two(f('off', 'Amount (AED)', '', '<input class="ctl" id="ps_off" data-money inputmode="decimal" autocomplete="off">'), f('why', 'What for')) + '</details>' +
       '<details class="ps-det"' + (PS_ME.some(k => me[k]) ? '' : ' open') + '><summary>' + esc(r.name) + '</summary>' + two(f('uid', 'Employee no.', me.uid), f('dept', 'Department', me.dept)) + two(f('bank', 'Bank', me.bank), f('acct', 'Account no.', me.acct)) + f('iban', 'IBAN', me.iban) + '</details>' +
-      '<details class="ps-det"' + (co.company ? '' : ' open') + '><summary>Company and signatures</summary>' + f('company', 'Company name', co.company) + f('address', 'Address', '', '<textarea class="ctl" id="ps_address" rows="2">' + esc(co.address || '') + '</textarea>') + two(f('prep', 'Prepared by', co.prep), f('prepTitle', 'Title', co.prepTitle)) + two(f('appr', 'Approved by', co.appr), f('apprTitle', 'Title', co.apprTitle)) + '</details>' +
+      '<details class="ps-det"' + (co.company ? '' : ' open') + '><summary>Company</summary>' + f('company', 'Company name', co.company) + f('address', 'Address', '', '<textarea class="ctl" id="ps_address" rows="2">' + esc(co.address || '') + '</textarea>') + '<div class="field"><span class="field-label">Logo</span><div class="ps-logo" id="psLogo"></div><input type="file" id="psLogoPick" accept="image/*" hidden></div></details>' +
       '</div><div class="ps-side"><div class="row-btns"><button type="button" class="chipbtn solid" id="psDown">' + I.download + 'Download</button><button type="button" class="chipbtn" id="psShare">' + I.share + 'Share</button><span class="hint" id="psMsg"></span></div><div class="ps-prev" id="psPrev"></div></div></div></div>';
     el.hidden = false;
     const v = k => $('#ps_' + k).value.trim(), live = () => !el.hidden && !!$('#psPrev') && box.isConnected, box = $('#psPrev');
     const picked = () => [...st.on].sort((a, b) => a - b).map(i => runs[i]);
     const slips = () => picked().slice().reverse().map(x => { // oldest first
       const one = st.on.size === 1, i = runs.indexOf(x), off = one ? toNum(v('off')) || 0 : 0, a = SAL.at(r, x.d ? D.toISO(x.d.end) : x.date), b = x.d && SAL.at(r, D.toISO(x.d.start)), s = a.on && a.usd ? a : b && b.on && b.usd ? b : salNow(r);
-      return Object.assign({ period: slipPeriod(x.d, x.name), name: full, job: (who && who.job) || '', paid: sdDate(x.date), extra: st.extra.has(i) ? x.extra : [], off, why: v('why') }, PS.split(x.paid, off, s.usd, s.housing), Object.fromEntries(PS_CO.concat(PS_ME).map(k => [k, v(k)])));
+      return Object.assign({ period: slipPeriod(x.d, x.name), name: full, job: (who && who.job) || '', start: sdDate((who && sdStart(who)) || sheetDate(r.start) || ''), paid: sdDate(x.date), extra: st.extra.has(i) ? x.extra : [], off, why: v('why') }, PS.split(x.paid, off, s.usd, s.housing), Object.fromEntries(PS_CO.concat(PS_ME).map(k => [k, v(k)])));
     });
     const fname = () => { const p = picked(), a = p[p.length - 1], b = p[0]; return safeName((p.length > 1 ? 'Payslips ' : 'Payslip ') + full + ' ' + (p.length > 1 && a.d && b.d ? sdDate(D.toISO(a.d.start)) + ' to ' + sdDate(D.toISO(b.d.end)) : b.d ? slipPeriod(b.d) : b.name)).replace(/,/g, '') + '.pdf'; };
-    const file = () => new File([PS.pdf(slips(), fname().replace(/\.pdf$/, ''))], fname(), { type: 'application/pdf' });
+    const file = () => new File([PS.pdf(slips(), fname().replace(/\.pdf$/, ''), st.logo)], fname(), { type: 'application/pdf' });
     let turn = 0, tm;
     const draw = async () => { // the real PDF, drawn small
       const my = ++turn; if (!st.on.size) { box.innerHTML = ''; return; }
       try {
-        const lib = await loadPdf(), doc = await lib.getDocument({ data: PS.pdf(slips()) }).promise, cs = [], shut = () => doc.destroy && doc.destroy();
+        const lib = await loadPdf(), doc = await lib.getDocument({ data: PS.pdf(slips(), '', st.logo) }).promise, cs = [], shut = () => doc.destroy && doc.destroy();
         for (let i = 1; i <= Math.min(doc.numPages, 14); i++) { const c = await pdfPageCanvas(doc, i, 1300); if (my !== turn || !live()) { shut(); return; } cs.push(c); }
         shut(); box.replaceChildren(...cs);
       } catch (e) { if (my === turn && live()) box.textContent = 'Couldn’t draw the preview.'; }
@@ -6231,17 +6231,26 @@
       $('#psDown').disabled = $('#psShare').disabled = !st.on.size; later();
     };
     const keep = async () => { // what you typed is remembered for next time
-      const c = saved(), k = normName(r.name), mine = {}; PS_ME.forEach(x => { if (v(x)) mine[x] = v(x); }); const next = Object.assign({}, c, { people: Object.assign({}, c.people, { [k]: mine }) }); PS_CO.forEach(x => { next[x] = v(x); });
+      const c = saved(), k = normName(r.name), mine = {}; PS_ME.forEach(x => { if (v(x)) mine[x] = v(x); }); const next = Object.assign({}, c, { people: Object.assign({}, c.people, { [k]: mine }) }); PS_CO.forEach(x => { next[x] = v(x); }); if (st.logo) next.logo = st.logo; else delete next.logo;
       if (JSON.stringify(next) !== JSON.stringify(c)) await setPayCfg({ slip: next });
     };
     $('#psRuns').addEventListener('change', e => { const a = e.target.dataset.psrun, b = e.target.dataset.psextra, [set, i] = a !== undefined ? [st.on, +a] : [st.extra, +b]; if (e.target.checked) set.add(i); else set.delete(i); if (a !== undefined) list(); else later(); });
     el.querySelectorAll('[data-psq]').forEach(b => { b.onclick = () => { const n = +b.dataset.psq, from = D.fromISO(runs[0].date); from.setMonth(from.getMonth() - n); const lim = D.toISO(from); st.on = new Set(n === 1 ? [0] : runs.map((x, i) => i).filter(i => runs[i].date > lim)); list(); }; });
     el.querySelector('.pslip').addEventListener('input', e => { if (e.target.matches('.ctl')) later(); });
     el.querySelector('.pslip').addEventListener('change', e => { if (/^ps_/.test(e.target.id) && !/_(off|why)$/.test(e.target.id)) keep(); });
+    const logoBox = () => {
+      $('#psLogo').innerHTML = (st.logo ? '<img alt="Logo" src="data:image/jpeg;base64,' + st.logo.data + '">' : '') + '<button type="button" class="chipbtn" id="psLogoAdd">' + (st.logo ? 'Change' : 'Add logo') + '</button>' + (st.logo ? '<button type="button" class="linkbtn" id="psLogoDel">Remove</button>' : '');
+      $('#psLogoAdd').onclick = () => $('#psLogoPick').click(); if (st.logo) $('#psLogoDel').onclick = () => { st.logo = null; keep(); logoBox(); later(); };
+    };
+    $('#psLogoPick').onchange = async e => { // kept small (it syncs with the rest of Payments), on white: a PDF has no see-through
+      const x = e.target.files[0]; e.target.value = ''; if (!x) return;
+      try { const im = await loadImage(x), k = Math.min(1, 700 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height); st.logo = { data: c.toDataURL('image/jpeg', .92).split(',')[1], w: c.width, h: c.height }; } catch (er) { toast('That picture couldn’t be read'); return; }
+      keep(); logoBox(); later();
+    };
     const need = () => { if (v('company')) return true; toast('Add the company name first'); $('#ps_company').closest('details').open = true; $('#ps_company').focus(); return false; };
     $('#psDown').onclick = () => { if (!need()) return; const x = file(); keep(); downloadBlob(x, x.name); };
     $('#psShare').onclick = () => { if (!need()) return; const x = file(); keep(); shareItemsFiles([x], x.name.replace(/\.pdf$/, '')); };
-    list();
+    logoBox(); list();
   }
 
   /* ---- the basket: a whole payroll in one table ---- */
