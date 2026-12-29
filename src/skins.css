@@ -1992,11 +1992,11 @@
   :root[data-skin="wet"] .head { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; margin-bottom: 8px; }
   :root[data-skin="wet"] .head h1 { font-size: 19px; letter-spacing: .01em; }
 }
-/* the logo you added (wetLogo in app.js) takes the place of Tally's own mark: its exact shape and proportions, with twice its height kept
-   clear of anything else. Multicolor only on light, white on dark, plain red on WET Red (the splits fall between the letters) */
+/* the logo you added (wetLogo in app.js) takes the place of Tally's own mark: its exact shape and proportions, centered in the space
+   beside the page header. Multicolor only on light, white on dark, plain red on WET Red (the splits fall between the letters) */
 :root[data-skin="wet"] { --logo: linear-gradient(90deg, var(--w1) 45%, var(--w2) 45% 71%, var(--w3) 71%); }
 :root[data-skin="wet"][data-skin-mode="dark"] { --logo: #fff; }
-:root[data-skin="wet"][data-wlogo] .brand { font-size: 0; gap: 0; padding: 26px 20px 66px; }
+:root[data-skin="wet"][data-wlogo] .brand { justify-content: center; font-size: 0; gap: 0; padding: 38px 20px; }
 :root[data-skin="wet"][data-wlogo] .brand-mark, :root[data-skin="wet"][data-wlogo] .brand::after { display: none; }
 :root[data-skin="wet"][data-wlogo] .brand::before { content: ''; height: 34px; aspect-ratio: var(--wlogo-r); background: var(--logo); -webkit-mask: var(--wlogo) center / 100% 100% no-repeat; mask: var(--wlogo) center / 100% 100% no-repeat; }
 :root[data-skin="wet"][data-wlogo] .nav { padding-top: 0; }
@@ -2004,7 +2004,8 @@
 html.deskframe[data-skin="wet"] .head { padding-top: 10px; }
 html.deskframe[data-skin="wet"] .winbar { background: linear-gradient(90deg, var(--side) 263px, var(--line) 263px) left / 264px 100% no-repeat, var(--hero) right / calc(100% - 264px) 100% no-repeat; }
 html.deskframe[data-skin="wet"] .wb:not(:hover) { color: var(--hero-ink); }
-html.deskframe[data-skin="wet"][data-wlogo] .brand { padding-top: 6px; }
+html.deskframe[data-skin="wet"][data-wlogo] .brand { padding: 11px 20px 43px; } /* centered counting the 32px title bar above it */
 @media (max-width: 760px) { html.deskframe[data-skin="wet"] .winbar { background: var(--hero); } }
 :root[data-skin="wet"] .modesw { border-color: transparent; }
 :root[data-skin="retro"][data-skin-mode="light"] .modesw { color: #444; }
+html.deskframe.fullscr[data-skin="wet"][data-wlogo] .brand { padding: 27px 20px; } /* full screen: no title bar above */
