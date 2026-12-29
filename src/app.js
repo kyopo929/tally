@@ -9462,7 +9462,7 @@
     if (tasks.length) body += section('Tasks', tasks, { showList: true });
     count += pages.length + papers.length + tasks.length + evs.length;
     html += count ? '<div class="nlabel jmentions">Mentions</div>' + body : '';
-    return { title: name, sub: meets.length ? meets.length + ' meeting' + (meets.length === 1 ? '' : 's') : count + ' mention' + (count === 1 ? '' : 's'), html, actions: '<button type="button" class="chipbtn" data-jauto="' + esc(name) + '" title="When on, “' + esc(name) + '” written anywhere shows as a link without [[ ]]">Auto-link: ' + (pg && pg.noAuto ? 'off' : 'on') + '</button>' + '<button type="button" class="chipbtn" data-jback="1">' + I.left + 'Journal</button>' };
+    return { title: name, sub: meets.length ? meets.length + ' meeting' + (meets.length === 1 ? '' : 's') : count + ' mention' + (count === 1 ? '' : 's'), html, actions: '<button type="button" class="chipbtn" data-jrename="' + esc(name) + '">Rename\u2026</button><button type="button" class="chipbtn" data-jauto="' + esc(name) + '" title="When on, “' + esc(name) + '” written anywhere shows as a link without [[ ]]">Auto-link: ' + (pg && pg.noAuto ? 'off' : 'on') + '</button>' + '<button type="button" class="chipbtn" data-jback="1">' + I.left + 'Journal</button>' };
   }
   const pageRow = p => '<div class="task knote"><span class="evicon">' + I.journal + '</span><div class="tbody" data-jlink="' + esc(p.title) + '" role="button" tabindex="0"><div class="ttitle">' + esc(p.title) + '</div><div class="tmeta"><span>Page</span></div></div></div>';
 
@@ -9799,6 +9799,79 @@
     ui.jlink = linkCanon(name); setView('jlink');
   }
 
+  /* ---- Rename a name everywhere (its page → Rename…) ----
+     Every place it's written is listed first, ticked, so ones that are really someone else with the same first name can be left alone.
+     Text rules are in src/rename.js. Staff, Payments and Shifts keep their own names. One Undo takes it all back. */
+  const RN = window.TallyRename;
+  function renameRows(name) {
+    const pg = pageFor(name), alias = linkAliases(name), names = [name].concat(alias), lows = names.map(x => x.toLowerCase()); autoLinkRe();
+    const o = { names, others: (autoCache.names || []).filter(x => !lows.includes(x.toLowerCase())), plain: !(pg && pg.noAuto) }, rows = [], has = s => !!s && RN.find(s, o).length > 0, is = s => lows.includes((s || '').trim().toLowerCase()); let locked = 0;
+    const add = (t, where, text, go, d) => rows.push({ where, text, go, d: d || '', at: d || (t.createdAt ? D.toISO(new Date(t.createdAt)) : '') });
+    // One line of a journal entry or page. A task or event made from that line keeps belonging to it
+    const lineRow = (t, i, line, where) => add(t, where, parseOutline(line)[0].text, to => {
+      const ls = t.notes.split('\n'), was = ls[i], ot = entryTitle(parseOutline(t.notes)); ls[i] = RN.swap(was, to, o); t.notes = ls.join('\n');
+      const k0 = tKey(parseOutline(was)[0].text), k1 = tKey(parseOutline(ls[i])[0].text);
+      S.tasks.concat(S.trash.tasks).forEach(x => { if (x.jFrom !== t.id || x.jKey !== k0) return; x.jKey = k1; x.title = RN.swap(x.title, to, Object.assign({}, o, { plain: true })); if (x.waiting && is(x.waiting.who)) x.waiting.who = to; });
+      if (t.folds) t.folds = t.folds.map(f => f === k0 ? k1 : f);
+      if (isNote(t) && !isMeet(t) && t.title && t.title === ot) t.title = entryTitle(parseOutline(t.notes));
+    }, isNote(t) ? t.due : '');
+    [pg].concat(alias.map(pageFor)).filter(Boolean).forEach(p => rows.push({ page: true, where: 'Page', text: 'About ' + p.title + (p.notes || (p.attachments || []).length ? '' : ' (empty)'), at: '9999', d: '', go: to => {
+      const other = S.tasks.find(x => x !== p && isPage(x) && x.title.toLowerCase() === to.toLowerCase());
+      if (!other) { p.title = to; return; }
+      other.notes = [other.notes, p.notes].filter(x => (x || '').trim()).join('\n'); other.attachments = (other.attachments || []).concat(p.attachments || []); // that name has a page already: joined
+      S.tasks.forEach(x => { if (x.jFrom === p.id) x.jFrom = other.id; }); p.notes = ''; p.attachments = []; trashTask(p);
+    } }));
+    S.tasks.forEach(t => {
+      if (t.holiday) return;
+      if (isNote(t) || isPage(t)) {
+        if (isMeet(t) && (has(t.meet) || is(t.meet))) add(t, 'Meeting name', t.meet, to => { t.meet = RN.swap(t.meet, to, Object.assign({}, o, { plain: true })); t.title = t.meet; }, t.due);
+        (t.notes || '').split('\n').forEach((l, i) => { if (has(l)) lineRow(t, i, l, isPage(t) ? 'About ' + t.title : isMeet(t) ? mName(t) || 'Meeting' : 'Journal'); });
+      } else if (isPaper(t)) {
+        const v = E(t), un = shut(t); if (un) locked++;
+        const parts = [v.title, un ? '' : v.body].concat(un ? [] : (v.items || []).map(x => x.text)).filter(has), own = is(v.holder);
+        if (parts.length || own) add(t, isDoc(t) ? 'Document' : 'Note', (noteTitle(t) || 'Note') + (parts.length && parts[0] !== v.title ? ': ' + parts[0].split('\n').find(has) : ''), to => {
+          if (has(v.title)) v.title = RN.swap(v.title, to, o); if (own) v.holder = to; if (un) return;
+          if (has(v.body)) v.body = RN.swap(v.body, to, o); if (v.items) v.items = v.items.map(x => has(x.text) ? Object.assign({}, x, { text: RN.swap(x.text, to, o) }) : x);
+        });
+      } else if (!t.type || isEvent(t)) {
+        const line = t.jFrom && t.jKey && taskById(t.jFrom) && parseOutline(taskById(t.jFrom).notes).some(l => tKey(l.text) === t.jKey); // written in the journal: its line is listed instead
+        const parts = [line ? '' : t.title, t.notes].concat((t.steps || []).map(x => x.title)).filter(has), who = !line && t.waiting && is(t.waiting.who);
+        if (parts.length || who) add(t, isEvent(t) ? 'Event' : t.done ? 'Done task' : 'Task', t.title + (parts.length && parts[0] !== t.title ? ': ' + parts[0].split('\n').find(has) : ''), to => {
+          if (!line) t.title = RN.swap(t.title, to, o); if (t.notes) t.notes = RN.swap(t.notes, to, o); if (t.steps) t.steps = t.steps.map(x => has(x.title) ? Object.assign({}, x, { title: RN.swap(x.title, to, o) }) : x);
+          if (who) t.waiting = Object.assign({}, t.waiting, { who: to });
+        }, t.due);
+      }
+    });
+    rows.sort((a, b) => b.at.localeCompare(a.at)); return { rows, o, locked };
+  }
+  function openRename(name) {
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // a line being typed is saved first
+    name = linkCanon(name); const { rows, o, locked } = renameRows(name), el = $('#sheet'), off = new Set(), touched = new Set(), same = o.names.length > 1 ? '' : name; // also written as just the first name: keeping this name writes it out in full everywhere
+    const show = r => { let out = '', last = 0; const s = r.text; if (r.page) return esc(s); const hs = RN.find(s, o), from = hs.length && hs[0].at > 70 ? hs[0].at - 40 : 0; last = from; hs.forEach(h => { out += esc(s.slice(last, h.at)) + '<mark>' + esc(s.slice(h.at, h.at + h.len).replace(/^\[\[|\]\]$/g, '')) + '</mark>'; last = h.at + h.len; }); return (from ? '\u2026' : '') + unbr(out + esc(s.slice(last, last + 120))); };
+    el.innerHTML = '<div class="sheet narrow rnsheet" role="dialog" aria-modal="true" aria-labelledby="rnTitle"><div class="sheet-head"><h2 id="rnTitle">Rename ' + esc(name) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' +
+      '<div class="field"><label for="rnTo">New name</label><input class="ctl" id="rnTo" value="' + esc(name) + '" maxlength="80" autocomplete="off" spellcheck="false"></div>' +
+      (rows.length ? '<label class="ps-run rn-all"><input type="checkbox" id="rnAll"><span id="rnN"></span></label><div class="ps-runs rn-list">' + rows.map((r, i) => '<label class="ps-run"><input type="checkbox" data-rn="' + i + '"><span>' + show(r) + '<small>' + esc(r.where + (r.d ? ' \u00b7 ' + D.MON_SHORT[D.fromISO(r.d).getMonth()] + ' ' + D.fromISO(r.d).getDate() + ', ' + D.fromISO(r.d).getFullYear() : '')) + '</small></span></label>').join('') + '</div>' : '') +
+      '<p class="rn-note" id="rnNote"></p><div class="row-btns"><button type="button" class="chipbtn solid" id="rnGo">Rename</button><button type="button" class="chipbtn" data-close="1">Cancel</button></div></div></div>';
+    el.hidden = false; const inp = $('#rnTo'), boxes = [...el.querySelectorAll('[data-rn]')];
+    const draw = () => {
+      const c = RN.check(inp.value, same), to = c.to || '';
+      rows.forEach((r, i) => { if (!touched.has(i)) { if (!r.page && RN.doubt(r.text, to, o)) off.add(i); else off.delete(i); } boxes[i].checked = !off.has(i); }); // "Manuel Torres" starts unticked: probably somebody else
+      const n = rows.length - off.size, all = $('#rnAll'); if (all) { all.checked = n === rows.length; all.indeterminate = n > 0 && n < rows.length; $('#rnN').textContent = n + ' of ' + rows.length + (rows.length === 1 ? ' place' : ' places'); }
+      const ex = to && to.toLowerCase() !== name.toLowerCase() && pageFor(to), notes = [(c.err || '').trim(), ex ? 'There\u2019s already a page for ' + ex.title + '. The two will be joined.' : '', locked ? locked + ' locked note' + (locked === 1 ? '' : 's') + ' can\u2019t be checked. Unlock Notes first to include ' + (locked === 1 ? 'it' : 'them') + '.' : '', sdCard(name) ? 'Staff keeps the name it has there.' : ''].filter(Boolean);
+      $('#rnNote').textContent = notes.join(' '); $('#rnNote').hidden = !notes.length; $('#rnGo').disabled = !to || !n;
+    };
+    const go = () => {
+      const to = RN.check(inp.value, same).to, pick = rows.filter((r, i) => !off.has(i)); if (!to || !pick.length) return;
+      snapshot(); pick.filter(r => !r.page).concat(pick.filter(r => r.page)).forEach(r => r.go(to)); // pages last: joining two moves their lines
+      closeSheet(); if (ui.view === 'jlink') ui.jlink = to; save(); render();
+      toast((to === name ? 'Written as ' : name + ' is now ') + to + ' in ' + pick.length + (pick.length === 1 ? ' place' : ' places'), true);
+    };
+    inp.oninput = draw; inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); go(); } }; $('#rnGo').onclick = go;
+    if ($('#rnAll')) $('#rnAll').onchange = e => { rows.forEach((r, i) => { touched.add(i); if (e.target.checked) off.delete(i); else off.add(i); }); draw(); };
+    boxes.forEach((b, i) => { b.onchange = () => { touched.add(i); if (b.checked) off.delete(i); else off.add(i); draw(); }; });
+    draw(); inp.focus(); inp.setSelectionRange(name.length, name.length);
+  }
+
   // ---- Ctrl+O: jump to anything
   function openJump() {
     let el = $('#jump');
@@ -9992,6 +10065,7 @@
       }
       const jl = e.target.closest('[data-jlink]'); if (jl) { e.stopPropagation(); openLink(jl.dataset.jlink); return; }
       if (e.target.closest('[data-jback]')) { setView('journal'); return; }
+      const jr = e.target.closest('[data-jrename]'); if (jr) { openRename(jr.dataset.jrename); return; }
       const ja = e.target.closest('[data-jauto]'); if (ja) { const nm = ja.dataset.jauto; const pg = pageFor(nm) || newTask({ type: 'page', title: nm, listId: 'inbox', notes: '' }); pg.noAuto = !pg.noAuto; if (!pg.noAuto) delete pg.noAuto; save(); render(); toast(pg.noAuto ? '“' + nm + '” only links when written as [[' + nm + ']]' : '“' + nm + '” now links everywhere it’s written', true); return; }
       const jmo = e.target.closest('[data-jmonth]'); if (jmo) { e.stopPropagation(); const b = ui.jMonth || D.fromISO(ui.jEdit || todayISO()); ui.jMonth = new Date(b.getFullYear(), b.getMonth() + Number(jmo.dataset.jmonth), 1); renderMain(); return; }
       const jo = e.target.closest('[data-jopen]'); if (jo) { ui.jMonth = null; e.stopPropagation(); ui.jEdit = jo.dataset.jopen; ui.selected = null; ui.dayPanel = null; setView('journal'); focusJournal(); return; }
