@@ -4207,6 +4207,7 @@
      ✕, Cancel and Save close it as before. ui.sheetDirty: you typed or picked something since this form opened. */
   function dismissSheet(fromKey) {
     if (ui.sheetLocked || $('#sheet').hidden) return false;
+    if (ui.sheetDirty && $('#sheet .pslip')) { if (document.activeElement) document.activeElement.blur(); ui.sheetDirty = false; } // Payslip remembers what you type as you leave each box
     if (ui.sheetDirty && (!fromKey || Date.now() - (ui.sheetKeyWarned || 0) > 4000)) {
       if (fromKey) ui.sheetKeyWarned = Date.now();
       const box = $('#sheet .sheet'); if (box) { box.classList.remove('nudge-shake'); void box.offsetWidth; box.classList.add('nudge-shake'); }
@@ -6173,7 +6174,8 @@
   }
 
   /* ---- Payslips: a PDF for someone who asks, from payrolls already paid (src/payslip.js draws it) ----
-     Paid amounts come from Payments, the basic/housing split from their salary, legal name and job from Staff, leave from Vacation.
+     Paid amounts come from Payments, the basic/housing split from their salary, legal name and job from Staff. Everyone is salaried, so no working days or leave on it.
+     Housing and deductions only show when there are some.
      Typed once and kept locked in paycfg.slip: { company, address, prep, prepTitle, appr, apprTitle, people: { name: { uid, dept, bank, acct, iban } } } */
   const PS = window.TallyPayslip, PS_CO = ['company', 'address', 'prep', 'prepTitle', 'appr', 'apprTitle'], PS_ME = ['uid', 'dept', 'bank', 'acct', 'iban'];
   const slipDates = run => { const m = /^([A-Za-z]{3,9})\.? (\d{4}) month-end/i.exec(run.name), i = m ? monIx(m[1]) : -1; if (i >= 0) return { start: new Date(+m[2], i, 1), end: new Date(+m[2], i + 1, 0) }; return periodDates(run.name, run.date); };
@@ -6192,28 +6194,24 @@
   async function openPayslip(id) {
     if (!(await needVault())) return;
     const r = payCfg().roster.find(x => x.id === id); if (!r) return;
-    const runs = slipRuns(r), who = SD_ON ? pickName(sdWet(sdItems()), r.name, ...akas(r)) : null, vac = who && sdVac(who), el = $('#sheet');
+    const runs = slipRuns(r), who = SD_ON ? pickName(sdWet(sdItems()), r.name, ...akas(r)) : null, el = $('#sheet');
     if (!runs.length) { toast('No paid payrolls for ' + r.name + ' yet'); return; }
     const saved = () => payCfg().slip || {}, mineOf = c => { const ps = c.people || {}, k = [r.name].concat(akas(r)).map(normName).find(k => ps[k]); return k ? ps[k] : {}; };
     const co = saved(), me = mineOf(co), full = (who && SF.fullName(who)) || r.name;
-    const st = { on: new Set([0]), extra: new Set(), leave: '', adv: '', oth: '' };
+    const st = { on: new Set([0]), extra: new Set() };
     const f = (k, lab, v, x) => '<div class="field"><label for="ps_' + k + '">' + lab + '</label>' + (x || '<input class="ctl" id="ps_' + k + '" value="' + esc(v || '') + '" autocomplete="off" spellcheck="false">') + '</div>', two = (...x) => '<div class="row2">' + x.join('') + '</div>';
     el.innerHTML = '<div class="sheet wide" role="dialog" aria-modal="true" aria-labelledby="psTitle"><div class="sheet-head"><h2 id="psTitle">Payslip · ' + esc(r.name) + '</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body sp-form pslip"><div>' +
       '<div class="row-btns"><button type="button" class="chipbtn" data-psq="1">Latest</button><button type="button" class="chipbtn" data-psq="3">Last 3 months</button><button type="button" class="chipbtn" data-psq="6">Last 6 months</button></div>' +
-      '<div class="ps-runs" id="psRuns"></div><div id="psOne">' + two(f('leave', 'Paid leave taken (days)', '', '<input class="ctl" id="ps_leave" type="number" min="0" step="0.5">'), '<div></div>') + two(f('adv', 'Salary advance (AED)', '', '<input class="ctl" id="ps_adv" data-money inputmode="decimal" autocomplete="off">'), f('oth', 'Other deduction (AED)', '', '<input class="ctl" id="ps_oth" data-money inputmode="decimal" autocomplete="off">')) + '</div>' +
+      '<div class="ps-runs" id="psRuns"></div><details class="ps-det" id="psOne"><summary>Deduction</summary>' + two(f('off', 'Amount (AED)', '', '<input class="ctl" id="ps_off" data-money inputmode="decimal" autocomplete="off">'), f('why', 'What for')) + '</details>' +
       '<details class="ps-det"' + (PS_ME.some(k => me[k]) ? '' : ' open') + '><summary>' + esc(r.name) + '</summary>' + two(f('uid', 'Employee no.', me.uid), f('dept', 'Department', me.dept)) + two(f('bank', 'Bank', me.bank), f('acct', 'Account no.', me.acct)) + f('iban', 'IBAN', me.iban) + '</details>' +
       '<details class="ps-det"' + (co.company ? '' : ' open') + '><summary>Company and signatures</summary>' + f('company', 'Company name', co.company) + f('address', 'Address', '', '<textarea class="ctl" id="ps_address" rows="2">' + esc(co.address || '') + '</textarea>') + two(f('prep', 'Prepared by', co.prep), f('prepTitle', 'Title', co.prepTitle)) + two(f('appr', 'Approved by', co.appr), f('apprTitle', 'Title', co.apprTitle)) + '</details>' +
       '</div><div class="ps-side"><div class="row-btns"><button type="button" class="chipbtn solid" id="psDown">' + I.download + 'Download</button><button type="button" class="chipbtn" id="psShare">' + I.share + 'Share</button><span class="hint" id="psMsg"></span></div><div class="ps-prev" id="psPrev"></div></div></div></div>';
     el.hidden = false;
     const v = k => $('#ps_' + k).value.trim(), live = () => !el.hidden && !!$('#psPrev') && box.isConnected, box = $('#psPrev');
-    const workFrom = d => { const a = D.toISO(d.start), b = D.toISO(d.end); let n = 0; for (let x = a; x <= b; x = SAL.addDays(x, 1)) { const w = D.fromISO(x).getDay(); if (w && w < 6 && (!SAL.has(r) || SAL.at(r, x).on)) n++; } return { all: window.TallyVacation.workdays(a, b), on: n }; };
-    // Vacation knows the days off since the old sheet ended; before that it's left off the slip rather than shown as 0
-    const leaveOf = d => { if (!d || !vac) return null; const a = D.toISO(d.start), b = D.toISO(d.end), o = (vac.open || {}).d || vac.hired || ''; if (!o || a < o) return null; return (vac.leaves || []).filter(l => l.from && l.from <= b && (l.to || l.from) >= a).reduce((s, l) => s + (l.from >= a && (l.to || l.from) <= b ? window.TallyVacation.leaveDays(l) : window.TallyVacation.workdays(l.from < a ? a : l.from, (l.to || l.from) > b ? b : l.to || l.from)), 0); };
     const picked = () => [...st.on].sort((a, b) => a - b).map(i => runs[i]);
     const slips = () => picked().slice().reverse().map(x => { // oldest first
-      const one = st.on.size === 1, i = runs.indexOf(x), adv = one ? toNum(v('adv')) || 0 : 0, oth = one ? toNum(v('oth')) || 0 : 0, a = SAL.at(r, x.d ? D.toISO(x.d.end) : x.date), b = x.d && SAL.at(r, D.toISO(x.d.start)), s = a.on && a.usd ? a : b && b.on && b.usd ? b : salNow(r);
-      const w = x.d ? workFrom(x.d) : null, lv = one ? (v('leave') === '' ? null : Number(v('leave'))) : leaveOf(x.d);
-      return Object.assign({ period: slipPeriod(x.d, x.name), name: full, job: (who && who.job) || '', paid: sdDate(x.date), working: w ? w.all : '', payable: w ? w.on : '', leave: lv, extra: st.extra.has(i) ? x.extra : [], advance: adv, other: oth }, PS.split(x.paid, adv + oth, s.usd, s.housing), Object.fromEntries(PS_CO.concat(PS_ME).map(k => [k, v(k)])));
+      const one = st.on.size === 1, i = runs.indexOf(x), off = one ? toNum(v('off')) || 0 : 0, a = SAL.at(r, x.d ? D.toISO(x.d.end) : x.date), b = x.d && SAL.at(r, D.toISO(x.d.start)), s = a.on && a.usd ? a : b && b.on && b.usd ? b : salNow(r);
+      return Object.assign({ period: slipPeriod(x.d, x.name), name: full, job: (who && who.job) || '', paid: sdDate(x.date), extra: st.extra.has(i) ? x.extra : [], off, why: v('why') }, PS.split(x.paid, off, s.usd, s.housing), Object.fromEntries(PS_CO.concat(PS_ME).map(k => [k, v(k)])));
     });
     const fname = () => { const p = picked(), a = p[p.length - 1], b = p[0]; return safeName((p.length > 1 ? 'Payslips ' : 'Payslip ') + full + ' ' + (p.length > 1 && a.d && b.d ? sdDate(D.toISO(a.d.start)) + ' to ' + sdDate(D.toISO(b.d.end)) : b.d ? slipPeriod(b.d) : b.name)).replace(/,/g, '') + '.pdf'; };
     const file = () => new File([PS.pdf(slips(), fname().replace(/\.pdf$/, ''))], fname(), { type: 'application/pdf' });
@@ -6229,7 +6227,7 @@
     const later = () => { const x = v('iban'); $('#psMsg').textContent = x && !PS.iban(x) ? 'Check the IBAN: it isn’t a valid one.' : ''; clearTimeout(tm); tm = setTimeout(draw, 350); };
     const list = () => {
       $('#psRuns').innerHTML = runs.map((x, i) => '<label class="ps-run"><input type="checkbox" data-psrun="' + i + '"' + (st.on.has(i) ? ' checked' : '') + '><span><b>' + esc(slipPeriod(x.d, x.name)) + '</b><small>Paid ' + esc(sdDate(x.date)) + '</small></span><b>' + money(x.paid) + '</b></label>' + (st.on.has(i) && x.extra.length ? '<label class="ps-extra"><input type="checkbox" data-psextra="' + i + '"' + (st.extra.has(i) ? ' checked' : '') + '>Include ' + esc(x.extra.map(e => e[0] + ' ' + money(e[1])).join(', ')) + '</label>' : '')).join('');
-      const one = st.on.size === 1; $('#psOne').hidden = !one; if (one) { const lv = leaveOf(picked()[0].d); $('#ps_leave').value = lv == null ? '' : lv; } $('#ps_adv').value = $('#ps_oth').value = '';
+      const one = st.on.size === 1; $('#psOne').hidden = !one; $('#ps_off').value = $('#ps_why').value = '';
       $('#psDown').disabled = $('#psShare').disabled = !st.on.size; later();
     };
     const keep = async () => { // what you typed is remembered for next time
@@ -6239,7 +6237,7 @@
     $('#psRuns').addEventListener('change', e => { const a = e.target.dataset.psrun, b = e.target.dataset.psextra, [set, i] = a !== undefined ? [st.on, +a] : [st.extra, +b]; if (e.target.checked) set.add(i); else set.delete(i); if (a !== undefined) list(); else later(); });
     el.querySelectorAll('[data-psq]').forEach(b => { b.onclick = () => { const n = +b.dataset.psq, from = D.fromISO(runs[0].date); from.setMonth(from.getMonth() - n); const lim = D.toISO(from); st.on = new Set(n === 1 ? [0] : runs.map((x, i) => i).filter(i => runs[i].date > lim)); list(); }; });
     el.querySelector('.pslip').addEventListener('input', e => { if (e.target.matches('.ctl')) later(); });
-    el.querySelector('.pslip').addEventListener('change', e => { if (/^ps_/.test(e.target.id) && !/leave|adv|oth/.test(e.target.id)) keep(); });
+    el.querySelector('.pslip').addEventListener('change', e => { if (/^ps_/.test(e.target.id) && !/_(off|why)$/.test(e.target.id)) keep(); });
     const need = () => { if (v('company')) return true; toast('Add the company name first'); $('#ps_company').closest('details').open = true; $('#ps_company').focus(); return false; };
     $('#psDown').onclick = () => { if (!need()) return; const x = file(); keep(); downloadBlob(x, x.name); };
     $('#psShare').onclick = () => { if (!need()) return; const x = file(); keep(); shareItemsFiles([x], x.name.replace(/\.pdf$/, '')); };

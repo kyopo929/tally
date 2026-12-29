@@ -1,6 +1,6 @@
 /* Payslips: a salary slip as a PDF, one A4 page per pay period. Pure functions, no DOM and no library (the page is in src/app.js, openPayslip).
-   A slip: { company, address, period, uid, name, job, dept, working, leave (null: not known), payable, bank, acct, iban, paid,
-   basic, housing, extra: [[what, amount]], advance, other, prep, prepTitle, appr, apprTitle }. Amounts in dirhams.
+   A slip: { company, address, period, uid, name, job, dept, bank, acct, iban, paid,
+   basic, housing, extra: [[what, amount]], off (taken off the pay), why, prep, prepTitle, appr, apprTitle }. Amounts in dirhams.
    No names, addresses or bank details belong in this file: they're typed once in Tally and kept locked with Payments. */
 (function (root) {
   const r2 = n => Math.round((Number(n) || 0) * 100) / 100;
@@ -13,7 +13,7 @@
   }
   // 7057.69 → "Seven Thousand Fifty Seven UAE Dirhams and Sixty Nine Fils"
   function words(n) { const f = Math.round(Math.abs(Number(n) || 0) * 100), d = Math.floor(f / 100), c = f % 100; return int(d) + ' UAE Dirham' + (d === 1 ? '' : 's') + (c ? ' and ' + int(c) + ' Fils' : ''); }
-  const gross = s => r2(r2(s.basic) + r2(s.housing) + (s.extra || []).reduce((a, x) => a + r2(x[1]), 0)), deducted = s => r2(r2(s.advance) + r2(s.other)), net = s => r2(gross(s) - deducted(s));
+  const gross = s => r2(r2(s.basic) + r2(s.housing) + (s.extra || []).reduce((a, x) => a + r2(x[1]), 0)), deducted = s => r2(s.off), net = s => r2(gross(s) - deducted(s));
   // What was paid is what they got in the bank. Anything taken off goes back on top, then it's split the way their salary is
   function split(paid, off, usd, housing) { const g = r2(r2(paid) + r2(off)), t = (Number(usd) || 0) + (Number(housing) || 0), h = t ? r2(g * (Number(housing) || 0) / t) : 0; return { basic: r2(g - h), housing: h }; }
   // An IBAN with its check digits right (AE ones have 23 characters)
@@ -35,7 +35,7 @@
     const line = (x1, y1, x2, y2) => out.push('.75 G .6 w ' + f(x1) + ' ' + f(y1) + ' m ' + f(x2) + ' ' + f(y2) + ' l S');
     const H = 20, head = (a, b) => { out.push('.93 g ' + L + ' ' + f(y - H) + ' ' + (R - L) + ' ' + H + ' re f'); text(L + 8, y - 13.5, a, 9.5, { b: 1 }); if (b) text(M + 8, y - 13.5, b, 9.5, { b: 1 }); line(L, y, R, y); y -= H; line(L, y, R, y); };
     // rows: [[label, value], [label, value]] in two halves; amounts to the right
-    const row = (a, b, o) => { o = o || {}; const put = (c, x, end) => { if (!c) return; text(x + 8, y - 13.5, c[0], 9.5, { b: o.b, g: o.b ? 0 : .35 }); if (o.r) text(end - 8, y - 13.5, c[1], 9.5, { b: o.b, a: 'r', max: 130 }); else text(x + 92, y - 13.5, c[1], 9.5, { max: end - x - 98 }); }; put(a, L, M); put(b, M, R); y -= H; line(L, y, R, y); };
+    const row = (a, b, o) => { o = o || {}; const put = (c, x, end) => { if (!c) return; text(x + 8, y - 13.5, c[0], 9.5, { b: o.b, g: o.b ? 0 : .35 }); if (o.r) text(end - 8, y - 13.5, c[1], 9.5, { b: o.b, a: 'r', max: 130 }); else text(x + 92, y - 13.5, c[1], 9.5, { max: end - x - 98 }); }; put(a, L, o.w ? R : M); put(b, M, R); y -= H; line(L, y, R, y); };
     const top0 = y;
     text(M, y, s.company, 15, { b: 1, a: 'c', max: 490 }); y -= 16;
     String(s.address || '').split('\n').filter(x => x.trim()).slice(0, 4).forEach(x => { text(M, y, x.trim(), 9.5, { a: 'c', g: .35, max: 490 }); y -= 13; });
@@ -44,13 +44,14 @@
     head('Employee Information');
     const info = [['Name', s.name], ['Designation', s.job], ['Employee No.', s.uid], ['Department', s.dept], ['Paid on', s.paid]].filter(x => x[1]);
     for (let i = 0; i < info.length; i += 2) row(info[i], info[i + 1]);
-    const att = [['Working days', String(s.working)], s.leave == null ? null : ['Paid leave taken', String(s.leave)], ['Payable days', String(s.payable)]].filter(Boolean), bank = [['Bank', s.bank], ['Account No.', s.acct], ['IBAN', s.iban]].filter(x => x[1]);
-    head('Attendance', bank.length ? 'Salary Transferred To' : ''); for (let i = 0; i < Math.max(att.length, bank.length); i++) row(att[i], bank[i]);
-    head('Earnings', 'Deductions');
-    const earn = [['Basic', money(s.basic)], ['Housing allowance', money(s.housing)]].concat((s.extra || []).map(x => [x[0].length > 26 ? x[0].slice(0, 25) + '…' : x[0], money(x[1])])).map(x => [x[0].replace('…', '...'), x[1]]), off = [['Salary advance', money(s.advance)], ['Other', money(s.other)]];
-    for (let i = 0; i < Math.max(earn.length, off.length); i++) row(earn[i], off[i], { r: 1 });
-    row(['Gross salary', money(gross(s))], ['Total deductions', money(deducted(s))], { r: 1, b: 1 });
-    line(M, boxTop, M, boxTop); out.push('.93 g ' + L + ' ' + f(y - 28) + ' ' + (R - L) + ' 28 re f'); text(L + 8, y - 18, 'Net salary paid', 11.5, { b: 1 }); text(R - 8, y - 18, money(net(s)), 11.5, { b: 1, a: 'r' }); y -= 28; line(L, y, R, y);
+    const bank = [['Bank', s.bank], ['Account No.', s.acct], ['IBAN', s.iban]].filter(x => x[1]);
+    if (bank.length) { head('Salary Transferred To'); for (let i = 0; i < bank.length; i += 2) row(bank[i], bank[i + 1]); }
+    // Only what applies: no housing line for someone without it (nothing hints that others get one), no deductions unless there are some
+    const cut = x => x.length > 26 ? x.slice(0, 25) + '...' : x, h = r2(s.housing), off = deducted(s);
+    const earn = [[h ? 'Basic salary' : 'Salary', money(s.basic)]].concat(h ? [['Housing allowance', money(h)]] : [], (s.extra || []).map(x => [cut(x[0]), money(x[1])]));
+    head('Earnings', off ? 'Deductions' : ''); earn.forEach((x, i) => row(x, off && !i ? [cut(s.why || 'Deduction'), money(off)] : null, { r: 1, w: !off }));
+    if (off) row(['Gross salary', money(gross(s))], ['Total deductions', money(off)], { r: 1, b: 1 });
+    out.push('.93 g ' + L + ' ' + f(y - 28) + ' ' + (R - L) + ' 28 re f'); text(L + 8, y - 18, 'Net salary paid', 11.5, { b: 1 }); text(R - 8, y - 18, money(net(s)), 11.5, { b: 1, a: 'r' }); y -= 28; line(L, y, R, y);
     text(L + 8, y - 13.5, 'In words', 9.5, { g: .35 }); text(L + 60, y - 13.5, words(net(s)), 9.5, { max: R - L - 68 }); y -= H; line(L, y, R, y);
     line(L, boxTop, L, y); line(R, boxTop, R, y);
     y -= 62; const sign = (x, lab, n, t) => { if (!n) return; line(x, y, x + 190, y); text(x, y - 13, lab + ': ' + n, 9.5, { max: 190 }); text(x, y - 26, t, 9, { g: .35, max: 190 }); };
