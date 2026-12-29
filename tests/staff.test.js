@@ -60,4 +60,5 @@ ok('projects', () => {
   assert.deepStrictEqual(e.moved, { BD: '', Downtown: 'Downtown Dubai', TDF: 'Fountain', BK: 'Downtown Dubai', Opera: 'Downtown Dubai', Saadiyat: 'Saadiyat' });
   assert.ok(S.editProjects([d, { was: '', name: 'downtown dubai', up: null }], T).err); assert.ok(S.editProjects([{ name: ' ' }], T).err);
 });
+ok('a date in digits, either order', () => { assert.strictEqual(S.digits('2027-01-05', 'dmy'), '05/01/2027'); assert.strictEqual(S.digits('2027-01-05', 'mdy'), '01/05/2027'); assert.strictEqual(S.digits('', 'dmy'), ''); });
 console.log('staff: ' + n + ' passed');
