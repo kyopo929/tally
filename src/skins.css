@@ -1936,3 +1936,57 @@
 :root[data-skin="bios"] :is(.mside, .jside) { box-shadow: none; border: 3px double var(--line); background: var(--bg); }
 :root[data-skin="sketch"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--pencil); border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; }
 :root[data-skin="chalk"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--chalk); border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; background: var(--bg); }
+
+/* ---------- WET: the company's identity guidelines as a corporate site. A full-color page header with a light, wide title in capitals
+   (the guidelines' divider pages) and thin fountain jets, the add box sitting on its edge, section names small and bold over a thin
+   rule, square corners, and a three-block bar in the proportions of the logo's letters. Colors come from each scheme (app.js) ---------- */
+:root[data-skin="wet"] {
+  --font-display: "Archivo", "Univers", "Helvetica Neue", "Segoe UI", sans-serif;
+  --font-body: "Archivo", "Univers", "Helvetica Neue", "Segoe UI", sans-serif;
+  --shadow: 0 1px 2px rgba(20,22,26,.05), 0 6px 18px rgba(20,22,26,.06);
+  --tri: linear-gradient(90deg, var(--w1) 0 45%, var(--w2) 45% 69%, var(--w3) 69%);
+  --jets: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 840 140'%3E%3Cpath d='M150 140Q170 -118 190 140M150 140Q183 -89 216 140M150 140Q196 -60 242 140M150 140Q209 -30 268 140M150 140Q222 -1 294 140M150 140Q235 28 320 140M150 140Q248 57 346 140M330 140Q350 -118 370 140M330 140Q363 -89 396 140M330 140Q376 -60 422 140M330 140Q389 -30 448 140M330 140Q402 -1 474 140M330 140Q415 28 500 140M330 140Q428 57 526 140M510 140Q490 -118 470 140M510 140Q477 -89 444 140M510 140Q464 -60 418 140M510 140Q451 -30 392 140M510 140Q438 -1 366 140M510 140Q425 28 340 140M510 140Q412 57 314 140M690 140Q670 -118 650 140M690 140Q657 -89 624 140M690 140Q644 -60 598 140M690 140Q631 -30 572 140M690 140Q618 -1 546 140M690 140Q605 28 520 140M690 140Q592 57 494 140' fill='none' stroke='%23fff' stroke-opacity='.38'/%3E%3C/svg%3E");
+}
+:root[data-skin="wet"][data-skin-mode="dark"] { --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35); }
+:root[data-skin="wet"] .brand { position: relative; padding: 22px 20px 18px; font-weight: 700; font-stretch: 125%; font-size: 17px; letter-spacing: .01em; }
+:root[data-skin="wet"] .brand::after { content: ''; position: absolute; left: 20px; right: 20px; bottom: 4px; height: 4px; background: var(--tri); }
+:root[data-skin="wet"] .brand-mark { background: none !important; border-radius: 0; }
+:root[data-skin="wet"] .brand-mark path { stroke: var(--accent); }
+:root[data-skin="wet"] .nav { padding-top: 10px; }
+:root[data-skin="wet"] .nav-item { border-radius: 0; }
+:root[data-skin="wet"] .nav-item[aria-current="true"] { background: var(--accent-soft); color: var(--ink); font-weight: 700; }
+:root[data-skin="wet"] .nav-item[aria-current="true"]::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(var(--w1) 0 45%, var(--w2) 45% 69%, var(--w3) 69%); }
+:root[data-skin="wet"] .nav-item[aria-current="true"] svg { color: var(--accent); }
+:root[data-skin="wet"] :is(.group-head, .news-head) { font-weight: 700; font-stretch: 118%; font-size: 10.5px; letter-spacing: .08em; }
+/* page header: its own ink, so everything in it stays readable; search and buttons are solid */
+:root[data-skin="wet"] .head { margin-bottom: 16px; padding-top: 32px; padding-bottom: 40px; color: var(--hero-ink); background: var(--jets) right 300px bottom / auto 100% no-repeat, var(--hero); }
+:root[data-skin="wet"] .head h1 { font-weight: 250; font-stretch: 125%; font-size: 34px; letter-spacing: .05em; text-transform: uppercase; color: var(--hero-ink); }
+:root[data-skin="wet"] .head .sub { color: var(--hero-ink); }
+:root[data-skin="wet"] .head > .iconbtn, :root[data-skin="wet"] .view-actions .iconbtn:not(.chipbtn) { color: var(--hero-ink); }
+:root[data-skin="wet"] .head > .iconbtn:hover, :root[data-skin="wet"] .view-actions .iconbtn:not(.chipbtn):hover { background: color-mix(in srgb, var(--hero-ink) 16%, transparent); }
+:root[data-skin="wet"] .head :is(.search, .chipbtn, .seg, select, input[type="date"]) { background: var(--surface); color: var(--ink); border-color: transparent; }
+:root[data-skin="wet"] .head .chipbtn:is(.solid, .on) { background: #231f20; color: #fff; border-color: #231f20; }
+:root[data-skin="wet"] .head :focus-visible { outline-color: var(--hero-ink); }
+:root[data-skin="wet"] .qa { box-shadow: var(--shadow); }
+:root[data-skin="wet"] :is(.qa, .tasks, .cal, .sheet, .menu, .search, .chipbtn, .qamode, .alarm, .multibar, .toast, .detail input, .detail textarea) { border-radius: 0; }
+:root[data-skin="wet"] :is(.calwrap, .pcal, .jcal, .rail-row, .ncard, .ncapture, .ntabs, .ntabs button, .jentry, .card, .plist, .prun, .pnext, .pcard, .ptable, .fccard, .sheetwrap, .iv-card, .sp-row, .bi-row, .msg, .pglist, .expbanner, .seg, .scope, .scope button, .choice, .toggle-row, .theme-opt, .jumpbox, .cchip) { border-radius: 0; }
+:root[data-skin="wet"] .qa:focus-within { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent), var(--shadow); }
+:root[data-skin="wet"] .chipbtn { font-weight: 600; }
+:root[data-skin="wet"] .chipbtn.solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+/* section names: small and bold, then a thin rule, as over every page of the guidelines */
+:root[data-skin="wet"] .section-head:not(.heading) { font-weight: 700; font-stretch: 118%; font-size: 12px; letter-spacing: .02em; text-transform: none; color: var(--ink); border-bottom: 1.5px solid var(--accent); padding-bottom: 6px; margin-bottom: 8px; }
+:root[data-skin="wet"] .section-head.overdue { color: var(--danger); border-color: var(--danger); }
+:root[data-skin="wet"] .section-head.heading { font-weight: 700; font-stretch: 125%; }
+:root[data-skin="wet"] :is(.cal-bar h2, .cal-title) { font-weight: 300; font-stretch: 125%; letter-spacing: .02em; }
+:root[data-skin="wet"] .cal-dow { font-weight: 700; font-stretch: 118%; font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; }
+:root[data-skin="wet"] .cal-day.today { background-color: var(--accent-soft); box-shadow: inset 0 3px 0 var(--accent); }
+:root[data-skin="wet"] .cal-day.today .dnum { background: var(--accent); color: var(--on-accent); border-radius: 0; }
+:root[data-skin="wet"] .task.done .check { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+:root[data-skin="wet"] .tmeta .today { color: var(--ink); } /* so red stays for overdue */
+:root[data-skin="wet"] .wx-t { font-weight: 300; font-stretch: 120%; }
+@media (min-width: 761px) { :root[data-skin="wet"] .qa-wrap { position: relative; z-index: 2; margin-top: -50px; } }
+@media (max-width: 1180px) { :root[data-skin="wet"] .head { background: var(--hero); } } /* no room for the jets beside the title */
+@media (max-width: 600px) {
+  :root[data-skin="wet"] .head { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; margin-bottom: 8px; }
+  :root[data-skin="wet"] .head h1 { font-size: 20px; font-weight: 300; letter-spacing: .03em; }
+}
