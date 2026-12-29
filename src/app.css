@@ -209,6 +209,7 @@ svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; s
 .iconbtn { padding: 5px; border-radius: 7px; color: var(--muted); display: grid; place-items: center; }
 .iconbtn:hover { background: var(--bg); color: var(--ink); }
 .task .sunbtn { opacity: 0; }
+.task.event .sunbtn { opacity: .6; } /* always there on today's events, not only under the mouse */
 .task:hover .sunbtn, .task .sunbtn.on, .task .sunbtn:focus-visible { opacity: 1; }
 .sunbtn.on { color: var(--sun); }
 .sunbtn.on svg { fill: currentColor; }
@@ -367,6 +368,8 @@ textarea.ctl { resize: vertical; min-height: 90px; }
 .task[draggable="true"] { cursor: default; }
 .sect-act { margin-left: auto; font-size: 12px; font-weight: 600; color: var(--accent); padding: 2px 8px; border-radius: 6px; }
 .sect-act:hover { background: var(--accent-soft); }
+.sect-acts { margin-left: auto; display: inline-flex; gap: 2px; }
+.sect-acts .sect-act { margin-left: 0; white-space: nowrap; }
 .chipbtn.on { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
 .chipbtn.solid { background: var(--accent); color: var(--on-accent, #fff); border-color: transparent; font-weight: 600; padding: 6px 14px; }
 @media (max-width: 760px) { .search { width: 100%; order: 5; } .search kbd { display: none; } }
