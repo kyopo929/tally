@@ -684,23 +684,25 @@
     } catch (e) { }
   }
   /* The WET logo on the WET themes: a file you add once (Settings → Theme → WET). The repo is public, so it's only in your own synced data
-     (appcfg cfg.wetLogo = { data, w, h }): the file's exact shape as a see-through PNG. skins.css fills that shape with one of the
+     (one item of its own, type:'wetlogo', cfg = { data, w, h }, so no other setting can overwrite it): the file's exact shape as a see-through PNG. skins.css fills that shape with one of the
      guidelines' own color versions, so one file does for every scheme: multicolor on light, white on dark. */
+  const wetLogoSaved = () => { const it = S && S.tasks && S.tasks.find(t => t.type === 'wetlogo'), l = it ? it.cfg : ((S && S.tasks && S.tasks.find(t => t.type === 'appcfg') || {}).cfg || {}).wetLogo; return l && l.data ? l : null; }; // it was in appcfg for a day
+  function wetLogoSet(l) { let it = S.tasks.find(t => t.type === 'wetlogo'); if (!it) it = newTask({ id: 'wetlogo', type: 'wetlogo', title: 'WET logo', cfg: {} }); it.cfg = l || {}; save(); render(); }
   function wetLogo() {
-    const root = document.documentElement, it = S && S.tasks && THEMES.wetred && (THEMES[S.settings.theme] || {}).skin === 'wet' ? S.tasks.find(t => t.type === 'appcfg') : null, l = it && it.cfg && it.cfg.wetLogo;
+    const root = document.documentElement, l = S && (THEMES[S.settings.theme] || {}).skin === 'wet' ? wetLogoSaved() : null;
     const on = l && /^[A-Za-z0-9+/=]+$/.test(l.data || '') && l.w > 0 && l.h > 0 ? l.data : '';
     if (wetLogo.on === on) return; wetLogo.on = on;
     if (on) { root.style.setProperty('--wlogo', 'url("data:image/png;base64,' + on + '")'); root.style.setProperty('--wlogo-r', l.w + ' / ' + l.h); root.setAttribute('data-wlogo', ''); }
     else { root.style.removeProperty('--wlogo'); root.style.removeProperty('--wlogo-r'); root.removeAttribute('data-wlogo'); }
   }
-  const wetLogoRow = () => { const it = appCfgItem(), has = !!(it && it.cfg && it.cfg.wetLogo); return '<div class="row-btns" style="margin:4px 12px 10px"><button type="button" class="chipbtn" data-wlogo="add">' + (has ? 'Change WET logo' : 'Add WET logo') + '</button>' + (has ? '<button type="button" class="chipbtn" data-wlogo="del">Remove logo</button>' : '') + '</div>'; };
+  const wetLogoRow = () => { const has = !!wetLogoSaved(); return '<div class="row-btns" style="margin:4px 12px 10px"><button type="button" class="chipbtn" data-wlogo="add">' + (has ? 'Change WET logo' : 'Add WET logo') + '</button>' + (has ? '<button type="button" class="chipbtn" data-wlogo="del">Remove logo</button>' : '') + '</div>'; };
   function wetLogoPick() {
     const inp = wetLogoPick.inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*'; // not on the page: its click would count as one outside Settings and close it
     inp.onchange = async () => {
       const file = inp.files[0]; if (!file) return; let l;
       try { l = wetLogoShape(await loadImage(file)); } catch (e) { toast('That picture couldn\u2019t be read'); return; }
       if (!l) { toast('That doesn\u2019t look like the WET logo on its own'); return; }
-      const c = appCfgItem(true); c.cfg = Object.assign({}, c.cfg, { wetLogo: l }); save(); render();
+      wetLogoSet(l);
     };
     inp.click();
   }
@@ -2369,7 +2371,7 @@
     if (gSearch()) {
       const q = ui.search.toLowerCase();
       const tq = q.replace(/^@/, '');
-      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'invacct' && t.type !== 'sidecfg' && t.type !== 'appcfg' && t.type !== 'shiftcfg' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
+      const hit = t => !isPaper(t) && !isMsg(t) && t.type !== 'msgold' && t.type !== 'vault' && t.type !== 'page' && !isPay(t) && t.type !== 'paycfg' && !isKo(t) && t.type !== 'kocfg' && !isSpend(t) && t.type !== 'spendcfg' && t.type !== 'invacct' && t.type !== 'sidecfg' && t.type !== 'appcfg' && t.type !== 'shiftcfg' && t.type !== 'wetlogo' && taskInScope(t) && (attHit(t, q) || tagsOf(t).some(g => g.includes(tq)) || (q[0] !== '@' && (t.title.toLowerCase().includes(q)) ) || (t.notes || '').toLowerCase().includes(q) || t.steps.some(x => x.title.toLowerCase().includes(q)));
       const found = sortTasks(S.tasks.filter(t => !t.done && hit(t)));
       const doneFound = S.tasks.filter(t => t.done && hit(t)).sort((a, b) => b.doneAt - a.doneAt);
       title = 'Search'; sub = '\u201c' + ui.search + '\u201d';
@@ -3650,7 +3652,7 @@
       const jm = e.target.closest('[data-jmonth]'); if (jm) { ui.calMonth = new Date(ui.menu.year || (ui.calMonth || new Date()).getFullYear(), Number(jm.dataset.jmonth), 1); ui.menu = null; renderMenu(); renderMain(); if (ui.awayPanel) renderDetail(); return; }
       const sg = e.target.closest('[data-sgrp]'); if (sg) { const g = sg.dataset.sgrp; if (!ui.setOpen.delete(g)) ui.setOpen.add(g); renderMenu(); return; }
       const tg = e.target.closest('[data-tgrp]'); if (tg) { const g = tg.dataset.tgrp; ui.themeOpen = (ui.themeOpen && ui.themeOpen.has(g)) ? new Set() : new Set([g]); renderMenu(); return; } // one group open at a time
-      const wl = e.target.closest('[data-wlogo]'); if (wl) { if (wl.dataset.wlogo === 'add') wetLogoPick(); else { const c = appCfgItem(); if (c) { c.cfg = Object.assign({}, c.cfg); delete c.cfg.wetLogo; save(); render(); } } return; }
+      const wl = e.target.closest('[data-wlogo]'); if (wl) { if (wl.dataset.wlogo === 'add') wetLogoPick(); else wetLogoSet(null); return; }
       const tp = e.target.closest('[data-theme-pick]'); if (tp) { S.settings.theme = tp.dataset.themePick; save(); applyTheme(); renderMenu(); return; }
       const md = e.target.closest('[data-mode]'); if (md) { S.settings.mode = md.dataset.mode; save(); applyTheme(); renderMenu(); return; }
       const ma = e.target.closest('[data-mact]');
@@ -4481,9 +4483,11 @@
   }
   // Three-way merge of one item: base = the last version both devices agreed on
   function mergeFields(base, mine, theirs) {
-    const out = {}, same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+    const out = {}, same = (a, b) => JSON.stringify(a) === JSON.stringify(b), obj = x => !!x && typeof x === 'object' && !Array.isArray(x);
     new Set(Object.keys(mine).concat(Object.keys(theirs))).forEach(f => {
       if (f === 'remindedFor') return;
+      // settings (cfg) hold many separate things in one field: merged one by one, or a device changing one of them would undo another's
+      if (f === 'cfg' && obj(mine.cfg) && obj(theirs.cfg)) { out.cfg = mergeFields(obj(base.cfg) ? base.cfg : {}, mine.cfg, theirs.cfg); return; }
       const v = same(mine[f], base[f]) ? theirs[f] : mine[f]; // unchanged here → take theirs; changed here → keep mine
       if (v !== undefined) out[f] = v;
     });
