@@ -18,6 +18,32 @@ create policy "own claude key" on public.claude_keys
   with check (auth.uid() = user_id);
 grant select, insert, update, delete on table public.claude_keys to authenticated;
 
+-- Saxoboom Helper (the Android character) has a key of its own with the same limits, so either can be disconnected alone.
+create table if not exists public.saxo_keys (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  hash text not null unique,
+  tz text not null default 'UTC',
+  created_at timestamptz not null default now()
+);
+alter table public.saxo_keys enable row level security;
+drop policy if exists "own saxo key" on public.saxo_keys;
+create policy "own saxo key" on public.saxo_keys
+  for all to authenticated
+  using (auth.uid() = user_id)
+  with check (auth.uid() = user_id);
+grant select, insert, update, delete on table public.saxo_keys to authenticated;
+
+-- Whose key is it? Only the functions below can ask.
+create or replace function public.claude_who(p_key text) returns table (user_id uuid, tz text)
+language sql security definer set search_path = public stable as $$
+  with k as (select encode(sha256(convert_to(p_key, 'UTF8')), 'hex') as h)
+  select c.user_id, c.tz from public.claude_keys c, k where c.hash = k.h
+  union all
+  select s.user_id, s.tz from public.saxo_keys s, k where s.hash = k.h
+  limit 1;
+$$;
+revoke all on function public.claude_who(text) from public, anon, authenticated;
+
 -- A plain task or event. Everything else in Tally has another type, or is locked.
 create or replace function public.claude_plain(d jsonb) returns boolean
 language sql immutable as $$
@@ -39,7 +65,7 @@ declare
   cut bigint := (extract(epoch from now() - interval '60 days') * 1000)::bigint;
 begin
   if p_key is null or length(p_key) < 32 then return null; end if;
-  select user_id, tz into u, z from public.claude_keys where hash = encode(sha256(convert_to(p_key, 'UTF8')), 'hex');
+  select w.user_id, w.tz into u, z from public.claude_who(p_key) w;
   if u is null then return null; end if;
   return jsonb_build_object(
     'tz', z,
@@ -75,7 +101,7 @@ declare
   s jsonb := coalesce(p_set, '{}'::jsonb); d text[] := coalesce(p_unset, '{}'::text[]);
 begin
   if p_key is null or length(p_key) < 32 then raise exception 'not allowed'; end if;
-  select user_id into u from public.claude_keys where hash = encode(sha256(convert_to(p_key, 'UTF8')), 'hex');
+  select w.user_id into u from public.claude_who(p_key) w;
   if u is null then raise exception 'not allowed'; end if;
   if p_id is null or p_id !~ '^[A-Za-z0-9_-]{4,64}$' then raise exception 'bad id'; end if;
   if jsonb_typeof(s) <> 'object' or length(s::text) > 100000 then raise exception 'bad item'; end if;
