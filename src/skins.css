@@ -1756,7 +1756,7 @@
 :root[data-skin="toon"] .section-head { display: inline-flex; position: relative; isolation: isolate; font: 400 13px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: #fbf1d8;
   padding: 5px 24px 6px; }
 :root[data-skin="toon"] .section-head::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--pop2); clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%); }
-:root[data-skin="toon"] .section-head .n { background: rgba(0,0,0,.28); color: #fbf1d8; }
+:root[data-skin="toon"] .section-head .n { background: rgba(0,0,0,.28); color: #fbf1d8; font: 800 12.5px/18px var(--font-body); letter-spacing: 0; } /* the headline font's 3 reads as an 8 */
 :root[data-skin="toon"] .section-head.overdue { color: var(--pop1); }
 :root[data-skin="toon"] .section-head.overdue::before { background: var(--ink); }
 :root[data-skin="toon"] .chipbtn, :root[data-skin="toon"] .qamode, :root[data-skin="toon"] .qa .help { border-radius: 999px; border: 2.5px solid var(--ink); font-weight: 800; box-shadow: 2px 2px 0 var(--ink); transition: transform .12s cubic-bezier(.3,1.8,.5,1); }
@@ -1777,6 +1777,8 @@
 :root[data-skin="toon"] .toast button { color: #c8262b; }
 @media (max-width: 600px) {
   :root[data-skin="toon"] .head h1 { font-size: 32px !important; }
+  :root[data-skin="toon"] .sect-acts .sect-act { font: 800 11px var(--font-body); letter-spacing: .02em; padding: 6px 5px; } /* both Clear buttons fit on the ribbon */
+  :root[data-skin="toon"] .section-head:has(.sect-acts) { padding: 5px 13px 6px 16px; gap: 2px; letter-spacing: .04em; white-space: nowrap; }
   :root[data-skin="toon"] .head::before { width: 240px; height: 240px; left: -60px; top: -100px; }
 }
 @media (prefers-reduced-motion: no-preference) {

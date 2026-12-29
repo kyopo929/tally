@@ -294,7 +294,7 @@
     'Event': '일정', 'Paste': '붙여넣기', 'Examples': '예시', 'New list': '새 목록', 'Completed': '완료됨', 'Recently deleted': '최근 삭제', 'Try': '예:', 'or': '또는', 'and': '및',
     'Today': '오늘', 'Tomorrow': '내일', 'Yesterday': '어제', 'Next 7 days': '다음 7일', 'Later': '나중에', 'No date': '날짜 없음', 'Overdue': '기한 지남',
     'Waiting on others': '다른 사람을 기다리는 중', 'Follow up': '후속 연락', 'Today\u2019s events': '오늘 일정', 'Suggestions: due in the next 3 days': '추천: 3일 안에 마감',
-    'Completed in the last 7 days': '지난 7일간 완료', 'Due today': '오늘 마감', 'Events': '일정', 'Hidden for today': '오늘은 숨김', 'Added to My Day or starting today': '나의 하루에 추가했거나 오늘 시작',
+    'Completed in the last 7 days': '지난 7일간 완료', 'Due today': '오늘 마감', 'Events': '일정', 'Hidden for today': '오늘은 숨김', 'Clear past': '지난 일정 숨기기', 'Added to My Day or starting today': '나의 하루에 추가했거나 오늘 시작',
     'No heading': '제목 없음', 'On them: no follow-up needed': '상대 몫: 후속 연락 필요 없음', 'Open': '진행 중', 'Scheduled': '예정됨', 'Tasks': '할 일', 'Inbox': '수신함', 'Personal': '개인', 'Work': '업무',
     'Coming up': '다가오는 일정', 'Nothing in the next 7 days.': '앞으로 7일 동안 일정이 없어요.', 'All clear': '모두 끝!', 'Nothing to do. Type a task in the box above to add one.': '할 일이 없어요. 위 칸에 입력해서 추가하세요.',
     'Undo': '실행 취소', 'Followed up': '연락함', 'Note': '메모', 'Multi-day': '여러 날', 'Day note': '하루 메모', 'Holiday': '공휴일', 'Yearly': '매년', 'Task': '할 일',
@@ -1482,6 +1482,9 @@
   }
   const hideBtn = (t, attr) => hidToday(t) ? '<button type="button" class="iconbtn sunbtn" ' + attr + '="mdshow" aria-label="Bring back to My Day" title="Bring back to My Day">' + I.sun + '</button>' : '<button type="button" class="iconbtn sunbtn" ' + attr + '="mdhide" aria-label="Hide from My Day for today" title="Hide from My Day for today: no reminders for it today either">' + I.eyeoff + '</button>';
   const inMyDayView = () => ui.view === 'myday' && !ui.search;
+  // Today's events you can clear in one go: an event has passed once its end (Outlook) or its start time is behind you. All-day ones never do.
+  const evPassed = t => { if (!t.time) return false; const u = t.until || ''; if (u.length > 5) return false; return (u || t.time) <= D.toLocalDT(new Date()).slice(11, 16); };
+  const todaysShown = () => { const T = todayISO(), di = dayItems(T); return di.singles.filter(ev => !evOff(ev, T)).concat(di.spans.filter(sp => !evOff(sp.t, sp.s)).map(sp => sp.t)).filter(ev => !hidToday(ev)); };
   const isMyDay = t => !notStarted(t) && !hidToday(t) && (t.myDay === todayISO() || t.due === todayISO() || isLate(t) || nudgeDue(t) || t.start === todayISO());
   const tagsOf = t => t.tags || [];
 
@@ -2317,7 +2320,9 @@
       di.singles = di.singles.filter(ev => !evOff(ev, T)); di.spans = di.spans.filter(sp => !evOff(sp.t, sp.s));
       const hidEv = di.singles.filter(hidToday).concat(di.spans.filter(sp => hidToday(sp.t)).map(sp => sp.t));
       di.singles = di.singles.filter(ev => !hidToday(ev)); di.spans = di.spans.filter(sp => !hidToday(sp.t));
-      html = msgSections('people') + section('Today\u2019s events', di.singles, { day: T, spans: di.spans }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true })
+      const gone = di.singles.filter(evPassed).length; ui.evGone = gone;
+      const evClear = '<span class="sect-acts">' + (gone && gone < di.singles.length + di.spans.length ? '<button type="button" class="sect-act" data-evclear="past">Clear past</button>' : '') + '<button type="button" class="sect-act" data-evclear="all">Clear all</button></span>';
+      html = msgSections('people') + section('Today\u2019s events', di.singles, { day: T, spans: di.spans, action: evClear }) + section('Overdue', over, { overdue: true, showList: true, action: '<button type="button" class="sect-act" data-resched="1">Move all to today</button>' }) + section('Due today', today, { showList: true }) + section('Added to My Day or starting today', added, { showList: true })
         + section('Follow up', sortTasks(o.filter(t => nudgeDue(t) && !hidToday(t))).concat(sortTasks(o.filter(t => resting(t) && !hidToday(t)))), { showList: true }); // due ones first, then the grayed ones you've already chased // after what's on for today: these are nudges to chase someone (Dec 2026)
       const in3 = D.toISO(D.addDays(new Date(), 3));
       const sugg = sortTasks(od.filter(t => t.due && t.due > T && t.due <= in3 && t.myDay !== T && t.start !== T));
@@ -3682,6 +3687,8 @@
       if (rowEl && (e.ctrlKey || e.metaKey || e.shiftKey) && !e.target.closest('.check')) { e.preventDefault(); multiClick(rowEl.dataset.id, e.shiftKey); return; }
       if (rowEl && ui.multi.size && !e.target.closest('[data-act="more"]')) { ui.multi.clear(); renderMultibar(); }
       if (e.target.closest('[data-resched]')) { snapshot(); const T = todayISO(); let n = 0; open().forEach(t => { if (isLate(t) && !hidToday(t)) { t.due = T; n++; } }); save(); render(); toast(n + ' task' + (n === 1 ? '' : 's') + ' moved to today', true); return; }
+      const ec = e.target.closest('[data-evclear]');
+      if (ec) { const xs = todaysShown().filter(t => ec.dataset.evclear === 'all' || evPassed(t)); if (!xs.length) return; snapshot(); xs.forEach(t => setHidden(t, true)); save(); render(); toast(xs.length + ' event' + (xs.length === 1 ? '' : 's') + ' hidden from My Day until tomorrow' + (xs.some(t => !t.holiday && !evPassed(t)) ? ', reminders too' : ''), true); return; }
       const mt = e.target.closest('[data-mdtog]');
       if (mt) { const di = dayItems(todayISO()), ev = di.singles.concat(di.spans.map(x => x.t)).find(x => hidKey(x) === mt.dataset.mdtog); if (ev) { const on = mt.dataset.mdon === 'mdhide'; snapshot(); setHidden(ev, on); save(); render(); toast(on ? 'Hidden from My Day until tomorrow' + (ev.holiday ? '' : ', reminders too') : 'Back in My Day', true); } return; }
       const row = e.target.closest('.task'); if (!row) return;
@@ -13422,6 +13429,7 @@
   bind(); if (isPhone()) $('#qa').placeholder = 'Add a task'; updatePreview(); render();
   const runReminders = () => { nativeSchedule(); return loadPushed().then(checkReminders, checkReminders); };
   runReminders(); setInterval(runReminders, 15000);
+  setInterval(() => { if (inMyDayView() && !document.hidden && todaysShown().filter(evPassed).length !== ui.evGone) renderMain(); }, 30000); // an event just passed: offer Clear past
   refreshNews(); setInterval(() => { refreshNews(); if ($('#newsBox')) drawNews(); }, 5 * 60000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshNews(); });
   bindSide();
