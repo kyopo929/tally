@@ -9404,6 +9404,16 @@
   // The box's own text turns see-through and a copy behind it, with the links colored, shows through (same font, so they line up).
   const HL_FIELDS = '.ol-in, .jmeet-in, #qa, #dTitle, #nTitle, #dNotes, #nBody, input.nitext, .stepin, #dStep';
   const growMeet = el => { if (!el.matches('.jmeet-in') || !el.isConnected) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }; // the meeting name wraps onto more lines instead of running off the edge
+  /* Copies text sizes from one element to another. With larger text turned on in Android, the app reads back sizes that are
+     already enlarged and Android enlarges them again when they're set, so the copy came out bigger than the original and the
+     cursor looked misplaced. Each size is read back after it's set and corrected until it's the same. */
+  function copySizes(to, cs) {
+    const keys = ['fontSize', 'lineHeight', 'letterSpacing', 'wordSpacing'], got = getComputedStyle(to);
+    keys.forEach(k => { // the font size first: the others can depend on it
+      to.style[k] = cs[k]; const want = parseFloat(cs[k]), is = parseFloat(got[k]);
+      if (want && is && Math.abs(is - want) > 0.05) to.style[k] = (want * want / is) + 'px';
+    });
+  }
   function hlSync(el) {
     growMeet(el);
     const has = /\[\[[^\[\]\n]{1,60}\]\]/.test(el.value) || autoHit(el.value), host = el.parentElement; let bk = el._hl;
@@ -9415,7 +9425,8 @@
       if (getComputedStyle(host).position === 'static') host.style.position = 'relative';
       bk = el._hl = document.createElement('div'); bk.className = 'hl-back'; bk.setAttribute('aria-hidden', 'true'); host.insertBefore(bk, el);
       const cs = getComputedStyle(el);
-      ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight', 'paddingTop', 'paddingLeft', 'paddingRight', 'paddingBottom', 'borderTopWidth', 'borderLeftWidth', 'borderRightWidth', 'borderBottomWidth', 'boxSizing', 'wordSpacing', 'textTransform'].forEach(k => bk.style[k] = cs[k]);
+      ['fontFamily', 'fontWeight', 'fontStyle', 'paddingTop', 'paddingLeft', 'paddingRight', 'paddingBottom', 'borderTopWidth', 'borderLeftWidth', 'borderRightWidth', 'borderBottomWidth', 'boxSizing', 'textTransform'].forEach(k => bk.style[k] = cs[k]);
+      copySizes(bk, cs);
       Object.assign(bk.style, { background: el._hlInk.bg, borderRadius: cs.borderRadius, color: el._hlInk.color, textDecorationLine: el._hlInk.deco, whiteSpace: el.tagName === 'TEXTAREA' ? 'pre-wrap' : 'pre', overflowWrap: el.tagName === 'TEXTAREA' ? 'anywhere' : 'normal' });
       el.classList.add('hl-on');
     }
@@ -9468,9 +9479,9 @@
     const r = inp.getBoundingClientRect();
     try {
       const cs = getComputedStyle(inp), d = document.createElement('div'), span = document.createElement('span');
-      ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'lineHeight', 'paddingTop', 'paddingLeft', 'paddingRight', 'paddingBottom', 'borderTopWidth', 'borderLeftWidth', 'boxSizing', 'tabSize', 'textTransform', 'wordSpacing'].forEach(k => d.style[k] = cs[k]);
+      ['fontFamily', 'fontWeight', 'fontStyle', 'paddingTop', 'paddingLeft', 'paddingRight', 'paddingBottom', 'borderTopWidth', 'borderLeftWidth', 'boxSizing', 'tabSize', 'textTransform'].forEach(k => d.style[k] = cs[k]);
       Object.assign(d.style, { position: 'fixed', visibility: 'hidden', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', whiteSpace: inp.tagName === 'TEXTAREA' ? 'pre-wrap' : 'pre', wordWrap: 'break-word', overflow: 'hidden' });
-      d.textContent = inp.value.slice(0, inp.selectionStart); span.textContent = '\u200b'; d.appendChild(span); document.body.appendChild(d);
+      d.textContent = inp.value.slice(0, inp.selectionStart); span.textContent = '\u200b'; d.appendChild(span); document.body.appendChild(d); copySizes(d, cs);
       const sr = span.getBoundingClientRect(); d.remove();
       const lh = parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.4;
       return { left: Math.min(sr.left - inp.scrollLeft, r.right), top: sr.top - inp.scrollTop, bottom: sr.top - inp.scrollTop + lh };
