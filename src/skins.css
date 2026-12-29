@@ -1937,12 +1937,14 @@
 :root[data-skin="sketch"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--pencil); border-radius: 255px 12px 225px 12px / 12px 225px 12px 255px; }
 :root[data-skin="chalk"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--chalk); border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; background: var(--bg); }
 
-/* ---------- WET: the company's identity guidelines as a corporate site. A full-color page header with a light, wide title in capitals
-   (the guidelines' divider pages) and thin fountain jets, the add box sitting on its edge, section names small and bold over a thin
+/* ---------- WET: the company's identity guidelines as a corporate site. A full-color page header with a heavy, wide title in capitals
+   and thin fountain jets, the add box sitting on its edge, section names small and bold over a thin
    rule, square corners, and a three-block bar in the proportions of the logo's letters. Colors come from each scheme (app.js) ---------- */
 @font-face { font-family: "WET Univers"; src: local("LinotypeUnivers-330Light"), local("Linotype Univers 330 Light"), local("LinotypeUnivers 330 Light"), local("Linotype Univers Com 330 Light"), local("LinotypeUniversCom-330Light"); }
+@font-face { font-family: "WET Univers Heavy"; src: local("LinotypeUnivers-740ExHeavy"), local("LinotypeUnivers 740 ExHeavy"), local("Linotype Univers 740 ExHeavy"), local("Linotype Univers 740 Heavy Extended"), local("Linotype Univers 740 Extended Heavy"), local("LinotypeUniversCom-740ExHeavy"), local("Linotype Univers Com 740 Extended Heavy"); font-weight: 800; }
 :root[data-skin="wet"] {
-  --font-title: "WET Univers", "Libre Franklin", "Segoe UI", sans-serif; /* the guidelines' section pages: Univers 330 Light, spaced capitals */
+  --font-heavy: "WET Univers Heavy", "Archivo", "Segoe UI", sans-serif; /* page titles: Univers 740 Heavy Extended where it's installed */
+  --font-title: "WET Univers", "Libre Franklin", "Segoe UI", sans-serif; /* the calendar's month: Univers 330 Light where it's installed */
   --font-display: "Archivo", "Univers", "Helvetica Neue", "Segoe UI", sans-serif;
   --font-body: "Archivo", "Univers", "Helvetica Neue", "Segoe UI", sans-serif;
   --shadow: 0 1px 2px rgba(20,22,26,.05), 0 6px 18px rgba(20,22,26,.06);
@@ -1962,7 +1964,7 @@
 :root[data-skin="wet"] :is(.group-head, .news-head) { font-weight: 700; font-stretch: 118%; font-size: 10.5px; letter-spacing: .08em; }
 /* page header: its own ink, so everything in it stays readable; search and buttons are solid */
 :root[data-skin="wet"] .head { margin-bottom: 16px; padding-top: 32px; padding-bottom: 40px; color: var(--hero-ink); box-shadow: inset 0 -3px 0 var(--hero-edge, transparent); background: var(--jets) right 300px bottom / auto 100% no-repeat, var(--hero); }
-:root[data-skin="wet"] .head h1 { font-family: var(--font-title); font-weight: 300; font-size: 33px; letter-spacing: .075em; text-transform: uppercase; color: var(--hero-ink); }
+:root[data-skin="wet"] .head h1 { font-family: var(--font-heavy); font-weight: 800; font-stretch: 125%; font-size: 30px; letter-spacing: .02em; text-transform: uppercase; color: var(--hero-ink); }
 :root[data-skin="wet"] .head .sub { color: var(--hero-ink); }
 :root[data-skin="wet"] .head > .iconbtn, :root[data-skin="wet"] .view-actions .iconbtn:not(.chipbtn) { color: var(--hero-ink); }
 :root[data-skin="wet"] .head > .iconbtn:hover, :root[data-skin="wet"] .view-actions .iconbtn:not(.chipbtn):hover { background: color-mix(in srgb, var(--hero-ink) 16%, transparent); }
@@ -1990,19 +1992,19 @@
 @media (max-width: 1180px) { :root[data-skin="wet"] .head { background: var(--hero); } } /* no room for the jets beside the title */
 @media (max-width: 600px) {
   :root[data-skin="wet"] .head { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; margin-bottom: 8px; }
-  :root[data-skin="wet"] .head h1 { font-size: 21px; letter-spacing: .06em; }
+  :root[data-skin="wet"] .head h1 { font-size: 19px; letter-spacing: .01em; }
 }
 /* the logo you added (wetLogo in app.js) takes the place of Tally's own mark: its exact shape and proportions, with twice its height kept
    clear of anything else. Multicolor only on light, white on dark, plain red on WET Red (the splits fall between the letters) */
 :root[data-skin="wet"] { --logo: linear-gradient(90deg, var(--w1) 45%, var(--w2) 45% 71%, var(--w3) 71%); }
 :root[data-skin="wet"][data-skin-mode="dark"] { --logo: #fff; }
-:root[data-skin="wet"][data-wlogo] .brand { font-size: 0; gap: 0; padding: 30px 20px 40px; }
+:root[data-skin="wet"][data-wlogo] .brand { font-size: 0; gap: 0; padding: 26px 20px 66px; }
 :root[data-skin="wet"][data-wlogo] .brand-mark, :root[data-skin="wet"][data-wlogo] .brand::after { display: none; }
-:root[data-skin="wet"][data-wlogo] .brand::before { content: ''; height: 20px; aspect-ratio: var(--wlogo-r); background: var(--logo); -webkit-mask: var(--wlogo) center / 100% 100% no-repeat; mask: var(--wlogo) center / 100% 100% no-repeat; }
+:root[data-skin="wet"][data-wlogo] .brand::before { content: ''; height: 34px; aspect-ratio: var(--wlogo-r); background: var(--logo); -webkit-mask: var(--wlogo) center / 100% 100% no-repeat; mask: var(--wlogo) center / 100% 100% no-repeat; }
 :root[data-skin="wet"][data-wlogo] .nav { padding-top: 0; }
 /* Windows program: its own thin title bar carries the page header's color on up */
 html.deskframe[data-skin="wet"] .head { padding-top: 10px; }
 html.deskframe[data-skin="wet"] .winbar { background: linear-gradient(90deg, var(--side) 263px, var(--line) 263px) left / 264px 100% no-repeat, var(--hero) right / calc(100% - 264px) 100% no-repeat; }
 html.deskframe[data-skin="wet"] .wb:not(:hover) { color: var(--hero-ink); }
-html.deskframe[data-skin="wet"][data-wlogo] .brand { padding-top: 12px; }
+html.deskframe[data-skin="wet"][data-wlogo] .brand { padding-top: 6px; }
 @media (max-width: 760px) { html.deskframe[data-skin="wet"] .winbar { background: var(--hero); } }

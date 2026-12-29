@@ -570,8 +570,8 @@
   Object.keys(THEME_FONTS).forEach(k => { const th = THEMES[k]; if (th) { th.ff = THEME_FONTS[k]; th.fonts = THEME_FONTS[k][2]; } });
   // WET themes (original site only): the company's identity guidelines as a corporate site. One skin ("wet" in skins.css); each scheme
   // brings its accent, the page header (hero, hero-ink) and the three blocks of the tricolor bar (w1-w3: the official four color sets).
-  // Univers, the official typeface, isn't free on the web: Libre Franklin Light stands in for page titles, Archivo for the rest
-  // (skins.css uses the real one for titles on a computer that has it). The logo is never in the code: see wetLogo().
+  // Univers, the official typeface, isn't free on the web: Archivo stands in (its wide extra bold for page titles, close to 740 Heavy Extended),
+  // Libre Franklin Light for the calendar's month. skins.css uses the real ones on a computer that has them. The logo is never in the code: see wetLogo().
   const WET_FONT = 'family=Archivo:wdth,wght@100..125,200..800&family=Libre+Franklin:wght@300;400';
   if ((((window.TALLY_CONFIG || {}).features) || []).length) Object.assign(THEMES, {
     wetred: { name: 'WET Red', note: 'The signature red on white', skin: 'wet', fonts: WET_FONT,
