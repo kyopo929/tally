@@ -45,6 +45,8 @@
   // Names as the passport prints them: capitals, single spaces. The full name is given names first, then the surname (some passports have only one of the two)
   const legal = s => String(s || '').trim().replace(/\s+/g, ' ').toUpperCase();
   const fullName = t => [t.given, t.sur].map(legal).filter(Boolean).join(' ');
+  // The name in Tally is also the passport's: the last word is the surname, the rest given names
+  const sameName = title => { const w = legal(title).split(' '); return w.length > 1 ? { given: w.slice(0, -1).join(' '), sur: w[w.length - 1] } : { given: w[0], sur: '' }; };
   // The everyday name, when the passport says something else ('' when they're the same)
   const goesBy = t => { const f = fullName(t); return f && letters(f) !== letters(t.title) ? t.title : ''; };
   // 2027-01-28 in digits: 'dmy' 28/01/2027, 'mdy' 01/28/2027
@@ -132,10 +134,14 @@
   }
   // Visa and Emirates ID expire on the same day. Different dates mean one was typed wrong (or an old card's date).
   const mismatch = t => !!(t.eid && t.visa && t.eid !== t.visa);
-  // Excel drops the first 0 of a mobile number: 501234567 → 050 123 4567. Anything else stays as written
-  // and shows a long one as 9.71553E+11: with its digits cut off it's no number at all, so it counts as blank
+  // Every number the same way, country code first with nothing in between: +971501234567. UAE ones come in many shapes (050 123 4567, 501234567
+  // from Excel without its 0, 00971…); others need their country code (+1, 001; 1 and 91 are also known without the +). Anything else stays as written.
+  // Excel shows a long one as 9.71553E+11: with its digits cut off it's no number at all, so it counts as blank
   function phone(c) { let s = String(c || '').trim(); const e = /^\d(?:\.(\d+))?E\+?\d+$/i.exec(s); if (e) { if ((e[1] || '').length < 9) return ''; s = Number(s).toFixed(0); }
-    const m = /^(?:00971|\+971|971|0)?(5\d)(\d{3})(\d{4})$/.exec(s.replace(/[\s()-]/g, '')); return m ? '0' + m[1] + ' ' + m[2] + ' ' + m[3] : s; }
+    const d = s.replace(/[\s().-]/g, '').replace(/^00/, '+').replace(/^\+9710/, '+971'); let m;
+    if ((m = /^(?:\+?971|0)?(5\d{8})$/.exec(d)) || (m = /^(?:\+?971|0)([234679]\d{7})$/.exec(d))) return '+971' + m[1];
+    if (/^\+\d{8,15}$/.test(d)) return d;
+    return /^(1[2-9]\d{9}|91[6-9]\d{9})$/.test(d) ? '+' + d : s; }
   // Nationality: the usual ones for the list; "Indian", "INDIA" and "IND" all become India. Anything else stays as written
   const NATS = ['Bangladesh', 'Egypt', 'India', 'Nepal', 'Pakistan', 'Philippines', 'South Korea', 'Sri Lanka', 'United States'];
   const NAT_AS = { bangladeshi: 0, bgd: 0, egyptian: 1, egy: 1, indian: 2, ind: 2, nepali: 3, nepalese: 3, npl: 3, pakistani: 4, pak: 4, filipino: 5, filipina: 5, philippine: 5, philipines: 5, phillipines: 5, philipine: 5, phl: 5, korean: 6, 'south korean': 6, korea: 6, kor: 6, 'republic of korea': 6, 'sri lankan': 7, srilanka: 7, srilankan: 7, lka: 7, american: 8, usa: 8, us: 8, 'united states of america': 8 };
@@ -174,6 +180,6 @@
     (before || []).forEach(p => { moved[p.name] = now(p.name) || ''; (p.subs || []).forEach(n => { moved[n] = now(n) || moved[p.name]; }); });
     return { tree, moved };
   }
-  const api = { PROJ0, place, projects, editProjects, phone, nat, natList, NEED, missing, parse, match, date, digits, legal, fullName, goesBy, eid, column, mismatch, NUMS };
+  const api = { PROJ0, place, projects, editProjects, phone, nat, natList, NEED, missing, parse, match, date, digits, legal, fullName, sameName, goesBy, eid, column, mismatch, NUMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyStaff = api;
 })(typeof window !== 'undefined' ? window : globalThis);
