@@ -359,6 +359,15 @@ textarea.ctl { resize: vertical; min-height: 90px; }
 .search input { border: 0; outline: none; background: transparent; padding: 8px 0; flex: 1; min-width: 0; }
 .search kbd { font: 11px var(--font-body); color: var(--muted); border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; }
 .head { align-items: center; }
+/* Light/dark switch at the end of the page header: the knob sits on the sun or the moon */
+.modesw { position: relative; flex: none; display: flex; align-items: center; justify-content: space-between; width: 58px; height: 32px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); color: var(--muted); }
+.modesw[hidden] { display: none; }
+.modesw::before { content: ''; position: absolute; top: 2px; left: 2px; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); transition: transform .18s; }
+.modesw[aria-checked="true"]::before { transform: translateX(26px); }
+.modesw svg { position: relative; width: 14px; height: 14px; stroke-width: 2; }
+.modesw[aria-checked="false"] .ms-sun, .modesw[aria-checked="true"] .ms-moon { color: var(--on-accent, #fff); }
+.modesw:hover { border-color: var(--accent); }
+@media (prefers-reduced-motion: reduce) { .modesw::before { transition: none; } }
 
 /* Task row extras */
 .task .morebtn { opacity: 0; }

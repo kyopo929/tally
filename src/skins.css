@@ -1938,7 +1938,7 @@
 :root[data-skin="chalk"] :is(.mside, .jside) { box-shadow: none; border: 2px solid var(--chalk); border-radius: 255px 14px 225px 14px / 14px 225px 14px 255px; background: var(--bg); }
 
 /* ---------- WET: the company's identity guidelines as a corporate site. A full-color page header with a heavy, wide title in capitals
-   and thin fountain jets, the add box sitting on its edge, section names small and bold over a thin
+   and the add box sitting on its edge, section names small and bold over a thin
    rule, square corners, and a three-block bar in the proportions of the logo's letters. Colors come from each scheme (app.js) ---------- */
 @font-face { font-family: "WET Univers"; src: local("LinotypeUnivers-330Light"), local("Linotype Univers 330 Light"), local("LinotypeUnivers 330 Light"), local("Linotype Univers Com 330 Light"), local("LinotypeUniversCom-330Light"); }
 @font-face { font-family: "WET Univers Heavy"; src: local("LinotypeUnivers-740ExHeavy"), local("LinotypeUnivers 740 ExHeavy"), local("Linotype Univers 740 ExHeavy"), local("Linotype Univers 740 Heavy Extended"), local("Linotype Univers 740 Extended Heavy"), local("LinotypeUniversCom-740ExHeavy"), local("Linotype Univers Com 740 Extended Heavy"); font-weight: 800; }
@@ -1949,7 +1949,6 @@
   --font-body: "Archivo", "Univers", "Helvetica Neue", "Segoe UI", sans-serif;
   --shadow: 0 1px 2px rgba(20,22,26,.05), 0 6px 18px rgba(20,22,26,.06);
   --tri: linear-gradient(90deg, var(--w1) 0 45%, var(--w2) 45% 69%, var(--w3) 69%);
-  --jets: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 840 140'%3E%3Cpath d='M150 140Q170 -118 190 140M150 140Q183 -89 216 140M150 140Q196 -60 242 140M150 140Q209 -30 268 140M150 140Q222 -1 294 140M150 140Q235 28 320 140M150 140Q248 57 346 140M330 140Q350 -118 370 140M330 140Q363 -89 396 140M330 140Q376 -60 422 140M330 140Q389 -30 448 140M330 140Q402 -1 474 140M330 140Q415 28 500 140M330 140Q428 57 526 140M510 140Q490 -118 470 140M510 140Q477 -89 444 140M510 140Q464 -60 418 140M510 140Q451 -30 392 140M510 140Q438 -1 366 140M510 140Q425 28 340 140M510 140Q412 57 314 140M690 140Q670 -118 650 140M690 140Q657 -89 624 140M690 140Q644 -60 598 140M690 140Q631 -30 572 140M690 140Q618 -1 546 140M690 140Q605 28 520 140M690 140Q592 57 494 140' fill='none' stroke='%23fff' stroke-opacity='.38'/%3E%3C/svg%3E");
 }
 :root[data-skin="wet"][data-skin-mode="dark"] { --shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35); }
 :root[data-skin="wet"] .brand { position: relative; padding: 22px 20px 18px; font-weight: 700; font-stretch: 125%; font-size: 17px; letter-spacing: .01em; }
@@ -1963,7 +1962,7 @@
 :root[data-skin="wet"] .nav-item[aria-current="true"] svg { color: var(--accent); }
 :root[data-skin="wet"] :is(.group-head, .news-head) { font-weight: 700; font-stretch: 118%; font-size: 10.5px; letter-spacing: .08em; }
 /* page header: its own ink, so everything in it stays readable; search and buttons are solid */
-:root[data-skin="wet"] .head { margin-bottom: 16px; padding-top: 32px; padding-bottom: 40px; color: var(--hero-ink); box-shadow: inset 0 -3px 0 var(--hero-edge, transparent); background: var(--jets) right 300px bottom / auto 100% no-repeat, var(--hero); }
+:root[data-skin="wet"] .head { margin-bottom: 16px; padding-top: 32px; padding-bottom: 40px; color: var(--hero-ink); box-shadow: inset 0 -3px 0 var(--hero-edge, transparent); background: var(--hero); }
 :root[data-skin="wet"] .head h1 { font-family: var(--font-heavy); font-weight: 800; font-stretch: 125%; font-size: 30px; letter-spacing: .02em; text-transform: uppercase; color: var(--hero-ink); }
 :root[data-skin="wet"] .head .sub { color: var(--hero-ink); }
 :root[data-skin="wet"] .head > .iconbtn, :root[data-skin="wet"] .view-actions .iconbtn:not(.chipbtn) { color: var(--hero-ink); }
@@ -1989,7 +1988,6 @@
 :root[data-skin="wet"] .tmeta .today { color: var(--ink); } /* so red stays for overdue */
 :root[data-skin="wet"] .wx-t { font-weight: 300; font-stretch: 120%; }
 @media (min-width: 761px) { :root[data-skin="wet"] .qa-wrap { position: relative; z-index: 2; margin-top: -50px; } }
-@media (max-width: 1180px) { :root[data-skin="wet"] .head { background: var(--hero); } } /* no room for the jets beside the title */
 @media (max-width: 600px) {
   :root[data-skin="wet"] .head { padding-top: calc(12px + env(safe-area-inset-top)); padding-bottom: 12px; margin-bottom: 8px; }
   :root[data-skin="wet"] .head h1 { font-size: 19px; letter-spacing: .01em; }
@@ -2008,3 +2006,5 @@ html.deskframe[data-skin="wet"] .winbar { background: linear-gradient(90deg, var
 html.deskframe[data-skin="wet"] .wb:not(:hover) { color: var(--hero-ink); }
 html.deskframe[data-skin="wet"][data-wlogo] .brand { padding-top: 6px; }
 @media (max-width: 760px) { html.deskframe[data-skin="wet"] .winbar { background: var(--hero); } }
+:root[data-skin="wet"] .modesw { border-color: transparent; }
+:root[data-skin="retro"][data-skin-mode="light"] .modesw { color: #444; }
