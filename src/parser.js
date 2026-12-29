@@ -210,15 +210,15 @@
     take(rx(B + 'remind(?:\\s+me)?\\s+(\\d+)\\s*(m|mins?|minutes?|h|hrs?|hours?)\\s+before' + E), m => {
       out.remindOffset = Number(m[1]) * (/^h/i.test(m[2]) ? 60 : 1);
     }) ||
-    take(rx(B + 'remind(?:\\s+me)?(?:\\s+at)?\\s+(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)?' + E), m => {
+    take(rx(B + 'remind(?:\\s+me)?(?:\\s+at)?\\s+(\\d{1,2})(?:(?::|\\.?(?=\\d{2}\\s*[ap]m))(\\d{2}))?\\s*(am|pm)?' + E), m => {
       let h = Number(m[1]); const mi = Number(m[2] || 0);
       if (m[3]) { h = h % 12; if (m[3].toLowerCase() === 'pm') h += 12; } else if (!m[2] && h >= 1 && h <= 6) h += 12;
       if (h > 23 || mi > 59) return false;
       out.remindTime = pad(h) + ':' + pad(mi);
     });
 
-    // time
-    take(rx(B + '(?:at\\s+|@\\s*)?(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)' + E), m => {
+    // time ("930pm", "1015 am" and "9.30pm" work like 9:30pm)
+    take(rx(B + '(?:at\\s+|@\\s*)?(\\d{1,2})(?:[:.]?(\\d{2}))?\\s*(am|pm)' + E), m => {
       let h = Number(m[1]) % 12; if (m[3].toLowerCase() === 'pm') h += 12;
       const mi = Number(m[2] || 0); if (h > 23 || mi > 59) return false;
       out.time = pad(h) + ':' + pad(mi);
