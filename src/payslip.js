@@ -37,10 +37,13 @@
     const H = 20, head = (a, b) => { out.push('.93 g ' + L + ' ' + f(y - H) + ' ' + (R - L) + ' ' + H + ' re f'); text(L + 8, y - 13.5, a, 9.5, { b: 1 }); if (b) text(M + 8, y - 13.5, b, 9.5, { b: 1 }); line(L, y, R, y); y -= H; line(L, y, R, y); };
     // rows: [[label, value], [label, value]] in two halves; amounts to the right
     const row = (a, b, o) => { o = o || {}; const put = (c, x, end) => { if (!c) return; text(x + 8, y - 13.5, c[0], 9.5, { b: o.b, g: o.b ? 0 : .35 }); if (o.r) text(end - 8, y - 13.5, c[1], 9.5, { b: o.b, a: 'r', max: 130 }); else text(x + 92, y - 13.5, c[1], 9.5, { max: end - x - 98 }); }; put(a, L, o.w ? R : M); put(b, M, R); y -= H; line(L, y, R, y); };
-    if (logo) { const k = Math.min(120 / logo.w, 46 / logo.h), w = logo.w * k, h = logo.h * k; out.push('q ' + f(w) + ' 0 0 ' + f(h) + ' ' + f(M - w / 2) + ' ' + f(y + 12 - h) + ' cm /Logo Do Q'); y -= h + 27; } // the logo's own guidelines: clear space of nearly half its height
-    text(M, y, s.company, 15, { b: 1, a: 'c', max: 490 }); y -= 16;
-    String(s.address || '').split('\n').filter(x => x.trim()).slice(0, 4).forEach(x => { text(M, y, x.trim(), 9.5, { a: 'c', g: .35, max: 490 }); y -= 13; });
-    y -= 16; text(M, y, 'Salary Slip', 13, { b: 1, a: 'c' }); y -= 16; text(M, y, 'For ' + s.period, 10.5, { a: 'c', max: 490 }); y -= 20;
+    // Like a letterhead: logo on the left, company on the right, then the title and the dates on one line. No logo: the company name takes its place
+    const top = y + 12, addr = String(s.address || '').split('\n').map(x => x.trim()).filter(Boolean).slice(0, 4); let lh = 0, ry = top - 11;
+    if (logo) { const k = Math.min(150 / logo.w, 48 / logo.h), w = logo.w * k; lh = logo.h * k; out.push('q ' + f(w) + ' 0 0 ' + f(lh) + ' ' + L + ' ' + f(top - lh) + ' cm /Logo Do Q'); text(R, ry, s.company, 13, { b: 1, a: 'r', max: 300 }); ry -= 15; }
+    else { text(L, ry - 2, s.company, 15, { b: 1, max: 270 }); lh = 16; }
+    addr.forEach(x => { text(R, ry, x, 9.5, { a: 'r', g: .35, max: logo ? 300 : 210 }); ry -= 13; });
+    y = Math.min(top - lh, ry + 10) - 40; // the logo's own guidelines: clear space of nearly half its height
+    text(L, y, 'Salary Slip', 15, { b: 1 }); text(R, y, s.period, 10.5, { a: 'r', max: 380 }); y -= 14;
     const boxTop = y;
     head('Employee Information');
     const info = [['Name', s.name], ['Designation', s.job], ['Work location', s.loc], ['Start date', s.start], ['Paid on', s.paid]].filter(x => x[1]);
@@ -55,7 +58,7 @@
     out.push('.93 g ' + L + ' ' + f(y - 28) + ' ' + (R - L) + ' 28 re f'); text(L + 8, y - 18, 'Net salary paid', 11.5, { b: 1 }); text(R - 8, y - 18, money(net(s)), 11.5, { b: 1, a: 'r' }); y -= 28; line(L, y, R, y);
     text(L + 8, y - 13.5, 'In words', 9.5, { g: .35 }); text(L + 60, y - 13.5, words(net(s)), 9.5, { max: R - L - 68 }); y -= H; line(L, y, R, y);
     line(L, boxTop, L, y); line(R, boxTop, R, y);
-    text(M, y - 26, 'This payslip was generated automatically and does not require a signature.', 9, { a: 'c', g: .35 });
+    text(L, y - 22, 'This payslip was generated automatically and does not require a signature.', 9, { g: .35 });
     return out.join('\n');
   }
   // → the PDF's bytes, one page per slip
