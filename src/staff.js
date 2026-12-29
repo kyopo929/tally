@@ -40,6 +40,8 @@
     else return '';
     const t = new Date(Date.UTC(y, mo - 1, d)); return t.getUTCMonth() === mo - 1 && t.getUTCDate() === d ? y + '-' + pad(mo) + '-' + pad(d) : '';
   }
+  // 2027-01-28 in digits: 'dmy' 28/01/2027, 'mdy' 01/28/2027
+  function digits(iso, order) { const m = /^(\d{4})-(\d\d)-(\d\d)$/.exec(iso || ''); return !m ? '' : (order === 'mdy' ? [m[2], m[3], m[1]] : [m[3], m[2], m[1]]).join('/'); }
   // 784199012345671 or 784 1990 1234567 1 → 784-1990-1234567-1; '' if it isn't one
   function eid(c) { c = String(c || ''); if (/^7\.84\d{12}E\+?14$/i.test(c)) c = c.replace(/E.*$/i, '').replace('.', ''); const d = c.replace(/[\s-]/g, ''); return /^784\d{12}$/.test(d) ? d.slice(0, 3) + '-' + d.slice(3, 7) + '-' + d.slice(7, 14) + '-' + d.slice(14) : ''; }
   // Excel's copy (cells split by tabs) or a CSV file (by commas); a cell with a line break inside quotes
@@ -164,6 +166,6 @@
     (before || []).forEach(p => { moved[p.name] = now(p.name) || ''; (p.subs || []).forEach(n => { moved[n] = now(n) || moved[p.name]; }); });
     return { tree, moved };
   }
-  const api = { PROJ0, place, projects, editProjects, phone, nat, natList, NEED, missing, parse, match, date, eid, column, mismatch, NUMS };
+  const api = { PROJ0, place, projects, editProjects, phone, nat, natList, NEED, missing, parse, match, date, digits, eid, column, mismatch, NUMS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TallyStaff = api;
 })(typeof window !== 'undefined' ? window : globalThis);

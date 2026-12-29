@@ -1620,14 +1620,16 @@
   let toastTimer;
   let toastAct = null;
   // undoable: an Undo button (and the step remembers what it was, for "Undone: …"); redoable: a Redo button;
-  // act: one more button, { label, fn } (e.g. "Move all of them" after moving one date of a repeating event)
+  // act: one more button, { label, fn } (e.g. "Move all of them" after moving one date of a repeating event), or a list of them
   function toast(msg, undoable, act, redoable) {
     msg = unbr(String(msg));
     const el = $('#toast');
     if (undoable && canUndo() && !ui.undoStack[ui.undoStack.length - 1].label) ui.undoStack[ui.undoStack.length - 1].label = msg;
-    toastAct = act || null;
-    el.innerHTML = '<span>' + esc(msg) + '</span>' + (act ? '<button type="button" id="toastAct">' + esc(act.label) + '</button>' : '') +
+    const acts = act ? [].concat(act) : [];
+    toastAct = acts[0] || null;
+    el.innerHTML = '<span>' + esc(msg) + '</span>' + acts.map((a, i) => '<button type="button" ' + (i ? 'data-toastact="' + i + '"' : 'id="toastAct"') + '>' + esc(a.label) + '</button>').join('') +
       (undoable && canUndo() ? '<button type="button" id="undoBtn" title="Ctrl+Z">Undo</button>' : '') + (redoable && canRedo() ? '<button type="button" id="redoBtn" title="Ctrl+Y">Redo</button>' : '');
+    el.querySelectorAll('[data-toastact]').forEach(b => { b.onclick = () => { el.hidden = true; acts[b.dataset.toastact].fn(); }; });
     el.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, act ? 7000 : 4500);
   }
@@ -11410,6 +11412,7 @@
       const bk = e.target.closest('[data-sdback]'); if (bk) { const t = taskById(bk.dataset.sdback); if (t) { ui.sdPick = t.id; openLink(t.title); } return; }
       const cf = e.target.closest('[data-sdform]'); if (cf) { const t = taskById(cf.dataset.sdform); if (t) sdCopyForm(t); return; }
       const cp = e.target.closest('[data-sdcopy]'); if (cp) { try { navigator.clipboard.writeText(cp.dataset.sdcopy).then(() => toast('Copied ' + cp.dataset.sdcopy), () => toast('Couldn’t copy')); } catch (er) { } return; }
+      const dy = e.target.closest('[data-sdday]'); if (dy) { sdCopyDay(dy.dataset.sdday); return; }
       if (e.target.closest('[data-sdunlock]')) { needVault().then(ok => { if (ok) render(); }); return; }
       const sv = e.target.closest('.sd-cells [data-view]'); if (sv) { setView(sv.dataset.view); return; } // a person's card: Visa → Staff, Insurance, Vacation, Payments
       if (e.target.closest('[data-view="staffdocs"]')) { setView('staffdocs'); return; }
@@ -11470,7 +11473,8 @@
     const ids = sdIds(t), locked = t.ids && !ids, v = ids || {};
     const ins = sdIns(t), vac = sdVac(t), ro = sdRoster(t), start = sdStart(t), days = Math.max(0, sdDays(t.left || todayISO()) - sdDays(start || todayISO()));
     const cell = (lab, val, cls, view) => val ? '<div class="sd-cell' + (cls ? ' ' + cls : '') + '"' + (view ? ' data-view="' + view + '" role="button" tabindex="0"' : '') + '><small>' + lab + '</small><b>' + val + '</b></div>' : '';
-    const dc = (iso, due) => { if (!iso) return ['No date', 'bad']; const n = sdDays(iso); return [esc(sdDate(iso)) + (!t.left && (due || n < 0) ? '<em>' + esc(sdIn(n)) + '</em>' : ''), t.left ? '' : n < 0 ? 'bad' : due ? 'soon' : '']; };
+    const day = iso => '<button type="button" class="sd-no sd-day" data-sdday="' + esc(iso) + '" title="Copy">' + esc(sdDate(iso)) + '</button>'; // a date: click copies it
+    const dc = (iso, due) => { if (!iso) return ['No date', 'bad']; const n = sdDays(iso); return [day(iso) + (!t.left && (due || n < 0) ? '<em>' + esc(sdIn(n)) + '</em>' : ''), t.left ? '' : n < 0 ? 'bad' : due ? 'soon' : '']; };
     const copy = no => '<button type="button" class="sd-no" data-sdcopy="' + esc(no) + '" title="Copy">' + esc(no) + '</button>';
     const lock = '<button type="button" class="sd-no sd-locked" data-sdunlock="1">' + I.lock + 'Locked</button>';
     // an ID cell: the number (click copies it) over the expiry
@@ -11490,11 +11494,20 @@
       sdLeftBadge(t) + sdAlerts(t) +
       sect('Documents', idCell('Passport', v.pass, dc(t.pass, sdPassDue(t))) + idCell('Visa', v.visa, vd) + idCell('Emirates ID', v.eid, ed)) +
       sect('Personal', cell('Mobile', SF.phone(t.phone) ? '<a class="sd-a" href="tel:' + esc(SF.phone(t.phone).replace(/[^\d+]/g, '')) + '">' + esc(SF.phone(t.phone)) + '</a>' + (wa.length > 8 ? ' <a class="sd-a" href="https://wa.me/' + wa + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' : '') : '') +
-        cell('Nationality', esc(SF.nat(v.nat))) + cell('Date of birth', v.dob ? esc(sdDate(v.dob)) + '<em>' + age + ' years old</em>' : '')) +
-      sect('Work', cell('Job', esc(t.job || '')) + cell('Project', sdSite(t) ? (t.left ? esc(sdSite(t)) : (p => '<button type="button" class="linkbtn" data-box="' + esc('staffdocs|proj:' + p.top) + '">' + esc(sdProjName(p)) + '</button>')(SF.place(sdSite(t), sdTree()))) : '') + cell('Sponsor', esc((ro && ro.sponsor) || '')) + cell('Started', start ? esc(sdDate(start)) + '<em>' + served + '</em>' : '') +
+        cell('Nationality', esc(SF.nat(v.nat))) + cell('Date of birth', v.dob ? day(v.dob) + '<em>' + age + ' years old</em>' : '')) +
+      sect('Work', cell('Job', esc(t.job || '')) + cell('Project', sdSite(t) ? (t.left ? esc(sdSite(t)) : (p => '<button type="button" class="linkbtn" data-box="' + esc('staffdocs|proj:' + p.top) + '">' + esc(sdProjName(p)) + '</button>')(SF.place(sdSite(t), sdTree()))) : '') + cell('Sponsor', esc((ro && ro.sponsor) || '')) + cell('Started', start ? day(start) + '<em>' + served + '</em>' : '') +
         (i ? cell('Insurance', i[0], i[1], 'insure') : '') + cell(t.left ? 'Vacation left on last day' : 'Vacation left', esc(vacTxt), '', 'vacation') + cell('Pay', esc(pay), '', 'payments') + cell('Note', esc(t.note || ''))) +
       (past.length ? '<div class="section"><div class="section-head">History</div><div class="sdn">' + past.map(x => '<div class="sdn-row"><span class="sdn-what">' + esc(SD_KIND[x.sdKind] || x.title) + '</span><span class="sdn-when">' + (x.doneAt ? 'finished ' + esc(sdDate(D.toISO(new Date(x.doneAt)))) : 'finished') + '</span><button type="button" class="chipbtn" data-sdtask="' + esc(x.id) + '">Open task</button></div>').join('') + '</div></div>' : '');
     return { title: t.title, sub: 'Staff details · ' + (t.org || ''), actions: '', html };
+  }
+  // Copies a date with the month spelled out, which nobody can read the wrong way round. For a form that only takes
+  // digits, the message offers both orders (UAE forms are day/month, American ones month/day)
+  function sdCopyDay(iso, order) {
+    const txt = order ? SF.digits(iso, order) : sdDate(iso);
+    const fail = () => toast('Couldn’t copy');
+    try {
+      navigator.clipboard.writeText(txt).then(() => toast('Copied ' + txt, false, [{ label: 'Day/month', fn: () => sdCopyDay(iso, 'dmy') }, { label: 'Month/day', fn: () => sdCopyDay(iso, 'mdy') }]), fail);
+    } catch (e) { fail(); }
   }
   async function sdCopyForm(t) {
     if (t.ids && !(await needVault())) return;
@@ -12404,6 +12417,7 @@
 
   function bindInsurance() {
     $('#content').addEventListener('click', e => {
+      if (e.target.closest('[data-sdday]')) return; // Staff details: a click on the insurance date copies it
       if (e.target.closest('[data-view="insure"]')) { setView('insure'); return; }
       const at = e.target.closest('[data-insaddtask]'); if (at) { e.stopPropagation(); const t = taskById(at.dataset.insaddtask); if (!t) return; snapshot(); const x = insTask(t); save(); render(); toast('Added to your tasks, due ' + D.dueLabel(x.due), true); return; }
       const ot = e.target.closest('[data-instask]'); if (ot) { e.stopPropagation(); ui.dayPanel = null; ui.selected = ot.dataset.instask; renderDetail(); return; }
