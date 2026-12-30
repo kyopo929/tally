@@ -18,29 +18,11 @@ create policy "own claude key" on public.claude_keys
   with check (auth.uid() = user_id);
 grant select, insert, update, delete on table public.claude_keys to authenticated;
 
--- Saxoboom Helper (the Android character) has a key of its own with the same limits, so either can be disconnected alone.
-create table if not exists public.saxo_keys (
-  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
-  hash text not null unique,
-  tz text not null default 'UTC',
-  created_at timestamptz not null default now()
-);
-alter table public.saxo_keys enable row level security;
-drop policy if exists "own saxo key" on public.saxo_keys;
-create policy "own saxo key" on public.saxo_keys
-  for all to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
-grant select, insert, update, delete on table public.saxo_keys to authenticated;
-
 -- Whose key is it? Only the functions below can ask.
 create or replace function public.claude_who(p_key text) returns table (user_id uuid, tz text)
 language sql security definer set search_path = public stable as $$
   with k as (select encode(sha256(convert_to(p_key, 'UTF8')), 'hex') as h)
-  select c.user_id, c.tz from public.claude_keys c, k where c.hash = k.h
-  union all
-  select s.user_id, s.tz from public.saxo_keys s, k where s.hash = k.h
-  limit 1;
+  select c.user_id, c.tz from public.claude_keys c, k where c.hash = k.h;
 $$;
 revoke all on function public.claude_who(text) from public, anon, authenticated;
 
