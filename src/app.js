@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'bk', 'claude', 'saxoboom'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'bk', 'claude'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -31,7 +31,6 @@
   const IV_ON = feat('invest'); // Investments (Schwab positions from its CSV export) under More: original site only (api/_cfg.js)
   const AP_ON = feat('apptpaste'); // Paste button in the add box (an appointment message becomes an event; src/appt.js): original site only (api/_cfg.js)
   const CL_ON = feat('claude'); // Connect Claude in Settings: original site only (api/_cfg.js)
-  const SX_ON = feat('saxoboom'); // Saxoboom Helper (the Android character): its key in Settings and the Wake Saxoboom switch; original site only (api/_cfg.js)
   const WI_ON = feat('wishlist'); // Wishlist (price tracking, checked hourly by the Windows app) under More: original site only (api/_cfg.js)
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const BK_ON = feat('bk'); // BK Orders (spares orders and deliveries; src/bk, bk.html) under More → Work: original site only (api/_cfg.js)
@@ -2810,7 +2809,7 @@
       [t.start, '<div class="field"><label for="dStart">Start date <span class="hint">(hidden from My Day until then)</span></label><input type="date" class="ctl" id="dStart" value="' + (t.start || '') + '">' +
       '<div class="presets">' + [['tomorrow', 'Tomorrow'], ['nextweek', 'Next week'], ['weekend', 'Weekend']].map(([k, n]) => '<button type="button" class="chipbtn' + (t.start && t.start === quickDate(k) ? ' on' : '') + '" data-sdate="' + k + '">' + n + '</button>').join('') + (t.start ? '<button type="button" class="chipbtn" data-sdate="clear">No start date</button>' : '') + '</div></div>'],
       [isWaiting(t) || ui.waitForm === t.id, waitingField(t)],
-      [t.reminder || (SX_ON && t.wake), isWaiting(t) && nudgeRem(t) ? '' : reminderField(t)],
+      [t.reminder, isWaiting(t) && nudgeRem(t) ? '' : reminderField(t)],
       [t.recur, repeatField(t)],
       [false, '<div class="field"><label for="dList">List</label><select class="ctl" id="dList">' + groupsOpts + '</select></div>' +
       (((listById(t.listId) || {}).sections || []).length ? '<div class="field"><label for="dSection">Heading</label><select class="ctl" id="dSection"><option value="">No heading</option>' + listById(t.listId).sections.map(x => '<option value="' + x.id + '"' + (t.sectionId === x.id ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select></div>' : '')]]) +
@@ -2834,7 +2833,7 @@
       Object.entries(EVCOLORS).map(([k, c]) => '<button type="button" class="swatch-btn' + (t.color === k ? ' on' : '') + '" data-evcolor="' + k + '" style="background:' + c + '" aria-label="' + k + '" title="' + k[0].toUpperCase() + k.slice(1) + '"></button>').join('') + '</div></div>'],
       [t.recur, repeatField(t) +
       (isYearly(t) ? '<div class="field"><label for="dSince">' + (BDAY_WORDS.test(t.title) ? 'Year born' : 'Since (year)') + ' <span class="hint">(optional)</span></label><input type="number" class="ctl" id="dSince" min="1900" max="' + new Date().getFullYear() + '" value="' + (t.since || '') + '"><span class="hint">' + (ageLabel(t, t.due) ? 'Shows \u201c' + esc(ageLabel(t, t.due)) + '\u201d on ' + esc(D.dueLabel(t.due)) + '.' : '') + '</span></div>' : '')],
-      [t.reminder || (SX_ON && t.wake), reminderField(t)],
+      [t.reminder, reminderField(t)],
       [t.due && !t.holiday && evOff(t, t.recur ? evOccDay(t) : t.due), offField(t)]]) +
       (spanLen(t) && overlapsWith(t).length ? '<div class="evnote">Also away during this time: ' + overlapsWith(t).map(o => linkify(o.title) + ' (' + esc(D.dueLabel(o.due)) + ' \u2013 ' + esc(D.dueLabel(o.end)) + ')').join(', ') + '</div>' : '') +
       meetField(t) +
@@ -2906,7 +2905,7 @@
     return '<div class="field"><label for="dRemD">Remind me</label><div class="remrow"><input type="date" class="ctl" id="dRemD" value="' + rd + '" aria-label="Reminder date"><input type="time" class="ctl" id="dRemT" value="' + rt + '" aria-label="Reminder time"></div>' +
       '<div class="presets">' + presets.map(([k, n]) => '<button type="button" class="chipbtn' + (t.reminder && t.remRule === k ? ' on' : '') + '" data-rem="' + k + '">' + n + '</button>').join('') +
       (t.reminder ? '<button type="button" class="chipbtn" data-rem="clear">No reminder</button>' : '') +
-      (SX_ON && (t.due || t.reminder) ? '<button type="button" class="chipbtn' + (t.wake ? ' on' : '') + '" data-saxowake="1" aria-pressed="' + !!t.wake + '">Wake Saxoboom</button>' : '') + '</div>' +
+      '</div>' +
       (t.reminder && t.recur && t.due ? '<span class="hint">Each next one gets the same reminder' + (t.remRule ? ' (' + esc((REM_PRESETS.find(p => p[0] === t.remRule) || [])[1] || '').toLowerCase() + ')' : '') + '.</span>' : '') +
       (bdayAuto ? '<span class="hint">Automatic reminder the day before at 6am. Change this under Settings.</span>' : auto ? '<span class="hint">Automatic reminder at the due time (' + esc(D.fmtTime(t.time)) + '). Change this under Settings.</span>' : '') + '</div>';
   }
@@ -3223,7 +3222,6 @@
         '<button type="button" data-mact="emailtasks">' + I.inbox + 'Turn emails into tasks\u2026</button>' +
         '<button type="button" data-mact="feed">' + I.cal + 'Show tasks in Outlook or Google\u2026</button>' +
         (CL_ON && syncAvailable() ? '<button type="button" data-mact="claude">' + I.chat + 'Connect Claude\u2026</button>' : '') +
-        (SX_ON && syncAvailable() ? '<button type="button" data-mact="saxoboom">' + I.bell + 'Connect Saxoboom Helper\u2026</button>' : '') +
         '<button type="button" data-mact="outlook">' + I.cal + (olOn() ? 'Outlook meetings: shown\u2026' : 'Show my Outlook meetings\u2026') + '</button>' +
         '<button type="button" data-mact="icsimport">' + I.cal + 'Import a calendar file (.ics)\u2026</button>' +
         '<div class="mlabel">Layout</div>' + (newsHost() && !isPhone() ? '<button type="button" data-mact="sidebar">' + I.menu + 'Sidebar boxes (weather, stocks, clocks, news)\u2026</button>' : '') + '<button type="button" data-mact="pages">' + I.menu + 'Opening page & swiping\u2026</button><button type="button" data-mact="moregroups">' + I.menu + 'More groups\u2026</button>';
@@ -3679,7 +3677,6 @@
         ui.view = 'myday'; ui.selected = null; ui.menu = null; save(); render();
         toast('All clear. Everything is in Recently deleted for ' + TRASH_DAYS + ' days.', true); return;
       }
-      if (ma && ma.dataset.mact === 'saxoboom') { ui.menu = null; renderMenu(); openSaxo(); return; }
       if (ma && ma.dataset.mact === 'claude') { ui.menu = null; renderMenu(); openClaude(); return; }
       if (ma && ma.dataset.mact === 'feed') { ui.menu = null; renderMenu(); openFeed(); return; }
       if (ma && ma.dataset.mact === 'restore') { ui.menu = null; renderMenu(); openRestore(); return; }
@@ -3957,7 +3954,6 @@
       }
       const sd = e.target.closest('[data-sdate]'); if (sd) { t.start = sd.dataset.sdate === 'clear' ? null : quickDate(sd.dataset.sdate); save(); render(); return; }
       const qd = e.target.closest('[data-qdate]'); if (qd) { const wd = t.due; t.due = quickDate(qd.dataset.qdate); rebaseReminder(t, wd, t.time); save(); render(); return; }
-      if (e.target.closest('[data-saxowake]')) { if (t.wake) delete t.wake; else t.wake = true; save(); render(); return; }
       const rb = e.target.closest('[data-rem]'); if (rb) { if (rb.dataset.rem === 'clear') { t.reminder = null; t.remRule = null; t.remindedFor = null; } else presetReminder(t, rb.dataset.rem); save(); render(); return; }
       const st = e.target.closest('[data-sact]');
       if (st) {
@@ -4752,40 +4748,6 @@
       openClaude(key);
     });
     if (off) sure(off, 'Click again to disconnect', async () => { const { error } = await tbl().delete().eq('user_id', sync.user.id); if (error) throw error; openClaude(); toast('Claude is disconnected'); });
-  }
-
-  /* Settings → Connect Saxoboom Helper: the Android character's own key for /mcp (table saxo_keys in supabase/claude.sql). Shown once, like Claude's. */
-  async function openSaxo(made) {
-    const el = $('#sheet'), tbl = () => sync.client.from('saxo_keys');
-    const shell = inner => { el.innerHTML = '<div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sxTitle"><div class="sheet-head"><h2 id="sxTitle">Saxoboom Helper</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body">' + inner + '</div></div>'; el.hidden = false; };
-    if (!syncReady()) { shell('<p>Turn on sync first, then come back here.</p>'); return; }
-    let row = null;
-    if (!made) {
-      shell('<p>Checking…</p>');
-      try {
-        const { data, error } = await tbl().select('created_at,tz').maybeSingle(); if (error) throw error; row = data;
-        if (row && row.tz !== myTz()) await tbl().update({ tz: myTz() }).eq('user_id', sync.user.id);
-      } catch (err) {
-        const missing = /saxo_keys|does not exist|schema cache|relation/i.test(err.message || '');
-        shell(missing
-          ? '<p>One-time setup in Supabase first:</p><ol class="howto"><li><button type="button" class="chipbtn solid" id="sxSql">Copy the setup SQL</button></li><li>Open <b>supabase.com</b> → your Tally project → <b>SQL Editor</b> → <b>New query</b>.</li><li>Paste, then click <b>Run</b>. It should say <b>Success</b>.</li><li><button type="button" class="linkbtn" id="sxRetry">Try again</button></li></ol>'
-          : '<p>Couldn’t check the connection: ' + esc(err.message || String(err)) + '</p><p><button type="button" class="linkbtn" id="sxRetry">Try again</button></p>');
-        const sq = $('#sxSql'); if (sq) sq.onclick = async () => { try { const r = await fetch('/supabase/claude.sql', { cache: 'no-store' }); if (!r.ok) throw 0; copyText(await r.text(), 'Setup SQL'); } catch (e) { toast('Couldn’t load the SQL. Reload Tally and try again.'); } };
-        $('#sxRetry').onclick = () => openSaxo();
-        return;
-      }
-    }
-    if (made) shell('<div class="field"><label for="sxKey">Key (shown only now)</label><div style="display:flex;gap:8px"><input class="ctl" id="sxKey" readonly value="' + esc(made) + '"><button type="button" class="chipbtn solid" id="sxCopy">Copy</button></div></div><p>Paste it in Saxoboom Helper → <b>Tally key</b> → <b>Connect</b>.</p>');
-    else if (row) shell('<p>Connected with a key made on ' + esc(D.dueLabel(D.toISO(new Date(row.created_at)))) + '.</p><p><button type="button" class="chipbtn" id="sxNew">Make a new key</button> <button type="button" class="chipbtn" id="sxOff">Disconnect</button></p>');
-    else shell('<p>It can see and change your tasks and calendar events, nothing else.</p><p><button type="button" class="chipbtn solid" id="sxNew">Make a key</button></p>');
-    const cp = $('#sxCopy'); if (cp) { cp.onclick = () => copyText(made, 'Key'); $('#sxKey').onclick = () => $('#sxKey').select(); }
-    const sure = (b, label, fn) => { if (b) b.onclick = async () => { if (row && !b.dataset.sure) { b.dataset.sure = '1'; b.textContent = label; return; } b.disabled = true; try { await fn(); } catch (e) { b.disabled = false; toast('That didn’t work: ' + (e.message || e)); } }; };
-    sure($('#sxNew'), 'Click again: the current key stops working', async () => {
-      const key = newToken(), hash = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key))), b => b.toString(16).padStart(2, '0')).join('');
-      const { error } = await tbl().upsert({ user_id: sync.user.id, hash, tz: myTz(), created_at: new Date().toISOString() }, { onConflict: 'user_id' }); if (error) throw error;
-      openSaxo(key);
-    });
-    sure($('#sxOff'), 'Click again to disconnect', async () => { const { error } = await tbl().delete().eq('user_id', sync.user.id); if (error) throw error; openSaxo(); toast('Saxoboom Helper is disconnected'); });
   }
 
   /* ====================== Notes, Documents and files (photos & PDFs on anything) ====================== */
