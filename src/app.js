@@ -8530,6 +8530,34 @@
     history.replaceState(null, '', location.pathname);
     askTaskOrNote({ title, text: qs.get('notes') || '', url: qs.get('url') || '' });
   }
+  /* ---- Notes sent from Jot, the sticky-note program (jot-app/): Tally for Windows calls this when some are waiting.
+     Read like the add box ("call Bob friday 3pm"), always as tasks, into Tasks unless a #list is named. The ids come from the
+     file, so a note taken twice (say Tally closed halfway) doesn't make its tasks twice. ---- */
+  const JOT_ON = feat('jot');
+  function jotTasks(file, txt) {
+    let d; try { d = JSON.parse(txt); } catch (e) { return []; }
+    return (Array.isArray(d && d.tasks) ? d.tasks : []).slice(0, 100).map((x, i) => {
+      const raw = String((x && x.title) || '').trim().slice(0, 500); if (!raw) return null;
+      const p = D.parseQuick(raw, S.lists, new Date(), { noRange: true });
+      const f = { id: 'jot-' + file.replace(/\.json$/, '') + '-' + i, title: (p.title || '').trim() || raw, listId: p.listId || 'inbox', notes: String((x && x.notes) || '').slice(0, 20000) };
+      if ((p.title || '').trim()) Object.assign(f, { due: p.due, time: p.time, recur: p.recur, reminder: p.reminder || null, start: p.start || null }, p.tags.length ? { tags: p.tags } : {});
+      return f;
+    }).filter(Boolean);
+  }
+  let jotBusy = false;
+  if (JOT_ON && DESK) window.tallyJot = async () => {
+    if (jotBusy) return; jotBusy = true;
+    try {
+      const files = await DESK.invoke('jot_list'); if (!files.length) return;
+      const add = files.flatMap(([n, t]) => jotTasks(n, t)).filter(f => !taskById(f.id) && !S.trash.tasks.some(t => t.id === f.id));
+      if (add.length) {
+        snapshot(); add.forEach(newTask); save(); render();
+        toast(add.length === 1 ? 'From Jot: ' + add[0].title : add.length + ' tasks from Jot', true);
+      }
+      await flushStore(); if (STORE.failing) return; // on this computer's disk first, then the notes may go
+      for (const [n] of files) await DESK.invoke('jot_done', { name: n });
+    } catch (e) { } finally { jotBusy = false; } // still there: tried again in 2 seconds
+  };
   function taskBookmarklet() {
     return 'javascript:(()=>{const q=s=>document.querySelector(s),j=e=>e?e.innerText.replace(/\\s+/g,\' \').trim():\'\';' +
       'let t=String(getSelection()).trim(),n=\'\';if(!t&&/outlook|office|live\\.com/.test(location.host)){t=j(q(\'[role=main] [role=heading][aria-level="2"]\'))||j(q(\'[role=main] [role=heading]\'))||j(q(\'[role=heading][aria-level="2"]\'));}' +

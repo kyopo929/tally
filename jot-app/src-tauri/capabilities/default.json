@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "Jot's own pages (nothing from the internet is ever loaded): talk to the program, and drag a note around",
+  "windows": ["n-*", "list"],
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
+}

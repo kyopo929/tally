@@ -1,0 +1,7 @@
+{
+  "name": "jot-desktop",
+  "private": true,
+  "description": "Jot for Windows: sticky notes, with a way to send them to Tally.",
+  "scripts": { "tauri": "tauri" },
+  "devDependencies": { "@tauri-apps/cli": "^2" }
+}

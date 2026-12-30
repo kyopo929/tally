@@ -1,0 +1,95 @@
+# Builds Jot (sticky notes for Windows) and puts the installer at a fixed download link:
+#   https://github.com/kyopo929/tally/releases/download/jot/jot-setup.exe
+# Runs when anything in jot-app/ changes, or from Actions → "Jot" → Run workflow. A pull request only checks that it builds.
+name: Jot
+on:
+  push:
+    branches: [main]
+    paths: ['jot-app/**', '.github/workflows/jot-app.yml']
+  pull_request:
+    paths: ['jot-app/**', '.github/workflows/jot-app.yml']
+  workflow_dispatch: {}
+permissions:
+  contents: write
+concurrency:
+  group: jot-app-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.repository == 'kyopo929/tally'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: 'jot-app/src-tauri -> target'
+
+      # Updates are signed with the key in the repo secret TAURI_SIGNING_PRIVATE_KEY; the program only installs
+      # updates signed with it (its public half is in tauri.conf.json → plugins.updater.pubkey)
+      - name: Build
+        working-directory: jot-app
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+          RUN: ${{ github.run_number }}
+          REPO: ${{ github.repository }}
+        run: |
+          npm install
+          npx tauri icon icon-512.png
+          (cd src-tauri && cargo test --release)
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npx tauri build --config '{"version":"1.0.${{ github.run_number }}"}'
+          else
+            echo "No signing key: building without automatic updates"
+            npx tauri build --config '{"version":"1.0.${{ github.run_number }}","bundle":{"createUpdaterArtifacts":false}}'
+          fi
+          cp src-tauri/target/release/bundle/nsis/*-setup.exe "$GITHUB_WORKSPACE/jot-setup.exe"
+          # (|| true: without a signing key there is no .sig, and ls failing must not stop the run)
+          SIG=$(ls src-tauri/target/release/bundle/nsis/*-setup.exe.sig 2>/dev/null | head -1 || true)
+          if [ -n "$SIG" ]; then
+            # What installed copies read to see there's a newer version (and check it's really from this repo)
+            node -e '
+              const fs = require("fs");
+              fs.writeFileSync(process.env.GITHUB_WORKSPACE + "/latest.json", JSON.stringify({
+                version: "1.0." + process.env.RUN,
+                notes: "Jot for Windows 1.0." + process.env.RUN,
+                pub_date: new Date().toISOString(),
+                platforms: { "windows-x86_64": {
+                  signature: fs.readFileSync(process.argv[1], "utf8").trim(),
+                  url: "https://github.com/" + process.env.REPO + "/releases/download/jot/jot-setup.exe"
+                } }
+              }, null, 2));' "$SIG"
+          fi
+
+      # A run on any other branch only checks that it builds (the installer is kept with the run, not published)
+      - name: Keep the test build with the run
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: jot-setup
+          path: jot-setup.exe
+
+      - name: Put it at the download link
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          NOTES="Jot for Windows, version 1.0.${{ github.run_number }} ($(date -u +%Y-%m-%d)). Download https://github.com/${{ github.repository }}/releases/download/jot/jot-setup.exe and run it."
+          if gh release view jot >/dev/null 2>&1; then
+            gh release edit jot --notes "$NOTES"
+          else
+            gh release create jot --title "Jot for Windows" --notes "$NOTES" --latest=false
+          fi
+          gh release upload jot jot-setup.exe --clobber
+          # latest.json last, so installed copies only see the new version once its installer is in place
+          if [ -f latest.json ]; then gh release upload jot latest.json --clobber; fi
