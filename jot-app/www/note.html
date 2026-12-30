@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="en" data-color="yellow">
+<head><meta charset="utf-8"><title>Jot</title><link rel="stylesheet" href="jot.css"></head>
+<body class="note">
+<header data-tauri-drag-region>
+  <button type="button" id="add" title="New note (Ctrl+Alt+N)" aria-label="New note"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+  <span class="grip" data-tauri-drag-region></span>
+  <button type="button" id="tally" title="Send to Tally (Ctrl+Enter)" aria-label="Send to Tally" aria-haspopup="true"><svg viewBox="0 0 32 32"><path d="M26.4 13.2A11.4 11.4 0 1 1 20.3 6.4"/><path d="M8.6 14.6l5.2 5.4L27.4 3.6"/></svg></button>
+  <button type="button" id="color" title="Color" aria-label="Color" aria-haspopup="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><path class="fill" d="M12 5a7 7 0 0 1 0 14z"/></svg></button>
+  <button type="button" id="pin" title="Keep on top of other windows" aria-label="Keep on top" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4h6l-1 6 3 3H7l3-3zM12 13v7"/></svg></button>
+  <button type="button" id="done" title="Done with it (kept 30 days in Deleted)" aria-label="Delete note"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+</header>
+<textarea id="text" spellcheck="true" placeholder="Jot it down" aria-label="Note"></textarea>
+<div id="menu" class="menu" hidden></div>
+<footer id="bar" role="status" hidden><span id="msg"></span><button type="button" id="undo" hidden>Take back</button></footer>
+<script src="split.js"></script><script src="note.js"></script>
+</body></html>

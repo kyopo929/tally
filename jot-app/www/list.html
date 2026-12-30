@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Jot: all notes</title><link rel="stylesheet" href="jot.css"></head>
+<body class="list">
+<div class="top">
+  <div class="tabs"><button type="button" data-tab="on" aria-pressed="true">Notes</button><button type="button" data-tab="gone" aria-pressed="false">Deleted</button><span class="space"></span><button type="button" id="new" class="solid">New note</button></div>
+  <input id="q" type="search" placeholder="Search" aria-label="Search notes">
+</div>
+<div id="upd" class="upd" hidden><span></span><button type="button" class="solid">Restart to update</button></div>
+<main id="rows"></main>
+<p id="foot"></p>
+<script src="list.js"></script>
+</body></html>

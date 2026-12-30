@@ -2,7 +2,7 @@
 // Ctrl+Alt+T to add a task from anywhere, weekly backups to Documents\Tally backups, notifications,
 // Wishlist price checks (a store page opened in a hidden window, read by scan.js), and updates itself:
 // it checks GitHub for a newer signed version, downloads it, and installs it while it's in the tray
-// (or when you click Restart in Tally), then starts again on its own.
+// (or when you click Restart in Tally), then starts again on its own. Also takes in notes sent from Jot (jot-app/).
 // The window has no Windows title bar: Tally draws its own thin bar (move, minimize, maximize, full screen with F11, close).
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
@@ -357,6 +357,41 @@ async fn wish_show(app: AppHandle, url: String) -> Result<(), String> {
     .map_err(|e| e.to_string())?
 }
 
+/* ---------- Notes sent from Jot (jot-app/): one small file each in jot-inbox, in this program's own folder ---------- */
+
+fn jot_dir(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_data_dir().ok().map(|d| d.join("jot-inbox"))
+}
+fn is_jot_name(n: &str) -> bool {
+    n.len() <= 80 && n.strip_suffix(".json").map_or(false, |s| !s.is_empty() && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-'))
+}
+fn jot_names(app: &AppHandle) -> Vec<String> {
+    let Some(rd) = jot_dir(app).and_then(|d| fs::read_dir(d).ok()) else { return vec![] };
+    let mut v: Vec<String> = rd.filter_map(|e| e.ok()?.file_name().into_string().ok()).filter(|n| is_jot_name(n)).collect();
+    v.sort();
+    v
+}
+
+/// What's waiting: [[file name, its text], ...]. The page makes the tasks (window.tallyJot).
+#[tauri::command]
+fn jot_list(app: AppHandle) -> Vec<(String, String)> {
+    let Some(d) = jot_dir(&app) else { return vec![] };
+    jot_names(&app)
+        .into_iter()
+        .filter(|n| fs::metadata(d.join(n)).map_or(false, |m| m.len() < 1_000_000))
+        .filter_map(|n| fs::read_to_string(d.join(&n)).ok().map(|t| (n, t)))
+        .collect()
+}
+
+/// The tasks are saved in Tally: the file goes, which tells Jot the note has moved over
+#[tauri::command]
+fn jot_done(app: AppHandle, name: String) -> Result<(), String> {
+    if !is_jot_name(&name) {
+        return Err("Not a note from Jot".into());
+    }
+    fs::remove_file(jot_dir(&app).ok_or("No folder")?.join(name)).map_err(|e| e.to_string())
+}
+
 /* ---------- Updates: a newer signed version from GitHub (releases/download/windows/latest.json) ---------- */
 
 /// A downloaded update waiting to be installed: installed when the window goes to the tray, or on Restart in Tally
@@ -501,7 +536,7 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, save_download, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom])
+        .invoke_handler(tauri::generate_handler![save_backup, save_download, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom, jot_list, jot_done])
         .setup(|app| {
             let handle = app.handle().clone();
             if let Ok(d) = handle.path().app_local_data_dir() {
@@ -538,6 +573,19 @@ fn main() {
                         update_ready(&up, &v);
                     }
                     tokio::time::sleep(Duration::from_secs(6 * 3600)).await;
+                }
+            });
+
+            // Notes sent from Jot: looked for every 2 seconds, also while Tally is in the tray
+            let jot = handle.clone();
+            tauri::async_runtime::spawn(async move {
+                loop {
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    if !jot_names(&jot).is_empty() {
+                        if let Some(w) = jot.get_webview_window("main") {
+                            let _ = w.eval("window.tallyJot && window.tallyJot()");
+                        }
+                    }
                 }
             });
 
