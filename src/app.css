@@ -481,8 +481,6 @@ textarea.ctl { resize: vertical; min-height: 90px; }
 .cbar.cr { border-top-right-radius: 0; border-bottom-right-radius: 0; margin-right: -3px; }
 .cbar:hover { filter: brightness(1.08); }
 .evchip { background: var(--c, var(--accent)) !important; color: #fff !important; border-left-color: transparent !important; }
-.notechip { background: var(--sun-soft); color: var(--ink); border-left: 3px solid var(--note-c, #c99000); display: flex; align-items: center; gap: 4px; }
-.notechip svg { width: 11px; height: 11px; color: var(--note-c, #c99000); flex: none; }
 .cal-day { cursor: pointer; }
 .cal-day.picked { box-shadow: inset 0 0 0 2px var(--accent); }
 .cal-day.rangesel { background: color-mix(in srgb, var(--accent) 14%, var(--surface)); box-shadow: inset 0 0 0 2px var(--accent); }
@@ -521,8 +519,6 @@ textarea.daynote { min-height: 160px; }
 .cbar:hover { filter: none; background: color-mix(in srgb, var(--c) 22%, var(--surface)); }
 .cal-day.hol { background: color-mix(in srgb, var(--hol-c, #2f8f5b) 7%, var(--surface)); }
 .cal-day.out.hol { background: color-mix(in srgb, var(--hol-c, #2f8f5b) 7%, var(--bg)); }
-.notechip { background: color-mix(in srgb, var(--note-c, #c99000) 12%, var(--surface)); font-style: italic; font-weight: 400; color: var(--ink); }
-.cal-legend i.lg-note { background: color-mix(in srgb, var(--note-c, #c99000) 25%, var(--surface)); border-left: 3px solid var(--note-c, #c99000); }
 .cal-legend i.lt { background: var(--surface); border: 1.6px solid color-mix(in srgb, var(--ink) 60%, transparent); border-radius: 50%; }
 
 /* ---- calendar tools: jump, legend toggles, who's away, drag, skip, ages ---- */
@@ -780,8 +776,6 @@ body.filedrag.onnotes #content { outline: 2px dashed var(--accent); outline-offs
   .pday.sel .pnum { background: var(--accent); color: var(--on-accent, #fff); font-weight: 700; }
   .pagenda { margin-top: 14px; }
   .pag-head { font-size: 14px; color: var(--ink); padding: 0 2px 8px; }
-  .pnote { display: flex; gap: 8px; align-items: flex-start; width: 100%; text-align: left; padding: 10px 12px; margin-bottom: 8px; border-radius: 12px; background: color-mix(in srgb, var(--note-c, #c99000) 12%, var(--surface)); font-style: italic; }
-  .pnote svg { color: var(--note-c, #c99000); margin-top: 2px; }
   .pempty { padding: 6px 4px; }
   .ghostrow .ttitle { color: var(--muted); }
 }
@@ -946,12 +940,9 @@ body.filedrag.onnotes #content { outline: 2px dashed var(--accent); outline-offs
 .pch.ptask.over { color: var(--danger); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent); }
 .pch.ptask.done { text-decoration: line-through; color: var(--muted); box-shadow: none; }
 .pch.ptask.ghost { opacity: .6; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ink) 15%, transparent); }
-.pch.pnotec { background: color-mix(in srgb, var(--note-c, #c99000) 16%, var(--surface)); font-style: italic; }
 .pmore { font-size: 10px; font-weight: 600; color: var(--muted); padding: 0 3px; }
 :root[data-theme="dark"] .pbar, :root[data-theme="dark"] .pch.pev { color: color-mix(in srgb, var(--c) 55%, #fff); background: color-mix(in srgb, var(--c) 30%, var(--surface)); }
 .pcal, .pagenda, .pcal-bar { flex: none; }
-.notechip.more { font-style: normal; color: var(--muted); }
-.pnote span { white-space: pre-line; }
 
 /* ---------- Journal (outline per day) ---------- */
 .ico-journal { color: #8a5cc2; }
@@ -991,9 +982,6 @@ body.filedrag.onnotes #content { outline: 2px dashed var(--accent); outline-offs
 .jlinks { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; font-size: 12.5px; color: var(--muted); }
 .jlinks svg { width: 13px; height: 13px; }
 .jmore { display: block; margin: 6px auto 20px; }
-.pnote { display: flex; gap: 8px; align-items: flex-start; text-align: left; }
-.pnote > svg { width: 16px; height: 16px; flex: none; margin-top: 5px; color: #8a5cc2; }
-.pnote .ol { flex: 1; }
 /* journal: separate entries in a day */
 .jitem { position: relative; padding: 2px 34px 6px 0; }
 .jitem + .jitem { border-top: 1px dashed var(--line); padding-top: 8px; margin-top: 4px; }
@@ -1002,7 +990,6 @@ body.filedrag.onnotes #content { outline: 2px dashed var(--accent); outline-offs
 .jcam:hover { background: var(--hover); color: var(--accent); }
 .jentry:not(.editing) .jitem { padding-right: 0; }
 #detail .jentry .jhead { display: none; }
-.pnotes { flex: 1; min-width: 0; }
 .jsep { border: 0; border-top: 1px dashed var(--line); margin: 4px 0; }
 .jsug { position: fixed; z-index: 70; min-width: 200px; max-width: 280px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 8px 24px rgba(0,0,0,.14); padding: 4px; }
 .jsug[hidden] { display: none; }
@@ -1099,11 +1086,6 @@ button.ol-dot.folded { background: var(--accent); opacity: 1; box-shadow: 0 0 0 
 .jmeet.sm > svg { width: 13px; height: 13px; }
 .jitem.ismeet { border-left: 3px solid color-mix(in srgb, var(--accent) 55%, transparent); padding-left: 10px; }
 .jbody.hint { font-size: 12.5px; cursor: pointer; }
-.meetchip { font-style: normal; font-weight: 600; border-left-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
-.meetchip svg { color: var(--accent); }
-.evmeet { display: inline-flex; margin-left: 4px; vertical-align: -1px; }
-.evmeet svg { width: 11px; height: 11px; }
-.pch.pmeet { font-style: normal; font-weight: 600; background: color-mix(in srgb, var(--accent) 16%, var(--surface)); }
 .jmeets-head { display: flex; align-items: center; gap: 6px; margin-top: 18px; }
 .jmeets-head svg { width: 15px; height: 15px; color: var(--accent); }
 .jmeetrow .jitem { padding-right: 0; }
