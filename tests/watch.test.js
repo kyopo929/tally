@@ -37,9 +37,13 @@ t('keywords: any order, plurals, whole words, quotes', () => {
 });
 t('keyword items say which word', () => { const r = run([S('Emaar posts record sales', 'Zawya', 200)], { words: ['Emaar', 'Emirates flights'] }); assert.strictEqual(r[0].kind, 'word'); assert.deepStrictEqual(r[0].words, ['Emaar']); });
 t('serious and keyword: serious wins, words kept', () => { const r = run([S('Dubai Airport halts flights after missile alert', 'Reuters', 4)], { words: ['Dubai airport'] }); assert.strictEqual(r.length, 1); assert.strictEqual(r[0].kind, 'near'); assert.deepStrictEqual(r[0].words, ['Dubai airport']); });
-t('the page lists 12 hours, the phone only what is recent', () => {
-  const a = [S('Explosions heard in Dubai after missile alert', 'Reuters', 600), S('UAE closes airspace', 'Reuters', 800)];
+t('the page lists 3 hours, the phone only what is recent', () => {
+  const a = [S('Explosions heard in Dubai after missile alert', 'Reuters', 170), S('UAE closes airspace', 'Reuters', 190)];
   assert.strictEqual(run(a).length, 0); assert.deepStrictEqual(run(a, { page: true }).map(x => x.title), ['Explosions heard in Dubai after missile alert']);
+});
+t('a story that began earlier but is still being reported stays on the page', () => {
+  const r = run([S('Dubai airport warns of delays', 'Reuters', 300), S('Dubai airport warns of delays', 'BBC News', 30)], { words: ['Dubai airport'], page: true });
+  assert.strictEqual(r.length, 1); assert.strictEqual(r[0].at, new Date(now - 30 * 60000).toISOString());
 });
 t('the page shows a story once, even if only some headlines are serious', () => {
   const a = [S('Dubai airport passengers face delays as flights diverted', 'Khaleej Times', 20), S('Dubai airport halts flights, passengers face delays', 'Reuters', 10)], o = { words: ['Dubai airport'] };

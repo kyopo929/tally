@@ -8,7 +8,7 @@ const MIN = 60000, HOUR = 60 * MIN;
 const NEAR_AGE = 2 * HOUR, WORLD_AGE = 3 * HOUR, WORD_AGE = 12 * HOUR;
 // Headlines about something near you are only merged within 45 minutes of the first one: a second attack two hours later
 // reads just like the first, and has to be a new alert. World news and keywords merge for as long as they're listed.
-const PAGE_AGE = 12 * HOUR; // the page lists the last 12 hours (`o.page`); the phone only ever gets what's recent enough to ring for
+const PAGE_AGE = 3 * HOUR; // the page lists the last 3 hours (`o.page`); the phone only ever gets what's recent enough to ring for
 const NEAR_MERGE = 45 * MIN;
 
 const rx = list => new RegExp('\\b(?:' + list.join('|') + ')\\b', 'i');
@@ -83,10 +83,11 @@ function watch(stories, opts) {
     let at = s.at ? Date.parse(s.at) : NaN; if (!isFinite(at)) continue; // no date: can't tell if it's new
     if (at > now + 10 * MIN) continue;
     at = Math.min(at, now); const age = now - at;
+    if (o.page && age > PAGE_AGE) continue; // before merging, so a story still being reported stays listed
     const k = idOf(s) + '|' + (s.source || ''); if (seen.has(k)) continue; seen.add(k);
     let kind = kindOf(s.title, near);
-    if ((kind === 'near' || kind === 'calm') && age > (o.page ? PAGE_AGE : NEAR_AGE)) kind = '';
-    if (kind === 'world' && age > (o.page ? PAGE_AGE : WORLD_AGE)) kind = '';
+    if ((kind === 'near' || kind === 'calm') && !o.page && age > NEAR_AGE) kind = '';
+    if (kind === 'world' && !o.page && age > WORLD_AGE) kind = '';
     const hit = age <= WORD_AGE ? words.filter(([, r]) => r.test(s.title + ' ' + (s.text || ''))).map(x => x[0]) : [];
     if (kind || hit.length) rows.push({ id: idOf(s), kind, title: s.title, source: s.source || '', url: s.url, at, words: hit });
   }
