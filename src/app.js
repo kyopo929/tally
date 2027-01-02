@@ -12715,6 +12715,8 @@
     return '<div class="na-chips">' + xs.map((x, i) => '<span class="na-chip">' + esc(x) + '<button type="button" data-nadel="' + kind + ':' + i + '" aria-label="Remove ' + esc(x) + '">' + I.x + '</button></span>').join('') + '</div>' +
       '<div class="na-add"><input class="ctl" id="' + id + '" placeholder="' + ph + '" maxlength="60" enterkeyhint="done" aria-label="' + ph + '"><button type="button" class="chipbtn" data-naadd="' + kind + '">Add</button></div>';
   }
+  // Official accounts, opened on X: reading posts into Tally would need X's paid API (Jan 2, 2027: free only)
+  const NA_X = [['NCEMA', 'NCEMAUAE'], ['Ministry of Defence', 'modgovae'], ['Dubai Media Office', 'DXBMediaOffice']];
   function renderNewsA() {
     const n = na(), c = naCfg(), q = modQ('newsa'), all = (n.items || []).filter(x => !q || (x.title + ' ' + x.source + ' ' + x.words.join(' ')).toLowerCase().includes(q));
     if (Date.now() - n.at > 60000 && !n.busy && !(n.err && Date.now() - (n.tried || 0) < 30000)) { n.tried = Date.now(); setTimeout(naLoad, 0); }
@@ -12723,6 +12725,7 @@
     const rows = all.filter(x => Date.now() - Date.parse(x.at) < 3 * 3600000), first = isPhone() ? 25 : 48; // 48 fills whole rows at 2, 3 or 4 across
     const html = '<div class="na">' +
       (n.err ? '<div class="na-fix"><span>' + esc(n.err) + (n.items ? ' Showing news from ' + naAgo(n.at) + '.' : '') + '</span><button type="button" class="chipbtn" data-na="again">Try again</button></div>' : '') +
+      '<div class="na-x"><span>Official on X</span>' + NA_X.map(([n, h]) => '<a class="chipbtn" href="https://x.com/' + h + '" target="_blank" rel="noopener noreferrer">' + n + '</a>').join('') + '</div>' +
       '<div class="na-cols"><div>' +
       (n.items ? (rows.length ? '<ul class="na-rows">' + (n.all || q ? rows : rows.slice(0, first)).map(naRow).join('') + '</ul>' + (!n.all && !q && rows.length > first ? '<div class="row-btns"><button type="button" class="chipbtn" data-na="more">Show ' + (rows.length - first) + ' more</button></div>' : '') : '<p class="hint">' + (q ? 'Nothing matches your search.' : 'No serious news or keyword news in the last 3 hours.') + '</p>') : n.err ? '' : '<p class="hint">Loading the news…</p>') +
       (n.bad.length ? '<p class="hint">Not answering right now: ' + esc(n.bad.join('; ')) + '.</p>' : '') +
