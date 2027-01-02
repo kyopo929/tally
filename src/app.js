@@ -2622,6 +2622,8 @@
     }, true);
   }
 
+  // What the calendar leaves out. Journal entries stay in the Journal (Jan 2, 2027) unless switched on under Show; the rest shows unless switched off.
+  const calHides = () => Object.assign({}, S.settings.calHide, { note: !S.settings.calJournal });
   function renderCalendar() {
     const base = ui.calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     ui.calMonth = base;
@@ -2633,7 +2635,7 @@
     const startISO = D.toISO(start), endISO = D.toISO(D.addDays(start, WEEKS * 7 - 1)), T = todayISO();
     const byDay = {}, spans = [];
     const add = (iso, item) => { (byDay[iso] = byDay[iso] || []).push(item); };
-    const hide = S.settings.calHide || {};
+    const hide = calHides();
     for (const ev of events()) { if (extHidden(ev, hide)) continue; spansIn(ev, startISO, endISO).forEach(sp => { if (spanLen(ev)) { if (!hide.multi || ev.holiday) spans.push(sp); } else if (sp.s >= startISO) add(sp.s, { t: ev, kind: 'event' }); }); }
     for (const t of open()) {
       if (!t.due) continue;
@@ -2646,6 +2648,7 @@
       if (t.recur) { let d = t.due, n = 0; while (n++ < 80) { d = D.nextOccurrence(d, t.recur); if (d > endISO) break; if (d >= startISO) add(d, { t, kind: 'task', ghost: true }); } }
     }
     S.tasks.forEach(t => { if (t.expires && isPaper(t) && !expTask(t) && t.expires >= startISO && t.expires <= endISO) add(t.expires, { t, kind: 'expiry' }); });
+    const metOn = new Set(S.tasks.filter(t => isNote(t) && t.evId).map(t => t.evId + t.due)); // events with meeting notes get a small icon
     if (!hide.note) S.tasks.forEach(t => { if (isNote(t) && t.due >= startISO && t.due <= endISO) add(t.due, { t, kind: 'note' }); });
     S.tasks.forEach(t => { if (!t.type && taskInScope(t)) (t.skips || []).forEach(sk => { if (sk.due >= startISO && sk.due <= endISO) add(sk.due, { t, kind: 'skip' }); }); });
     const holDays = new Set();
@@ -2656,7 +2659,7 @@
     let h = '<div class="cal-bar"><button type="button" class="cal-title" data-menu="jump:" title="Jump to a month">' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m] + ' ' + y + I.chev + '</button>' +
       '<button type="button" class="iconbtn" data-cal="-1" aria-label="Previous month">' + I.left + '</button><button type="button" class="chipbtn" data-cal="0">Today</button><button type="button" class="iconbtn" data-cal="1" aria-label="Next month">' + I.right + '</button>' +
       '<span class="spacer"></span>' + moreMenu('cal', '<span class="cal-legend"><span class="lgs"><i style="background:' + tc('yearly') + '"></i>Yearly</span><span class="lgs"><i style="background:' + tc('event') + '"></i>Event</span>' +
-      lg('multi', tc('multi'), 'Multi-day') + lg('note', '', 'Day note', 'lg-note') + (Object.values(holSettings()).some(Boolean) ? lg('hol', tc('hol'), 'Holiday') : '') + (olOn() ? lg('outlook', tc('outlook'), 'Outlook') : '') + (VAC_ON && vacItems().some(v => (v.leaves || []).length) ? lg('vac', tc('vac'), 'Vacation') : '') + '<span class="lgs"><i class="lt"></i>Task</span></span>', '', Object.keys(hide).some(k => hide[k]) ? 'Show (some hidden)' : 'Show') + '</div>' +
+      lg('multi', tc('multi'), 'Multi-day') + lg('note', '', 'Journal', 'lg-note') + (Object.values(holSettings()).some(Boolean) ? lg('hol', tc('hol'), 'Holiday') : '') + (olOn() ? lg('outlook', tc('outlook'), 'Outlook') : '') + (VAC_ON && vacItems().some(v => (v.leaves || []).length) ? lg('vac', tc('vac'), 'Vacation') : '') + '<span class="lgs"><i class="lt"></i>Task</span></span>', '', Object.keys(hide).some(k => k !== 'note' && hide[k]) ? 'Show (some hidden)' : 'Show') + '</div>' +
       '<div class="calwrap"><div class="cal-head">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<div class="cal-dow">' + D.WD_LONG[(WS + i) % 7].slice(0, 3) + '</div>').join('') + '</div><div class="cal-weeks">';
     for (let w = 0; w < WEEKS; w++) {
       const ws = D.addDays(start, 7 * w), wsISO = D.toISO(ws), weISO = D.toISO(D.addDays(ws, 6));
@@ -2683,7 +2686,7 @@
               const ls = noteLines(t), MAXL = 5, show = ls.length > MAXL ? ls.slice(0, MAXL - 1) : ls;
               return show.map(l => '<button type="button" class="cchip notechip" data-dayopen="' + iso + '" title="' + esc(t.notes || '') + '">' + I.note + esc(l) + '</button>').join('') + (ls.length > MAXL ? '<button type="button" class="cchip notechip more" data-dayopen="' + iso + '">+' + (ls.length - show.length) + ' more</button>' : '');
             }
-            if (kind === 'event') return '<button type="button" class="cchip evchip' + (evOff(t, iso) ? ' evoff' : '') + '" ' + (t.holiday ? 'data-dayopen="' + iso + '"' : 'data-open="' + t.id + '" draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' style="--c:' + eventColor(t) + '" title="' + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' (' + esc(ageLabel(t, iso)) + ')' : '') + '">' + (t.time ? D.fmtTime(t.time) + ' ' : '') + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' \u00b7 ' + esc(ageLabel(t, iso).replace('turns ', '')) : '') + (items.some(x => x.kind === 'note' && x.t.evId === t.id) ? '<span class="evmeet" title="Has meeting notes">' + I.meet + '</span>' : '') + '</button>';
+            if (kind === 'event') return '<button type="button" class="cchip evchip' + (evOff(t, iso) ? ' evoff' : '') + '" ' + (t.holiday ? 'data-dayopen="' + iso + '"' : 'data-open="' + t.id + '" draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' style="--c:' + eventColor(t) + '" title="' + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' (' + esc(ageLabel(t, iso)) + ')' : '') + '">' + (t.time ? D.fmtTime(t.time) + ' ' : '') + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' \u00b7 ' + esc(ageLabel(t, iso).replace('turns ', '')) : '') + (metOn.has(t.id + iso) ? '<span class="evmeet" title="Has meeting notes">' + I.meet + '</span>' : '') + '</button>';
             return '<button type="button" class="cchip taskchip' + (ghost ? ' ghost' : '') + (t.done ? ' done' : '') + (!ghost && !t.done && iso < T && !isWaiting(t) ? ' over' : '') + '" data-open="' + t.id + '"' + (ghost ? '' : ' draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' title="' + esc(plainLinks(t.title)) + (ghost ? ' (repeats)' : '') + '"><span class="ring"></span><span class="ctext">' + (t.time ? '<b>' + D.fmtTime(t.time) + '</b> ' : '') + esc(plainLinks(t.title)) + '</span></button>';
           }).join('') + '</div></div>';
       }
@@ -2702,7 +2705,7 @@
       '<button type="button" class="iconbtn" data-cal="-1" aria-label="Previous month">' + I.left + '</button><button type="button" class="chipbtn" data-cal="0">Today</button><button type="button" class="iconbtn" data-cal="1" aria-label="Next month">' + I.right + '</button></div>' +
       '<div class="pcal"><div class="pcal-head">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<span>' + D.WD_LONG[(WS + i) % 7].slice(0, 2) + '</span>').join('') + '</div><div class="pcal-weeks">';
     // Like a phone month view in Google Calendar: short names in each day, multi-day events as labeled bars
-    const hide = S.settings.calHide || {}, LANES = 2, MAXCH = 3;
+    const hide = calHides(), LANES = 2, MAXCH = 3;
     for (let w = 0; w < WEEKS; w++) {
       const ws = D.addDays(start, 7 * w), wsISO = D.toISO(ws), weISO = D.toISO(D.addDays(ws, 6));
       const wk = spans.filter(sp => sp.s <= weISO && sp.e >= wsISO && !extHidden(sp.t, hide)).map(sp => ({ sp, c0: Math.max(0, D.diffDays(D.fromISO(sp.s), ws)), c1: Math.min(6, D.diffDays(D.fromISO(sp.e), ws)) }))
@@ -3736,7 +3739,7 @@
       const dt = e.target.closest('[data-done-toggle]'); if (dt) { const kk = dt.dataset.doneToggle; ui.showDone[kk] = dt.getAttribute('aria-expanded') !== 'true'; if (kk.startsWith('f-')) foldsSave(); renderMain(); return; }
       const cal = e.target.closest('[data-cal]'); if (cal) { const n = Number(cal.dataset.cal); const b = ui.calMonth; ui.calMonth = n === 0 ? null : new Date(b.getFullYear(), b.getMonth() + n, 1); ui.calPick = null; renderMain(); updatePreview(); return; }
       const pk = e.target.closest('[data-pick]'); if (pk) { ui.calPick = pk.dataset.pick; const d = D.fromISO(ui.calPick); if (d.getMonth() !== ui.calMonth.getMonth()) ui.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderMain(); updatePreview(); return; }
-      const lgb = e.target.closest('[data-legend]'); if (lgb) { const hd = S.settings.calHide = Object.assign({}, S.settings.calHide); hd[lgb.dataset.legend] = !hd[lgb.dataset.legend]; save(); renderMain(); return; }
+      const lgb = e.target.closest('[data-legend]'); if (lgb && lgb.dataset.legend === 'note') { S.settings.calJournal = !S.settings.calJournal; save(); renderMain(); return; } if (lgb) { const hd = S.settings.calHide = Object.assign({}, S.settings.calHide); hd[lgb.dataset.legend] = !hd[lgb.dataset.legend]; save(); renderMain(); return; }
       const jmb = e.target.closest('[data-menu="jump:"]'); if (jmb) { e.stopPropagation(); ui.menu = ui.menu && ui.menu.key === 'jump:' ? null : { key: 'jump:', rect: jmb.getBoundingClientRect() }; renderMenu(); return; }
       const dop = e.target.closest('[data-dayopen]');
       if (dop) { const iso = dop.dataset.dayopen; ui.selected = null; ui.dayPanel = iso; if (ui.view !== 'calendar' || ui.search) { if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.view = 'calendar'; ui.calMonth = new Date(D.fromISO(iso).getFullYear(), D.fromISO(iso).getMonth(), 1); } render(); return; }
