@@ -1971,6 +1971,7 @@
 :root[data-skin="wet"] .qa { box-shadow: var(--shadow); }
 :root[data-skin="wet"] :is(.qa, .tasks, .cal, .sheet, .menu, .search, .chipbtn, .qamode, .alarm, .multibar, .toast, .detail input, .detail textarea) { border-radius: 0; }
 :root[data-skin="wet"] :is(.calwrap, .pcal, .jcal, .rail-row, .ncard, .ncapture, .ntabs, .ntabs button, .jentry, .card, .plist, .prun, .pnext, .pcard, .ptable, .fccard, .sheetwrap, .iv-card, .sp-row, .bi-row, .msg, .pglist, .expbanner, .seg, .scope, .scope button, .choice, .toggle-row, .theme-opt, .jumpbox, .cchip) { border-radius: 0; }
+:root[data-skin="wet"] .na .na-row { border-radius: 0; }
 :root[data-skin="wet"] .qa:focus-within { border-color: var(--accent); box-shadow: inset 0 -2px 0 var(--accent), var(--shadow); }
 :root[data-skin="wet"] .chipbtn { font-weight: 600; }
 :root[data-skin="wet"] .chipbtn.solid { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
