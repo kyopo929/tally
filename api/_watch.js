@@ -8,6 +8,7 @@ const MIN = 60000, HOUR = 60 * MIN;
 const NEAR_AGE = 2 * HOUR, WORLD_AGE = 3 * HOUR, WORD_AGE = 12 * HOUR;
 // Headlines about something near you are only merged within 45 minutes of the first one: a second attack two hours later
 // reads just like the first, and has to be a new alert. World news and keywords merge for as long as they're listed.
+const PAGE_AGE = 12 * HOUR; // the page lists the last 12 hours (`o.page`); the phone only ever gets what's recent enough to ring for
 const NEAR_MERGE = 45 * MIN;
 
 const rx = list => new RegExp('\\b(?:' + list.join('|') + ')\\b', 'i');
@@ -84,8 +85,8 @@ function watch(stories, opts) {
     at = Math.min(at, now); const age = now - at;
     const k = idOf(s) + '|' + (s.source || ''); if (seen.has(k)) continue; seen.add(k);
     let kind = kindOf(s.title, near);
-    if ((kind === 'near' || kind === 'calm') && age > NEAR_AGE) kind = '';
-    if (kind === 'world' && age > WORLD_AGE) kind = '';
+    if ((kind === 'near' || kind === 'calm') && age > (o.page ? PAGE_AGE : NEAR_AGE)) kind = '';
+    if (kind === 'world' && age > (o.page ? PAGE_AGE : WORLD_AGE)) kind = '';
     const hit = age <= WORD_AGE ? words.filter(([, r]) => r.test(s.title + ' ' + (s.text || ''))).map(x => x[0]) : [];
     if (kind || hit.length) rows.push({ id: idOf(s), kind, title: s.title, source: s.source || '', url: s.url, at, words: hit });
   }
@@ -93,8 +94,10 @@ function watch(stories, opts) {
   const groups = [];
   for (const r of rows) {
     const local = r.kind === 'near' || r.kind === 'calm';
-    const g = groups.find(x => x.kind === r.kind && (!local || r.at - x.first.at <= NEAR_MERGE) && (x.first.id === r.id || sameStory(x.first.title, r.title)));
-    if (g) { g.all.push(r); r.words.forEach(w => g.words.add(w)); } else groups.push({ kind: r.kind, first: r, all: [r], words: new Set(r.words) });
+    // One list on the page: a keyword headline joins the serious story it's about instead of repeating it
+    const fits = x => x.kind === r.kind || (o.page && (!x.kind || !r.kind) && Math.abs(r.at - x.first.at) <= NEAR_MERGE);
+    const g = groups.find(x => fits(x) && (!local || r.at - x.first.at <= NEAR_MERGE) && (x.first.id === r.id || sameStory(x.first.title, r.title)));
+    if (g) { g.kind = g.kind || r.kind; g.all.push(r); r.words.forEach(w => g.words.add(w)); } else groups.push({ kind: r.kind, first: r, all: [r], words: new Set(r.words) });
   }
   const out = [];
   for (const g of groups) {
@@ -107,7 +110,7 @@ function watch(stories, opts) {
     const show = good[0] || g.first; // a known outlet's headline if there is one
     out.push({ id: g.first.id, ids: [...new Set(g.all.map(x => x.id))], kind: kind || 'word', title: show.title, source: show.source, url: show.url, at: new Date(g.first.at).toISOString(), n: outlets.size || 1, words: [...g.words] });
   }
-  return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, 80);
+  return out.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, o.page ? 120 : 80);
 }
 // Tidy what the app sends: short lists of short strings
 function clean(list, max) {

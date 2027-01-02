@@ -2715,11 +2715,11 @@ a.sd-docs { text-decoration: none; }
 .ico-na { color: #c2410c; }
 .na { max-width: 1080px; }
 .na-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
-.na-list h3 { font: 600 15px var(--font-display); margin: 18px 0 4px; }
-.na-list ul { list-style: none; margin: 0; padding: 0; }
+.na-rows { list-style: none; margin: 10px 0 0; padding: 0; }
 .na-row { padding: 11px 0; border-bottom: 1px solid var(--line); }
 .na-row > a { color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.4; display: block; overflow-wrap: anywhere; }
-.na-row.near > a { font-weight: 600; }
+.na-row.near, .na-row.world { background: color-mix(in srgb, var(--danger) 9%, transparent); border: 0; border-radius: 9px; margin: 6px -4px; padding: 11px 12px; }
+.na-row.near > a, .na-row.world > a { font-weight: 600; }
 .na-row > a:hover { text-decoration: underline; }
 .na-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--muted); }
 .na-tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: color-mix(in srgb, var(--line) 75%, transparent); color: var(--ink); }

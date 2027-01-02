@@ -1,4 +1,5 @@
-// POST /api/news { places: ["Dubai", …], words: ["Emirates flights", …], world: true }
+// POST /api/news { places: ["Dubai", …], words: ["Emirates flights", …], world: true, page: true }   (page: the last 12 hours, for the
+//   News alerts page. The phone leaves it out and gets only what's recent enough to ring for.)
 //   → { at, sources: [{ name, ok }], items: [{ id, ids, kind, title, source, url, at, n, words }] }
 // kind: 'near' (danger near one of your places), 'calm' (an all-clear there), 'world' (major news, at least two outlets), 'word' (a keyword).
 // Asked every few minutes by the Tally Android app, which does the alerting (NewsService.java), and by the News alerts page.
@@ -54,10 +55,11 @@ module.exports = async function handler(req, res) {
   const b = (await body(req)) || {}, places = clean(b.places, 8), words = clean(b.words, 12);
   const jobs = FEEDS.map(([n, u, g]) => [n, u, !!g, 60000]);
   if (places.length) jobs.unshift(['Google News, your places', search('(' + places.map(quote).join(' OR ') + ') ' + DANGER + ' when:3h'), true, 60000]);
+  if (places.length && b.page) jobs.push(['Google News, your places (12 hours)', search('(' + places.map(quote).join(' OR ') + ') ' + DANGER + ' when:12h'), true, 4 * 60000]);
   words.forEach(w => jobs.push(['Google News, ' + w, search(w.replace(/[“”]/g, '"') + ' when:12h'), true, 4 * 60000]));
   const got = await Promise.allSettled(jobs.map(j => read(...j)));
   const sources = jobs.map((j, i) => ({ name: j[0], ok: got[i].status === 'fulfilled' }));
   if (!sources.some(s => s.ok)) return send(502, { error: 'No news source answered', sources });
   const all = [].concat(...got.filter(g => g.status === 'fulfilled').map(g => g.value));
-  return send(200, { at: new Date().toISOString(), sources, items: watch(all, { places, words, world: b.world !== false }) });
+  return send(200, { at: new Date().toISOString(), sources, items: watch(all, { places, words, world: b.world !== false, page: b.page === true }) });
 };
