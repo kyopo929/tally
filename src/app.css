@@ -2713,7 +2713,7 @@ a.sd-docs { text-decoration: none; }
 
 /* ---------- News alerts ---------- */
 .ico-na { color: #c2410c; }
-.na { max-width: 1080px; }
+.na { container: na / inline-size; }
 .na-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
 .na-rows { list-style: none; margin: 10px 0 0; padding: 0; }
 .na-row { padding: 11px 0; border-bottom: 1px solid var(--line); }
@@ -2740,6 +2740,16 @@ a.sd-docs { text-decoration: none; }
 .na-fix { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; padding: 9px 11px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .na-fix .chipbtn { flex: none; }
 @media (max-width: 900px) { .na-cols { grid-template-columns: minmax(0, 1fr); gap: 0; } .na-cols > div:last-child { order: -1; display: contents; } .na-cols { display: flex; flex-direction: column; align-items: stretch; } .na-phone { order: -1; } .na-chip button { width: 32px; height: 32px; } }
+/* Room to spare: the news fills the page as cards, as many across as fit, still newest first (left to right) */
+@container na (min-width: 1060px) {
+  .na-rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; margin: 12px 0; }
+  .na-row, .na-row.near, .na-row.world { position: relative; display: flex; flex-direction: column; margin: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+  .na-row { background: var(--surface); }
+  .na-row.near, .na-row.world { background: color-mix(in srgb, var(--danger) 9%, var(--surface)); border-color: color-mix(in srgb, var(--danger) 35%, var(--line)); }
+  .na-row > a::after { content: ''; position: absolute; inset: 0; } /* the whole card opens the story */
+  .na-row:hover { border-color: var(--muted); }
+  .na-meta { margin-top: auto; padding-top: 8px; }
+}
 .na-pull { flex: none; height: 0; overflow: hidden; display: flex; align-items: center; justify-content: center; font-size: 13px; color: var(--muted); transition: height .2s; }
 .na-pull.drag { transition: none; }
 @media (prefers-reduced-motion: reduce) { .na-pull { transition: none; } }
