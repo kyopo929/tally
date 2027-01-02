@@ -12719,12 +12719,12 @@
     const n = na(), c = naCfg(), q = modQ('newsa'), all = (n.items || []).filter(x => !q || (x.title + ' ' + x.source + ' ' + x.words.join(' ')).toLowerCase().includes(q));
     if (Date.now() - n.at > 60000 && !n.busy && !(n.err && Date.now() - (n.tried || 0) < 30000)) { n.tried = Date.now(); setTimeout(naLoad, 0); }
     if (naNativeOk() && !n.st && !n.asked) { n.asked = true; setTimeout(naStatus, 0); }
-    // One list, newest first, serious news highlighted. The server sends the last 12 hours; a page left open drops older ones itself.
-    const rows = all.filter(x => Date.now() - Date.parse(x.at) < 12 * 3600000), first = isPhone() ? 25 : 48; // 48 fills whole rows at 2, 3 or 4 across
+    // One list, newest first, serious news highlighted. The server sends the last 3 hours; a page left open drops older ones itself.
+    const rows = all.filter(x => Date.now() - Date.parse(x.at) < 3 * 3600000), first = isPhone() ? 25 : 48; // 48 fills whole rows at 2, 3 or 4 across
     const html = '<div class="na">' +
       (n.err ? '<div class="na-fix"><span>' + esc(n.err) + (n.items ? ' Showing news from ' + naAgo(n.at) + '.' : '') + '</span><button type="button" class="chipbtn" data-na="again">Try again</button></div>' : '') +
       '<div class="na-cols"><div>' +
-      (n.items ? (rows.length ? '<ul class="na-rows">' + (n.all || q ? rows : rows.slice(0, first)).map(naRow).join('') + '</ul>' + (!n.all && !q && rows.length > first ? '<div class="row-btns"><button type="button" class="chipbtn" data-na="more">Show ' + (rows.length - first) + ' more</button></div>' : '') : '<p class="hint">' + (q ? 'Nothing matches your search.' : 'No serious news or keyword news in the last 12 hours.') + '</p>') : n.err ? '' : '<p class="hint">Loading the news…</p>') +
+      (n.items ? (rows.length ? '<ul class="na-rows">' + (n.all || q ? rows : rows.slice(0, first)).map(naRow).join('') + '</ul>' + (!n.all && !q && rows.length > first ? '<div class="row-btns"><button type="button" class="chipbtn" data-na="more">Show ' + (rows.length - first) + ' more</button></div>' : '') : '<p class="hint">' + (q ? 'Nothing matches your search.' : 'No serious news or keyword news in the last 3 hours.') + '</p>') : n.err ? '' : '<p class="hint">Loading the news…</p>') +
       (n.bad.length ? '<p class="hint">Not answering right now: ' + esc(n.bad.join('; ')) + '.</p>' : '') +
       '</div><div>' + naPhoneCard() +
       '<div class="iv-card"><b>Near you</b><p class="hint">Attacks, explosions, closed airspace, evacuations and the like in these places.</p>' + naChips('places', c.places, 'Add a place') +
