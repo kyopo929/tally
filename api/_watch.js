@@ -29,6 +29,7 @@ const NOT_NOW = [/\b(opinion|analysis|explain(?:er|ed|s)|editorial|podcast|quiz|
   /^(?:why|how|what|who|when|is|are|can|could|should|will|would|does|do)\b/i, /\?\s*$/,
   /\b(anniversary|years? (?:ago|after|since|on)|months? (?:ago|after|since)|remembers?|memorial|history of|documentary|film|movie|novel|trailer|video game)\b/i,
   /\b(condemns?|condemned|denounces?|condolences?|mourns?|solidarity|calls? for (?:restraint|calm|de-escalation)|phone call|discuss(?:es|ed)?|summit|talks with)\b/i,
+  /\b(residents? (?:pray|react|recall|describe|share)|pray(?:s|ing)? for|in their own words|eyewitness(?:es)? recall)\b/i,
   /\b(drill|drills|exercise|exercises|simulat(?:ed|ion)|mock)\b/i,
   /\b(heart|panic|asthma|anxiety|shark|dog|cyber) ?-?attacks?\b|\bcyber-?attacks?\b|\battack on titan\b|\bcounter-?attack(?:ing)? (?:goal|football)\b/i,
   /\b(stocks|shares|(?:stock|financial|property|global|gulf) markets?|markets (?:fall|rise|rally|slide|drop|jump|react)|oil prices?|gold prices?|crude|bitcoin|insurers?|insurance|investors?|property prices|bonds?)\b/i,

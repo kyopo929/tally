@@ -12764,7 +12764,7 @@
       '<label class="na-opt"><input type="checkbox" id="naWorld"' + (c.world !== false ? ' checked' : '') + '><span>Major world news too<small>Only when at least two outlets report it</small></span></label></div>' +
       '<div class="iv-card"><b>Keywords</b><p class="hint">All the words have to be in the headline, in any order. Use “quotes” for an exact phrase.</p>' + naChips('words', c.words, 'Add a keyword') + '</div>' +
       '</div></div></div>';
-    return { title: 'News alerts', sub: n.at ? 'Updated ' + naAgo(n.at) : '', actions: '<button type="button" class="chipbtn" data-na="again"' + (n.busy ? ' disabled' : '') + '>Refresh</button>', html };
+    return { title: 'News alerts', sub: n.at ? 'Updated ' + naAgo(n.at) : '', actions: isPhone() ? '' : '<button type="button" class="chipbtn" data-na="again"' + (n.busy ? ' disabled' : '') + '>Refresh</button>', html }; // phone: pull down (naPull)
   }
   function naAdd(kind) {
     const el = $(kind === 'places' ? '#naPlace' : '#naWord'), v = (el.value || '').replace(/\s+/g, ' ').trim(), xs = naCfg()[kind]; if (!v) { el.focus(); return; }
@@ -12774,7 +12774,31 @@
     el.value = ''; naSet({ [kind]: xs.concat(v) });
     const again = $(kind === 'places' ? '#naPlace' : '#naWord'); if (again) again.focus();
   }
+  // Pull down from the top to refresh (News alerts only). The strip sits above #content, so redrawing the page doesn't touch it.
+  function bindNaPull() {
+    const c = $('#content'), strip = document.createElement('div'), GO = 64; let p = null, hold = 0;
+    strip.className = 'na-pull'; strip.setAttribute('role', 'status'); c.before(strip);
+    const show = (h, text, drag) => { strip.classList.toggle('drag', !!drag); strip.style.height = h + 'px'; if (text) strip.textContent = text; };
+    c.addEventListener('touchstart', e => { p = ui.view === 'newsa' && !hold && e.touches.length === 1 && c.scrollTop <= 0 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, on: false, d: 0 } : null; }, { passive: true });
+    c.addEventListener('touchmove', e => {
+      if (!p) return;
+      const dx = e.touches[0].clientX - p.x, dy = e.touches[0].clientY - p.y;
+      if (!p.on) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; if (dy <= Math.abs(dx) || e.touches.length > 1 || !e.cancelable) { p = null; return; } p.on = true; }
+      if (e.cancelable) e.preventDefault();
+      p.d = Math.max(0, Math.min(96, dy * 0.5)); show(p.d, p.d >= GO ? 'Let go to refresh' : 'Pull down to refresh', true);
+    }, { passive: false });
+    const end = async cancel => {
+      const g = p; p = null; if (!g || !g.on) return;
+      if (cancel || g.d < GO) { show(0); return; }
+      hold = 1; show(44, 'Refreshing…');
+      try { na().err = ''; naStatus(); await naLoad(true); while (na().busy) await new Promise(f => setTimeout(f, 150)); } catch (e) { }
+      show(44, na().err ? 'Couldn’t refresh' : 'Updated just now');
+      setTimeout(() => { show(0); hold = 0; }, 900);
+    };
+    c.addEventListener('touchend', () => end(false)); c.addEventListener('touchcancel', () => end(true));
+  }
   function bindNewsA() {
+    bindNaPull();
     document.addEventListener('click', async e => {
       if (ui.view !== 'newsa') return;
       const d = e.target.closest('[data-nadel]'), a = e.target.closest('[data-naadd]'), b = e.target.closest('[data-na]');
