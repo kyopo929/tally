@@ -1163,6 +1163,10 @@ button.ol-dot.folded { box-shadow: none; }
 .nexps { margin: 10px 0 4px; display: grid; gap: 6px; }
 .nexps .nexp { margin: 0; }
 .nexp-head { font-size: 11.5px; color: var(--muted); }
+.carrow { display: grid; grid-template-columns: 54px minmax(0, 1fr) 150px; gap: 4px 8px; align-items: center; padding: 6px 0; }
+.carrow .exphint { grid-column: 2 / -1; font-size: 12px; }
+.carpic { grid-row: span 2; padding: 0; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; height: 54px; background: var(--bg, #f3f4f6); cursor: zoom-in; }
+.carpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .nexp-from { color: var(--muted); font-weight: 400; }
 
 /* Journal: entries on the left, a month calendar and what's coming up on the right */
