@@ -7653,7 +7653,7 @@
   }
   function tiles(t, atts, arch) {
     if (!atts.length) return '';
-    return '<div class="attgrid">' + atts.map(a => '<div class="attwrap' + (a.mime === 'application/pdf' ? ' pdf' : '') + (hasPic(a) ? '' : ' plain') + '"><button type="button" class="attopen" data-attopen="' + a.id + '" title="' + 'Open ' + esc(a.name) + '">' + (hasPic(a) ? '<img alt="' + esc(a.name) + '" data-att="' + a.id + '" data-note="' + t.id + '" data-thumb="' + (isDoc(t) && kindOf(a) === 'img' ? '0' : '1') + '">' : fileFace(a)) + playMark(a) + (a.mime === 'application/pdf' ? '<span class="pdftag">PDF' + (a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + '</button><span class="attname">' + esc(a.name) + '</span><span class="attbtns"><button type="button" class="attact" data-attarch="' + a.id + '" aria-label="' + (arch ? 'Bring back ' : 'Archive ') + esc(a.name) + '" title="' + (arch ? 'Bring back' : 'Archive (keep it, but out of the way)') + '">' + (arch ? I.restore : I.archive) + '</button><button type="button" class="attact" data-attdel="' + a.id + '" aria-label="Remove ' + esc(a.name) + '" title="Delete">' + I.x + '</button></span></div>').join('') + '</div>';
+    return '<div class="attgrid">' + atts.map(a => '<div class="attwrap' + (a.mime === 'application/pdf' ? ' pdf' : '') + (hasPic(a) ? '' : ' plain') + '"><button type="button" class="attopen" data-attopen="' + a.id + '" data-attof="' + t.id + '"' + DRAGS + ' title="' + 'Open ' + esc(a.name) + '">' + (hasPic(a) ? '<img alt="' + esc(a.name) + '" data-att="' + a.id + '" data-note="' + t.id + '" data-thumb="' + (isDoc(t) && kindOf(a) === 'img' ? '0' : '1') + '">' : fileFace(a)) + playMark(a) + (a.mime === 'application/pdf' ? '<span class="pdftag">PDF' + (a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + '</button><span class="attname">' + esc(a.name) + '</span><span class="attbtns"><button type="button" class="attact" data-attarch="' + a.id + '" aria-label="' + (arch ? 'Bring back ' : 'Archive ') + esc(a.name) + '" title="' + (arch ? 'Bring back' : 'Archive (keep it, but out of the way)') + '">' + (arch ? I.restore : I.archive) + '</button><button type="button" class="attact" data-attdel="' + a.id + '" aria-label="Remove ' + esc(a.name) + '" title="Delete">' + I.x + '</button></span></div>').join('') + '</div>';
   }
   const dropZone = small => '<div class="ndrop' + (small ? ' small' : '') + '" data-ndropzone="1">' + I.image + '<span>Drop photos, PDFs or other files here, paste with Ctrl+V, or <button type="button" class="linkbtn" data-pickfiles="1">choose files</button></span></div>';
   // For the task and event panels
@@ -7950,7 +7950,7 @@
       h += '<div class="nrow">';
       for (let c = 0; c < r; c++, i++) {
         const a = shown[i], kind = kindOf(a), last = i === k - 1 && extra > 0, full = kind === 'img' && (isDoc(n) || (open && k === 1));
-        h += '<div class="ncell' + (kind === 'pdf' ? ' pdf' : '') + '" data-cellopen="' + a.id + '" title="' + esc(a.name) + '"' + (open ? ' role="button" tabindex="0" aria-label="Open ' + esc(a.name) + '"' : '') + ' style="flex:' + Math.round(ar(a) * 1000) + ' 1 0;aspect-ratio:' + ar(a).toFixed(3) + ';--ar:' + ar(a).toFixed(3) + '"><img alt="" data-att="' + a.id + '" data-note="' + n.id + '" data-thumb="' + (full ? '0' : '1') + '">' + playMark(a) + (kind === 'pdf' ? '<span class="pdftag">PDF' + (open && a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + (last ? '<span class="moreover">+' + extra + '</span>' : '') + (open ? attBtns(a) : '') + '</div>';
+        h += '<div class="ncell' + (kind === 'pdf' ? ' pdf' : '') + '"' + DRAGS + ' data-cellopen="' + a.id + '" title="' + esc(a.name) + '"' + (open ? ' role="button" tabindex="0" aria-label="Open ' + esc(a.name) + '"' : '') + ' style="flex:' + Math.round(ar(a) * 1000) + ' 1 0;aspect-ratio:' + ar(a).toFixed(3) + ';--ar:' + ar(a).toFixed(3) + '"><img alt="" data-att="' + a.id + '" data-note="' + n.id + '" data-thumb="' + (full ? '0' : '1') + '">' + playMark(a) + (kind === 'pdf' ? '<span class="pdftag">PDF' + (open && a.pages ? ' · ' + a.pages + ' p' : '') + '</span>' : '') + (last ? '<span class="moreover">+' + extra + '</span>' : '') + (open ? attBtns(a) : '') + '</div>';
       }
       h += '</div>';
     });
@@ -7961,7 +7961,7 @@
   function fileRows(n, open) {
     const xs = shut(n) ? [] : (n.attachments || []).filter(a => !a.arch && !hasPic(a)); if (!xs.length) return '';
     const shown = open || xs.length <= 4 ? xs : xs.slice(0, 3);
-    return '<div class="nfiles">' + shown.map(a => '<div class="nfile" data-cellopen="' + a.id + '" title="' + esc(a.name) + '"' + (open ? ' role="button" tabindex="0"' : '') + '><span class="nfi ' + fileKind(a) + '">' + I[{ video: 'film', audio: 'sound' }[kindOf(a)] || 'note'] + '</span><span class="nfn">' + esc(a.name) + '</span>' + (open ? attBtns(a) : '') + '</div>').join('') + (shown.length < xs.length ? '<div class="nfmore">+ ' + (xs.length - shown.length) + ' more</div>' : '') + '</div>';
+    return '<div class="nfiles">' + shown.map(a => '<div class="nfile"' + DRAGS + ' data-cellopen="' + a.id + '" title="' + esc(a.name) + '"' + (open ? ' role="button" tabindex="0"' : '') + '><span class="nfi ' + fileKind(a) + '">' + I[{ video: 'film', audio: 'sound' }[kindOf(a)] || 'note'] + '</span><span class="nfn">' + esc(a.name) + '</span>' + (open ? attBtns(a) : '') + '</div>').join('') + (shown.length < xs.length ? '<div class="nfmore">+ ' + (xs.length - shown.length) + ' more</div>' : '') + '</div>';
   }
 
   // ---- checkboxes and bullets inside a text note ("[ ] " / "[x] " / "• " at the start of a line)
@@ -7994,9 +7994,10 @@
   const blankNote = raw => !raw.title && !(raw.body || '').trim() && !(raw.items || []).some(i => (i.text || '').trim()) && !(raw.attachments || []).length && !raw.locked;
   // the little row of buttons along the bottom of a card (computer, on hover)
   const cardTools = raw => '<div class="nhover" aria-label="Note actions"><button type="button" class="iconbtn" data-nact="color" data-id="' + raw.id + '" title="Background color" aria-label="Background color">' + I.palette + '</button><button type="button" class="iconbtn" data-nact="files" data-id="' + raw.id + '" title="Add image" aria-label="Add image">' + I.image + '</button><button type="button" class="iconbtn" data-nact="archive" data-id="' + raw.id + '" title="' + (raw.archived ? 'Unarchive' : 'Archive') + '" aria-label="' + (raw.archived ? 'Unarchive' : 'Archive') + '">' + I.archive + '</button><button type="button" class="iconbtn" data-nact="more" data-id="' + raw.id + '" title="More" aria-label="More">' + I.vdots + '</button></div>';
+  const dragsCard = raw => (raw.attachments || []).some(a => !a.arch) ? DRAGS : ''; // a card with files can be dragged out of Tally
   function noteCard(raw) {
     const n = E(raw), items = n.items || [], s = shut(raw);
-    return '<div class="ncard' + (n.pinned ? ' pinned' : '') + (ui.selected === n.id ? ' sel' : '') + nTint(raw) + '" data-note="' + n.id + '" tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
+    return '<div class="ncard' + (n.pinned ? ' pinned' : '') + (ui.selected === n.id ? ' sel' : '') + nTint(raw) + '" data-note="' + n.id + '"' + dragsCard(raw) + ' tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
       collage(raw) +
       ((n.title || n.body || items.length || s) ? '<div class="nbody">' +
         (n.title ? '<div class="ntitle">' + linkify(n.title) + '</div>' : '') +
@@ -8009,7 +8010,7 @@
   }
   function docCard(raw) {
     const d = E(raw), x = expInfo(d.expires), sel = ui.docSel && ui.docSel.has(d.id);
-    return '<div class="ncard dcard' + (ui.selected === d.id ? ' sel' : '') + (sel ? ' picked' : '') + '" data-note="' + d.id + '" tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
+    return '<div class="ncard dcard' + (ui.selected === d.id ? ' sel' : '') + (sel ? ' picked' : '') + '" data-note="' + d.id + '"' + dragsCard(raw) + ' tabindex="0" role="button" aria-label="' + esc(noteTitle(raw)) + '">' +
       (collage(raw) || '<div class="dempty">' + I.idcard + '</div>') +
       '<div class="nbody"><div class="ntitle">' + (raw.locked ? '<span class="lockmini">' + I.lock + '</span>' : '') + linkify(noteTitle(raw)) + '</div>' +
       (d.holder ? '<div class="dholder">' + esc(d.holder) + '</div>' : '') +
@@ -8169,17 +8170,60 @@
     }
     const u = URL.createObjectURL(b), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
   const safeName = s => (s || 'Document').replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'Document';
+  // A file named after its note or document: "Passport.pdf", or "Passport 1.jpg" when there are several
+  function titledName(raw, a, atts) {
+    const ext = (a.name.match(/\.[a-z0-9]{2,5}$/i) || [a.mime === 'application/pdf' ? '.pdf' : a.mime === 'image/png' ? '.png' : '.jpg'])[0];
+    return safeName(noteTitle(raw)) + (atts.length > 1 ? ' ' + (atts.indexOf(a) + 1) : '') + ext;
+  }
   async function filesOf(items) {
     const files = [];
     for (const raw of items) {
       const atts = (raw.attachments || []).filter(a => !a.arch);
       for (let i = 0; i < atts.length; i++) {
         const a = atts[i], b = await blobFor(a, false); if (!b) continue;
-        const ext = (a.name.match(/\.[a-z0-9]{2,4}$/i) || [a.mime === 'application/pdf' ? '.pdf' : a.mime === 'image/png' ? '.png' : '.jpg'])[0];
-        files.push(new File([b], safeName(noteTitle(raw)) + (atts.length > 1 ? ' ' + (i + 1) : '') + ext, { type: a.mime }));
+        files.push(new File([b], titledName(raw, a, atts), { type: a.mime }));
       }
     }
     return files;
+  }
+  // ---- dragging files out of Tally into an email, WhatsApp, a folder… (Tally for Windows only: a browser page can't hand over real files)
+  const DRAGS = DESK ? ' draggable="true"' : '';
+  // What a drag that starts on `el` takes: one file (its picture, tile, row, or the name in the viewer), or every file of a card.
+  // While selecting documents, dragging a selected one takes the files of all the selected ones.
+  function dragPick(el) {
+    const live = n => (n.attachments || []).filter(a => !a.arch), all = ns => ns.flatMap(n => live(n).map(a => ({ n, a })));
+    const one = (n, id) => { const a = n && (n.attachments || []).find(x => x.id === id); return a ? [{ n, a }] : []; };
+    if (el.closest('#lightbox')) { const lb = $('#lightbox'); return el.closest('.lb-name') ? one(taskById(lb.dataset.note), lb.dataset.att) : []; }
+    const tile = el.closest('[data-attopen]'); if (tile) return one(taskById(tile.dataset.attof), tile.dataset.attopen);
+    const card = el.closest('.ncard[data-note]'), cell = el.closest('[data-cellopen]');
+    if (card && ui.docSel) return all(ui.docSel.has(card.dataset.note) ? [...ui.docSel].map(taskById).filter(Boolean) : [taskById(card.dataset.note)].filter(Boolean));
+    if (cell) { const box = el.closest('[data-notepanel]'); return one(taskById(card ? card.dataset.note : box && box.dataset.notepanel), cell.dataset.cellopen); }
+    return card ? all([taskById(card.dataset.note)].filter(Boolean)) : [];
+  }
+  let dragOut = false; // files are on their way out: dropping them back on Tally does nothing
+  const dragReady = new Map(); // copies the program already has: key -> when (it removes them after an hour)
+  async function dragFilesOut(picks) {
+    if (dragOut) return;
+    if (picks.some(p => shut(p.n) || (p.a.enc && !vault.key))) { toast('Unlock it first, then drag it.'); return; }
+    dragOut = true;
+    const slow = setTimeout(() => toast('Getting the file ready…'), 700);
+    try {
+      const keys = [];
+      for (const { n, a } of picks) {
+        const name = isDoc(n) ? titledName(n, a, a.arch ? [a] : (n.attachments || []).filter(x => !x.arch)) : a.name || titledName(n, a, [a]);
+        const key = a.id + '|' + name;
+        if (!(Date.now() - (dragReady.get(key) || 0) < 600000)) {
+          const b = await blobFor(a, false); if (!b) { toast('That file isn’t on this computer yet and couldn’t be downloaded.'); return; }
+          await DESK.invoke('drag_put', { key: a.id, name, data: await blob64(b) }); dragReady.set(key, Date.now());
+        }
+        keys.push(a.id);
+      }
+      clearTimeout(slow);
+      // false: the mouse button was let go before the files were ready
+      if (!(await DESK.invoke('drag_out', { keys }))) toast(picks.length > 1 ? 'The files are ready now. Drag them again.' : 'The file is ready now. Drag it again.');
+    } catch (e) {
+      toast(/drag_(put|out)|not (found|allowed)|unknown/i.test(String(e)) ? 'Dragging files out needs the newest Tally for Windows. It installs itself when you close the window.' : 'Couldn’t drag it: ' + String(e).slice(0, 90));
+    } finally { clearTimeout(slow); setTimeout(() => { dragOut = false; }, 300); }
   }
   async function shareItems(items) {
     if (items.some(shut) && !(await needVault())) return;
@@ -8232,7 +8276,7 @@
     const u = kind === 'img' || kind === 'video' || kind === 'audio' ? await urlFor(a, false) : ''; if (me !== pdfShowing) return;
     const atts = lbAtts(n, a), i = atts.indexOf(a), zoom = kind === 'img' || kind === 'pdf', here = !$('#detail').hidden && ui.selected === n.id;
     const btn = (attr, icon, lab) => '<button type="button" class="iconbtn" ' + attr + ' aria-label="' + lab + '" title="' + lab + '">' + icon + '</button>';
-    el.innerHTML = '<div class="lb-bar"><span class="lb-name" title="' + esc(a.name) + '">' + esc(isPaper(n) && atts.length === 1 ? noteTitle(n) || a.name : a.name) + '</span><span class="lb-count" id="lbCount"></span>' +
+    el.innerHTML = '<div class="lb-bar"><span class="lb-name"' + DRAGS + ' title="' + esc(a.name) + '">' + esc(isPaper(n) && atts.length === 1 ? noteTitle(n) || a.name : a.name) + '</span><span class="lb-count" id="lbCount"></span>' +
       (atts.length > 1 ? btn('data-lb="' + ((i - 1 + atts.length) % atts.length) + '"', I.left, 'Previous') + btn('data-lb="' + ((i + 1) % atts.length) + '"', I.right, 'Next') : '') +
       (isPaper(n) && !here ? '<button type="button" class="chipbtn" data-lbdetails="1">' + (isDoc(n) ? 'Details' : 'Open note') + '</button>' : '') +
       (zoom ? '<span class="lb-zoom">' + btn('data-lbz="out"', I.zout, 'Zoom out (−)') + '<button type="button" class="lb-pct" data-lbz="fit" title="Fit to screen (0)">100%</button>' + btn('data-lbz="in"', I.zin, 'Zoom in (+)') + '</span>' : '') +
@@ -8943,6 +8987,15 @@
     document.addEventListener('dragstart', () => { dragInside = true; }, true);
     document.addEventListener('dragend', () => { dragInside = false; }, true);
     document.addEventListener('drop', e => { if (!hasFiles(e)) setTimeout(() => { dragInside = false; }); }, true);
+    // files dragged out of Tally: the program takes over the drag (the page's own is stopped, so no dragend comes: clear the flag here)
+    if (DESK) {
+      document.addEventListener('dragstart', e => {
+        const el = e.target.nodeType === 1 ? e.target : e.target.parentElement, picks = el && !editable(el) && !el.closest('a[href]') ? dragPick(el) : [];
+        if (!picks.length) return;
+        e.preventDefault(); e.stopImmediatePropagation(); dragInside = false; dragFilesOut(picks);
+      }, true);
+      ['dragenter', 'dragover', 'drop'].forEach(ev => window.addEventListener(ev, e => { if (!dragOut) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; }, true));
+    }
     const editable = el => el && el.closest && el.closest('input, textarea, [contenteditable=""], [contenteditable="true"]');
     const dropTarget = e => {
       if (!$('#sheet').hidden) return null;

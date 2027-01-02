@@ -103,16 +103,22 @@ fn open_backup_folder(app: AppHandle) -> Result<(), String> {
     Ok(())
 }
 
-/// A file from Tally (a note's photo or PDF, a document) saved in Downloads, then shown in File Explorer.
-/// (A plain web download did nothing in the program's window.) Same name taken: "name (2).jpg" and so on.
-#[tauri::command]
-fn save_download(app: AppHandle, name: String, data: String) -> Result<String, String> {
+/// A file name Windows accepts
+fn clean_name(name: &str) -> String {
     let clean: String = name
         .chars()
         .map(|c| if "\\/:*?\"<>|".contains(c) || c.is_control() { ' ' } else { c })
         .collect();
     let clean = clean.trim().trim_matches('.').trim();
-    let clean = if clean.is_empty() { "Tally file" } else { clean };
+    if clean.is_empty() { "Tally file".into() } else { clean.into() }
+}
+
+/// A file from Tally (a note's photo or PDF, a document) saved in Downloads, then shown in File Explorer.
+/// (A plain web download did nothing in the program's window.) Same name taken: "name (2).jpg" and so on.
+#[tauri::command]
+fn save_download(app: AppHandle, name: String, data: String) -> Result<String, String> {
+    let clean = clean_name(&name);
+    let clean = clean.as_str();
     let bytes = unb64(&data).ok_or("The file came through broken")?;
     let d = app.path().download_dir().map_err(|e| e.to_string())?;
     fs::create_dir_all(&d).map_err(|e| e.to_string())?;
@@ -392,6 +398,93 @@ fn jot_done(app: AppHandle, name: String) -> Result<(), String> {
     fs::remove_file(jot_dir(&app).ok_or("No folder")?.join(name)).map_err(|e| e.to_string())
 }
 
+/* ---------- Files dragged out of Tally into an email, WhatsApp, a folder… ----------
+   Other programs want real files, so the page first hands over a copy (drag_put), then Windows' own drag starts with it (drag_out).
+   The copies are in drag-out/<file id>/ in this program's own folder. They go after an hour (WhatsApp may read one only when you
+   press send) and when Tally starts. */
+
+const DRAG_KEEP: Duration = Duration::from_secs(3600);
+
+fn drag_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    Ok(app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("drag-out"))
+}
+fn is_drag_key(k: &str) -> bool {
+    !k.is_empty() && k.len() <= 80 && k.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+/// Removes the copies older than `keep` (by when they were handed over)
+fn drop_drag_copies(base: PathBuf, keep: Duration) {
+    let Ok(rd) = fs::read_dir(&base) else { return };
+    for d in rd.filter_map(|e| e.ok()).map(|e| e.path()) {
+        let newest = fs::read_dir(&d).ok().and_then(|f| f.filter_map(|e| e.ok()?.metadata().ok()?.modified().ok()).max());
+        if newest.map_or(true, |t| t.elapsed().map_or(false, |age| age >= keep)) {
+            let _ = fs::remove_dir_all(&d);
+        }
+    }
+}
+
+#[tauri::command]
+async fn drag_put(app: AppHandle, key: String, name: String, data: String) -> Result<(), String> {
+    if !is_drag_key(&key) {
+        return Err("Not a file from Tally".into());
+    }
+    let bytes = unb64(&data).ok_or("The file came through broken")?;
+    let d = drag_dir(&app)?.join(key);
+    let _ = fs::remove_dir_all(&d); // an older copy, maybe under another name
+    fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    fs::write(d.join(clean_name(&name)), bytes).map_err(|e| e.to_string())
+}
+
+/// Starts the drag with the files handed over as `keys`; comes back when it's over.
+/// false: the mouse button was already up (a big file took a while), so nothing was dragged.
+#[tauri::command]
+async fn drag_out(window: tauri::WebviewWindow, keys: Vec<String>) -> Result<bool, String> {
+    let base = drag_dir(window.app_handle())?;
+    let mut files: Vec<PathBuf> = vec![];
+    for k in &keys {
+        if !is_drag_key(k) {
+            return Err("Not a file from Tally".into());
+        }
+        let f = fs::read_dir(base.join(k)).ok().and_then(|rd| rd.filter_map(|e| e.ok()).map(|e| e.path()).find(|p| p.is_file()));
+        files.push(f.ok_or("The file is gone")?);
+    }
+    if files.is_empty() {
+        return Err("No files".into());
+    }
+    start_drag(window, files).await
+}
+
+#[cfg(windows)]
+async fn start_drag(window: tauri::WebviewWindow, files: Vec<PathBuf>) -> Result<bool, String> {
+    #[link(name = "user32")]
+    extern "system" {
+        fn GetAsyncKeyState(key: i32) -> i16;
+    }
+    let (tx, rx) = mpsc::channel::<Result<bool, String>>();
+    let w = window.clone();
+    window
+        .run_on_main_thread(move || {
+            // either button: a left-handed mouse has them swapped
+            let held = unsafe { GetAsyncKeyState(1) < 0 || GetAsyncKeyState(2) < 0 };
+            let r = if held {
+                let icon = drag::Image::Raw(include_bytes!("../icons/32x32.png").to_vec());
+                drag::start_drag(&w, drag::DragItem::Files(files), icon, |_, _| {}, drag::Options::default())
+                    .map(|_| true)
+                    .map_err(|e| e.to_string())
+            } else {
+                Ok(false)
+            };
+            let _ = tx.send(r);
+        })
+        .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || rx.recv().unwrap_or_else(|e| Err(e.to_string())))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[cfg(not(windows))]
+async fn start_drag(_window: tauri::WebviewWindow, _files: Vec<PathBuf>) -> Result<bool, String> {
+    Err("Only on Windows".into())
+}
+
 /* ---------- Updates: a newer signed version from GitHub (releases/download/windows/latest.json) ---------- */
 
 /// A downloaded update waiting to be installed: installed when the window goes to the tray, or on Restart in Tally
@@ -536,11 +629,21 @@ fn main() {
                 })
                 .build(),
         )
-        .invoke_handler(tauri::generate_handler![save_backup, save_download, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom, jot_list, jot_done])
+        .invoke_handler(tauri::generate_handler![save_backup, save_download, backup_folder, open_backup_folder, notify, open_link, wish_scan, wish_show, list_backups, read_backup, install_update, app_version, window_frame, win_min, win_max, win_full, win_close, win_zoom, jot_list, jot_done, drag_put, drag_out])
         .setup(|app| {
             let handle = app.handle().clone();
             if let Ok(d) = handle.path().app_local_data_dir() {
                 drop_pdf_copies(d.join("pdf-edit"));
+            }
+            // Copies of files dragged out: none left from before, then each goes after an hour
+            if let Ok(d) = drag_dir(&handle) {
+                drop_drag_copies(d.clone(), Duration::ZERO);
+                tauri::async_runtime::spawn(async move {
+                    loop {
+                        tokio::time::sleep(Duration::from_secs(600)).await;
+                        drop_drag_copies(d.clone(), DRAG_KEEP);
+                    }
+                });
             }
 
             // Start with Windows: switched on the first time the program runs (the tray menu turns it off)
