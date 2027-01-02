@@ -12695,7 +12695,7 @@
   /* ---------- News alerts (More → News alerts; original site only, api/_cfg.js features 'newsalerts') ----------
      Serious news near your places, major world news and your keywords. The server sorts the headlines (api/_watchfeeds.js). The ringing
      is the Android app's job (NewsService.java asks the server every few minutes, even with Tally closed); computers never pop up.
-     Places and keywords are synced (cfg.newsAlerts in 'appcfg'); on/off, how often and the alarm sound belong to each phone. */
+     Places and keywords are synced (cfg.newsAlerts in 'appcfg'); on/off and how often belong to each phone. Alerts use the normal notification sound (loud: false). */
   const NA_DEF = { places: ['Dubai', 'Abu Dhabi', 'UAE'], words: ['Dubai airport', 'Emirates flights', 'US Embassy UAE'], world: true };
   const na = () => ui.na || (ui.na = { items: null, at: 0, busy: false, err: '', bad: [], st: null });
   const naCfg = () => Object.assign({}, NA_DEF, ((appCfgItem() || {}).cfg || {}).newsAlerts);
@@ -12710,7 +12710,7 @@
   let naSig = '';
   async function naPush(more) {
     if (!naNativeOk()) return;
-    const c = naCfg(), o = { url: location.origin + '/api/news', places: c.places, words: c.words, world: c.world !== false }, sig = JSON.stringify(o);
+    const c = naCfg(), o = { url: location.origin + '/api/news', places: c.places, words: c.words, world: c.world !== false, loud: false }, sig = JSON.stringify(o);
     if (!more && sig === naSig) return;
     try { na().st = await naNative('configure', Object.assign(o, more)); na().stAt = Date.now(); naSig = sig; } catch (e) { if (more) toast('Couldn’t change that: ' + (e.message || e)); }
   }
@@ -12749,7 +12749,6 @@
     const top = '<button type="button" class="na-top" data-na="min" aria-expanded="' + !min + '"><b>Alerts are on</b>' + (min ? '<span>' + when + '</span>' : '') + I.chev + '</button>';
     if (min) return '<div class="iv-card na-phone min">' + top + fix + '</div>';
     return '<div class="iv-card na-phone">' + top + '<p class="hint">' + (s.lastError ? 'The last check didn’t work: ' + esc(s.lastError) + '. ' : '') + (s.lastRun ? when + (s.lastError || late ? '.' : ', ' + s.ok + ' of ' + s.of + ' sources answering.') : 'First check running. News already out doesn’t ring.') + '</p>' + fix +
-      '<label class="na-opt"><input type="checkbox" id="naLoud"' + (s.loud ? ' checked' : '') + '><span>Alarm sound for serious news near you<small>Rings even when the phone is on silent</small></span></label>' +
       '<label class="na-opt"><span>Check every</span><select class="ctl" id="naEvery">' + [2, 3, 5, 10, 15].map(m => '<option value="' + m + '"' + (m === s.every ? ' selected' : '') + '>' + m + ' minutes</option>').join('') + '</select></label>' +
       '<div class="row-btns"><button type="button" class="chipbtn" data-na="test">Send a test alert</button><button type="button" class="chipbtn" data-na="off">Turn off</button></div></div>';
   }
@@ -12833,7 +12832,6 @@
     document.addEventListener('change', async e => {
       if (ui.view !== 'newsa') return;
       if (e.target.id === 'naWorld') naSet({ world: e.target.checked });
-      if (e.target.id === 'naLoud') { await naPush({ loud: e.target.checked }); renderMain(); }
       if (e.target.id === 'naEvery') { await naPush({ every: +e.target.value }); renderMain(); }
     });
     document.addEventListener('keydown', e => { if (ui.view === 'newsa' && e.key === 'Enter' && !e.isComposing && /^na(Place|Word)$/.test(e.target.id || '')) { e.preventDefault(); naAdd(e.target.id === 'naPlace' ? 'places' : 'words'); } });
