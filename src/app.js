@@ -1463,7 +1463,7 @@
   // ---- event colors: yearly = red, multi-day = purple, other events = blue (each can be overridden)
   const EVCOLORS = { red: '#d1453b', orange: '#d97706', amber: '#c99000', green: '#2f8f5b', teal: '#0f8b8d', blue: '#2f6fd6', purple: '#7c4dcc', pink: '#c2417f', gray: '#64748b' };
   const TYPE_DEFAULTS = { yearly: 'red', event: 'blue', multi: 'purple', hol: 'green', note: 'amber', outlook: 'gray', vac: 'teal' };
-  const TYPE_LABELS = { yearly: 'Yearly (birthdays)', event: 'Events', multi: 'Multi-day', hol: 'Holidays', note: 'Day notes', outlook: 'Outlook meetings', vac: 'Staff vacation' };
+  const TYPE_LABELS = { yearly: 'Yearly (birthdays)', event: 'Events', multi: 'Multi-day', hol: 'Holidays', outlook: 'Outlook meetings', vac: 'Staff vacation' };
   const tc = k => EVCOLORS[(S.settings.typeColors || {})[k]] || EVCOLORS[TYPE_DEFAULTS[k]];
   function applyTypeColors() { const st = document.documentElement.style; st.setProperty('--note-c', tc('note')); st.setProperty('--hol-c', tc('hol')); }
   const spanLen = t => (t.end && t.due && t.end > t.due) ? D.diffDays(D.fromISO(t.end), D.fromISO(t.due)) : 0;
@@ -1507,18 +1507,7 @@
     toast('Heads-up: overlaps with ' + ov.slice(0, 2).map(o => o.title + ' (' + D.dueLabel(o.due) + ' – ' + D.dueLabel(o.end) + ')').join(', ') + (ov.length > 2 ? ' and ' + (ov.length - 2) + ' more' : ''), true);
     return true;
   }
-  const noteFor = iso => S.tasks.find(t => isNote(t) && t.due === iso);
   const plainLinks = s => unbr(s); // calendar chips, printouts, notifications: same as lists (stray brackets by a name hidden too)
-  const noteLines = t => { const evk = new Set(S.tasks.filter(e => e.jFrom === t.id && e.type === 'event').map(e => e.jKey)); return (t.notes || t.title || '').split('\n').filter(x => !/^\t/.test(x) && !/^\[( |x|X)\]/.test(x) && !evk.has(x.trim().replace(/\s+/g, ' ').toLowerCase())).map(x => x.replace(/\[\[([^\]]*)\]\]/g, '$1').trim()).filter(Boolean); };
-  function setDayNote(iso, text) {
-    let n = noteFor(iso);
-    if (!text.trim()) { if (n) S.tasks = S.tasks.filter(x => x !== n); }
-    else {
-      if (!n) n = newTask({ type: 'daynote', due: iso, listId: 'inbox', title: '' });
-      n.notes = text; n.title = text.trim().split('\n')[0].slice(0, 80);
-    }
-    save();
-  }
   // Keep repeating events pointed at their next occurrence, so a birthday never shows as "overdue".
   function rollEvents() {
     const T = todayISO(); let changed = false;
@@ -2622,8 +2611,6 @@
     }, true);
   }
 
-  // What the calendar leaves out. Journal entries stay in the Journal (Jan 2, 2027) unless switched on under Show; the rest shows unless switched off.
-  const calHides = () => Object.assign({}, S.settings.calHide, { note: !S.settings.calJournal });
   function renderCalendar() {
     const base = ui.calMonth || new Date(new Date().getFullYear(), new Date().getMonth(), 1);
     ui.calMonth = base;
@@ -2635,7 +2622,7 @@
     const startISO = D.toISO(start), endISO = D.toISO(D.addDays(start, WEEKS * 7 - 1)), T = todayISO();
     const byDay = {}, spans = [];
     const add = (iso, item) => { (byDay[iso] = byDay[iso] || []).push(item); };
-    const hide = calHides();
+    const hide = S.settings.calHide || {};
     for (const ev of events()) { if (extHidden(ev, hide)) continue; spansIn(ev, startISO, endISO).forEach(sp => { if (spanLen(ev)) { if (!hide.multi || ev.holiday) spans.push(sp); } else if (sp.s >= startISO) add(sp.s, { t: ev, kind: 'event' }); }); }
     for (const t of open()) {
       if (!t.due) continue;
@@ -2648,8 +2635,6 @@
       if (t.recur) { let d = t.due, n = 0; while (n++ < 80) { d = D.nextOccurrence(d, t.recur); if (d > endISO) break; if (d >= startISO) add(d, { t, kind: 'task', ghost: true }); } }
     }
     S.tasks.forEach(t => { if (t.expires && isPaper(t) && !expTask(t) && t.expires >= startISO && t.expires <= endISO) add(t.expires, { t, kind: 'expiry' }); });
-    const metOn = new Set(S.tasks.filter(t => isNote(t) && t.evId).map(t => t.evId + t.due)); // events with meeting notes get a small icon
-    if (!hide.note) S.tasks.forEach(t => { if (isNote(t) && t.due >= startISO && t.due <= endISO) add(t.due, { t, kind: 'note' }); });
     S.tasks.forEach(t => { if (!t.type && taskInScope(t)) (t.skips || []).forEach(sk => { if (sk.due >= startISO && sk.due <= endISO) add(sk.due, { t, kind: 'skip' }); }); });
     const holDays = new Set();
     if (!hide.hol) holidayEvents().forEach(hv => { let d = hv.due; const e = hv.end || hv.due; while (d <= e) { holDays.add(d); d = D.toISO(D.addDays(D.fromISO(d), 1)); } });
@@ -2659,7 +2644,7 @@
     let h = '<div class="cal-bar"><button type="button" class="cal-title" data-menu="jump:" title="Jump to a month">' + ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][m] + ' ' + y + I.chev + '</button>' +
       '<button type="button" class="iconbtn" data-cal="-1" aria-label="Previous month">' + I.left + '</button><button type="button" class="chipbtn" data-cal="0">Today</button><button type="button" class="iconbtn" data-cal="1" aria-label="Next month">' + I.right + '</button>' +
       '<span class="spacer"></span>' + moreMenu('cal', '<span class="cal-legend"><span class="lgs"><i style="background:' + tc('yearly') + '"></i>Yearly</span><span class="lgs"><i style="background:' + tc('event') + '"></i>Event</span>' +
-      lg('multi', tc('multi'), 'Multi-day') + lg('note', '', 'Journal', 'lg-note') + (Object.values(holSettings()).some(Boolean) ? lg('hol', tc('hol'), 'Holiday') : '') + (olOn() ? lg('outlook', tc('outlook'), 'Outlook') : '') + (VAC_ON && vacItems().some(v => (v.leaves || []).length) ? lg('vac', tc('vac'), 'Vacation') : '') + '<span class="lgs"><i class="lt"></i>Task</span></span>', '', Object.keys(hide).some(k => k !== 'note' && hide[k]) ? 'Show (some hidden)' : 'Show') + '</div>' +
+      lg('multi', tc('multi'), 'Multi-day') + (Object.values(holSettings()).some(Boolean) ? lg('hol', tc('hol'), 'Holiday') : '') + (olOn() ? lg('outlook', tc('outlook'), 'Outlook') : '') + (VAC_ON && vacItems().some(v => (v.leaves || []).length) ? lg('vac', tc('vac'), 'Vacation') : '') + '<span class="lgs"><i class="lt"></i>Task</span></span>', '', Object.keys(hide).some(k => k !== 'note' && hide[k]) ? 'Show (some hidden)' : 'Show') + '</div>' +
       '<div class="calwrap"><div class="cal-head">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<div class="cal-dow">' + D.WD_LONG[(WS + i) % 7].slice(0, 3) + '</div>').join('') + '</div><div class="cal-weeks">';
     for (let w = 0; w < WEEKS; w++) {
       const ws = D.addDays(start, 7 * w), wsISO = D.toISO(ws), weISO = D.toISO(D.addDays(ws, 6));
@@ -2681,12 +2666,7 @@
           items.map(({ t, kind, ghost }) => {
             if (kind === 'skip') return '<button type="button" class="cchip taskchip skipped" data-open="' + t.id + '" title="' + esc(plainLinks(t.title)) + ' (skipped)"><span class="ring"></span><span class="ctext">' + esc(plainLinks(t.title)) + '</span><em>skipped</em></button>';
             if (kind === 'expiry') return '<button type="button" class="cchip expchip" data-openitem="' + t.id + '" title="' + esc(noteTitle(t)) + ' expires">' + I.idcard + '<span class="ctext">' + esc(noteTitle(t)) + ' expires</span></button>';
-            if (kind === 'note' && isMeet(t)) return t.evId && items.some(x => x.kind === 'event' && x.t.id === t.evId) ? '' : '<button type="button" class="cchip notechip meetchip" data-dayopen="' + iso + '" title="Meeting notes: ' + esc(mName(t) || 'Meeting') + '">' + I.meet + (t.time ? '<b>' + D.fmtTime(t.time) + '</b> ' : '') + esc(mName(t) || 'Meeting') + '</button>';
-            if (kind === 'note') { // each line of a day note is its own entry
-              const ls = noteLines(t), MAXL = 5, show = ls.length > MAXL ? ls.slice(0, MAXL - 1) : ls;
-              return show.map(l => '<button type="button" class="cchip notechip" data-dayopen="' + iso + '" title="' + esc(t.notes || '') + '">' + I.note + esc(l) + '</button>').join('') + (ls.length > MAXL ? '<button type="button" class="cchip notechip more" data-dayopen="' + iso + '">+' + (ls.length - show.length) + ' more</button>' : '');
-            }
-            if (kind === 'event') return '<button type="button" class="cchip evchip' + (evOff(t, iso) ? ' evoff' : '') + '" ' + (t.holiday ? 'data-dayopen="' + iso + '"' : 'data-open="' + t.id + '" draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' style="--c:' + eventColor(t) + '" title="' + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' (' + esc(ageLabel(t, iso)) + ')' : '') + '">' + (t.time ? D.fmtTime(t.time) + ' ' : '') + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' \u00b7 ' + esc(ageLabel(t, iso).replace('turns ', '')) : '') + (metOn.has(t.id + iso) ? '<span class="evmeet" title="Has meeting notes">' + I.meet + '</span>' : '') + '</button>';
+            if (kind === 'event') return '<button type="button" class="cchip evchip' + (evOff(t, iso) ? ' evoff' : '') + '" ' + (t.holiday ? 'data-dayopen="' + iso + '"' : 'data-open="' + t.id + '" draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' style="--c:' + eventColor(t) + '" title="' + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' (' + esc(ageLabel(t, iso)) + ')' : '') + '">' + (t.time ? D.fmtTime(t.time) + ' ' : '') + esc(plainLinks(t.title)) + (ageLabel(t, iso) ? ' \u00b7 ' + esc(ageLabel(t, iso).replace('turns ', '')) : '') + '</button>';
             return '<button type="button" class="cchip taskchip' + (ghost ? ' ghost' : '') + (t.done ? ' done' : '') + (!ghost && !t.done && iso < T && !isWaiting(t) ? ' over' : '') + '" data-open="' + t.id + '"' + (ghost ? '' : ' draggable="true" data-drag="' + t.id + '" data-from="' + iso + '"') + ' title="' + esc(plainLinks(t.title)) + (ghost ? ' (repeats)' : '') + '"><span class="ring"></span><span class="ctext">' + (t.time ? '<b>' + D.fmtTime(t.time) + '</b> ' : '') + esc(plainLinks(t.title)) + '</span></button>';
           }).join('') + '</div></div>';
       }
@@ -2705,7 +2685,7 @@
       '<button type="button" class="iconbtn" data-cal="-1" aria-label="Previous month">' + I.left + '</button><button type="button" class="chipbtn" data-cal="0">Today</button><button type="button" class="iconbtn" data-cal="1" aria-label="Next month">' + I.right + '</button></div>' +
       '<div class="pcal"><div class="pcal-head">' + [0, 1, 2, 3, 4, 5, 6].map(i => '<span>' + D.WD_LONG[(WS + i) % 7].slice(0, 2) + '</span>').join('') + '</div><div class="pcal-weeks">';
     // Like a phone month view in Google Calendar: short names in each day, multi-day events as labeled bars
-    const hide = calHides(), LANES = 2, MAXCH = 3;
+    const hide = S.settings.calHide || {}, LANES = 2, MAXCH = 3;
     for (let w = 0; w < WEEKS; w++) {
       const ws = D.addDays(start, 7 * w), wsISO = D.toISO(ws), weISO = D.toISO(D.addDays(ws, 6));
       const wk = spans.filter(sp => sp.s <= weISO && sp.e >= wsISO && !extHidden(sp.t, hide)).map(sp => ({ sp, c0: Math.max(0, D.diffDays(D.fromISO(sp.s), ws)), c1: Math.min(6, D.diffDays(D.fromISO(sp.e), ws)) }))
@@ -2717,9 +2697,8 @@
         '<span class="pbar' + (x.sp.s < wsISO ? ' cl' : '') + (x.sp.e > weISO ? ' cr' : '') + '" style="grid-column:' + (x.c0 + 1) + ' / ' + (x.c1 + 2) + ';grid-row:' + (x.lane + 1) + ';--c:' + eventColor(x.sp.t) + '">' + esc(plainLinks(x.sp.t.title)) + '</span>').join('') + '</div>';
       for (let c = 0; c < 7; c++) {
         const d = D.addDays(ws, c), iso = D.toISO(d);
-        const items = [].concat(...(byDay[iso] || []).filter(x => x.kind !== 'skip').map((x, k, all) => x.kind === 'note' ? (isMeet(x.t) ? (x.t.evId && all.some(z => z.kind === 'event' && z.t.id === x.t.evId) ? [] : [{ t: x.t, kind: 'note', line: (x.t.time ? D.fmtTime(x.t.time) + ' ' : '') + (mName(x.t) || 'Meeting'), meet: true }]) : noteLines(x.t).map(l => ({ t: x.t, kind: 'note', line: l }))) : [x])).sort(calOrder);
-        const chip = ({ t, kind, ghost, line, meet }) => kind === 'note' ? '<span class="pch pnotec' + (meet ? ' pmeet' : '') + '">' + esc(line || 'Note') + '</span>'
-          : kind === 'event' || kind === 'expiry' ? '<span class="pch pev" style="--c:' + (kind === 'expiry' ? '#b3261e' : eventColor(t)) + '">' + esc(kind === 'expiry' ? noteTitle(t) : plainLinks(t.title)) + '</span>'
+        const items = (byDay[iso] || []).filter(x => x.kind !== 'skip').sort(calOrder);
+        const chip = ({ t, kind, ghost }) => kind === 'event' || kind === 'expiry' ? '<span class="pch pev" style="--c:' + (kind === 'expiry' ? '#b3261e' : eventColor(t)) + '">' + esc(kind === 'expiry' ? noteTitle(t) : plainLinks(t.title)) + '</span>'
           : '<span class="pch ptask' + (t.done ? ' done' : '') + (ghost ? ' ghost' : '') + (!ghost && !t.done && iso < T && !isWaiting(t) ? ' over' : '') + '">' + esc(plainLinks(t.title)) + '</span>';
         const extra = (items.length > MAXCH ? items.length - (MAXCH - 1) : 0) + hidden[c];
         const shown = items.slice(0, items.length > MAXCH ? MAXCH - 1 : MAXCH);
@@ -2730,7 +2709,7 @@
     }
     h += '</div></div>';
     // Agenda for the picked day
-    const pd = D.fromISO(pick), di = dayItems(pick), jes = entriesFor(pick).filter(x => x.notes || isMeet(x));
+    const pd = D.fromISO(pick), di = dayItems(pick);
     const tasksDue = S.tasks.filter(t => !t.type && t.due === pick && taskInScope(t)).sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
     const ghosts = (byDay[pick] || []).filter(x => x.kind === 'task' && x.ghost).map(x => x.t);
     const skips = (byDay[pick] || []).filter(x => x.kind === 'skip').map(x => x.t);
@@ -2740,8 +2719,7 @@
       ghosts.map(t => '<div class="task ghostrow" data-id="' + t.id + '"><span class="check ghostcheck"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span>' + I.repeat + 'Repeats' + (t.time ? ' · ' + D.fmtTime(t.time) : '') + '</span></div></div></div>').join('') +
       skips.map(t => '<div class="task skiprow" data-id="' + t.id + '"><span class="check skipcheck"></span><div class="tbody" data-act="open" role="button" tabindex="0"><div class="ttitle">' + linkify(t.title) + '</div><div class="tmeta"><span class="skiplbl">Skipped</span></div></div></div>').join('');
     h += '<div class="pagenda"><div class="section-head pag-head"><span>' + (pick === T ? 'Today · ' : '') + D.WD_LONG[pd.getDay()] + ', ' + D.MON_SHORT[pd.getMonth()] + ' ' + pd.getDate() + '</span>' +
-      '<button type="button" class="sect-act" data-dayopen="' + pick + '">' + (jes.length ? 'Journal' : 'Journal or event') + '</button></div>' +
-      (jes.length && !hide.note ? '<div class="pnote" data-jopen="' + pick + '">' + I.journal + '<div class="pnotes">' + jes.map(n => meetHead(n) + (n.notes ? olView(n) : '')).join('<hr class="jsep">') + '</div></div>' : '') +
+      '<button type="button" class="sect-act" data-dayopen="' + pick + '">' + 'Add event' + '</button></div>' +
       (rows ? '<div class="tasks">' + rows + '</div>' : '<p class="hint pempty">Nothing on this day.</p>') + '</div>';
     return h;
   }
@@ -2752,8 +2730,7 @@
     const tasks = S.tasks.filter(t => !t.type && t.due && (t.done && !t.recur ? doneDay(t) : t.due) === iso && taskInScope(t)).sort((a, b) => (a.done - b.done) || (a.time || '99').localeCompare(b.time || '99'));
     const d = D.fromISO(iso);
     return '<div class="d-scroll">' +
-      '<div class="d-title"><span class="evicon big" style="color:' + tc('note') + '">' + I.note + '</span><div class="daytitle">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
-      '<div class="field"><span class="field-label">Journal</span>' + jEntry(iso, true) + '</div>' +
+      '<div class="d-title"><span class="evicon big" style="color:var(--accent)">' + I.cal + '</span><div class="daytitle">' + D.WD_LONG[d.getDay()] + ', ' + D.MON_SHORT[d.getMonth()] + ' ' + d.getDate() + ', ' + d.getFullYear() + '</div><button type="button" class="iconbtn" data-dact="close" aria-label="Close">' + I.x + '</button></div>' +
       '<label class="toggle-row dayadd">' + I.star + '<input id="dayEv" class="dayev-in" autocomplete="off" placeholder="Add an event on this day" aria-label="Add an event on this day"></label>' +
       ((di.singles.length || di.spans.length) ? '<div class="field"><span class="field-label">Events</span><div class="tasks">' + di.spans.map(sp => eventRow(sp.t, { occ: sp.s })).join('') + di.singles.map(t => eventRow(t, { occ: iso })).join('') + '</div></div>' : '') +
       (tasks.length ? '<div class="field"><span class="field-label">Tasks due' + (iso < T ? '' : '') + '</span><div class="tasks">' + tasks.map(t => taskRow(t)).join('') + '</div></div>' : '') +
@@ -3219,7 +3196,7 @@
         '<div class="mlabel">Week starts on</div><div class="seg" role="group" aria-label="Week starts on">' + [[0, 'Sunday'], [1, 'Monday']].map(([k, n]) => '<button type="button" data-wstart="' + k + '" aria-pressed="' + ((S.settings.weekStart === 1 ? 1 : 0) === k) + '">' + n + '</button>').join('') + '</div>' +
         '<div class="mlabel">Public holidays (updated automatically)</div>' + holList().map(c => '<div class="holrow"><button type="button" data-holc="' + c + '">' + I.cal + esc(ccName(c)) + ': ' + (holSettings()[c] ? '<b>shown</b>' : 'hidden (click to show)') + '</button><button type="button" class="holx" data-holx="' + c + '" title="Remove ' + esc(ccName(c)) + ' from the list" aria-label="Remove ' + esc(ccName(c)) + '">' + I.x + '</button></div>').join('') +
         '<select class="ctl holadd" data-holadd="1" aria-label="Add another country\u2019s holidays"><option value="">Add another country\u2026</option>' + ALL_CC.filter(c => !holList().includes(c)).map(c => [c, ccName(c)]).sort((a, b) => a[1].localeCompare(b[1])).map(([c, n]) => '<option value="' + c + '">' + esc(n) + '</option>').join('') + '</select>' +
-        '<div class="mlabel">Calendar colors</div><div class="typecolors">' + Object.keys(TYPE_DEFAULTS).filter(k => (k !== 'outlook' || olOn()) && (k !== 'vac' || VAC_ON)).map(k => '<div class="tcrow"><span>' + TYPE_LABELS[k] + '</span><span class="tcsw">' + Object.entries(EVCOLORS).map(([cn, cv]) => '<button type="button" class="tcdot' + (tc(k) === cv ? ' on' : '') + '" data-tcolor="' + k + ':' + cn + '" style="background:' + cv + '" aria-label="' + TYPE_LABELS[k] + ' ' + cn + '" title="' + cn + '"></button>').join('') + '</span></div>').join('') + '</div>' +
+        '<div class="mlabel">Calendar colors</div><div class="typecolors">' + Object.keys(TYPE_DEFAULTS).filter(k => k !== 'note' && (k !== 'outlook' || olOn()) && (k !== 'vac' || VAC_ON)).map(k => '<div class="tcrow"><span>' + TYPE_LABELS[k] + '</span><span class="tcsw">' + Object.entries(EVCOLORS).map(([cn, cv]) => '<button type="button" class="tcdot' + (tc(k) === cv ? ' on' : '') + '" data-tcolor="' + k + ':' + cn + '" style="background:' + cv + '" aria-label="' + TYPE_LABELS[k] + ' ' + cn + '" title="' + cn + '"></button>').join('') + '</span></div>').join('') + '</div>' +
         (QUIET && !NATIVE_LN ? '' : NATIVE_LN ? '<div class="mlabel">Reminders</div><button type="button" data-mact="phonenotif">' + I.bell + esc(phoneNotifStatus()) + '</button>' + (lnState.perm === 'granted' && (!QUIET || phoneNotifOn()) ? (lnState.exact === 'denied' ? '<button type="button" data-mact="exactalarm">' + I.bell + 'They may come a few minutes late: allow exact times\u2026</button>' : '') + '<button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button><button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' : '') : '<div class="mlabel">Reminders</div><button type="button" data-mact="autorem">' + I.bell + (S.settings.autoRemind ? 'On: remind at a task’s due time' : 'Off: only remind when I set one') + '</button>' +
         '<button type="button" data-mact="bdayrem">' + I.bell + (S.settings.bdayRemind === false ? 'Birthdays & anniversaries: no automatic reminder' : 'Birthdays & anniversaries: remind the day before, 6am') + '</button>' +
         '<button type="button" data-mact="notif">' + I.bell + esc(notifStatus()) + '</button>') +
@@ -3660,7 +3637,8 @@
       const [type, id] = ui.menu.key.split(':');
       const jy = e.target.closest('[data-jyear]'); if (jy) { ui.menu.year = (ui.menu.year || (ui.calMonth || new Date()).getFullYear()) + Number(jy.dataset.jyear); renderMenu(); return; }
       const jm = e.target.closest('[data-jmonth]'); if (jm) { ui.calMonth = new Date(ui.menu.year || (ui.calMonth || new Date()).getFullYear(), Number(jm.dataset.jmonth), 1); ui.menu = null; renderMenu(); renderMain(); if (ui.awayPanel) renderDetail(); return; }
-      const sg = e.target.closest('[data-sgrp]'); if (sg) { const g = sg.dataset.sgrp; if (!ui.setOpen.delete(g)) ui.setOpen.add(g); renderMenu(); return; }
+      const sg = e.target.closest('[data-sgrp]'); if (sg) { const g = sg.dataset.sgrp; const was = ui.setOpen.has(g); ui.setOpen = was ? new Set() : new Set([g]); ui.themeOpen = new Set(); renderMenu(); // one category open at a time
+        const now = [...document.querySelectorAll('#menu [data-sgrp]')].find(x => x.dataset.sgrp === g); if (now) { now.focus({ preventScroll: true }); now.scrollIntoView({ block: 'nearest' }); } return; }
       const tg = e.target.closest('[data-tgrp]'); if (tg) { const g = tg.dataset.tgrp; ui.themeOpen = (ui.themeOpen && ui.themeOpen.has(g)) ? new Set() : new Set([g]); renderMenu(); return; } // one group open at a time
       const wl = e.target.closest('[data-wlbtn]'); if (wl) { if (wl.dataset.wlbtn === 'add') wetLogoPick(); else if (wl.dataset.wlbtn === 'del') wetLogoSet(null); return; } // not data-wlogo: that's on the whole page while the logo shows, so every click matched it
       const tp = e.target.closest('[data-theme-pick]'); if (tp) { S.settings.theme = tp.dataset.themePick; save(); applyTheme(); renderMenu(); return; }
@@ -3739,13 +3717,13 @@
       const dt = e.target.closest('[data-done-toggle]'); if (dt) { const kk = dt.dataset.doneToggle; ui.showDone[kk] = dt.getAttribute('aria-expanded') !== 'true'; if (kk.startsWith('f-')) foldsSave(); renderMain(); return; }
       const cal = e.target.closest('[data-cal]'); if (cal) { const n = Number(cal.dataset.cal); const b = ui.calMonth; ui.calMonth = n === 0 ? null : new Date(b.getFullYear(), b.getMonth() + n, 1); ui.calPick = null; renderMain(); updatePreview(); return; }
       const pk = e.target.closest('[data-pick]'); if (pk) { ui.calPick = pk.dataset.pick; const d = D.fromISO(ui.calPick); if (d.getMonth() !== ui.calMonth.getMonth()) ui.calMonth = new Date(d.getFullYear(), d.getMonth(), 1); renderMain(); updatePreview(); return; }
-      const lgb = e.target.closest('[data-legend]'); if (lgb && lgb.dataset.legend === 'note') { S.settings.calJournal = !S.settings.calJournal; save(); renderMain(); return; } if (lgb) { const hd = S.settings.calHide = Object.assign({}, S.settings.calHide); hd[lgb.dataset.legend] = !hd[lgb.dataset.legend]; save(); renderMain(); return; }
+      const lgb = e.target.closest('[data-legend]'); if (lgb) { const hd = S.settings.calHide = Object.assign({}, S.settings.calHide); hd[lgb.dataset.legend] = !hd[lgb.dataset.legend]; save(); renderMain(); return; }
       const jmb = e.target.closest('[data-menu="jump:"]'); if (jmb) { e.stopPropagation(); ui.menu = ui.menu && ui.menu.key === 'jump:' ? null : { key: 'jump:', rect: jmb.getBoundingClientRect() }; renderMenu(); return; }
       const dop = e.target.closest('[data-dayopen]');
       if (dop) { const iso = dop.dataset.dayopen; ui.selected = null; ui.dayPanel = iso; if (ui.view !== 'calendar' || ui.search) { if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.view = 'calendar'; ui.calMonth = new Date(D.fromISO(iso).getFullYear(), D.fromISO(iso).getMonth(), 1); } render(); return; }
       const dayCell = e.target.closest('.cal-day[data-day]');
       if (dayCell && ui.calDragAt && Date.now() - ui.calDragAt < 400) return; // the click that ends a drag across days
-      if (dayCell && !e.target.closest('.cchip, .cbar')) { ui.selected = null; ui.awayPanel = false; ui.dayPanel = dayCell.dataset.day; renderMain(); renderDetail(); const ta = document.querySelector('#detail .ol-in'); if (ta) ta.focus(); return; }
+      if (dayCell && !e.target.closest('.cchip, .cbar')) { ui.selected = null; ui.awayPanel = false; ui.dayPanel = dayCell.dataset.day; renderMain(); renderDetail(); const ta = $('#dayEv'); if (ta) ta.focus(); return; }
       const oc = e.target.closest('[data-open]'); if (oc) { ui.evOcc = oc.dataset.from || null; ui.dayPanel = null; ui.awayPanel = false; ui.selected = oc.dataset.open; ui.confirmDelete = false; renderDetail(); return; }
       const tv = e.target.closest('[data-tagview]'); if (tv) { e.stopPropagation(); setView('tag:' + tv.dataset.tagview); return; }
       if (e.target.closest('[data-more-done]')) { ui.doneLimit = (ui.doneLimit || 200) + 300; renderMain(); return; }
@@ -3976,7 +3954,6 @@
       }
     });
     det.addEventListener('input', e => {
-      if (e.target.id === 'dayNote' && ui.dayPanel) { setDayNote(ui.dayPanel, e.target.value); renderMain(); return; }
       const t = taskById(ui.selected); if (!t) return;
       // typing here used to redraw the whole page behind on every key (slow with a long list): now only this row's title follows along,
       // and the rest catches up when the panel closes or you open something else
@@ -9346,7 +9323,7 @@
   }
   function linesHtml(n, lines, ph) {
     const hid = hiddenSet(lines, n && n.folds), f = new Set((n && n.folds) || []);
-    return lines.map((l, i) => lineHtml(l, i, i === 0 && lines.length === 1 && !l.text ? ph : '', { hasKids: kids(lines, i), folded: f.has(foldKey(l)) && kids(lines, i), hidden: hid.has(i), chip: l.task ? taskChip(linkedTask(n, l)) : evLineChip(linkedEvent(n, l), n) })).join('');
+    return lines.map((l, i) => lineHtml(l, i, i === 0 && lines.length === 1 && !l.text ? ph : '', { hasKids: kids(lines, i), folded: f.has(foldKey(l)) && kids(lines, i), hidden: hid.has(i), chip: l.task ? taskChip(linkedTask(n, l)) : '' })).join('');
   }
   function olEditor(id, iso, lines, ph, page) { const n = taskById(id); return '<div class="ol" data-olid="' + id + '" data-oliso="' + iso + '"' + (page ? ' data-olpage="' + esc(page) + '"' : '') + '>' + linesHtml(n, lines, ph) + '</div>'; }
   function olView(n) {
@@ -9355,7 +9332,7 @@
       if (!l.text.trim() || hid.has(i)) return '';
       const k = kids(ls, i), t = linkedTask(n, l), done = t ? !!t.done : l.done;
       return '<div class="ol-line' + (l.task ? ' istask' + (done ? ' isdone' : '') : '') + '" style="--lvl:' + l.lvl + '">' + (k ? '<button type="button" class="ol-dot fold' + (f.has(foldKey(l)) ? ' folded' : '') + '" data-olfold="' + i + '" aria-label="Show or hide details"></button>' : '<span class="ol-dot"></span>') +
-        (l.task ? '<button type="button" class="check small jt' + (done ? ' on' : '') + '" data-jtick="' + i + '" aria-label="' + (done ? 'Mark not done' : 'Done') + '">' + I.check + '</button>' : '') + '<span class="ol-txt">' + linkify(l.text) + '</span>' + (l.task ? taskChip(t) : evLineChip(linkedEvent(n, l), n)) + '</div>';
+        (l.task ? '<button type="button" class="check small jt' + (done ? ' on' : '') + '" data-jtick="' + i + '" aria-label="' + (done ? 'Mark not done' : 'Done') + '">' + I.check + '</button>' : '') + '<span class="ol-txt">' + linkify(l.text) + '</span>' + (l.task ? taskChip(t) : '') + '</div>';
     }).join('') + '</div>';
   }
   const tools = (iso, opts) => '<div class="ol-tools">' + (isPhone() ? '<button type="button" class="chipbtn" data-olind="-1" aria-label="Move left a level">' + I.left + '</button><button type="button" class="chipbtn" data-olind="1" aria-label="Move right a level">' + I.right + '</button>' : '') + '<button type="button" class="chipbtn" data-oltask="1" title="Make this line a task (or type [ ] first)">' + I.check + 'Task</button><button type="button" class="chipbtn" data-ollink="1" title="Link a person or thing">' + I.link + 'Link</button>' +
@@ -9480,41 +9457,20 @@
     if (p.due && p.recur && p.recur.byDay && p.recur.byDay.length && !p.recur.byDay.includes(D.fromISO(p.due).getDay())) p.due = D.nextOccurrence(p.due, p.recur); // "every mon" written on a Thursday starts Monday
     return p;
   }
-  // A top-level journal line that starts with a time ("1pm Show") or says "every …" is put on the calendar as an event
-  const START_TIME = /^\s*(?:at\s+)?(?:noon|\d{1,2}(?:[:.]?\d{2})?\s*(?:am|pm)|\d{1,2}:\d{2})\b/i;
-  function isEvLine(n, l) {
-    if (!n || !isNote(n) || isMeet(n) || !n.due || l.task || l.lvl !== 0 || !l.text.trim()) return false;
-    const txt = plainLinks(l.text);
-    if (START_TIME.test(txt)) return !!parseOnDay(n, l.text).time;
-    return /\bevery\b/i.test(txt) && !!parseOnDay(n, l.text).recur;
-  }
-  const linkedEvent = (n, l) => n ? S.tasks.find(t => t.jFrom === n.id && isEvent(t) && t.jKey === tKey(l.text)) : null;
-  function evLineChip(t, n) {
-    if (!t) return '';
-    return '<span class="jtchip jevchip" title="On your calendar">' + I.clock + (n && t.due !== n.due ? esc(D.dueLabel(t.due)) + ' ' : '') + (t.time ? D.fmtTime(t.time) : '') + (t.recur ? ' ' + I.repeat + esc(D.recurText(t.recur).toLowerCase()) : '') + '</span>';
-  }
-  function commitEvents(n) {
-    if (!n || !isNote(n)) return false;
-    const ls = parseOutline(n.notes).filter(l => isEvLine(n, l));
-    const linked = S.tasks.filter(t => t.jFrom === n.id && isEvent(t)), used = new Set(), pend = []; let ch = false;
-    ls.forEach(l => { const t = linked.find(x => !used.has(x) && x.jKey === tKey(l.text)); if (t) used.add(t); else pend.push(l); });
-    const free = linked.filter(t => !used.has(t));
-    pend.forEach(l => {
-      if (S.trash.tasks.some(x => x.jFrom === n.id && x.jKey === tKey(l.text))) return; // deleted on purpose
-      const t = free.shift() || newTask({ jFrom: n.id }); // an edited line updates its event
-      if (!S.tasks.includes(t)) S.tasks.push(t);
-      const p = parseOnDay(n, l.text);
-      Object.assign(t, { type: 'event', listId: 'inbox', title: unbr(p.title || l.text).trim(), jKey: tKey(l.text), due: p.due || n.due, time: p.time || null, recur: p.recur || null, reminder: p.reminder || null, remindedFor: null });
-      used.add(t); ch = true;
+  // Times written in the journal are just text (Jan 2, 2027: "if it's important enough, I'll add it myself"). Lines like "1pm Show" used to become
+  // events; those, once each, go to Recently deleted. Kept: ones with their own notes, files or meeting notes, and everything in other people's copies.
+  function dropLineEvents() {
+    let ch = false;
+    S.tasks.filter(t => t.jFrom && isEvent(t) && !t.jGone).forEach(t => {
+      t.jGone = 1; ch = true; // so one you restore stays
+      if (IS_ORIGINAL && !(t.notes || '').trim() && !(t.attachments || []).length && !S.tasks.some(x => x.evId === t.id)) trashTask(t);
     });
-    free.forEach(t => { S.tasks = S.tasks.filter(x => x !== t); ch = true; }); // its line is gone, or no longer has a time
     return ch;
   }
   function commitTasks(n) {
     if (!n || (!isNote(n) && !isPage(n))) return false;
-    const evCh = commitEvents(n);
     const ls = parseOutline(n.notes).filter(l => l.task && l.text.trim());
-    const linked = S.tasks.filter(t => t.jFrom === n.id && !t.type), used = new Set(); let ch = evCh, rewrite = false;
+    const linked = S.tasks.filter(t => t.jFrom === n.id && !t.type && !t.jGone), used = new Set(); let ch = false, rewrite = false;
     const pend = [];
     ls.forEach(l => { const t = linked.find(x => !used.has(x) && x.jKey === tKey(l.text)); if (t) { used.add(t); pair(l, t); } else pend.push(l); });
     const free = linked.filter(t => !used.has(t) && !t.done);
@@ -9911,16 +9867,15 @@
   }
   function goJump(k) { const it = ui.jump && ui.jump.items[k]; closeJump(); if (it) it.go(); }
 
-  // What goes first in a calendar day (a full day hides from the bottom, so journal lines fold away first):
-  // holidays, birthdays/anniversaries, other events, tasks (timed, then untimed, done last), skipped, expiry dates,
-  // meeting notes, journal lines. Same rank: earlier time first.
+  // What goes first in a calendar day (a full day hides from the bottom; the journal never shows here):
+  // holidays, birthdays/anniversaries, other events, tasks (timed, then untimed, done last), skipped,
+  // expiry dates. Same rank: earlier time first.
   function calRank(x) {
     const t = x.t;
     if (x.kind === 'event') return t.holiday ? 0 : isYearly(t) ? 1 : 2;
     if (x.kind === 'task') return t.expFor ? 6 : t.done ? 4 : 3;
     if (x.kind === 'skip') return 5;
     if (x.kind === 'expiry') return 6;
-    if (x.kind === 'note') return x.meet || isMeet(t) ? 7 : 8;
     return 9;
   }
   const calOrder = (a, b) => calRank(a) - calRank(b) || (a.t.time || '99').localeCompare(b.t.time || '99') || (a.t.createdAt || 0) - (b.t.createdAt || 0);
@@ -10028,7 +9983,7 @@
     document.addEventListener('focusin', e => { const inp = e.target.closest && e.target.closest('.ol-in'); if (inp) { const ol = inp.closest('.ol'); ui.olFocus = { id: ol.dataset.olid, iso: ol.dataset.oliso, i: Number(inp.dataset.oli) }; } });
     document.addEventListener('focusout', e => {
       const inp = e.target.closest && e.target.closest('.ol-in');
-      if (inp) { const n = taskById(inp.closest('.ol').dataset.olid); if (n && commitTasks(n)) { save(); const ol = inp.closest('.ol'); setTimeout(() => { if (!ol.isConnected) return; const ls = olRead(ol); ol.querySelectorAll('.ol-line').forEach(div => { const i = Number(div.querySelector('.ol-in').dataset.oli), l = ls[i]; if (!l) return; const c = div.querySelector('.jtchip'); const html = l.task ? taskChip(linkedTask(n, l)) : evLineChip(linkedEvent(n, l), n); if (c) c.outerHTML = html || ''; else if (html) div.insertAdjacentHTML('beforeend', html); }); renderSide(); if (ui.view === 'calendar') renderMain(); }, 0); } }
+      if (inp) { const n = taskById(inp.closest('.ol').dataset.olid); if (n && commitTasks(n)) { save(); const ol = inp.closest('.ol'); setTimeout(() => { if (!ol.isConnected) return; const ls = olRead(ol); ol.querySelectorAll('.ol-line').forEach(div => { const i = Number(div.querySelector('.ol-in').dataset.oli), l = ls[i]; if (!l) return; const c = div.querySelector('.jtchip'); const html = l.task ? taskChip(linkedTask(n, l)) : ''; if (c) c.outerHTML = html || ''; else if (html) div.insertAdjacentHTML('beforeend', html); }); renderSide(); if (ui.view === 'calendar') renderMain(); }, 0); } }
       if (e.target.matches && e.target.matches('.jmeet-in')) { const n = taskById(e.target.dataset.jmeetname); if (n) { n.meet = n.meet.trim(); splitMeetTime(n, e.target); if (!n.meet && !n.notes && !(n.attachments || []).length) setTimeout(() => { if (document.activeElement && document.activeElement.closest && document.activeElement.closest('.jitem[data-jid="' + n.id + '"]')) return; S.tasks = S.tasks.filter(x => x !== n); save(); render(); }, 150); else { save(); if (ui.view === 'journal') setTimeout(renderMain, 150); } } }
       if (e.target.matches && e.target.matches(SUG_FIELDS)) setTimeout(() => { if (!document.activeElement || !document.activeElement.matches(SUG_FIELDS)) hideSuggest(); }, 150);
     });
@@ -10075,7 +10030,7 @@
       const jc = e.target.closest('.jmeet-clock'); if (jc && !e.target.matches('.jmeet-tin')) { const ti = jc.querySelector('input'); ti.focus(); try { ti.showPicker(); } catch (x) { } return; }
       const jd = e.target.closest('[data-jdel]'); if (jd) { e.stopPropagation(); const n = taskById(jd.dataset.jdel); if (!n) return; snapshot(); unfocusOl(); trashTask(n); save(); render(); toast((isMeet(n) ? 'Meeting notes' : 'Entry') + ' moved to Recently deleted', true); return; }
       const jm = e.target.closest('[data-jmeet]'); if (jm) { e.stopPropagation(); unfocusOl(); const m = newEntry(jm.dataset.jmeet, { meet: '', title: '' }); save(); render(); focusMeet(m.id, true); return; }
-      const jn = e.target.closest('[data-jnew]'); if (jn) { e.stopPropagation(); ui.jNewFor = jn.dataset.jnew; unfocusOl(); if (ui.view === 'calendar') renderDetail(); else renderMain(); focusJournal(true); return; }
+      const jn = e.target.closest('[data-jnew]'); if (jn) { e.stopPropagation(); ui.jNewFor = jn.dataset.jnew; unfocusOl(); renderMain(); focusJournal(true); return; }
       const jsd = e.target.closest('[data-jsplitday]'); if (jsd) { e.stopPropagation(); let k = 0; entriesFor(jsd.dataset.jsplitday).filter(n => !isMeet(n)).forEach(n => { const r = splitEntry(n); if (r) k += r; }); render(); if (k) toast('Split into separate entries', true); return; }
       if (e.target.closest('[data-jsplit]')) {
         e.stopPropagation(); const ent = e.target.closest('.jentry'); const f = ui.olFocus;
@@ -13891,7 +13846,7 @@
       if (isPaper(t) && t.expires && expTask(t) && expTask(t).title !== docName(t) + ' expires') { placeExpTask(t); ch++; } // names follow the current naming rules
     });
     if (ch) { save(); render(); }
-    S.tasks.filter(t => isNote(t) && t.due >= todayISO() && !isMeet(t)).forEach(n => { if (commitEvents(n)) ch++; }); // today's and upcoming journal lines with a time go on the calendar
+    if (dropLineEvents()) ch++;
     if (ch) { save(); render(); }
     autoExpiryScan(); expiredNotice(); }, 4000); setTimeout(weeklyBackup, 90000); setInterval(weeklyBackup, 3600000); setTimeout(weeklyLocal, 20000); setInterval(weeklyLocal, 3600000);
   if (/[?&]share=1/.test(location.search)) { history.replaceState(null, '', location.pathname); takeShared(); }
