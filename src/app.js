@@ -2565,6 +2565,8 @@
     document.title = title + ' · Tally';
     const ae = document.activeElement, keepId = ae && ae.id && ae.matches && ae.matches('#content input, #content textarea, #content select') ? ae.id : null;
     let caret = null; try { caret = keepId && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { }
+    // On the phone the search box folds to its icon, so say when a search is on and give a way out (Back clears it too)
+    if (ui.search && isPhone()) html = '<div class="srch-on"><span>Searching for “' + esc(ui.search) + '”</span><button type="button" class="chipbtn solid" data-srchclear="1">Clear search</button></div>' + html;
     $('#content').innerHTML = html; if (BK_ON) bkShow(v === 'bk');
     if (keepId) { const n = document.getElementById(keepId); if (n) { n.focus({ preventScroll: true }); if (caret) try { n.setSelectionRange(caret[0], caret[1]); } catch (e) { } } }
     if (v === 'invest' && !gSearch() && IV_ON) requestAnimationFrame(ivDraw);
@@ -3294,7 +3296,7 @@
   let backArmed = false;
   // Android Back goes to the previous screen: the pages you came through are remembered (phone only)
   const viewBack = [];
-  function panelOpen() { return !$('#lightbox').hidden || viewBack.length > 0 || (isPhone() && !!boxOn(ui.view)) || bkCanBack() || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
+  function panelOpen() { return (isPhone() && !!ui.search) || !$('#lightbox').hidden || viewBack.length > 0 || (isPhone() && !!boxOn(ui.view)) || bkCanBack() || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
   function syncBack() {
     if (!isPhone()) return;
     const open = panelOpen();
@@ -3528,7 +3530,8 @@
     $('#qaMode').addEventListener('click', () => setQaEvent(!ui.qaEvent));
     $('#qaPreview').addEventListener('click', e => { if (e.target.id === 'qaTaskMode') { setQaEvent(false); return; } });
     $('#qaPreview').addEventListener('click', e => { if (e.target.closest('[data-help]')) { openSheet(); return; } const b = e.target.closest('[data-ex]'); if (b) { $('#qa').value = b.dataset.ex; updatePreview(); $('#qa').focus(); } });
-    $('#search').addEventListener('input', e => { ui.search = e.target.value.trim(); ui.selected = null; renderSide(); renderMain(); renderDetail(); });
+    $('#search').addEventListener('input', e => { ui.search = e.target.value.trim(); ui.selected = null; renderSide(); renderMain(); renderDetail(); syncBack(); });
+    $('#content').addEventListener('click', e => { if (!e.target.closest('[data-srchclear]')) return; e.stopPropagation(); ui.search = ''; $('#search').value = ''; render(); syncBack(); }, true);
     $('#search').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); e.target.value = ''; ui.search = ''; e.target.blur(); render(); } });
     $('#modeSw').addEventListener('click', () => { S.settings.mode = resolvedMode() === 'dark' ? 'light' : 'dark'; save(); applyTheme(); if (ui.menu) renderMenu(); });
     $('#menuToggle').addEventListener('click', () => { document.querySelector('.app').classList.toggle('nav-open'); syncBack(); });
@@ -3571,6 +3574,7 @@
       if (!$('#sheet').hidden && !ui.sheetLocked) { if (dismissSheet(true)) closed = true; else { backArmed = false; syncBack(); } }
       if (ui.menu) { ui.menu = null; renderMenu(); closed = true; }
       if (ui.selected || ui.dayPanel || ui.awayPanel) { ui.selected = null; ui.dayPanel = null; ui.awayPanel = false; ui.confirmDelete = false; renderMain(); renderDetail(); closed = true; }
+      if (!closed && ui.search) { ui.search = ''; $('#search').value = ''; $('#search').blur(); render(); closed = true; }
       if (!closed && bkCanBack()) closed = bkWin().back();
       if (!closed && boxOn(ui.view)) { closeBox(); closed = true; }
       if (!closed && viewBack.length) { const b = viewBack.pop(); if (b.box) ui.box = b.box; setView(b.v || b, true); closed = true; }
@@ -12737,7 +12741,11 @@
     if (!s.on) return '<div class="iv-card na-phone"><b>Alerts are off on this phone</b><p class="hint">Switch them on and the phone checks the news every ' + s.every + ' minutes, even when Tally is closed.</p><div class="row-btns"><button type="button" class="chipbtn solid" data-na="on">Turn on alerts</button></div></div>';
     const fix = (!s.notif ? '<div class="na-fix"><span>Notifications are blocked for Tally, so nothing can show.</span><button type="button" class="chipbtn solid" data-na="notif">Allow</button></div>' : '') +
       (!s.battery ? '<div class="na-fix"><span>Android may pause the checks while the phone sleeps.</span><button type="button" class="chipbtn solid" data-na="battery">Let it run</button></div>' : '');
-    return '<div class="iv-card na-phone"><b>Alerts are on</b><p class="hint">' + (s.lastError ? 'The last check didn’t work: ' + esc(s.lastError) + '. ' : '') + (s.lastRun ? 'Checked ' + naAgo(s.lastRun) + ', ' + s.ok + ' of ' + s.of + ' sources answered.' : 'First check running. News already out doesn’t ring.') + '</p>' + fix +
+    // Minimized (remembered on this phone): one line, but anything wrong still shows
+    const min = lsGet('tally-na-min', false), when = s.lastRun ? 'Checked ' + naAgo(s.lastRun) : 'First check running';
+    const top = '<button type="button" class="na-top" data-na="min" aria-expanded="' + !min + '"><b>Alerts are on</b>' + (min ? '<span>' + (s.lastError ? 'Last check failed' : when) + '</span>' : '') + I.chev + '</button>';
+    if (min) return '<div class="iv-card na-phone min">' + top + fix + '</div>';
+    return '<div class="iv-card na-phone">' + top + '<p class="hint">' + (s.lastError ? 'The last check didn’t work: ' + esc(s.lastError) + '. ' : '') + (s.lastRun ? 'Checked ' + naAgo(s.lastRun) + ', ' + s.ok + ' of ' + s.of + ' sources answered.' : 'First check running. News already out doesn’t ring.') + '</p>' + fix +
       '<label class="na-opt"><input type="checkbox" id="naLoud"' + (s.loud ? ' checked' : '') + '><span>Alarm sound for serious news near you<small>Rings even when the phone is on silent</small></span></label>' +
       '<label class="na-opt"><span>Check every</span><select class="ctl" id="naEvery">' + [2, 3, 5, 10, 15].map(m => '<option value="' + m + '"' + (m === s.every ? ' selected' : '') + '>' + m + ' minutes</option>').join('') + '</select></label>' +
       '<div class="row-btns"><button type="button" class="chipbtn" data-na="test">Send a test alert</button><button type="button" class="chipbtn" data-na="off">Turn off</button></div></div>';
@@ -12806,6 +12814,7 @@
       if (a) { naAdd(a.dataset.naadd); return; }
       if (!b) return;
       const act = b.dataset.na;
+      if (act === 'min') { lsSet('tally-na-min', !lsGet('tally-na-min', false)); renderMain(); const t = $('.na-top'); if (t) t.focus({ preventScroll: true }); return; }
       if (act === 'again') { na().err = ''; naLoad(true); renderMain(); return; }
       try {
         if (act === 'on') {
