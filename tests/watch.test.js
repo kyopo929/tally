@@ -37,6 +37,14 @@ t('keywords: any order, plurals, whole words, quotes', () => {
 });
 t('keyword items say which word', () => { const r = run([S('Emaar posts record sales', 'Zawya', 200)], { words: ['Emaar', 'Emirates flights'] }); assert.strictEqual(r[0].kind, 'word'); assert.deepStrictEqual(r[0].words, ['Emaar']); });
 t('serious and keyword: serious wins, words kept', () => { const r = run([S('Dubai Airport halts flights after missile alert', 'Reuters', 4)], { words: ['Dubai airport'] }); assert.strictEqual(r.length, 1); assert.strictEqual(r[0].kind, 'near'); assert.deepStrictEqual(r[0].words, ['Dubai airport']); });
+t('the page lists 12 hours, the phone only what is recent', () => {
+  const a = [S('Explosions heard in Dubai after missile alert', 'Reuters', 600), S('UAE closes airspace', 'Reuters', 800)];
+  assert.strictEqual(run(a).length, 0); assert.deepStrictEqual(run(a, { page: true }).map(x => x.title), ['Explosions heard in Dubai after missile alert']);
+});
+t('the page shows a story once, even if only some headlines are serious', () => {
+  const a = [S('Dubai airport passengers face delays as flights diverted', 'Khaleej Times', 20), S('Dubai airport halts flights, passengers face delays', 'Reuters', 10)], o = { words: ['Dubai airport'] };
+  assert.strictEqual(run(a, o).length, 2); const r = run(a, Object.assign({ page: true }, o)); assert.strictEqual(r.length, 1); assert.strictEqual(r[0].kind, 'near');
+});
 t('what the app sends is tidied', () => assert.deepStrictEqual(clean([' Dubai ', 'dubai', '', null, '<b>x', 5], 3), ['Dubai', 'b>x'.replace('>', ' '), '5']));
 t('the endpoint: original site only, and says when nothing answered', async () => { });
 (async () => {

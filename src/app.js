@@ -3520,7 +3520,7 @@
   const boxBack = label => '<div class="sd-infohead boxback"><button type="button" class="chipbtn" data-box="">' + I.left + esc(label) + '</button></div>';
   function openBox(v, k) { const c = $('#content'); ui.boxTop = c.scrollTop; setView(v, false, { v, k }); c.scrollTop = 0; }
   function closeBox() { ui.box = null; render(); syncBack(); $('#content').scrollTop = ui.boxTop || 0; }
-  function setView(v, fromBack, box) { if (!fromBack && isPhone() && v !== ui.view) { const was = boxOn(ui.view) ? { v: ui.view, box: ui.box } : ui.view; if (viewBack[viewBack.length - 1] !== was) viewBack.push(was); if (viewBack.length > 30) viewBack.shift(); } if (!fromBack) ui.box = box || null; if (v !== 'staffdocs') ui.sdSel = null; if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); if (DRAFT && v !== ui.view) { if (DRAFT.dirty) DRAFT.ask = DRAFT.ask || {}; else draftDrop(); } const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
+  function setView(v, fromBack, box) { if (v !== ui.view && ui.na) ui.na.all = false; if (!fromBack && isPhone() && v !== ui.view) { const was = boxOn(ui.view) ? { v: ui.view, box: ui.box } : ui.view; if (viewBack[viewBack.length - 1] !== was) viewBack.push(was); if (viewBack.length > 30) viewBack.shift(); } if (!fromBack) ui.box = box || null; if (v !== 'staffdocs') ui.sdSel = null; if (document.activeElement && document.activeElement.matches && document.activeElement.matches('.ol-in')) document.activeElement.blur(); if (DRAFT && v !== ui.view) { if (DRAFT.dirty) DRAFT.ask = DRAFT.ask || {}; else draftDrop(); } const sel = ui.selected && taskById(ui.selected); if (sel && isPaper(sel) !== paperView(v)) ui.selected = null; ui.view = v; ui.dayPanel = null; ui.awayPanel = false; if (ui.notesAll !== v) ui.notesAll = null; if (ui.search) { ui.search = ''; $('#search').value = ''; } ui.menu = null; document.querySelector('.app').classList.remove('nav-open'); render(); syncBack(); }
 
   function bind() {
     $('#qa').addEventListener('input', () => { updatePreview(); draftFromBar(); });
@@ -12720,7 +12720,7 @@
     if (!force && Date.now() - n.at < 60000) return;
     n.busy = true;
     try {
-      const c = naCfg(), r = await fetch('/api/news', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ places: c.places, words: c.words, world: c.world !== false }) });
+      const c = naCfg(), r = await fetch('/api/news', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ places: c.places, words: c.words, world: c.world !== false, page: true }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Server said ' + r.status);
       n.items = j.items; n.bad = j.sources.filter(s => !s.ok).map(s => s.name); n.of = j.sources.length; n.at = Date.now(); n.err = '';
     } catch (e) { n.err = navigator.onLine ? 'The news couldn’t be loaded (' + (e.message || e) + ').' : 'You’re offline.'; }
@@ -12759,12 +12759,12 @@
     const n = na(), c = naCfg(), q = modQ('newsa'), all = (n.items || []).filter(x => !q || (x.title + ' ' + x.source + ' ' + x.words.join(' ')).toLowerCase().includes(q));
     if (Date.now() - n.at > 60000 && !n.busy && !(n.err && Date.now() - (n.tried || 0) < 30000)) { n.tried = Date.now(); setTimeout(naLoad, 0); }
     if (naNativeOk() && !n.st && !n.asked) { n.asked = true; setTimeout(naStatus, 0); }
-    const big = all.filter(x => x.kind !== 'word'), kw = all.filter(x => x.kind === 'word');
-    const list = (t, xs, none) => '<section class="na-list"><h3>' + t + '</h3>' + (xs.length ? '<ul>' + xs.map(naRow).join('') + '</ul>' : '<p class="hint">' + none + '</p>') + '</section>';
+    // One list, newest first, serious news highlighted. The server sends the last 12 hours; a page left open drops older ones itself.
+    const rows = all.filter(x => Date.now() - Date.parse(x.at) < 12 * 3600000);
     const html = '<div class="na">' +
       (n.err ? '<div class="na-fix"><span>' + esc(n.err) + (n.items ? ' Showing news from ' + naAgo(n.at) + '.' : '') + '</span><button type="button" class="chipbtn" data-na="again">Try again</button></div>' : '') +
       '<div class="na-cols"><div>' +
-      (n.items ? list('Serious news', big, q ? 'Nothing matches your search.' : 'Nothing serious in the last 3 hours.') + list('Your keywords', kw, q ? 'Nothing matches your search.' : c.words.length ? 'Nothing for your keywords in the last 12 hours.' : 'Add a keyword to follow it here.') : n.err ? '' : '<p class="hint">Loading the news…</p>') +
+      (n.items ? (rows.length ? '<ul class="na-rows">' + (n.all || q ? rows : rows.slice(0, 25)).map(naRow).join('') + '</ul>' + (!n.all && !q && rows.length > 25 ? '<div class="row-btns"><button type="button" class="chipbtn" data-na="more">Show ' + (rows.length - 25) + ' more</button></div>' : '') : '<p class="hint">' + (q ? 'Nothing matches your search.' : 'No serious news or keyword news in the last 12 hours.') + '</p>') : n.err ? '' : '<p class="hint">Loading the news…</p>') +
       (n.bad.length ? '<p class="hint">Not answering right now: ' + esc(n.bad.join('; ')) + '.</p>' : '') +
       '</div><div>' + naPhoneCard() +
       '<div class="iv-card"><b>Near you</b><p class="hint">Attacks, explosions, closed airspace, evacuations and the like in these places.</p>' + naChips('places', c.places, 'Add a place') +
@@ -12814,6 +12814,7 @@
       if (!b) return;
       const act = b.dataset.na;
       if (act === 'min') { lsSet('tally-na-min', !lsGet('tally-na-min', false)); renderMain(); const t = $('.na-top'); if (t) t.focus({ preventScroll: true }); return; }
+      if (act === 'more') { na().all = true; renderMain(); return; }
       if (act === 'again') { na().err = ''; naLoad(true); renderMain(); return; }
       try {
         if (act === 'on') {
