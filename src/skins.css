@@ -2008,6 +2008,12 @@
 @media (min-width: 761px) and (max-width: 1000px) { :root[data-skin="wet"] .head .sub { display: none; } :root[data-skin="wet"] .head h1 { font-size: 24px; } }
 @media (max-width: 600px) { :root[data-skin="wet"] .side { padding-top: 0; } :root[data-skin="wet"] .brand { height: calc(96px + env(safe-area-inset-top)); padding-top: calc(28px + env(safe-area-inset-top)); } } /* the band runs up behind the phone's clock */
 /* Windows program: its own thin title bar carries the page header's color on up */
+/* an open panel narrows the page: the title and search give way, so nothing in the header runs under the panel */
+@media (min-width: 1101px) and (max-width: 1500px) {
+  :root[data-skin="wet"] .app:has(> .detail:not([hidden])) .head .sub { display: none; }
+  :root[data-skin="wet"] .app:has(> .detail:not([hidden])) .head h1 { flex: 0 1 auto; min-width: 90px; font-size: 24px; }
+  :root[data-skin="wet"] .app:has(> .detail:not([hidden])) .head .search { flex-shrink: 1000; }
+}
 html.deskframe[data-skin="wet"] .head { padding-top: 10px; }
 html.deskframe[data-skin="wet"] .winbar { background: linear-gradient(var(--band), var(--band)) left / 264px 100% no-repeat, var(--hero) right / calc(100% - 264px) 100% no-repeat; }
 html.deskframe[data-skin="wet"] .wb:not(:hover) { color: var(--hero-ink); }

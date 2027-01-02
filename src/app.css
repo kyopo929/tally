@@ -232,7 +232,7 @@ svg { width: 16px; height: 16px; flex: none; stroke: currentColor; fill: none; s
 .cal-note { margin-top: 12px; font-size: 12.5px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
 
 /* Detail */
-.detail { width: 360px; background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.detail { position: relative; z-index: 3; width: 360px; background: var(--surface); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .detail[hidden] { display: none; }
 .d-scroll { flex: 1; overflow-y: auto; padding: 18px 18px 24px; display: grid; gap: 14px; align-content: start; }
 .d-title { display: flex; gap: 12px; align-items: flex-start; }
@@ -2701,6 +2701,7 @@ a.sd-docs { text-decoration: none; }
 .ico-na { color: #c2410c; }
 .na { container: na / inline-size; }
 .na-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+@media (min-width: 1101px) and (max-width: 1500px) { .app:has(> .detail:not([hidden])) .na-cols { grid-template-columns: minmax(0, 1fr); } } /* an open panel leaves no room for two columns */
 .na-x { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 12px 0 4px; }
 .na-x span { font-size: 13px; font-weight: 600; margin-right: 2px; }
 .na-x a { text-decoration: none; }
