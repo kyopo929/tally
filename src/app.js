@@ -12762,7 +12762,6 @@
     const big = all.filter(x => x.kind !== 'word'), kw = all.filter(x => x.kind === 'word');
     const list = (t, xs, none) => '<section class="na-list"><h3>' + t + '</h3>' + (xs.length ? '<ul>' + xs.map(naRow).join('') + '</ul>' : '<p class="hint">' + none + '</p>') + '</section>';
     const html = '<div class="na">' +
-      '<div class="na-official"><span>Official phone alerts come first. Tally reads news sites, so it’s always behind them.</span><span><a href="https://x.com/NCEMAUAE" target="_blank" rel="noopener noreferrer">NCEMA updates</a> · Police <a href="tel:999">999</a> · Ambulance <a href="tel:998">998</a></span></div>' +
       (n.err ? '<div class="na-fix"><span>' + esc(n.err) + (n.items ? ' Showing news from ' + naAgo(n.at) + '.' : '') + '</span><button type="button" class="chipbtn" data-na="again">Try again</button></div>' : '') +
       '<div class="na-cols"><div>' +
       (n.items ? list('Serious news', big, q ? 'Nothing matches your search.' : 'Nothing serious in the last 3 hours.') + list('Your keywords', kw, q ? 'Nothing matches your search.' : c.words.length ? 'Nothing for your keywords in the last 12 hours.' : 'Add a keyword to follow it here.') : n.err ? '' : '<p class="hint">Loading the news…</p>') +
