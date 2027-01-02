@@ -63,6 +63,7 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 `node tests/oni.test.js` checks the ONI ranch planner (amounts per cycle, chosen steps, building counts).
 `node tests/spend.test.js` checks reading bank texts and the Spending add box.
 `node tests/staff.test.js` checks reading pasted staff lists and matching names.
+`node tests/watch.test.js` checks news alerts (what counts as serious, merging the same story, keywords).
 `node tests/msg.test.js` checks reading and sorting texts from the phone (broken JSON, one-time codes, people vs businesses, only SMS accepted).
 
 ## Notes, Documents, locks, backups
@@ -89,6 +90,12 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 - Add on the Korean page with four boxes (Korean, English, the full line, show; the main add box is hidden there), or from other pages with `ko:` in front in the add box: `ko: 어차피 = anyway | 어차피 늦었으니까 천천히 가자 #Squid Game`. A word you already have gets a tally mark instead. A word list can be pasted too.
 - Audio uses the device's own Korean voice (speechSynthesis), male when there is one (Edge on Windows: InJoon). The choice is saved per device.
 - My Day shows "Korean · N cards to review" when cards are due.
+
+## News alerts (original site only)
+- More → News alerts: serious news near your places, major world news, and keywords. `features: ['newsalerts']`, signed in only. Places and keywords are synced (`cfg.newsAlerts` in the `appcfg` item).
+- `api/watch.js` reads the feeds (Google News searches, BBC, Al Jazeera, The National, The Guardian) and `api/_watch.js` sorts them, so the rules can change without a new app. Near you: one known outlet, or any two. World: two outlets, one of them known. `node tests/watch.test.js`.
+- Only the Android app alerts (`NewsService.java`, a foreground service, asks every 2–15 minutes). One alert rings, then more of the same kind arrive without a sound for 10 minutes (30 for world news). If no check works for 15 minutes it says so. Computers never pop up.
+- It reads news sites, so it is always later than the government's own phone alerts.
 
 ## Payments (original site only)
 - Shown only where `/config.js` lists `features: ['payments']`: the original site by default (`api/_cfg.js` `featuresFor`); copies never get it.

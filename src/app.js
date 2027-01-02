@@ -10,7 +10,7 @@
   // the address without your account sees none of them. Supabase keeps the sign-in in localStorage (sb-…-auth-token); a window that
   // signs in for the first time reloads once sync is set up, to show them (onSignedIn).
   const SIGNED0 = (() => { try { for (let i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true; } catch (e) { } return false; })();
-  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'bk', 'claude'];
+  const PRIV_FEATS = ['payments', 'spending', 'texts', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'bk', 'claude', 'newsalerts'];
   const feat = f => (((window.TALLY_CONFIG || {}).features) || []).includes(f) && (SIGNED0 || !PRIV_FEATS.includes(f));
   const PAY_ON = feat('payments'); // Payments section: original site only (api/_cfg.js), on every device (back on the phone, Dec 2026)
   const isPay = t => !!t && t.type === 'payment';
@@ -35,6 +35,7 @@
   const SH_ON = feat('shifts'); // Shifts (crew roster) under More → Work: original site only (api/_cfg.js)
   const BK_ON = feat('bk'); // BK Orders (spares orders and deliveries; src/bk, bk.html) under More → Work: original site only (api/_cfg.js)
   const VAC_ON = feat('vacation'); // Vacation (staff start dates and unused days) under More → Work: original site only (api/_cfg.js)
+  const NA_ON = feat('newsalerts'); // News alerts (serious news near you, and keywords; the Android app rings) under More: original site only (api/_cfg.js)
   const isVac = t => !!t && t.type === 'vacp';
   const isMsg = t => !!t && t.type === 'msg'; // a text waiting in My Day (Settings → Texts in My Day)
   // When this copy of the app was built (build.js fills it in), shown on the lock screen and the sign-in sheet
@@ -316,7 +317,7 @@
     'Moved to Recently deleted': '최근 삭제로 옮김', 'Marked as not done': '완료를 취소했어요', 'Note saved': '메모 저장됨', 'Copied': '복사됨', 'Ignored': '무시함', 'Grouped': '묶음',
     'Hidden from My Day until tomorrow, reminders too': '내일까지 나의 하루와 알림에서 숨김', 'Now a task': '할 일로 바꿈', 'Every day': '매일', 'Every week': '매주', 'Every month': '매월', 'Every year': '매년', 'Every weekday': '평일마다',
     'What happened?': '무슨 일이 있었나요?', 'Meeting': '회의', 'Link': '링크', 'New entry': '새 항목', 'Payments': '지출 관리', 'Spending': '지출', 'Insurance': '보험',
-    'Investments': '투자', 'Wishlist': '위시리스트', 'Texts': '문자', 'Shifts': '근무표', 'Vacation': '휴가', 'Vacations': '휴가',
+    'Investments': '투자', 'Wishlist': '위시리스트', 'Texts': '문자', 'News alerts': '뉴스 알림', 'Shifts': '근무표', 'Vacation': '휴가', 'Vacations': '휴가',
     // public holidays come from the holiday service in English
     'New Year\u2019s Day': '새해 첫날', 'New Year\'s Day': '새해 첫날', 'Christmas Day': '성탄절', 'Eid Al Etihad (National Day)': 'UAE 국경일', 'Commemoration Day': 'UAE 현충일',
     'Eid al-Fitr': '이드 알피트르', 'Eid al-Adha': '이드 알아드하', 'Arafat Day': '아라파트의 날', 'Islamic New Year': '이슬람 새해', 'Prophet\'s Birthday': '예언자 탄신일',
@@ -1702,7 +1703,7 @@
 
   /* ---------- views ---------- */
   // Pages under More search only themselves; everywhere else the search box searches all of Tally
-  const MOD_VIEWS = ['payments', 'bk', 'spend', 'texts', 'insure', 'staffdocs', 'shifts', 'vacation', 'invest', 'wish', 'steam', 'korean'];
+  const MOD_VIEWS = ['payments', 'bk', 'spend', 'texts', 'insure', 'staffdocs', 'shifts', 'vacation', 'invest', 'wish', 'steam', 'korean', 'newsa'];
   const gSearch = () => !!ui.search && !MOD_VIEWS.includes(ui.view);
   const modQ = v => ui.search && ui.view === v ? ui.search.toLowerCase() : '';
   const VIEWS = {
@@ -1724,6 +1725,7 @@
     invest: { title: 'Investments', icon: I.trend, cls: 'ico-iv' },
     wish: { title: 'Wishlist', icon: I.tag, cls: 'ico-wi' },
     steam: { title: 'Steam', icon: I.pad, cls: 'ico-st' },
+    newsa: { title: 'News alerts', icon: I.bell, cls: 'ico-na' },
     korean: { title: 'Korean', icon: '<span class="ko-glyph" lang="ko">한</span>', cls: 'ico-ko' }
   };
   // "Later" on All tasks: due more than 7 days from today. Left out of the All tasks number.
@@ -2107,20 +2109,20 @@
   }
   const moreOpen = () => ui.moreOpen !== false; // starts open every time Tally opens; folding it lasts until then
   // More, in your groups (Settings → More groups…, or drag a page between groups). Kept in the synced 'appcfg' item.
-  const MORE_DEF = [['Work', ['payments', 'bk', 'insure', 'staffdocs', 'shifts', 'vacation']], ['Personal', ['invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
+  const MORE_DEF = [['Work', ['payments', 'bk', 'insure', 'staffdocs', 'shifts', 'vacation']], ['Personal', ['newsa', 'invest', 'wish', 'steam', 'spend', 'texts']], ['Learning', ['korean']]];
   function moreGroups() {
     const g = ((appCfgItem() || {}).cfg || {}).moreGroups;
     const gs = (Array.isArray(g) && g.length ? g : MORE_DEF).map(([n, vs]) => [String(n || 'Group'), (vs || []).filter(v => MOD_VIEWS.includes(v))]);
     const seen = new Set(); gs.forEach(x => { x[1] = x[1].filter(v => !seen.has(v) && seen.add(v)); });
     // Pages added later go next to their neighbor: Steam after the Wishlist, Shifts after Insurance, Vacation after Shifts
-    const NEAR = { bk: 'payments', steam: 'wish', shifts: 'insure', vacation: 'shifts', staffdocs: 'insure' };
+    const NEAR = { bk: 'payments', steam: 'wish', shifts: 'insure', vacation: 'shifts', staffdocs: 'insure', newsa: 'texts' };
     MOD_VIEWS.forEach(v => { if (seen.has(v)) return; const nb = NEAR[v], near = nb && gs.find(x => x[1].includes(nb)); if (near) near[1].splice(near[1].indexOf(nb) + 1, 0, v); else gs[gs.length - 1][1].push(v); });
     return gs;
   }
   // Settings → More groups: rename, add, remove and order groups, and move pages between them
   function openMoreGroups() {
     const el = $('#sheet'); let gs = moreGroups();
-    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], KO_ON ? ['korean'] : []));
+    const avail = new Set([].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], NA_ON ? ['newsa'] : [], KO_ON ? ['korean'] : []));
     const draw = () => {
       el.innerHTML = '<div class="sheet narrow" role="dialog" aria-modal="true" aria-labelledby="mgTitle"><div class="sheet-head"><h2 id="mgTitle">More groups</h2><button type="button" class="iconbtn" data-close="1" aria-label="Close">' + I.x + '</button></div><div class="sheet-body mg">' +
         '' +
@@ -2171,7 +2173,7 @@
     };
     ['myday', 'calendar', 'all', 'notes', 'journal'].forEach(v => h += navBtn(v));
     // Pages under More, in groups; any of them can be pinned up here with the core pages
-    const avail = [].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+    const avail = [].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], NA_ON ? ['newsa'] : [], koOn() ? ['korean'] : []);
     const pinned = morePinned().filter(v => avail.includes(v));
     pinned.forEach(v => h += navBtn(v, 'on'));
     const more = avail.filter(v => !pinned.includes(v));
@@ -2496,6 +2498,9 @@
     } else if (v === 'wish' || v === 'steam') {
       if (!WI_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = v === 'steam' ? renderSteam() : renderWish());
+    } else if (v === 'newsa') {
+      if (!NA_ON) { ui.view = 'myday'; return renderMain(); }
+      ({ title, sub, html, actions } = renderNewsA());
     } else if (v === 'texts') {
       if (!TX_ON) { ui.view = 'myday'; return renderMain(); }
       ({ title, sub, html, actions } = renderTexts());
@@ -2569,7 +2574,7 @@
     document.body.classList.toggle('onpay', v === 'payments' && !gSearch());
     document.body.classList.toggle('ononi', (v === 'wish' || v === 'steam') && !gSearch());
     const onKo = v === 'korean' && !gSearch(); document.body.classList.toggle('onko', onKo); document.body.classList.toggle('koreview', onKo && !!(ui.ko && ui.ko.q));
-    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || BK_ON && v === 'bk' || SD_ON && (v === 'staffdocs' || v === 'staffinfo') || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest') && !gSearch(); document.body.classList.toggle('onspend', onSp);
+    const onSp = (SP_ON && v === 'spend' || TX_ON && v === 'texts' || INS_ON && v === 'insure' || BK_ON && v === 'bk' || SD_ON && (v === 'staffdocs' || v === 'staffinfo') || SH_ON && v === 'shifts' || VAC_ON && v === 'vacation' || IV_ON && v === 'invest' || NA_ON && v === 'newsa') && !gSearch(); document.body.classList.toggle('onspend', onSp);
     if ((KO_ON || SP_ON) && !ui.qaEvent) { $('#qa').placeholder = onSp ? 'Add spending' : onKo ? 'Add a Korean card' : 'Add a task'; updatePreview(); }
     $('#content').classList.toggle('notesview', onNotes); document.body.classList.toggle('onnotes', onNotes);
     if (onNotes) { masonry(); hydrate($('#content')); requestAnimationFrame(() => { if (paperView(ui.view) && !ui.search) { masonry(); } }); } else hydrate($('#content'));
@@ -12683,6 +12688,124 @@
     $('#content').addEventListener('keydown', e => { if (ui.view === 'insure' && e.key === 'Enter' && e.target.closest('.ins-addrow')) { e.preventDefault(); insAdd(); } });
   }
 
+  /* ---------- News alerts (More → News alerts; original site only, api/_cfg.js features 'newsalerts') ----------
+     Serious news near your places, major world news and your keywords. The server sorts the headlines (api/watch.js). The ringing
+     is the Android app's job (NewsService.java asks the server every few minutes, even with Tally closed); computers never pop up.
+     Places and keywords are synced (cfg.newsAlerts in 'appcfg'); on/off, how often and the alarm sound belong to each phone. */
+  const NA_DEF = { places: ['Dubai', 'Abu Dhabi', 'UAE'], words: ['Dubai airport', 'Emirates flights', 'US Embassy UAE'], world: true };
+  const na = () => ui.na || (ui.na = { items: null, at: 0, busy: false, err: '', bad: [], st: null });
+  const naCfg = () => Object.assign({}, NA_DEF, ((appCfgItem() || {}).cfg || {}).newsAlerts);
+  function naSet(patch) { const it = appCfgItem(true); it.cfg = Object.assign({}, it.cfg, { newsAlerts: Object.assign(naCfg(), patch) }); save(); naPush(); naLoad(true); renderMain(); }
+  function naNativeOk() { try { const C = window.Capacitor; return !!(ANDROID_APP && C && ((C.Plugins && C.Plugins.TallyNews) || (C.PluginHeaders || []).some(h => h.name === 'TallyNews'))); } catch (e) { return false; } }
+  function naNative(method, opts) {
+    if (!naNativeOk()) return Promise.reject(new Error('Needs the newest Tally app'));
+    const C = window.Capacitor, P = C.Plugins && C.Plugins.TallyNews;
+    return P && typeof P[method] === 'function' ? P[method](opts || {}) : C.nativePromise('TallyNews', method, opts || {});
+  }
+  // Hand this phone the current places and keywords (they may have been changed on another device)
+  let naSig = '';
+  async function naPush(more) {
+    if (!naNativeOk()) return;
+    const c = naCfg(), o = { url: location.origin + '/api/watch', places: c.places, words: c.words, world: c.world !== false }, sig = JSON.stringify(o);
+    if (!more && sig === naSig) return;
+    try { na().st = await naNative('configure', Object.assign(o, more)); naSig = sig; } catch (e) { if (more) toast('Couldn’t change that: ' + (e.message || e)); }
+  }
+  async function naStatus() { if (!naNativeOk()) return; try { na().st = await naNative('getStatus'); } catch (e) { } if (ui.view === 'newsa' && !document.hidden) naDraw(); }
+  async function naLoad(force) {
+    const n = na(); if (n.busy) { if (force) n.again = true; return; }
+    if (!force && Date.now() - n.at < 60000) return;
+    n.busy = true;
+    try {
+      const c = naCfg(), r = await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ places: c.places, words: c.words, world: c.world !== false }) });
+      const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Server said ' + r.status);
+      n.items = j.items; n.bad = j.sources.filter(s => !s.ok).map(s => s.name); n.of = j.sources.length; n.at = Date.now(); n.err = '';
+    } catch (e) { n.err = navigator.onLine ? 'The news couldn’t be loaded (' + (e.message || e) + ').' : 'You’re offline.'; }
+    n.busy = false; if (n.again) { n.again = false; return naLoad(true); }
+    naDraw();
+  }
+  // Redraw, unless you're typing in one of the add boxes (it would lose the keyboard on the phone)
+  function naDraw() { if (ui.view !== 'newsa') return; const a = document.activeElement; if (a && /^na(Place|Word)$/.test(a.id || '') && a.value) return; renderMain(); }
+  const naAgo = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + ' d ago'; };
+  function naRow(x) {
+    const tag = x.kind === 'near' ? '<span class="na-tag near">Near you</span>' : x.kind === 'calm' ? '<span class="na-tag calm">Update</span>' : x.kind === 'world' ? '<span class="na-tag">World</span>' : '';
+    return '<li class="na-row ' + x.kind + '"><a href="' + esc(x.url) + '" target="_blank" rel="noopener noreferrer">' + esc(x.title) + '</a><span class="na-meta">' + tag + '<span>' + esc(x.source) + (x.n > 1 ? ' and ' + (x.n - 1) + ' more' : '') + ' · ' + naAgo(Date.parse(x.at)) + '</span>' + x.words.map(w => '<span class="na-tag word">' + esc(w) + '</span>').join('') + '</span></li>';
+  }
+  function naPhoneCard() {
+    if (!ANDROID_APP) return '<div class="iv-card na-phone"><b>Alerts ring on your phone</b><p class="hint">Open Tally on your phone, go to More → News alerts and switch them on. This page shows the same news, without pop-ups.</p></div>';
+    if (!naNativeOk()) return '<div class="iv-card na-phone"><b>Alerts need the new Tally app</b><p class="hint">Download it, then open it to install over this one. Everything stays.</p><div class="row-btns"><a class="chipbtn solid" href="https://github.com/' + esc(APP_REPO) + '/releases/download/android/tally.apk">Download</a></div></div>';
+    const s = na().st; if (!s) return '<div class="iv-card na-phone"><b>Checking this phone…</b></div>';
+    if (!s.on) return '<div class="iv-card na-phone"><b>Alerts are off on this phone</b><p class="hint">Switch them on and the phone checks the news every ' + s.every + ' minutes, even when Tally is closed.</p><div class="row-btns"><button type="button" class="chipbtn solid" data-na="on">Turn on alerts</button></div></div>';
+    const fix = (!s.notif ? '<div class="na-fix"><span>Notifications are blocked for Tally, so nothing can show.</span><button type="button" class="chipbtn solid" data-na="notif">Allow</button></div>' : '') +
+      (!s.battery ? '<div class="na-fix"><span>Android may pause the checks while the phone sleeps.</span><button type="button" class="chipbtn solid" data-na="battery">Let it run</button></div>' : '');
+    return '<div class="iv-card na-phone"><b>Alerts are on</b><p class="hint">' + (s.lastError ? 'The last check didn’t work: ' + esc(s.lastError) + '. ' : '') + (s.lastRun ? 'Checked ' + naAgo(s.lastRun) + ', ' + s.ok + ' of ' + s.of + ' sources answered.' : 'First check running. News already out doesn’t ring.') + '</p>' + fix +
+      '<label class="na-opt"><input type="checkbox" id="naLoud"' + (s.loud ? ' checked' : '') + '><span>Alarm sound for serious news near you<small>Rings even when the phone is on silent</small></span></label>' +
+      '<label class="na-opt"><span>Check every</span><select class="ctl" id="naEvery">' + [2, 3, 5, 10, 15].map(m => '<option value="' + m + '"' + (m === s.every ? ' selected' : '') + '>' + m + ' minutes</option>').join('') + '</select></label>' +
+      '<div class="row-btns"><button type="button" class="chipbtn" data-na="test">Send a test alert</button><button type="button" class="chipbtn" data-na="off">Turn off</button></div></div>';
+  }
+  function naChips(kind, xs, ph) {
+    const id = kind === 'places' ? 'naPlace' : 'naWord';
+    return '<div class="na-chips">' + xs.map((x, i) => '<span class="na-chip">' + esc(x) + '<button type="button" data-nadel="' + kind + ':' + i + '" aria-label="Remove ' + esc(x) + '">' + I.x + '</button></span>').join('') + '</div>' +
+      '<div class="na-add"><input class="ctl" id="' + id + '" placeholder="' + ph + '" maxlength="60" enterkeyhint="done" aria-label="' + ph + '"><button type="button" class="chipbtn" data-naadd="' + kind + '">Add</button></div>';
+  }
+  function renderNewsA() {
+    const n = na(), c = naCfg(), q = modQ('newsa'), all = (n.items || []).filter(x => !q || (x.title + ' ' + x.source + ' ' + x.words.join(' ')).toLowerCase().includes(q));
+    if (Date.now() - n.at > 60000 && !n.busy && !(n.err && Date.now() - (n.tried || 0) < 30000)) { n.tried = Date.now(); setTimeout(naLoad, 0); }
+    if (naNativeOk() && !n.st && !n.asked) { n.asked = true; setTimeout(naStatus, 0); }
+    const big = all.filter(x => x.kind !== 'word'), kw = all.filter(x => x.kind === 'word');
+    const list = (t, xs, none) => '<section class="na-list"><h3>' + t + '</h3>' + (xs.length ? '<ul>' + xs.map(naRow).join('') + '</ul>' : '<p class="hint">' + none + '</p>') + '</section>';
+    const html = '<div class="na">' +
+      '<div class="na-official"><span>Official phone alerts come first. Tally reads news sites, so it’s always behind them.</span><span><a href="https://x.com/NCEMAUAE" target="_blank" rel="noopener noreferrer">NCEMA updates</a> · Police <a href="tel:999">999</a> · Ambulance <a href="tel:998">998</a></span></div>' +
+      (n.err ? '<div class="na-fix"><span>' + esc(n.err) + (n.items ? ' Showing news from ' + naAgo(n.at) + '.' : '') + '</span><button type="button" class="chipbtn" data-na="again">Try again</button></div>' : '') +
+      '<div class="na-cols"><div>' +
+      (n.items ? list('Serious news', big, q ? 'Nothing matches your search.' : 'Nothing serious in the last 3 hours.') + list('Your keywords', kw, q ? 'Nothing matches your search.' : c.words.length ? 'Nothing for your keywords in the last 12 hours.' : 'Add a keyword to follow it here.') : n.err ? '' : '<p class="hint">Loading the news…</p>') +
+      (n.bad.length ? '<p class="hint">Not answering right now: ' + esc(n.bad.join('; ')) + '.</p>' : '') +
+      '</div><div>' + naPhoneCard() +
+      '<div class="iv-card"><b>Near you</b><p class="hint">Attacks, explosions, closed airspace, evacuations and the like in these places.</p>' + naChips('places', c.places, 'Add a place') +
+      '<label class="na-opt"><input type="checkbox" id="naWorld"' + (c.world !== false ? ' checked' : '') + '><span>Major world news too<small>Only when at least two outlets report it</small></span></label></div>' +
+      '<div class="iv-card"><b>Keywords</b><p class="hint">All the words have to be in the headline, in any order. Use “quotes” for an exact phrase.</p>' + naChips('words', c.words, 'Add a keyword') + '</div>' +
+      '</div></div></div>';
+    return { title: 'News alerts', sub: n.at ? 'Updated ' + naAgo(n.at) : '', actions: '<button type="button" class="chipbtn" data-na="again"' + (n.busy ? ' disabled' : '') + '>Refresh</button>', html };
+  }
+  function naAdd(kind) {
+    const el = $(kind === 'places' ? '#naPlace' : '#naWord'), v = (el.value || '').replace(/\s+/g, ' ').trim(), xs = naCfg()[kind]; if (!v) { el.focus(); return; }
+    const max = kind === 'places' ? 8 : 12;
+    if (xs.some(x => x.toLowerCase() === v.toLowerCase())) { toast('“' + v + '” is already there.'); return; }
+    if (xs.length >= max) { toast('That’s the most it can follow (' + max + '). Remove one first.'); return; }
+    el.value = ''; naSet({ [kind]: xs.concat(v) });
+    const again = $(kind === 'places' ? '#naPlace' : '#naWord'); if (again) again.focus();
+  }
+  function bindNewsA() {
+    document.addEventListener('click', async e => {
+      if (ui.view !== 'newsa') return;
+      const d = e.target.closest('[data-nadel]'), a = e.target.closest('[data-naadd]'), b = e.target.closest('[data-na]');
+      if (d) { const [k, i] = d.dataset.nadel.split(':'); naSet({ [k]: naCfg()[k].filter((x, j) => j !== +i) }); return; }
+      if (a) { naAdd(a.dataset.naadd); return; }
+      if (!b) return;
+      const act = b.dataset.na;
+      if (act === 'again') { na().err = ''; naLoad(true); renderMain(); return; }
+      try {
+        if (act === 'on') {
+          try { if (NATIVE_LN && NATIVE_LN.requestPermissions) await NATIVE_LN.requestPermissions(); } catch (x) { }
+          await naPush({ on: true }); renderMain();
+          setTimeout(naStatus, 8000); setTimeout(naStatus, 25000);
+        } else if (act === 'off') { await naPush({ on: false }); renderMain(); }
+        else if (act === 'test') await naNative('test');
+        else if (act === 'battery') await naNative('battery');
+        else if (act === 'notif') await naNative('notifSettings');
+      } catch (x) { toast('Couldn’t do that: ' + (x.message || x)); }
+    });
+    document.addEventListener('change', async e => {
+      if (ui.view !== 'newsa') return;
+      if (e.target.id === 'naWorld') naSet({ world: e.target.checked });
+      if (e.target.id === 'naLoud') { await naPush({ loud: e.target.checked }); renderMain(); }
+      if (e.target.id === 'naEvery') { await naPush({ every: +e.target.value }); renderMain(); }
+    });
+    document.addEventListener('keydown', e => { if (ui.view === 'newsa' && e.key === 'Enter' && !e.isComposing && /^na(Place|Word)$/.test(e.target.id || '')) { e.preventDefault(); naAdd(e.target.id === 'naPlace' ? 'places' : 'words'); } });
+    const tick = () => { if (document.hidden) return; naPush(); if (ui.view === 'newsa') { naStatus(); naLoad(); } };
+    setTimeout(tick, 6000); setInterval(tick, 60000);
+    document.addEventListener('visibilitychange', tick);
+  }
+
   /* ---------- Vacation (More → Work → Vacation; original site only, api/_cfg.js features 'vacation') ----------
      One item per person, type:'vacp' (see src/vacation.js): start date, the balance carried from the old Excel sheet, its rows
      (read-only), and vacations since. 22 days a year are added monthly on the anniversary day; a vacation is Mon–Fri days
@@ -13403,7 +13526,7 @@
     return { order, off, list: order.filter(v => !off.has(v)) };
   }
   // The opening page can also be one of your More pages (Payments, Wishlist, …) that's switched on for you
-  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], koOn() ? ['korean'] : []);
+  const moreAvail = () => [].concat(PAY_ON ? ['payments'] : [], BK_ON ? ['bk'] : [], SP_ON ? ['spend'] : [], TX_ON ? ['texts'] : [], INS_ON ? ['insure'] : [], SD_ON ? ['staffdocs'] : [], SH_ON ? ['shifts'] : [], VAC_ON ? ['vacation'] : [], IV_ON ? ['invest'] : [], WI_ON ? ['wish', 'steam'] : [], NA_ON ? ['newsa'] : [], koOn() ? ['korean'] : []);
   const startView = () => { const v = S.settings.startView; return PAGE_NAME[v] || (VIEWS[v] && moreAvail().includes(v)) ? v : 'calendar'; };
   const startName = v => PAGE_NAME[v] || (VIEWS[v] ? VIEWS[v].title : v);
   function pagesSheetHtml() {
@@ -13718,7 +13841,7 @@
   });
   setTimeout(() => refreshOutlook(), 1500); setInterval(() => refreshOutlook(), 30 * 60000); document.addEventListener('visibilitychange', () => { if (!document.hidden) refreshOutlook(); });
   rollEvents(); purgeTrash(); refreshHolidays(); setInterval(() => { rollEvents(); purgeTrash(); updateBadge(); refreshHolidays(); uploadPending(); gcFiles(); runOcr(); autoExpiryScan(); }, 3600000);
-  bindMore(); bindPlaces(); bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
+  bindMore(); bindPlaces(); bindMoreDrag(); setTimeout(dropReview, 5000); bindNotes(); bindKeep(); lbz.bind(); bindJournal(); bindPay(); bindKorean(); bindMsgs(); if (SP_ON) bindSpend(); if (INS_ON) bindInsurance(); if (SD_ON) bindStaffDocs(); if (SH_ON) bindShifts(); if (VAC_ON) bindVacation(); if (WI_ON) bindWish(); if (IV_ON) bindInvest(); if (NA_ON) bindNewsA(); setupCalFit(); bindNoteLists(); bindWaiting(); bindPages(); bindIcs(); setTimeout(gcFiles, 60000); setTimeout(runOcr, 20000); setTimeout(() => {
     let ch = 0;
     const gone = S.tasks.filter(t => (t.renewFor && !t.expFor && !t.done) || (isNote(t) && !(t.attachments || []).length && !(isMeet(t) && mName(t)) && parseOutline(t.notes).every(l => !l.text.trim()))); // separate "Renew …" tasks; journal entries left completely blank
     if (gone.length) { S.tasks = S.tasks.filter(t => !gone.includes(t)); ch++; }

@@ -2710,3 +2710,35 @@ a.sd-docs { text-decoration: none; }
   :root .head:has([data-jrename]) { flex-wrap: wrap; } :root .head:has([data-jrename]) h1 { flex: 1; } :root .head:has([data-jrename]) .spacer { display: none; }
   .view-actions:has([data-jrename]) { order: 9; flex: 0 0 100%; padding: 2px 0 6px 6px; }
 }
+
+/* ---------- News alerts ---------- */
+.ico-na { color: #c2410c; }
+.na { max-width: 1080px; }
+.na-official { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; font-size: 12.5px; color: var(--muted); padding: 10px 0; border-bottom: 1px solid var(--line); }
+.na-official a { color: var(--accent); font-weight: 600; }
+.na-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+.na-list h3 { font: 600 15px var(--font-display); margin: 18px 0 4px; }
+.na-list ul { list-style: none; margin: 0; padding: 0; }
+.na-row { padding: 11px 0; border-bottom: 1px solid var(--line); }
+.na-row > a { color: var(--ink); text-decoration: none; font-size: 14.5px; line-height: 1.4; display: block; overflow-wrap: anywhere; }
+.na-row.near > a { font-weight: 600; }
+.na-row > a:hover { text-decoration: underline; }
+.na-meta { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; margin-top: 4px; font-size: 12px; color: var(--muted); }
+.na-tag { font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 9px; background: color-mix(in srgb, var(--line) 75%, transparent); color: var(--ink); }
+.na-tag.near { background: var(--danger); color: var(--surface); }
+.na-tag.calm { background: color-mix(in srgb, #1a8f4c 18%, transparent); }
+.na-tag.word { background: var(--accent-soft); color: var(--accent); }
+.na .iv-card > b { font-size: 14px; }
+.na .iv-card p.hint { margin: 3px 0 8px; font-size: 12.5px; line-height: 1.45; }
+.na-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.na-chip { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--line); border-radius: 14px; padding: 2px 3px 2px 10px; font-size: 13px; max-width: 100%; overflow-wrap: anywhere; }
+.na-chip button { display: grid; place-items: center; width: 24px; height: 24px; color: var(--muted); border-radius: 50%; flex: none; }
+.na-chip button:hover { background: var(--hover); color: var(--ink); }
+.na-chip svg { width: 12px; height: 12px; }
+.na-add { display: flex; gap: 6px; margin-top: 8px; }
+.na-opt { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 13.5px; }
+.na-opt small { display: block; font-size: 12px; color: var(--muted); }
+.na-opt select.ctl { width: auto; }
+.na-fix { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 10px 0; padding: 9px 11px; border-radius: 8px; font-size: 13px; background: color-mix(in srgb, var(--danger) 10%, transparent); }
+.na-fix .chipbtn { flex: none; }
+@media (max-width: 900px) { .na-cols { grid-template-columns: minmax(0, 1fr); gap: 0; } .na-cols > div:last-child { order: -1; display: contents; } .na-cols { display: flex; flex-direction: column; } .na-phone { order: -1; } .na-chip button { width: 32px; height: 32px; } }
