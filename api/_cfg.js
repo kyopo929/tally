@@ -24,7 +24,7 @@ function holidaysFor(req) {
 // 'bk': BK Orders under More → Work (spares orders, deliveries, problems; its own page bk.html and tables supabase/bk.sql).
 // 'claude': Settings → Connect Claude, and the connector itself (api/mcp.js; tasks and calendar only; supabase/claude.sql).
 // 'apptpaste': the Paste button in the add box: an appointment message becomes an event (src/appt.js, on the device).
-// 'newsalerts': News alerts under More (api/watch.js; the Android app does the alerting, NewsService.java; signed in only).
+// 'newsalerts': News alerts under More (api/_watchfeeds.js; the Android app does the alerting, NewsService.java; signed in only).
 // 'jot': notes sent from Jot, the sticky-note program (jot-app/), become tasks (window.tallyJot; needs Tally for Windows).
 const ORIGINAL_ONLY = ['payments', 'korean', 'spending', 'texts', 'nopopups', 'insurance', 'invest', 'wishlist', 'shifts', 'vacation', 'staffdocs', 'bk', 'claude', 'apptpaste', 'jot', 'newsalerts'];
 function featuresFor(req) { return isOriginal(req) ? ORIGINAL_ONLY.slice() : []; }

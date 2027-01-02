@@ -1,3 +1,4 @@
+// POST /api/news → News alerts (api/_watchfeeds.js)
 // GET /api/news[?ed=GB&city=London&cc=gb] → for the sidebar on computers ("real news": no sports or entertainment):
 //   stories: Google News "Top stories" (the ed edition; US with nothing asked)
 //   dubai:   top local stories for the city (Google News, last day; no press releases). With nothing asked: Dubai,
@@ -7,6 +8,7 @@
 // except big moments: a major championship won or a famous person's death (`big`).
 'use strict';
 const { parseNews, soft, key, notIn, sameStory } = require('./_news');
+const watchFeeds = require('./_watchfeeds');
 const EDITIONS = ['US', 'GB', 'CA', 'AU', 'IN', 'IE', 'NZ', 'SG', 'ZA', 'PH', 'PK', 'NG', 'KE', 'AE', 'MY', 'IL'];
 const ed = e => { e = EDITIONS.includes(e) ? e : 'US'; return 'hl=en-' + e + '&gl=' + e + '&ceid=' + e + ':en'; };
 const top_ = e => 'https://news.google.com/rss?' + ed(e);
@@ -22,6 +24,7 @@ async function get(url) {
   return r.text();
 }
 module.exports = async function handler(req, res) {
+  if (req.method === 'POST') return watchFeeds(req, res);
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   const q = new URL(req.url, 'http://x').searchParams;
   const E = String(q.get('ed') || 'US').toUpperCase(), city = String(q.get('city') || 'Dubai').slice(0, 60), cc = String(q.get('cc') || 'ae').toUpperCase().slice(0, 2);

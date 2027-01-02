@@ -1,7 +1,8 @@
-// POST /api/watch { places: ["Dubai", …], words: ["Emirates flights", …], world: true }
+// POST /api/news { places: ["Dubai", …], words: ["Emirates flights", …], world: true }
 //   → { at, sources: [{ name, ok }], items: [{ id, ids, kind, title, source, url, at, n, words }] }
 // kind: 'near' (danger near one of your places), 'calm' (an all-clear there), 'world' (major news, at least two outlets), 'word' (a keyword).
 // Asked every few minutes by the Tally Android app, which does the alerting (NewsService.java), and by the News alerts page.
+// Answered by api/news.js: Vercel's free plan allows 12 functions, and this would be the 13th.
 // Original site only ('newsalerts' in api/_cfg.js). Nothing is stored; feeds are kept in memory for a minute or so between calls.
 'use strict';
 const { parseNews } = require('./_news');

@@ -1,5 +1,5 @@
 // News alerts: which headlines are serious, which match your keywords, and which are the same story (tests/watch.test.js).
-// Used by api/watch.js, which the Tally Android app asks every few minutes (NewsService.java) and the News alerts page shows.
+// Used by api/_watchfeeds.js, which the Tally Android app asks every few minutes (NewsService.java) and the News alerts page shows.
 // The sorting lives here, not in the app, so it can be changed without installing anything.
 'use strict';
 const { sameStory, key } = require('./_news');

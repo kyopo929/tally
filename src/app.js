@@ -12689,7 +12689,7 @@
   }
 
   /* ---------- News alerts (More → News alerts; original site only, api/_cfg.js features 'newsalerts') ----------
-     Serious news near your places, major world news and your keywords. The server sorts the headlines (api/watch.js). The ringing
+     Serious news near your places, major world news and your keywords. The server sorts the headlines (api/_watchfeeds.js). The ringing
      is the Android app's job (NewsService.java asks the server every few minutes, even with Tally closed); computers never pop up.
      Places and keywords are synced (cfg.newsAlerts in 'appcfg'); on/off, how often and the alarm sound belong to each phone. */
   const NA_DEF = { places: ['Dubai', 'Abu Dhabi', 'UAE'], words: ['Dubai airport', 'Emirates flights', 'US Embassy UAE'], world: true };
@@ -12706,7 +12706,7 @@
   let naSig = '';
   async function naPush(more) {
     if (!naNativeOk()) return;
-    const c = naCfg(), o = { url: location.origin + '/api/watch', places: c.places, words: c.words, world: c.world !== false }, sig = JSON.stringify(o);
+    const c = naCfg(), o = { url: location.origin + '/api/news', places: c.places, words: c.words, world: c.world !== false }, sig = JSON.stringify(o);
     if (!more && sig === naSig) return;
     try { na().st = await naNative('configure', Object.assign(o, more)); naSig = sig; } catch (e) { if (more) toast('Couldn’t change that: ' + (e.message || e)); }
   }
@@ -12716,7 +12716,7 @@
     if (!force && Date.now() - n.at < 60000) return;
     n.busy = true;
     try {
-      const c = naCfg(), r = await fetch('/api/watch', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ places: c.places, words: c.words, world: c.world !== false }) });
+      const c = naCfg(), r = await fetch('/api/news', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ places: c.places, words: c.words, world: c.world !== false }) });
       const j = await r.json(); if (!r.ok) throw new Error(j.error || 'Server said ' + r.status);
       n.items = j.items; n.bad = j.sources.filter(s => !s.ok).map(s => s.name); n.of = j.sources.length; n.at = Date.now(); n.err = '';
     } catch (e) { n.err = navigator.onLine ? 'The news couldn’t be loaded (' + (e.message || e) + ').' : 'You’re offline.'; }

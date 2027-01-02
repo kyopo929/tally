@@ -93,7 +93,7 @@ Notes: stored as items with `type:'note'`. Photos and PDFs live in IndexedDB (`t
 
 ## News alerts (original site only)
 - More → News alerts: serious news near your places, major world news, and keywords. `features: ['newsalerts']`, signed in only. Places and keywords are synced (`cfg.newsAlerts` in the `appcfg` item).
-- `api/watch.js` reads the feeds (Google News searches, BBC, Al Jazeera, The National, The Guardian) and `api/_watch.js` sorts them, so the rules can change without a new app. Near you: one known outlet, or any two. World: two outlets, one of them known. `node tests/watch.test.js`.
+- `api/_watchfeeds.js` reads the feeds (Google News searches, BBC, Al Jazeera, The National, The Guardian) and `api/_watch.js` sorts them, so the rules can change without a new app. Near you: one known outlet, or any two. World: two outlets, one of them known. `node tests/watch.test.js`.
 - Only the Android app alerts (`NewsService.java`, a foreground service, asks every 2–15 minutes). One alert rings, then more of the same kind arrive without a sound for 10 minutes (30 for world news). If no check works for 15 minutes it says so. Computers never pop up.
 - It reads news sites, so it is always later than the government's own phone alerts.
 

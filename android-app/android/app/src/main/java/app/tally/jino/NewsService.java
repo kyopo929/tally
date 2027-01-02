@@ -35,7 +35,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
- * News alerts (see TallyNewsPlugin): every few minutes asks Tally's server (api/watch.js) for serious and keyword news and
+ * News alerts (see TallyNewsPlugin): every few minutes asks Tally's server (api/_watchfeeds.js) for serious and keyword news and
  * notifies about anything new. The server does the sorting; this decides what rings and what arrives quietly.
  * Android's own background checks run every 15 minutes at best and stop while the phone sleeps, so this stays running, with
  * the small permanent notification Android requires for that.

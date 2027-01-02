@@ -40,7 +40,7 @@ t('serious and keyword: serious wins, words kept', () => { const r = run([S('Dub
 t('what the app sends is tidied', () => assert.deepStrictEqual(clean([' Dubai ', 'dubai', '', null, '<b>x', 5], 3), ['Dubai', 'b>x'.replace('>', ' '), '5']));
 t('the endpoint: original site only, and says when nothing answered', async () => { });
 (async () => {
-  const handler = require('../api/watch'), real = global.fetch;
+  const handler = require('../api/news'), real = global.fetch;
   const call = (host, body, method) => new Promise(done => { const res = { setHeader() { }, end(x) { done({ code: res.statusCode, body: JSON.parse(x) }); } }; handler({ method: method || 'POST', headers: { host }, body }, res); });
   assert.strictEqual((await call('friend.vercel.app', {})).code, 404);
   const asked = [], rss = (title, src) => '<rss><channel><item><title>' + title + '</title><link>https://a.test/1</link><pubDate>' + new Date(Date.now() - 60000).toUTCString() + '</pubDate>' + (src ? '<source url="https://r">' + src + '</source>' : '') + '</item></channel></rss>';
