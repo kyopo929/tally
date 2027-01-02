@@ -12712,9 +12712,9 @@
     if (!naNativeOk()) return;
     const c = naCfg(), o = { url: location.origin + '/api/news', places: c.places, words: c.words, world: c.world !== false }, sig = JSON.stringify(o);
     if (!more && sig === naSig) return;
-    try { na().st = await naNative('configure', Object.assign(o, more)); naSig = sig; } catch (e) { if (more) toast('Couldn’t change that: ' + (e.message || e)); }
+    try { na().st = await naNative('configure', Object.assign(o, more)); na().stAt = Date.now(); naSig = sig; } catch (e) { if (more) toast('Couldn’t change that: ' + (e.message || e)); }
   }
-  async function naStatus() { if (!naNativeOk()) return; try { na().st = await naNative('getStatus'); } catch (e) { } if (ui.view === 'newsa' && !document.hidden) naDraw(); }
+  async function naStatus() { if (!naNativeOk()) return; try { na().st = await naNative('getStatus'); na().stAt = Date.now(); } catch (e) { } if (ui.view === 'newsa' && !document.hidden) naDraw(); }
   async function naLoad(force) {
     const n = na(); if (n.busy) { if (force) n.again = true; return; }
     if (!force && Date.now() - n.at < 60000) return;
@@ -12742,10 +12742,13 @@
     const fix = (!s.notif ? '<div class="na-fix"><span>Notifications are blocked for Tally, so nothing can show.</span><button type="button" class="chipbtn solid" data-na="notif">Allow</button></div>' : '') +
       (!s.battery ? '<div class="na-fix"><span>Android may pause the checks while the phone sleeps.</span><button type="button" class="chipbtn solid" data-na="battery">Let it run</button></div>' : '');
     // Minimized (remembered on this phone): one line, but anything wrong still shows
-    const min = lsGet('tally-na-min', false), when = s.lastRun ? 'Checked ' + naAgo(s.lastRun) : 'First check running';
-    const top = '<button type="button" class="na-top" data-na="min" aria-expanded="' + !min + '"><b>Alerts are on</b>' + (min ? '<span>' + (s.lastError ? 'Last check failed' : when) + '</span>' : '') + I.chev + '</button>';
+    const min = lsGet('tally-na-min', false), fresh = Date.now() - (na().stAt || 0) < 90000, // what the phone said just now, not when this page was last open
+      late = fresh && s.lastRun && Date.now() - s.lastRun > Math.max(10, s.every * 3) * 60000,
+      // The checks keep their own time, apart from pulling down to refresh the page, so a time shows only when they've fallen behind
+      when = s.lastError || late ? (s.lastRun ? 'Last worked ' + naAgo(s.lastRun) : 'Not working yet') : s.lastRun ? 'Working' : 'First check running';
+    const top = '<button type="button" class="na-top" data-na="min" aria-expanded="' + !min + '"><b>Alerts are on</b>' + (min ? '<span>' + when + '</span>' : '') + I.chev + '</button>';
     if (min) return '<div class="iv-card na-phone min">' + top + fix + '</div>';
-    return '<div class="iv-card na-phone">' + top + '<p class="hint">' + (s.lastError ? 'The last check didn’t work: ' + esc(s.lastError) + '. ' : '') + (s.lastRun ? 'Checked ' + naAgo(s.lastRun) + ', ' + s.ok + ' of ' + s.of + ' sources answered.' : 'First check running. News already out doesn’t ring.') + '</p>' + fix +
+    return '<div class="iv-card na-phone">' + top + '<p class="hint">' + (s.lastError ? 'The last check didn’t work: ' + esc(s.lastError) + '. ' : '') + (s.lastRun ? when + (s.lastError || late ? '.' : ', ' + s.ok + ' of ' + s.of + ' sources answering.') : 'First check running. News already out doesn’t ring.') + '</p>' + fix +
       '<label class="na-opt"><input type="checkbox" id="naLoud"' + (s.loud ? ' checked' : '') + '><span>Alarm sound for serious news near you<small>Rings even when the phone is on silent</small></span></label>' +
       '<label class="na-opt"><span>Check every</span><select class="ctl" id="naEvery">' + [2, 3, 5, 10, 15].map(m => '<option value="' + m + '"' + (m === s.every ? ' selected' : '') + '>' + m + ' minutes</option>').join('') + '</select></label>' +
       '<div class="row-btns"><button type="button" class="chipbtn" data-na="test">Send a test alert</button><button type="button" class="chipbtn" data-na="off">Turn off</button></div></div>';
