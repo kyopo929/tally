@@ -9133,7 +9133,14 @@
       if (!hasFiles(e) && editable(e.target)) return null;
       const tg = dropTarget(e); return tg && (hasFiles(e) || !tg.make) ? tg : false;
     };
-    const clearOver = () => { document.body.classList.remove('filedrag'); document.querySelectorAll('.ncard.over, .ndrop.over').forEach(x => x.classList.remove('over')); };
+    // A drag over the page repeats dragover several times a second, so silence without a drop or a leave means the drop got stuck on its
+    // way here: a file straight from another program (an email's attachment) is copied by Windows first, and arrives late or never.
+    let overT = 0, lostT = 0;
+    const watchOver = () => {
+      clearTimeout(overT); clearTimeout(lostT);
+      overT = setTimeout(() => { clearOver(); lostT = setTimeout(() => toast('The file didn’t come through from that program. Save it to a folder first, then drag it in from there.'), 3000); }, 1500);
+    };
+    const clearOver = () => { clearTimeout(overT); clearTimeout(lostT); document.body.classList.remove('filedrag'); document.querySelectorAll('.ncard.over, .ndrop.over').forEach(x => x.classList.remove('over')); };
     document.addEventListener('dragover', e => {
       if (e.defaultPrevented) return;
       const tg = outsideTarget(e); if (tg === null) return;
@@ -9143,7 +9150,7 @@
       document.querySelectorAll('.ncard.over, .ndrop.over').forEach(x => x.classList.remove('over'));
       const c = e.target.closest('.ncard'); if (c) c.classList.add('over');
       if (e.target.closest('#detail')) { const dz = det.querySelector('.ndrop'); if (dz) dz.classList.add('over'); }
-      document.body.classList.add('filedrag');
+      document.body.classList.add('filedrag'); watchOver();
     });
     document.addEventListener('dragleave', e => { if (!e.relatedTarget) clearOver(); });
     // turn a dropped link into a file, when the site allows it
