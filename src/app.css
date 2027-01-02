@@ -2752,3 +2752,6 @@ a.sd-docs { text-decoration: none; }
 .na-phone.min .na-top { margin-bottom: -12px; padding-bottom: 12px; }
 .na-phone.min .na-top svg { transform: none; }
 .na-phone.min .na-fix { margin: 12px 0 0; }
+.srch-on { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 6px 0; font-size: 13.5px; }
+.srch-on span { min-width: 0; overflow-wrap: anywhere; }
+.srch-on .chipbtn { flex: none; }

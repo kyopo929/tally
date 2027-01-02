@@ -2565,6 +2565,8 @@
     document.title = title + ' · Tally';
     const ae = document.activeElement, keepId = ae && ae.id && ae.matches && ae.matches('#content input, #content textarea, #content select') ? ae.id : null;
     let caret = null; try { caret = keepId && ae.selectionStart != null ? [ae.selectionStart, ae.selectionEnd] : null; } catch (e) { }
+    // On the phone the search box folds to its icon, so say when a search is on and give a way out (Back clears it too)
+    if (ui.search && isPhone()) html = '<div class="srch-on"><span>Searching for “' + esc(ui.search) + '”</span><button type="button" class="chipbtn solid" data-srchclear="1">Clear search</button></div>' + html;
     $('#content').innerHTML = html; if (BK_ON) bkShow(v === 'bk');
     if (keepId) { const n = document.getElementById(keepId); if (n) { n.focus({ preventScroll: true }); if (caret) try { n.setSelectionRange(caret[0], caret[1]); } catch (e) { } } }
     if (v === 'invest' && !gSearch() && IV_ON) requestAnimationFrame(ivDraw);
@@ -3294,7 +3296,7 @@
   let backArmed = false;
   // Android Back goes to the previous screen: the pages you came through are remembered (phone only)
   const viewBack = [];
-  function panelOpen() { return !$('#lightbox').hidden || viewBack.length > 0 || (isPhone() && !!boxOn(ui.view)) || bkCanBack() || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
+  function panelOpen() { return (isPhone() && !!ui.search) || !$('#lightbox').hidden || viewBack.length > 0 || (isPhone() && !!boxOn(ui.view)) || bkCanBack() || !$('#detail').hidden || document.querySelector('.app').classList.contains('nav-open') || !$('#sheet').hidden || !$('#menu').hidden; }
   function syncBack() {
     if (!isPhone()) return;
     const open = panelOpen();
@@ -3528,7 +3530,8 @@
     $('#qaMode').addEventListener('click', () => setQaEvent(!ui.qaEvent));
     $('#qaPreview').addEventListener('click', e => { if (e.target.id === 'qaTaskMode') { setQaEvent(false); return; } });
     $('#qaPreview').addEventListener('click', e => { if (e.target.closest('[data-help]')) { openSheet(); return; } const b = e.target.closest('[data-ex]'); if (b) { $('#qa').value = b.dataset.ex; updatePreview(); $('#qa').focus(); } });
-    $('#search').addEventListener('input', e => { ui.search = e.target.value.trim(); ui.selected = null; renderSide(); renderMain(); renderDetail(); });
+    $('#search').addEventListener('input', e => { ui.search = e.target.value.trim(); ui.selected = null; renderSide(); renderMain(); renderDetail(); syncBack(); });
+    $('#content').addEventListener('click', e => { if (!e.target.closest('[data-srchclear]')) return; e.stopPropagation(); ui.search = ''; $('#search').value = ''; render(); syncBack(); }, true);
     $('#search').addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); e.target.value = ''; ui.search = ''; e.target.blur(); render(); } });
     $('#modeSw').addEventListener('click', () => { S.settings.mode = resolvedMode() === 'dark' ? 'light' : 'dark'; save(); applyTheme(); if (ui.menu) renderMenu(); });
     $('#menuToggle').addEventListener('click', () => { document.querySelector('.app').classList.toggle('nav-open'); syncBack(); });
@@ -3571,6 +3574,7 @@
       if (!$('#sheet').hidden && !ui.sheetLocked) { if (dismissSheet(true)) closed = true; else { backArmed = false; syncBack(); } }
       if (ui.menu) { ui.menu = null; renderMenu(); closed = true; }
       if (ui.selected || ui.dayPanel || ui.awayPanel) { ui.selected = null; ui.dayPanel = null; ui.awayPanel = false; ui.confirmDelete = false; renderMain(); renderDetail(); closed = true; }
+      if (!closed && ui.search) { ui.search = ''; $('#search').value = ''; $('#search').blur(); render(); closed = true; }
       if (!closed && bkCanBack()) closed = bkWin().back();
       if (!closed && boxOn(ui.view)) { closeBox(); closed = true; }
       if (!closed && viewBack.length) { const b = viewBack.pop(); if (b.box) ui.box = b.box; setView(b.v || b, true); closed = true; }
