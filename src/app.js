@@ -7715,11 +7715,20 @@
     const n = E(raw), rows = [];
     const row = (date, what, from, btn) => { const x = expInfo(date); return '<div class="nexp' + (x ? ' ' + x.cls : '') + '">' + I.cal + '<span><b>' + esc(what) + '</b>' + (from ? ' <span class="nexp-from">(' + esc(from) + ')</span>' : '') + ': ' + (x ? esc(x.text) : '') + '. ' + btn + '</span></div>'; };
     if (n.expires) rows.push(row(n.expires, docName(raw), '', '<button type="button" class="example" data-ndact="clearexp">Remove</button>'));
-    (raw.expDocs || []).filter(e => !e.no).forEach(e => rows.push(row(e.date, expDocName(raw, e), e.k === 'note' ? 'from the note text' : e.file, '<button type="button" class="example" data-ndact="expno:' + esc(e.k) + '">Not right? Remove</button>')));
-    if (!rows.length) return '';
-    return '<div class="nexps"><div class="nexp-head">Expiry dates found · each one is on your calendar and tasks, with reminders</div>' + rows.join('') + '</div>';
+    (raw.expDocs || []).filter(e => !e.no && !e.car).forEach(e => rows.push(row(e.date, expDocName(raw, e), e.k === 'note' ? 'from the note text' : e.file, '<button type="button" class="example" data-ndact="expno:' + esc(e.k) + '">Not right? Remove</button>')));
+    if (!rows.length) return carRows(raw);
+    return carRows(raw) + '<div class="nexps"><div class="nexp-head">Expiry dates found · each one is on your calendar and tasks, with reminders</div>' + rows.join('') + '</div>';
+  }
+  // Each Mulkiya in a note or document: which car, and its expiry date (filled in when it could be read, yours to type or correct)
+  function carRows(raw) {
+    const xs = shut(raw) ? [] : (raw.expDocs || []).filter(e => e.car && !e.no); if (!xs.length) return '';
+    return '<div class="field carexp"><span class="field-label">Car registrations</span>' + xs.map(e => {
+      const x = expInfo(e.date);
+      return '<div class="carrow"><button type="button" class="carpic" data-carpic="' + esc(e.k) + '" aria-label="Open the photo"><img alt="" data-att="' + esc(e.k) + '" data-note="' + raw.id + '" data-thumb="1"></button><input class="ctl" data-carname="' + esc(e.k) + '" value="' + esc(e.title || '') + '" aria-label="Which car"><input type="date" class="ctl" data-cardate="' + esc(e.k) + '" value="' + (e.date || '') + '" aria-label="Expiry date"><span class="exphint ' + (x ? x.cls : 'soon') + '">' + esc(x ? x.text : 'Date couldn’t be read') + '</span></div>';
+    }).join('') + '</div>';
   }
   function expField(t) {
+    if (manyCars(t)) return carRows(t);
     const x = expInfo(t.expires);
     return '<div class="field expfield"><label for="nExp">Expiry date</label><div class="row2"><input type="date" class="ctl" id="nExp" value="' + (t.expires || '') + '">' + (t.expires ? '<button type="button" class="chipbtn" data-ndact="clearexp">Clear</button>' : '') + '</div>' +
       (x ? '<span class="hint exphint ' + x.cls + '">' + esc(x.text) + (t.expAuto ? ' \u00b7 found in the photo, change it if it\u2019s wrong' : '') + '</span>' + renewRow(t) : '') + '</div>';
@@ -7766,6 +7775,30 @@
     const mrz = text.toUpperCase().replace(/[ \t]/g, '').match(/[A-Z0-9<]{9}\d[A-Z<]{3}\d{6}\d[MF<](\d{2})(\d{2})(\d{2})\d/);
     if (mrz) { const d = mkISO(2000 + +mrz[1], +mrz[2], +mrz[3]); if (d) out.push(d); }
     return out;
+  }
+  // A Mulkiya (UAE vehicle license) has the registration and insurance dates around the expiry: only the one on its "Exp. Date" line counts.
+  // A lone date there that has already passed is as likely the registration date next to an unreadable expiry, so it doesn't count either.
+  const isCarCard = text => /vehicle\s*licen[cs]e/i.test(text || '');
+  function carExpiry(text, today) {
+    const re = /(?:^|[^a-z])(?:exp|expiry|expiration)\s?[.,:]?\s*date([^\n]{0,70})/gi; let m, best = null;
+    while ((m = re.exec(text || ''))) {
+      if (/ins\s*[.,]?\s*$/i.test(text.slice(Math.max(0, m.index - 5), m.index + 1))) continue;
+      const got = []; for (let i = 0; i < m[1].length; i++) { if (i && /[a-z0-9]/i.test(m[1][i - 1])) continue; const d = readDate(m[1].slice(i), true); if (d) got.push(d); }
+      const two = new Set(got).size > 1, d = got.sort().pop(); if (d && (d >= today || two) && (!best || d > best)) best = d;
+    }
+    return best;
+  }
+  // The closer look (ocrCarCard) often loses a slash or a letter: "Exp. Dae 29102027 | 30/102026". Gives [expiry, registration date or null]
+  // and whether they fit each other: a registration runs a year (a little more when it was renewed early), three for a new car.
+  function carDatesLoose(text) {
+    for (const m of (text || '').matchAll(/(?:^|[^a-z])(ins\W{0,3})?exp(?:iry)?\s?[.,:]?\s*da[a-z]{0,3}\b([^\n]{0,70})/gi)) {
+      if (m[1]) continue;
+      const ds = [...m[2].matchAll(/(?<!\d)(\d{2})\s?[-\/.]?\s?(\d{2})\s?[-\/.]?\s?(20\d{2})(?!\d)/g)].map(x => mkISO(+x[3], +x[2], +x[1])).filter(Boolean).sort();
+      if (!ds.length) continue;
+      const exp = ds.pop(), reg = ds.pop() || null, days = reg ? D.diffDays(D.fromISO(exp), D.fromISO(reg)) : 0;
+      return { exp, reg, sure: (days >= 330 && days <= 430) || (days >= 1060 && days <= 1130) };
+    }
+    return null;
   }
   const KINDS = [[/passport|passeport|reisepass|여권|^P<[A-Z<]{3}/im, 'Passport'], [/establishment\s*card|immigration\s*(establishment\s*)?card|est(ablishment)?\.?\s*card\s*no/i, 'Establishment card'], [/labou?r\s*card|work\s*permit/i, 'Labour card'], [/ejari|tenancy\s*contract/i, 'Tenancy contract'], [/emirates\s*id|identity\s*card|resident\s*identity|بطاقة الهوية/i, 'Emirates ID'], [/driving\s*licen[cs]e|driver'?s?\s*licen[cs]e/i, 'Driver’s license'], [/trade\s*licen[cs]e|economic\s*licen[cs]e/i, 'Trade license'], [/vehicle|registration|mulkiya|traffic\s*plate/i, 'Car registration'], [/residen(ce|t)\s*(visa|permit)|entry\s*permit|\bvisa\b/i, 'Visa'], [/insurance/i, 'Insurance']];
   const guessKind = text => { for (const [re, name] of KINDS) if (re.test(text)) return name; return ''; };
@@ -7824,9 +7857,13 @@
     }
     return out;
   }
+  const datesIn = a => isCarCard(a.text) ? [carExpiry(a.text, todayISO())].filter(Boolean) : expiryDatesIn(a.text || '', true);
+  // Several Mulkiyas in one document: each car has its own date (and task), like the documents in a note
+  const carFiles = t => shut(t) ? [] : (t.attachments || []).filter(a => !a.arch && isCarCard(a.text));
+  const manyCars = t => isDoc(t) && !t.expNo && !(t.expires && !t.expAuto) && carFiles(t).length > 1;
   function detectExpiry(t) {
     const v = E(t), atts = (t.attachments || []).filter(a => !a.arch);
-    const dates = [].concat(...atts.map(a => expiryDatesIn(a.text || '', true)), expiryDatesIn([v.title, v.body].filter(Boolean).join('\n'), false));
+    const dates = [].concat(...atts.map(datesIn), expiryDatesIn([v.title, v.body].filter(Boolean).join('\n'), false));
     const T = todayISO(), future = dates.filter(d => d >= T).sort();
     const past = dates.filter(d => d < T && d >= String(+T.slice(0, 4) - 10) + T.slice(4)).sort();
     return { date: future[0] || past[past.length - 1] || null, desc: describeDoc(atts.map(a => a.text || '').join('\n') + '\n' + (v.title || '') + '\n' + (v.body || '')) };
@@ -7839,8 +7876,10 @@
   // ---- Notes: every photo or PDF (and the note's own text) is read on its own, so a note holding a passport,
   // a visa and an establishment card gets three "… expires" tasks, each named after its own document.
   // Entries live in note.expDocs: { k: file id or 'note', file, date, title, holder, taskId, taskFor, no }.
+  // A Mulkiya also has car: true; its date is null when it couldn't be read, and hand / named mark a date or name you typed.
   function noteSources(t) {
     const v = E(t), out = (t.attachments || []).filter(a => !a.arch && a.text).map(a => ({ k: a.id, file: a.name || 'file', text: a.text, dayFirst: true }));
+    if (isDoc(t)) return out.filter(x => isCarCard(x.text)); // (manyCars)
     const own = [v.title, v.body].filter(Boolean).join('\n'); if (own.trim()) out.push({ k: 'note', file: '', text: own, dayFirst: false });
     return out;
   }
@@ -7851,7 +7890,7 @@
   }
   function expDocName(note, e) {
     // one document in a note you titled: your title; several: what each one is (Visa, Emirates ID…)
-    const many = (note.expDocs || []).filter(x => !x.no).length > 1, own = E(note).title;
+    const many = manyCars(note) || (note.expDocs || []).filter(x => !x.no).length > 1, own = E(note).title;
     const base = (!many && own) ? own : (e.title || noteTitle(note)), h = (!many && own) ? '' : (e.holder || '').trim();
     return h && !isMe(h) && !base.toLowerCase().includes(h.toLowerCase()) ? h + '\u2019s ' + base : base;
   }
@@ -7869,10 +7908,17 @@
   function scanNoteDocs(t) {
     const list = t.expDocs || (t.expDocs = []), found = [], seen = new Set();
     for (const src of noteSources(t)) {
-      const date = pickExpiry(expiryDatesIn(src.text, src.dayFirst)); if (!date) continue;
+      const car = src.k !== 'note' && isCarCard(src.text), date = car ? carExpiry(src.text, todayISO()) : pickExpiry(expiryDatesIn(src.text, src.dayFirst)); if (!date && !car) continue;
       const d = describeDoc(src.text); let hold = d.holder; if (isMe(hold)) hold = '';
       seen.add(src.k);
       let e = list.find(x => x.k === src.k);
+      if (car) {
+        const was = e && e.date;
+        if (!e) { e = { k: src.k, file: src.file, date: null, title: '', holder: '' }; list.push(e); }
+        if (!e.car) ui.carsNew = true; e.car = true; if (!e.hand && date) e.date = date; if (!e.named && (!e.title || d.title !== 'Car registration')) e.title = d.title || 'Car registration';
+        if (e.date && e.date !== was && !e.no) found.push({ name: expDocName(t, e), date: e.date, k: src.k });
+        continue;
+      }
       if (!e) { e = { k: src.k, file: src.file, date, title: d.kind ? d.title : '', holder: hold }; list.push(e); found.push({ name: expDocName(t, e), date, k: src.k }); }
       else if (!e.no && (e.date !== date || (d.kind && e.title !== d.title) || (hold && e.holder !== hold))) { e.date = date; if (d.kind) e.title = d.title; if (hold) e.holder = hold; e.file = src.file; found.push({ name: expDocName(t, e), date, k: src.k }); }
     }
@@ -7886,7 +7932,7 @@
       t.expires = null; t.expTaskId = null; t.expTaskFor = null; t.expAuto = false;
     }
     // the same document photographed twice (front and back) gets one task
-    list.forEach((e, i) => placeDocTask(t, e, !e.no && list.slice(0, i).some(o => !o.no && o.date === e.date && expDocName(t, o) === expDocName(t, e))));
+    list.forEach((e, i) => placeDocTask(t, e, !e.no && !!e.date && list.slice(0, i).some(o => !o.no && o.date === e.date && expDocName(t, o) === expDocName(t, e))));
     if (list.length) t.expDocs = list; else delete t.expDocs;
     // Only announce a document's expiry date once, even if it's worked out again later (a name read differently, a file seen again)
     const told = t.expTold || {}, fresh = found.filter(f => told[f.k] !== f.date);
@@ -7897,8 +7943,9 @@
     const found = [], backOnly = []; let moved = 0, fixed = 0;
     const foundNotes = [];
     for (const t of S.tasks.slice()) if (t.type === 'note' && !t.archived && !shut(t) && !t.expNo && (!t.expires || t.expAuto)) foundNotes.push(...scanNoteDocs(t));
+    for (const t of S.tasks.slice()) if (isDoc(t) && !t.archived && manyCars(t)) foundNotes.push(...scanNoteDocs(t));
     for (let pass = 0; pass < 2; pass++) for (const t of S.tasks) { // second pass: names borrowed from a twin passport
-      if (!isDoc(t) || t.archived || shut(t) || t.expNo || (t.expires && !t.expAuto)) continue; // notes too: a passport or visa photo in a note still gets its expiry task
+      if (!isDoc(t) || t.archived || shut(t) || t.expNo || (t.expires && !t.expAuto) || manyCars(t)) continue; // notes too: a passport or visa photo in a note still gets its expiry task
       if (t.expAuto && t.titleAuto === undefined && KIND_NAMES.includes(t.title)) t.titleAuto = true; // named by an earlier version
       if (t.holderAuto && t.holder && isMe(t.holder)) { t.holder = ''; t.holderAuto = false; retitleTasks(t); fixed++; }
       if (t.holderAuto && t.holder && !plausibleName(t.holder.trim().split(/\s+/)[0])) { t.holder = ''; t.holderAuto = false; retitleTasks(t); fixed++; } // a misread name from before
@@ -7914,6 +7961,8 @@
       if (r.date === t.expires && !changed && (t.expTaskId || r.date < todayISO())) continue;
       setExpiry(t, r.date); t.expAuto = true; if (!found.includes(t)) found.push(t);
     }
+    if (ui.carsNew && !foundNotes.length) { save(); if (!document.activeElement.closest('#detail')) render(); }
+    ui.carsNew = false;
     if (foundNotes.length) { save(); render(); toast((foundNotes.length === 1 ? 'Found ' + foundNotes[0].name + ': expires ' + fmtLong(foundNotes[0].date) : 'Found ' + foundNotes.length + ' expiry dates') + '. Tasks added.', true); }
     if ((fixed || moved) && !found.length) { save(); render(); }
     if (moved && !found.length) toast(moved + ' note' + (moved === 1 ? ' was' : 's were') + ' put back in Notes. Move them to Important Documents yourself if you want.', true);
@@ -8037,24 +8086,34 @@
     const list = pinned.length && rest.length ? rest : ns, cut = list.length > NOTES_FIRST + 20 && ui.notesAll !== ui.view;
     html += '<div class="ngrid">' + (cut ? list.slice(0, NOTES_FIRST) : list).map(n => isDoc(n) ? docCard(n) : noteCard(n)).join('') + '</div>';
     if (cut) html += '<div class="nmore"><button type="button" class="chipbtn" data-nall="1">Show all ' + list.length.toLocaleString() + (pinned.length && rest.length ? ' others' : ' notes') + '</button></div>';
-    if (!arch) html = expiredBanner() + html;
+    if (!arch) html = expiredBanner() + undatedBanner() + html;
     if (!ns.length) html += empty(arch ? 'Nothing archived' : 'No notes yet', '');
     const actions = '';
     return { title: 'Notes', sub: ns.length + ' note' + (ns.length === 1 ? '' : 's'), html, actions };
   }
   // Expired and not archived: always shown at the top of Notes until you archive it or enter the new date
-  const expiredItems = () => S.tasks.filter(t => isPaper(t) && !t.archived && t.expires && t.expires < todayISO()).sort((a, b) => a.expires.localeCompare(b.expires));
+  // (t: the note or document; each Mulkiya inside one counts by itself)
+  const carEntries = t => (t.expDocs || []).filter((e, i, xs) => e.car && !e.no && !(e.date && xs.slice(0, i).some(o => o.car && !o.no && o.date === e.date && o.title === e.title)));
+  const expiredItems = () => S.tasks.filter(t => isPaper(t) && !t.archived).flatMap(t => (t.expires && t.expires < todayISO() ? [{ t, date: t.expires, name: docName(t) }] : []).concat(carEntries(t).filter(e => e.date && e.date < todayISO()).map(e => ({ t, date: e.date, name: expDocName(t, e) })))).sort((a, b) => a.date.localeCompare(b.date));
+  // Mulkiyas whose date couldn't be read: no reminder can come for these until the date is typed in
+  const undatedCars = () => S.tasks.filter(t => isPaper(t) && !t.archived && !shut(t)).flatMap(t => { const n = (t.expDocs || []).some(e => e.car) ? carEntries(t).filter(e => !e.date).length : isDoc(t) && !t.expires && !t.expNo ? carFiles(t).length : 0; return n ? [{ t, n }] : []; });
+  function undatedBanner() {
+    const xs = undatedCars(); if (!xs.length) return '';
+    const n = xs.reduce((a, x) => a + x.n, 0);
+    return '<div class="expbanner soon" role="status"><div class="expbhead">' + I.bell + '<b>' + n + ' car registration' + (n === 1 ? '' : 's') + ' without an expiry date</b><span>The date couldn’t be read from the photo, so there’s no reminder yet.</span></div>' +
+      xs.map(x => '<div class="expbrow"><button type="button" class="linkbtn" data-expdates="' + x.t.id + '">' + esc(noteTitle(x.t)) + '</button><span class="hint">' + x.n + ' to fill in</span><span class="spacer"></span><button type="button" class="chipbtn" data-expdates="' + x.t.id + '">Type the date' + (x.n === 1 ? '' : 's') + '</button></div>').join('') + '</div>';
+  }
   function expiredBanner() {
     const xs = expiredItems(); if (!xs.length) return '';
     return '<div class="expbanner" role="status"><div class="expbhead">' + I.bell + '<b>' + xs.length + ' expired</b><span>Renewed? Open it and add the new photo and date. Otherwise archive it.</span></div>' +
-      xs.map(t => '<div class="expbrow"><button type="button" class="linkbtn" data-opennote="' + t.id + '">' + esc(docName(t)) + '</button><span class="hint">expired ' + esc(fmtLong(t.expires)) + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-exparch="' + t.id + '">' + I.archive + 'Archive</button></div>').join('') + '</div>';
+      xs.map(({ t, date, name }) => '<div class="expbrow"><button type="button" class="linkbtn" data-opennote="' + t.id + '">' + esc(name) + '</button><span class="hint">expired ' + esc(fmtLong(date)) + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-exparch="' + t.id + '">' + I.archive + 'Archive</button></div>').join('') + '</div>';
   }
   // Coming up (today to 60 days out): listed above the documents so each one is a click away
   function soonBanner(ds) {
-    const t0 = todayISO(), xs = ds.filter(d => d.expires && d.expires >= t0 && expInfo(d.expires).cls).sort((a, b) => a.expires.localeCompare(b.expires));
+    const t0 = todayISO(), xs = ds.flatMap(d => [{ t: d, date: d.expires, name: docName(d) }].concat(carEntries(d).map(e => ({ t: d, date: e.date, name: expDocName(d, e) })))).filter(x => x.date && x.date >= t0 && expInfo(x.date).cls).sort((a, b) => a.date.localeCompare(b.date));
     if (!xs.length) return '';
     return '<div class="expbanner soon" role="status"><div class="expbhead">' + I.bell + '<b>' + xs.length + ' expiring soon</b><span>Click one to open it. Renewed? Add the new photo and date.</span></div>' +
-      xs.map(t => '<div class="expbrow"><button type="button" class="linkbtn" data-opennote="' + t.id + '">' + esc(docName(t)) + '</button><span class="hint">' + esc(expInfo(t.expires).text.replace(/^E/, 'e')) + ' · ' + esc(fmtLong(t.expires)) + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-opennote="' + t.id + '">Open</button></div>').join('') + '</div>';
+      xs.map(({ t, date, name }) => '<div class="expbrow"><button type="button" class="linkbtn" data-opennote="' + t.id + '">' + esc(name) + '</button><span class="hint">' + esc(expInfo(date).text.replace(/^E/, 'e')) + ' · ' + esc(fmtLong(date)) + '</span><span class="spacer"></span><button type="button" class="chipbtn" data-opennote="' + t.id + '">Open</button></div>').join('') + '</div>';
   }
   function expiredNotice() {
     const n = expiredItems().length, key = 'tally.expnotice';
@@ -8076,7 +8135,7 @@
   }
   function renderDocs() {
     const ds = S.tasks.filter(n => isDoc(n) && !n.archived);
-    let html = noteTabs() + expiredBanner() + soonBanner(ds) + '<div class="ncapture"><input id="dNew" placeholder="Add a document" autocomplete="off" aria-label="Add a document"><button type="button" class="iconbtn" data-dnew="files" title="New document from photos or PDFs" aria-label="New document from photos or PDFs">' + I.image + '</button></div>' +
+    let html = noteTabs() + expiredBanner() + undatedBanner() + soonBanner(ds) + '<div class="ncapture"><input id="dNew" placeholder="Add a document" autocomplete="off" aria-label="Add a document"><button type="button" class="iconbtn" data-dnew="files" title="New document from photos or PDFs" aria-label="New document from photos or PDFs">' + I.image + '</button></div>' +
       syncHint();
     if (ui.docSel) html += '<div class="selbar"><span>' + ui.docSel.size + ' selected</span><span class="spacer"></span><button type="button" class="chipbtn solid" data-dsharesel="1"' + (ui.docSel.size ? '' : ' disabled') + '>' + I.share + 'Share</button><button type="button" class="chipbtn" data-dselcancel="1">Cancel</button></div>';
     // one grid, A to Z: no groups by who it belongs to (the name still shows on the card)
@@ -8618,8 +8677,53 @@
   async function ocrImage(blob) {
     if (!window.Tesseract) await loadScript('vendor/ocr/tesseract.min.js');
     if (!ocr.worker) ocr.worker = await window.Tesseract.createWorker('eng', 1, { workerPath: absUrl('vendor/ocr/worker.min.js'), corePath: absUrl('vendor/ocr/'), langPath: absUrl('vendor/ocr/lang'), gzip: false });
-    const { data } = await ocr.worker.recognize(blob);
-    return data.text || '';
+    const { data } = await ocr.worker.recognize(blob), text = data.text || '';
+    if (!isCarCard(text) || carExpiry(text, todayISO())) return text;
+    return text + '\n' + await ocrCarCard(blob);
+  }
+  // A Mulkiya's dates sit in a table whose lines the reader trips over: look again at a bigger picture with the lines taken out,
+  // until the expiry date comes through. Returns the date line (if there is one) and the rest of what it read.
+  async function ocrCarCard(blob) {
+    const im = await createImageBitmap(blob);
+    let got = '', any = ''; const seen = {}, dmy = iso => iso.split('-').reverse().join('/');
+    try {
+      for (const [w, psm] of [[2400, '6'], [3200, '6'], [1800, '6'], [2800, '4'], [1400, '6']]) {
+        const c = document.createElement('canvas'); c.width = w; c.height = Math.round(im.height * w / im.width);
+        const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, c.width, c.height);
+        const px = g.getImageData(0, 0, c.width, c.height); noLines(px); g.putImageData(px, 0, 0);
+        await ocr.worker.setParameters({ tessedit_pageseg_mode: psm });
+        const t = (await ocr.worker.recognize(c)).data.text || '';
+        any = any || t;
+        // a misread digit would be a wrong reminder: the date has to fit the registration date, or come out the same twice
+        const f = carDatesLoose(t); if (!f) continue;
+        seen[f.exp] = (seen[f.exp] || 0) + 1;
+        if (f.sure || seen[f.exp] > 1) { got = 'Exp. Date ' + dmy(f.exp) + (f.reg ? ' ' + dmy(f.reg) : '') + '\n'; any = t; break; }
+      }
+    } catch (e) { }
+    await ocr.worker.setParameters({ tessedit_pageseg_mode: '3' });
+    im.close && im.close();
+    return got + any.split('\n').filter(l => !/exp/i.test(l)).join('\n'); // (the rest names the car)
+  }
+  // Black on white (each spot compared with its surroundings, for shadows and colored backgrounds), then long straight lines go
+  function noLines(px) {
+    const W = px.width, H = px.height, d = px.data, gray = new Float32Array(W * H), sum = new Float64Array((W + 1) * (H + 1)), ink = new Uint8Array(W * H);
+    for (let y = 0; y < H; y++) for (let x = 0, row = 0; x < W; x++) { const i = y * W + x, v = d[i * 4] * 0.3 + d[i * 4 + 1] * 0.59 + d[i * 4 + 2] * 0.11; gray[i] = v; row += v; sum[(y + 1) * (W + 1) + x + 1] = sum[y * (W + 1) + x + 1] + row; }
+    const R = Math.round(W / 60);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+      const x0 = Math.max(0, x - R), x1 = Math.min(W, x + R + 1), y0 = Math.max(0, y - R), y1 = Math.min(H, y + R + 1);
+      const mean = (sum[y1 * (W + 1) + x1] - sum[y0 * (W + 1) + x1] - sum[y1 * (W + 1) + x0] + sum[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+      ink[y * W + x] = gray[y * W + x] < mean * 0.85 ? 1 : 0;
+    }
+    const out = ink.slice(), cut = (n, m, at, min) => { // runs of ink longer than any letter, along rows and then columns
+      for (let a = 0; a < n; a++) for (let b = 0, s = -1, gap = 0; b <= m; b++) {
+        if (b < m && ink[at(a, b)]) { if (s < 0) s = b; gap = 0; continue; }
+        if (s >= 0 && b < m && ++gap <= 2) continue;
+        if (s >= 0 && b - gap - s > min) for (let k = s; k < b; k++) out[at(a, k)] = 0;
+        s = -1; gap = 0;
+      }
+    };
+    cut(H, W, (y, x) => y * W + x, W / 22); cut(W, H, (x, y) => y * W + x, W / 32);
+    for (let i = 0; i < W * H; i++) { const v = out[i] ? 0 : 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
   }
   async function pdfText(blob) {
     const lib = await loadPdf();
@@ -8633,7 +8737,7 @@
     doc.destroy && doc.destroy();
     return text;
   }
-  const ocrQueue = () => { const q = []; S.tasks.forEach(t => (t.attachments || []).forEach(a => { if (!a.ocr && !a.enc && !t.locked && isMedia(a) && !ocr.skip.has(a.id)) q.push([t.id, a.id]); })); return q; };
+  const ocrQueue = () => { const q = []; S.tasks.forEach(t => (t.attachments || []).forEach(a => { if ((!a.ocr || (!a.arch && !a.again && isCarCard(a.text) && !carExpiry(a.text, todayISO()))) && !a.enc && !t.locked && isMedia(a) && !ocr.skip.has(a.id)) q.push([t.id, a.id]); })); return q; };
   async function runOcr() {
     if (ocr.busy || IS_ANDROID || document.hidden) return;
     const q = ocrQueue(); ocr.left = q.length;
@@ -8647,7 +8751,8 @@
       else {
         const text = (a.mime === 'application/pdf' ? await pdfText(b) : await ocrImage(b)).replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim().slice(0, t && t.type === 'daynote' ? 1000 : 3000);
         const t2 = taskById(tid), a2 = t2 && !t2.locked && (t2.attachments || []).find(x => x.id === aid);
-        if (a2) { a2.text = text; a2.ocr = true; persistLocal(); schedulePush(); autoExpiryScan(); }
+        if (a2) { a2.text = text; a2.ocr = true; if (isCarCard(text)) a2.again = true; // (again: a Mulkiya gets its closer look once)
+          persistLocal(); schedulePush(); autoExpiryScan(); }
       }
     } catch (e) { ocr.skip.add(aid); }
     finally { ocr.busy = false; ocr.left = Math.max(0, ocr.left - 1); if (paperView(ui.view) && !document.activeElement.closest('#detail')) { const el = $('#content'); const st = el.scrollTop; renderMain(); el.scrollTop = st; } setTimeout(runOcr, 800); }
@@ -8884,6 +8989,7 @@
       const nv = e.target.closest('.ntab[data-nview]'); if (nv) { setView(nv.dataset.nview); return; }
       if (e.target.closest('[data-nall]')) { const st = content.scrollTop; ui.notesAll = ui.view; renderMain(); content.scrollTop = st; return; }
       if (e.target.closest('[data-smsfix]')) { openMsgSetup(); return; }
+      const xd = e.target.closest('[data-expdates]'); if (xd) { openNote(xd.dataset.expdates); return; }
       const on = e.target.closest('[data-opennote]'); if (on) { viewPaper(on.dataset.opennote); return; }
       if (e.target.closest('a.nurl')) return; // a web link on a note card opens the link, not the note
       const card = e.target.closest('.ncard[data-note]'), co = card && !ui.docSel && e.target.closest('[data-cellopen]');
@@ -8898,6 +9004,7 @@
     // right panel: files on any item, plus the note/document editors
     det.addEventListener('click', async e => {
       const raw = selRaw(); if (!raw) return;
+      const cp = e.target.closest('[data-carpic]'); if (cp) { openLightbox(raw, (raw.attachments || []).find(a => a.id === cp.dataset.carpic)); return; }
       const ao = e.target.closest('[data-attopen]'); if (ao) { openLightbox(raw, raw.attachments.find(a => a.id === ao.dataset.attopen)); return; }
       const ad = e.target.closest('[data-attdel]'); if (ad) { removeAttachment(raw, ad.dataset.attdel); return; }
       const aa = e.target.closest('[data-attarch]'); if (aa) { snapshot(); const a = raw.attachments.find(x => x.id === aa.dataset.attarch); if (!a) return; a.arch = !a.arch; if (!a.arch) delete a.arch; touchNote(raw); save(); if (raw.expAuto) autoExpiryScan(); render(); toast(a.arch ? 'File archived' : 'File brought back', true); return; }
@@ -8961,6 +9068,13 @@
     det.addEventListener('change', e => {
       const raw = selRaw(); if (!raw || !isPaper(raw)) return;
       if (e.target.id === 'nExp') { raw.expAuto = false; raw.expNo = !e.target.value; setExpiry(raw, e.target.value || null); touchNote(raw); save(); render(); }
+      const ck = e.target.dataset.cardate || e.target.dataset.carname, ce = ck && (raw.expDocs || []).find(x => x.k === ck);
+      if (ce) {
+        const v = e.target.value.trim();
+        if (e.target.dataset.cardate) { if (v && v < '2000') return; ce.date = v || null; ce.hand = !!v; } // (a year still being typed)
+        else { ce.title = v || 'Car registration'; ce.named = !!v; }
+        placeDocTask(raw, ce); touchNote(raw); save(); render(); return;
+      }
       if (e.target.id === 'nLead') { setLead(raw, Number(e.target.value)); touchNote(raw); save(); render(); }
       if (e.target.id === 'dHolder') renderMain();
     });
@@ -8994,6 +9108,7 @@
         if (!picks.length) return;
         e.preventDefault(); e.stopImmediatePropagation(); dragInside = false; dragFilesOut(picks);
       }, true);
+      window.addEventListener('click', e => { if (dragOut && e.isTrusted) { e.preventDefault(); e.stopImmediatePropagation(); } }, true); // letting go isn't a click on the file
       ['dragenter', 'dragover', 'drop'].forEach(ev => window.addEventListener(ev, e => { if (!dragOut) return; e.preventDefault(); e.stopImmediatePropagation(); if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; }, true));
     }
     const editable = el => el && el.closest && el.closest('input, textarea, [contenteditable=""], [contenteditable="true"]');
